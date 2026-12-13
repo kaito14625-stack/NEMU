@@ -7,9 +7,7 @@
 <title>NEMU</title>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
@@ -39,7 +37,7 @@ header p {
 }
 
 .mascot-area {
-  height: 280px;
+  height: 260px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -51,28 +49,10 @@ header p {
   height: 155px;
   border-radius: 48% 52% 50% 50%;
   position: relative;
-  background:
-    radial-gradient(circle at 35% 25%, #ffffff, #c7f5ff 35%, #66c9f5 72%, #4382db);
-  box-shadow:
-    0 0 25px #75d9ff,
-    0 0 60px #398de8,
-    inset -12px -15px 25px rgba(30,80,170,.3);
-  animation: breathe 3s ease-in-out infinite,
-             float 5s ease-in-out infinite;
+  background: radial-gradient(circle at 35% 25%, #fff, #c7f5ff 35%, #66c9f5 72%, #4382db);
+  box-shadow: 0 0 25px #75d9ff, 0 0 60px #398de8;
+  animation: breathe 3s ease-in-out infinite, float 5s ease-in-out infinite;
   cursor: pointer;
-  transition: filter .3s;
-}
-
-.mascot::before {
-  content: "";
-  position: absolute;
-  width: 28px;
-  height: 17px;
-  top: 28px;
-  left: 25px;
-  background: rgba(255,255,255,.8);
-  border-radius: 50%;
-  filter: blur(5px);
 }
 
 .face {
@@ -125,36 +105,31 @@ header p {
   margin-top: 8px;
 }
 
-.mascot.sleepy .mouth {
-  width: 8px;
+.status {
+  position: absolute;
+  bottom: 12px;
+  color: #a6caff;
+  font-size: 13px;
 }
 
 @keyframes breathe {
-  0%, 100% { transform: scale(1); }
+  0%,100% { transform: scale(1); }
   50% { transform: scale(1.045); }
 }
 
 @keyframes float {
-  0%, 100% { translate: 0 0; }
+  0%,100% { translate: 0 0; }
   50% { translate: 0 -12px; }
 }
 
 @keyframes blink {
-  0%, 45%, 48%, 100% { transform: scaleY(1); }
-  46%, 47% { transform: scaleY(.08); }
+  0%,45%,48%,100% { transform: scaleY(1); }
+  46%,47% { transform: scaleY(.08); }
 }
 
 @keyframes happy {
-  0%, 100% { scale: 1; }
+  0%,100% { scale: 1; }
   50% { scale: 1.13; }
-}
-
-.status {
-  position: absolute;
-  bottom: 15px;
-  color: #a6caff;
-  font-size: 13px;
-  letter-spacing: 1px;
 }
 
 .chat {
@@ -165,6 +140,13 @@ header p {
   padding: 15px;
   display: flex;
   flex-direction: column;
+}
+
+.memory-label {
+  color: #8fa9d8;
+  font-size: 11px;
+  text-align: center;
+  margin-bottom: 8px;
 }
 
 .messages {
@@ -188,7 +170,6 @@ header p {
 .bot {
   background: rgba(91,166,235,.17);
   border: 1px solid rgba(130,200,255,.2);
-  align-self: flex-start;
 }
 
 .user {
@@ -221,14 +202,13 @@ button {
   background: linear-gradient(135deg,#5acbff,#637cff);
   color: white;
   font-weight: bold;
-  font-size: 14px;
 }
 
 footer {
   text-align: center;
   color: #637a9e;
   font-size: 10px;
-  padding: 0 0 12px;
+  padding-bottom: 12px;
 }
 </style>
 </head>
@@ -252,33 +232,57 @@ footer {
 </div>
 
 <main class="chat">
+  <div class="memory-label" id="memoryLabel">MEMORY SYSTEM : ACTIVE</div>
   <div class="messages" id="messages"></div>
 
   <div class="input-area">
-    <input
-      id="input"
-      type="text"
-      placeholder="NEMUに話しかけてみて..."
-      autocomplete="off"
-    >
+    <input id="input" type="text" placeholder="NEMUに話しかけてみて..." autocomplete="off">
     <button onclick="sendMessage()">送信</button>
   </div>
 </main>
 
-<footer>NEMU ALPHA 0.2 · INDEPENDENT AI PROJECT</footer>
+<footer>NEMU ALPHA 0.3 · MEMORY & PERSONALITY</footer>
 
 <script>
 const mascot = document.getElementById("mascot");
 const statusText = document.getElementById("status");
 const messages = document.getElementById("messages");
 const input = document.getElementById("input");
+const memoryLabel = document.getElementById("memoryLabel");
 
 let history = [];
+let memory = {
+  name: "",
+  likes: [],
+  hobbies: [],
+  facts: []
+};
 
 try {
   history = JSON.parse(localStorage.getItem("nemu_history") || "[]");
+  memory = {
+    ...memory,
+    ...JSON.parse(localStorage.getItem("nemu_memory") || "{}")
+  };
 } catch(e) {
   history = [];
+}
+
+function saveMemory() {
+  localStorage.setItem("nemu_memory", JSON.stringify(memory));
+  memoryLabel.textContent =
+    "MEMORY SYSTEM : ACTIVE · " + countMemories() + " MEMORIES";
+}
+
+function countMemories() {
+  return (memory.name ? 1 : 0) +
+    memory.likes.length +
+    memory.hobbies.length +
+    memory.facts.length;
+}
+
+function saveHistory() {
+  localStorage.setItem("nemu_history", JSON.stringify(history));
 }
 
 function addMessage(text, type, save = true) {
@@ -291,27 +295,93 @@ function addMessage(text, type, save = true) {
   if (save) {
     history.push({text, type});
     if (history.length > 100) history.shift();
-    localStorage.setItem("nemu_history", JSON.stringify(history));
+    saveHistory();
   }
 }
 
 history.forEach(item => addMessage(item.text, item.type, false));
+saveMemory();
 
 if (history.length === 0) {
-  addMessage("おかえり！今日も一緒にいようね。", "bot");
+  addMessage("おかえり！これからあなたのことを少しずつ覚えていきたいな。", "bot");
 }
 
 function touchMascot() {
   mascot.classList.remove("happy");
   void mascot.offsetWidth;
   mascot.classList.add("happy");
-
   statusText.textContent = "● うれしい！";
 
   setTimeout(() => {
     mascot.classList.remove("happy");
     statusText.textContent = "● そばにいるよ";
   }, 1500);
+}
+
+function remember(text) {
+  let learned = [];
+
+  let nameMatch =
+    text.match(/(?:私|僕|俺|わたし|ぼく)の名前は\s*([^。、！!？?]+?)(?:です|だよ|だ|だね)?[。！!！]?$/);
+
+  if (nameMatch && nameMatch[1].trim()) {
+    memory.name = nameMatch[1].trim();
+    learned.push("名前は「" + memory.name + "」");
+  }
+
+  let likeMatch =
+    text.match(/好きな(?:食べ物|もの|こと)は\s*([^。、！!？?]+?)(?:です|だよ|だ|だね)?[。！!！]?$/);
+
+  if (likeMatch) {
+    const item = likeMatch[1].trim();
+    if (item && !memory.likes.includes(item)) {
+      memory.likes.push(item);
+      learned.push("好きなものは「" + item + "」");
+    }
+  }
+
+  let hobbyMatch =
+    text.match(/趣味は\s*([^。、！!？?]+?)(?:です|だよ|だ|だね)?[。！!！]?$/);
+
+  if (hobbyMatch) {
+    const item = hobbyMatch[1].trim();
+    if (item && !memory.hobbies.includes(item)) {
+      memory.hobbies.push(item);
+      learned.push("趣味は「" + item + "」");
+    }
+  }
+
+  let explicitMatch = text.match(/覚えて(?:ね|おいて|ほしい)?[：: ]+(.+)/);
+
+  if (explicitMatch) {
+    const item = explicitMatch[1].trim();
+    if (item && !memory.facts.includes(item)) {
+      memory.facts.push(item);
+      learned.push("「" + item + "」");
+    }
+  }
+
+  if (learned.length > 0) {
+    saveMemory();
+    return "うん！ちゃんと覚えたよ！ " + learned.join("、") + "。これからの会話に活かすね！";
+  }
+
+  return "";
+}
+
+function showMemory() {
+  let result = [];
+
+  if (memory.name) result.push("あなたの名前：" + memory.name);
+  if (memory.likes.length) result.push("好きなもの：" + memory.likes.join("、"));
+  if (memory.hobbies.length) result.push("趣味：" + memory.hobbies.join("、"));
+  if (memory.facts.length) result.push("その他：" + memory.facts.join("、"));
+
+  if (result.length === 0) {
+    return "まだあまり覚えていないよ。名前や好きなものを教えてね！";
+  }
+
+  return "ぼくが覚えていることだよ！\n" + result.join("\n");
 }
 
 function changeEmotion(text) {
@@ -329,12 +399,38 @@ function changeEmotion(text) {
 }
 
 function makeReply(text) {
+  if (/何を覚えて|何覚えて|覚えている|記憶している/.test(text)) {
+    return showMemory();
+  }
+
+  if (/忘れて|記憶を消して|全部忘れ/.test(text)) {
+    memory = {
+      name: "",
+      likes: [],
+      hobbies: [],
+      facts: []
+    };
+    saveMemory();
+    return "わかったよ。ぼくの記憶をリセットしたよ。";
+  }
+
+  const learned = remember(text);
+  if (learned) return learned;
+
+  if (/私の名前は|僕の名前は|俺の名前は/.test(text)) {
+    return "名前を教えてくれてありがとう！これからよろしくね！";
+  }
+
   if (/こんにちは|おはよう|こんばんは/.test(text)) {
-    return "こんにちは！話しかけてくれてありがとう！";
+    return memory.name
+      ? memory.name + "、こんにちは！今日もお話しできてうれしいよ！"
+      : "こんにちは！今日も一緒に過ごそうね！";
   }
 
   if (/名前/.test(text)) {
-    return "ぼくはNEMUだよ！これからよろしくね。";
+    return memory.name
+      ? "あなたの名前は" + memory.name + "だよ！ちゃんと覚えているよ！"
+      : "まだ名前を聞いていないよ。教えてくれるとうれしいな！";
   }
 
   if (/ありがとう/.test(text)) {
@@ -361,6 +457,10 @@ function makeReply(text) {
     return "あなたが話しかけてくれるのを待っていたよ！";
   }
 
+  if (memory.name) {
+    return memory.name + "、なるほど！もっと詳しく聞かせてほしいな。";
+  }
+
   return "なるほど！もっと詳しく聞かせてほしいな。";
 }
 
@@ -372,7 +472,6 @@ function sendMessage() {
   input.value = "";
 
   changeEmotion(text);
-
   touchMascot();
 
   setTimeout(() => {
