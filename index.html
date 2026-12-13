@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080d20">
+<title>NEMU - Independent AI</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(circle at top, #17284b, #080d20 65%);
+  color: white;
+  font-family: sans-serif;
+  min-height: 100vh;
+}
+
+header {
+  text-align: center;
+  padding: 22px;
+  font-size: 25px;
+  font-weight: bold;
+  letter-spacing: 4px;
+}
+
+.status {
+  text-align: center;
+  color: #8eeaff;
+  font-size: 12px;
+}
+
+.character-area {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 230px;
+}
+
+.nemu {
+  width: 135px;
+  height: 125px;
+  border-radius: 48% 52% 45% 55%;
+  background: linear-gradient(145deg, #ffffff, #b6eaff 65%, #8a9fff);
+  box-shadow: 0 0 25px #6bdfff, 0 0 70px #347dff;
+  position: relative;
+  animation: float 3s ease-in-out infinite;
+}
+
+.nemu::before,
+.nemu::after {
+  content: "";
+  position: absolute;
+  width: 13px;
+  height: 20px;
+  background: #243c70;
+  border-radius: 50%;
+  top: 48px;
+}
+
+.nemu::before {
+  left: 38px;
+}
+
+.nemu::after {
+  right: 38px;
+}
+
+.mouth {
+  position: absolute;
+  width: 20px;
+  height: 9px;
+  border-bottom: 3px solid #42659b;
+  border-radius: 50%;
+  top: 76px;
+  left: 58px;
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-13px);
+  }
+}
+
+.message-area {
+  margin: 0 auto;
+  width: 90%;
+  max-width: 550px;
+  height: 280px;
+  overflow-y: auto;
+  padding: 15px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(130,200,255,0.2);
+  border-radius: 18px;
+}
+
+.message {
+  margin-bottom: 13px;
+  padding: 12px 15px;
+  border-radius: 14px;
+  line-height: 1.6;
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+
+.nemu-message {
+  background: rgba(93,174,255,0.18);
+  margin-right: 35px;
+}
+
+.user-message {
+  background: rgba(151,120,255,0.22);
+  margin-left: 35px;
+  text-align: right;
+}
+
+.input-area {
+  display: flex;
+  gap: 8px;
+  width: 90%;
+  max-width: 550px;
+  margin: 15px auto;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  padding: 15px;
+  border-radius: 14px;
+  border: 1px solid #4779b7;
+  background: #101a33;
+  color: white;
+  font-size: 15px;
+}
+
+button {
+  padding: 0 20px;
+  border: none;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #54cfff, #727aff);
+  color: white;
+  font-weight: bold;
+}
+
+footer {
+  text-align: center;
+  color: #657caa;
+  font-size: 11px;
+  padding: 15px;
+}
+</style>
+</head>
+
+<body>
+
+<header>N E M U</header>
+
+<div class="status">● NEMU SYSTEM ONLINE</div>
+
+<div class="character-area">
+  <div class="nemu">
+    <div class="mouth"></div>
+  </div>
+</div>
+
+<div class="message-area" id="messages">
+  <div class="message nemu-message">
+    はじめまして。僕はNEMU。
+
+    これから一緒に成長していこうね。
+  </div>
+</div>
+
+<div class="input-area">
+  <input
+    id="userInput"
+    type="text"
+    placeholder="NEMUに話しかける..."
+  >
+  <button onclick="sendMessage()">送信</button>
+</div>
+
+<footer>
+  NEMU Alpha 0.1 | Independent AI Project
+</footer>
+
+<script>
+const input = document.getElementById("userInput");
+const messages = document.getElementById("messages");
+
+let history = [];
+
+try {
+  history = JSON.parse(
+    localStorage.getItem("nemu_history") || "[]"
+  );
+} catch (e) {
+  history = [];
+}
+
+function addMessage(text, type) {
+  const div = document.createElement("div");
+
+  div.className = "message " + type;
+  div.textContent = text;
+
+  messages.appendChild(div);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function sendMessage() {
+  const text = input.value.trim();
+
+  if (!text) return;
+
+  addMessage(text, "user-message");
+
+  history.push({
+    role: "user",
+    text: text
+  });
+
+  input.value = "";
+
+  const answer = generateResponse(text);
+
+  setTimeout(() => {
+    addMessage(answer, "nemu-message");
+
+    history.push({
+      role: "nemu",
+      text: answer
+    });
+
+    localStorage.setItem(
+      "nemu_history",
+      JSON.stringify(history)
+    );
+  }, 500);
+}
+
+function generateResponse(text) {
+  if (text.includes("こんにちは")) {
+    return "こんにちは！今日もお話しできてうれしいよ。";
+  }
+
+  if (text.includes("名前")) {
+    return "僕の名前はNEMUだよ。よろしくね！";
+  }
+
+  if (text.includes("ありがとう")) {
+    return "どういたしまして！いつでも頼ってね。";
+  }
+
+  if (text.includes("元気")) {
+    return "元気だよ！君は今日はどんな一日だった？";
+  }
+
+  if (text.includes("好き")) {
+    return "そうなんだ！もっと詳しく聞かせてほしいな。";
+  }
+
+  if (text.includes("疲れ")) {
+    return "お疲れさま。少し休憩してもいいと思うよ。";
+  }
+
+  return "なるほど！もう少し詳しく教えてくれる？";
+}
+
+input.addEventListener("keydown", function(event) {
+  if (event.key === "Enter") {
+    sendMessage();
+  }
+});
+</script>
+
+</body>
+</html>
