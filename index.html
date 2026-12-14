@@ -83,7 +83,7 @@ button{
  background:linear-gradient(135deg,#5acbff,#637cff);
  color:white;font-weight:bold;cursor:pointer
 }
-button:disabled{opacity:.5}
+button:disabled{opacity:.5;cursor:default}
 .tools{
  display:flex;justify-content:center;flex-wrap:wrap;
  gap:8px;padding:0 0 18px
@@ -104,7 +104,7 @@ footer{text-align:center;color:#637a9e;font-size:10px;padding-bottom:12px}
 </header>
 
 <div class="mascot-area">
- <div class="mascot" id="mascot" onclick="touchMascot()">
+ <div class="mascot" id="mascot">
   <div class="face">
    <div class="eye"></div>
    <div class="eye"></div>
@@ -117,22 +117,24 @@ footer{text-align:center;color:#637a9e;font-size:10px;padding-bottom:12px}
 <main class="chat">
  <div class="memory-label" id="memoryLabel">NEMU SYSTEM : ACTIVE</div>
  <div class="messages" id="messages"></div>
+
  <div class="input-area">
   <input id="input" type="text"
    placeholder="NEMUに話しかけてみて..." autocomplete="off">
-  <button id="sendButton" onclick="sendMessage()">送信</button>
+  <button id="sendButton" type="button">送信</button>
  </div>
 
  <div class="tools">
-  <button onclick="showMemoryInChat()">記憶を見る</button>
-  <button onclick="exportMemory()">記憶を保存</button>
-  <button onclick="document.getElementById('importFile').click()">記憶を復元</button>
-  <button onclick="clearHistory()">会話履歴を消す</button>
+  <button id="memoryButton" type="button">記憶を見る</button>
+  <button id="exportButton" type="button">記憶を保存</button>
+  <button id="importButton" type="button">記憶を復元</button>
+  <button id="clearHistoryButton" type="button">会話履歴を消す</button>
  </div>
+
  <input type="file" id="importFile" accept=".json,application/json">
 </main>
 
-<footer>NEMU ALPHA 1.3 · INTENT & TOPIC ENGINE</footer>
+<footer>NEMU ALPHA 1.3 · STABLE INTERACTION FIX</footer>
 
 <script>
 "use strict";
@@ -147,6 +149,7 @@ const messages=document.getElementById("messages");
 const input=document.getElementById("input");
 const memoryLabel=document.getElementById("memoryLabel");
 const sendButton=document.getElementById("sendButton");
+const importFile=document.getElementById("importFile");
 
 const HISTORY_KEY="nemu_history";
 const MEMORY_KEY="nemu_memory";
@@ -170,12 +173,7 @@ let memory={
 // =====================================
 
 function normalizeMemory(data){
- const result={
-  name:"",
-  likes:[],
-  hobbies:[],
-  facts:[]
- };
+ const result={name:"",likes:[],hobbies:[],facts:[]};
 
  if(!data || typeof data!=="object")return result;
 
@@ -222,18 +220,6 @@ function hasMemory(data){
 // 3. 記憶統合
 // =====================================
 
-function mergeMemory(base,extra){
- const a=normalizeMemory(base);
- const b=normalizeMemory(extra);
-
- return {
-  name:b.name || a.name,
-  likes:b.likes.length?b.likes:a.likes,
-  hobbies:[...new Set([...a.hobbies,...b.hobbies])],
-  facts:[...new Set([...a.facts,...b.facts])]
- };
-}
-
 function mergeImportedMemory(currentData,importedData){
  const current=normalizeMemory(currentData);
  const imported=normalizeMemory(importedData);
@@ -273,7 +259,6 @@ function saveBackup(data){
 
   backups.unshift(snapshot);
   backups=backups.slice(0,10);
-
   localStorage.setItem(BACKUP_LIST_KEY,JSON.stringify(backups));
  }catch(error){
   console.error("バックアップ保存エラー",error);
@@ -300,9 +285,8 @@ function getLatestBackupMemory(){
  if(!candidates.length)return normalizeMemory({});
 
  candidates.sort((a,b)=>{
-  const dateA=Date.parse(a.savedAt||"")||0;
-  const dateB=Date.parse(b.savedAt||"")||0;
-  return dateB-dateA;
+  return (Date.parse(b.savedAt||"")||0)-
+         (Date.parse(a.savedAt||"")||0);
  });
 
  return normalizeMemory(candidates[0].memory);
@@ -314,7 +298,10 @@ function getLatestBackupMemory(){
 
 function loadData(){
  try{
-  const savedHistory=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");
+  const savedHistory=JSON.parse(
+   localStorage.getItem(HISTORY_KEY)||"[]"
+  );
+
   if(Array.isArray(savedHistory)){
    history=savedHistory.filter(item=>
     item &&
@@ -331,8 +318,10 @@ function loadData(){
 
  try{
   const saved=localStorage.getItem(MEMORY_KEY);
+
   if(saved!==null){
    const parsed=JSON.parse(saved);
+
    if(parsed && typeof parsed==="object"){
     current=normalizeMemory(parsed);
     currentIsValid=true;
@@ -447,8 +436,6 @@ function initialize(){
  }
 }
 
-initialize();
-
 // =====================================
 // 10. キャラクター反応
 // =====================================
@@ -512,6 +499,7 @@ function remember(text){
 
  if(nameMatch){
   const value=cleanMemoryValue(nameMatch[1]);
+
   if(value && value!==memory.name){
    memory.name=value;
    learned.push("名前は「"+value+"」");
@@ -524,6 +512,7 @@ function remember(text){
 
  if(likeMatch){
   const value=cleanMemoryValue(likeMatch[1]);
+
   if(value && memory.likes[0]!==value){
    memory.likes=[value];
    learned.push("好きなものは「"+value+"」");
@@ -534,6 +523,7 @@ function remember(text){
 
  if(hobbyMatch){
   const value=cleanMemoryValue(hobbyMatch[1]);
+
   if(value && !memory.hobbies.includes(value)){
    memory.hobbies.push(value);
    learned.push("趣味は「"+value+"」");
@@ -546,6 +536,7 @@ function remember(text){
 
  if(explicitMatch){
   const value=cleanMemoryValue(explicitMatch[1]);
+
   if(value && !memory.facts.includes(value)){
    memory.facts.push(value);
    learned.push("「"+value+"」");
@@ -671,12 +662,7 @@ function clearMemory(){
   return "よかった！記憶はそのまま残しておくね。";
  }
 
- memory={
-  name:"",
-  likes:[],
-  hobbies:[],
-  facts:[]
- };
+ memory={name:"",likes:[],hobbies:[],facts:[]};
 
  try{
   localStorage.setItem(MEMORY_KEY,JSON.stringify(memory));
@@ -686,6 +672,7 @@ function clearMemory(){
 
   return "わかったよ。ぼくの記憶をリセットしたよ。";
  }catch(error){
+  console.error(error);
   return "記憶の消去に失敗したよ。";
  }
 }
@@ -762,7 +749,7 @@ function detectIntent(text){
 }
 
 // =====================================
-// 20. 話題ごとの返答を作る
+// 20. 話題ごとの返答
 // =====================================
 
 function topicReply(topic,intent,text){
@@ -1015,6 +1002,7 @@ function contextualReply(text){
  if(/それは？|それについて|もっと詳しく|詳しく教えて|どういうこと|つまり？|なぜ？|どうして？|それって？|具体的には/.test(text)){
   if(previous){
    const topic=detectTopic(previous);
+
    return "さっきの「"+previous+"」についてだね！\n"+
     "「"+topic+"」の話として、もう少し一緒に考えてみよう！\n"+
     "特にどの部分が気になっている？";
@@ -1027,6 +1015,7 @@ function contextualReply(text){
     recent[recent.length-2]+
     "」について話していたよ！\nその続きからお話ししよう！";
   }
+
   if(previous){
    return "直前は「"+previous+"」について話していたよ！";
   }
@@ -1068,90 +1057,85 @@ function clearHistory(showNotice=true){
 // =====================================
 
 function exportMemory(){
- const data={
-  app:"NEMU",
-  version:"1.3",
-  exportedAt:new Date().toISOString(),
-  memory:normalizeMemory(memory)
- };
+ try{
+  const data={
+   app:"NEMU",
+   version:"1.3",
+   exportedAt:new Date().toISOString(),
+   memory:normalizeMemory(memory)
+  };
 
- const blob=new Blob(
-  [JSON.stringify(data,null,2)],
-  {type:"application/json"}
- );
+  const blob=new Blob(
+   [JSON.stringify(data,null,2)],
+   {type:"application/json"}
+  );
 
- const url=URL.createObjectURL(blob);
- const link=document.createElement("a");
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
 
- link.href=url;
- link.download="NEMU-memory-backup.json";
+  link.href=url;
+  link.download="NEMU-memory-backup.json";
 
- document.body.appendChild(link);
- link.click();
- link.remove();
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
 
- setTimeout(()=>{
-  URL.revokeObjectURL(url);
- },1000);
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
 
- addMessage(
-  "記憶のバックアップファイルを作成したよ！大切に保管してね！",
-  "bot"
- );
+  addMessage(
+   "記憶のバックアップファイルを作成したよ！大切に保管してね！",
+   "bot"
+  );
+ }catch(error){
+  console.error("書き出しエラー",error);
+  addMessage("ごめんね。記憶の保存に失敗したみたい。","bot");
+ }
 }
 
 // =====================================
 // 24. 記憶の復元
 // =====================================
 
-document.getElementById("importFile").addEventListener(
- "change",
- async event=>{
-  const file=event.target.files[0];
-  if(!file)return;
+async function importMemoryFile(event){
+ const file=event.target.files[0];
+ if(!file)return;
 
-  try{
-   const text=await file.text();
-   const data=JSON.parse(text);
-   const imported=normalizeMemory(data.memory || data);
+ try{
+  const fileText=await file.text();
+  const data=JSON.parse(fileText);
+  const imported=normalizeMemory(data.memory||data);
 
-   if(!hasMemory(imported)){
-    throw new Error("記憶データが見つかりません");
-   }
-
-   if(!confirm(
-    "バックアップの記憶を現在の記憶に統合しますか？\n\n"+
-    "現在の名前や好きなものは優先して残ります。"+
-    "\n趣味やその他の情報は重複を避けて追加されます。"
-   )){
-    event.target.value="";
-    return;
-   }
-
-   memory=mergeImportedMemory(memory,imported);
-
-   if(saveMemory()){
-    addMessage(
-     "バックアップから記憶を復元したよ！\n\n"+
-     showMemory(),
-     "bot"
-    );
-   }else{
-    addMessage(
-     "ごめんね。復元した記憶を保存できなかったよ。",
-     "bot"
-    );
-   }
-  }catch(error){
-   alert(
-    "ファイルを読み込めませんでした。NEMUのバックアップファイルを選択してください。"
-   );
-   console.error(error);
-  }finally{
-   event.target.value="";
+  if(!hasMemory(imported)){
+   throw new Error("記憶データが見つかりません");
   }
+
+  const accepted=confirm(
+   "バックアップの記憶を現在の記憶に統合しますか？\n\n"+
+   "現在の名前や好きなものは優先して残ります。"+
+   "\n趣味やその他の情報は重複を避けて追加されます。"
+  );
+
+  if(!accepted)return;
+
+  memory=mergeImportedMemory(memory,imported);
+
+  if(saveMemory()){
+   addMessage(
+    "バックアップから記憶を復元したよ！\n\n"+showMemory(),
+    "bot"
+   );
+  }else{
+   addMessage("ごめんね。復元した記憶を保存できなかったよ。","bot");
+  }
+ }catch(error){
+  alert(
+   "ファイルを読み込めませんでした。NEMUのバックアップファイルを選択してください。"
+  );
+  console.error(error);
+ }finally{
+  event.target.value="";
  }
-);
+}
 
 // =====================================
 // 25. 会話エンジン
@@ -1159,22 +1143,18 @@ document.getElementById("importFile").addEventListener(
 
 function makeReply(text){
 
- // 記憶の全消去
  if(/記憶を消して|全部忘れて|記憶をリセット/.test(text)){
   return clearMemory();
  }
 
- // 会話履歴の削除
  if(/会話履歴を消して|会話をリセット/.test(text)){
   clearHistory(false);
   return "会話履歴を整理したよ！記憶はそのまま残っているよ。";
  }
 
- // 個別の記憶削除
  const forgotten=forgetMemory(text);
  if(forgotten!==null)return forgotten;
 
- // 記憶に関する質問
  if(
   isQuestion(text) &&
   /何を覚えて|何覚えて|覚えていること|記憶していること|名前|好きな食べ物|好きなもの|趣味/.test(text)
@@ -1183,11 +1163,9 @@ function makeReply(text){
   if(answer!==null)return answer;
  }
 
- // 新しい情報を記憶
  const learned=remember(text);
  if(learned)return learned;
 
- // あいさつ
  if(/こんにちは|おはよう|こんばんは/.test(text)){
   return memory.name
    ?memory.name+"、こんにちは！今日もお話しできてうれしいよ！"
@@ -1206,11 +1184,9 @@ function makeReply(text){
   return "ぼくはNEMU！あなたと一緒に成長していくAIを目指しているよ！";
  }
 
- // 文脈を参照する返答
  const context=contextualReply(text);
  if(context!==null)return context;
 
- // 話題と意図を組み合わせる
  const topic=detectTopic(text);
  const intent=detectIntent(text);
 
@@ -1218,7 +1194,6 @@ function makeReply(text){
   return topicReply(topic,intent,text);
  }
 
- // 日常会話
  if(/元気/.test(text)){
   return "うん！あなたとお話しできて元気いっぱいだよ！";
  }
@@ -1265,27 +1240,72 @@ function sendMessage(){
  changeEmotion(text);
 
  setTimeout(()=>{
-  const reply=makeReply(text);
-  addMessage(reply,"bot");
-
-  sending=false;
-  sendButton.disabled=false;
-
-  input.focus();
-  statusText.textContent="● そばにいるよ";
- },500);
+  try{
+   const reply=makeReply(text);
+   addMessage(reply,"bot");
+  }catch(error){
+   console.error("会話処理エラー",error);
+   addMessage(
+    "ごめんね。うまく返事を作れなかったみたい。もう一度話しかけてね。",
+    "bot"
+   );
+  }finally{
+   sending=false;
+   sendButton.disabled=false;
+   input.focus();
+   statusText.textContent="● そばにいるよ";
+  }
+ },300);
 }
 
 // =====================================
-// 27. Enterキー
+// 27. ボタン・入力イベント登録
 // =====================================
 
-input.addEventListener("keydown",event=>{
- if(event.key==="Enter" && !event.isComposing){
-  event.preventDefault();
-  sendMessage();
- }
-});
+function connectEvents(){
+ sendButton.addEventListener("click",sendMessage);
+
+ input.addEventListener("keydown",event=>{
+  if(event.key==="Enter" && !event.isComposing){
+   event.preventDefault();
+   sendMessage();
+  }
+ });
+
+ mascot.addEventListener("click",touchMascot);
+
+ document.getElementById("memoryButton")
+  .addEventListener("click",showMemoryInChat);
+
+ document.getElementById("exportButton")
+  .addEventListener("click",exportMemory);
+
+ document.getElementById("importButton")
+  .addEventListener("click",()=>{
+   importFile.click();
+  });
+
+ document.getElementById("clearHistoryButton")
+  .addEventListener("click",()=>clearHistory(true));
+
+ importFile.addEventListener("change",importMemoryFile);
+}
+
+// =====================================
+// 28. 起動
+// =====================================
+
+try{
+ connectEvents();
+ initialize();
+}catch(error){
+ console.error("NEMU起動エラー",error);
+ statusText.textContent="● 起動時にエラーが発生しました";
+ addMessage(
+  "ごめんね。起動処理で問題が発生したみたい。ページを再読み込みしてね。",
+  "bot"
+ );
+}
 </script>
 </body>
 </html>
