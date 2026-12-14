@@ -102,6 +102,7 @@ footer{text-align:center;color:#637a9e;font-size:10px;padding-bottom:12px}
  <h1>NEMU</h1>
  <p>YOUR LITTLE AI LIFEFORM</p>
 </header>
+
 <div class="mascot-area">
  <div class="mascot" id="mascot" onclick="touchMascot()">
   <div class="face">
@@ -112,80 +113,116 @@ footer{text-align:center;color:#637a9e;font-size:10px;padding-bottom:12px}
  </div>
  <div class="status" id="status">● そばにいるよ</div>
 </div>
+
 <main class="chat">
  <div class="memory-label" id="memoryLabel">NEMU SYSTEM : ACTIVE</div>
  <div class="messages" id="messages"></div>
+
  <div class="input-area">
   <input id="input" type="text"
    placeholder="NEMUに話しかけてみて..." autocomplete="off">
   <button id="sendButton" onclick="sendMessage()">送信</button>
  </div>
+
  <div class="tools">
   <button onclick="showMemoryInChat()">記憶を見る</button>
   <button onclick="exportMemory()">記憶を保存</button>
   <button onclick="document.getElementById('importFile').click()">記憶を復元</button>
   <button onclick="clearHistory()">会話履歴を消す</button>
  </div>
+
  <input type="file" id="importFile" accept=".json,application/json">
 </main>
-<footer>NEMU ALPHA 1.0 · MEMORY PROTECTION</footer>
+
+<footer>NEMU ALPHA 1.1 · MEMORY PROTECTION</footer>
+
 <script>
 "use strict";
+
 // =====================================
 // 1. 基本設定
 // =====================================
+
 const mascot=document.getElementById("mascot");
 const statusText=document.getElementById("status");
 const messages=document.getElementById("messages");
 const input=document.getElementById("input");
 const memoryLabel=document.getElementById("memoryLabel");
 const sendButton=document.getElementById("sendButton");
+
 const HISTORY_KEY="nemu_history";
 const MEMORY_KEY="nemu_memory";
 const BACKUP_KEY="nemu_memory_backup";
 const BACKUP_LIST_KEY="nemu_memory_backups";
+
 let history=[];
 let sending=false;
 let emotionTimer=null;
+
 let memory={
  name:"",
  likes:[],
  hobbies:[],
  facts:[]
 };
+
 // =====================================
 // 2. 記憶データの正常化
 // =====================================
+
 function normalizeMemory(data){
+
  const result={
   name:"",
   likes:[],
   hobbies:[],
   facts:[]
  };
- if(!data || typeof data!=="object") return result;
+
+ if(!data || typeof data!=="object"){
+  return result;
+ }
+
  if(typeof data.name==="string"){
   result.name=data.name.trim();
  }
+
  if(Array.isArray(data.likes)){
-  result.likes=data.likes.filter(x=>typeof x==="string" && x.trim());
+  result.likes=data.likes
+   .filter(x=>typeof x==="string")
+   .map(x=>x.trim())
+   .filter(Boolean);
+
  }else if(typeof data.likes==="string" && data.likes.trim()){
   result.likes=[data.likes.trim()];
  }
+
  if(Array.isArray(data.hobbies)){
-  result.hobbies=data.hobbies.filter(x=>typeof x==="string" && x.trim());
+  result.hobbies=data.hobbies
+   .filter(x=>typeof x==="string")
+   .map(x=>x.trim())
+   .filter(Boolean);
+
  }else if(typeof data.hobbies==="string" && data.hobbies.trim()){
   result.hobbies=[data.hobbies.trim()];
  }
+
  if(Array.isArray(data.facts)){
-  result.facts=data.facts.filter(x=>typeof x==="string" && x.trim());
+  result.facts=data.facts
+   .filter(x=>typeof x==="string")
+   .map(x=>x.trim())
+   .filter(Boolean);
  }
+
  result.likes=[...new Set(result.likes)];
  result.hobbies=[...new Set(result.hobbies)];
  result.facts=[...new Set(result.facts)];
+
  return result;
 }
+
 function hasMemory(data){
+
  return !!(
   data.name ||
   data.likes.length ||
@@ -193,518 +230,1066 @@ function hasMemory(data){
   data.facts.length
  );
 }
+
 // =====================================
-// 3. 記憶データの統合
+// 3. 通常の記憶統合
 // =====================================
+
 function mergeMemory(base,extra){
+
  const a=normalizeMemory(base);
  const b=normalizeMemory(extra);
+
  return {
   name:b.name || a.name,
   likes:b.likes.length ? b.likes : a.likes,
-  hobbies:[...new Set([...a.hobbies,...b.hobbies])],
-  facts:[...new Set([...a.facts,...b.facts])]
+
+  hobbies:[
+   ...new Set([
+    ...a.hobbies,
+    ...b.hobbies
+   ])
+  ],
+
+  facts:[
+   ...new Set([
+    ...a.facts,
+    ...b.facts
+   ])
+  ]
  };
 }
+
 // =====================================
-// 4. バックアップ管理
+// 4. バックアップ復元専用の統合
 // =====================================
+
+// 現在の記憶を優先する。
+// バックアップは現在の情報が空の場合に補う。
+// 趣味・その他の情報は重複を避けて統合する。
+
+function mergeImportedMemory(currentData,importedData){
+
+ const current=normalizeMemory(currentData);
+ const imported=normalizeMemory(importedData);
+
+ return {
+  name:current.name || imported.name,
+
+  likes:current.likes.length
+   ?current.likes
+   :imported.likes,
+
+  hobbies:[
+   ...new Set([
+    ...current.hobbies,
+    ...imported.hobbies
+   ])
+  ],
+
+  facts:[
+   ...new Set([
+    ...current.facts,
+    ...imported.facts
+   ])
+  ]
+ };
+}
+
+// =====================================
+// 5. バックアップ管理
+// =====================================
+
 function saveBackup(data){
+
  try{
+
   const clean=normalizeMemory(data);
-  if(!hasMemory(clean)) return;
+
+  if(!hasMemory(clean)){
+   return;
+  }
+
   const snapshot={
-   version:"1.0",
+   version:"1.1",
    savedAt:new Date().toISOString(),
    memory:clean
   };
-  localStorage.setItem(BACKUP_KEY,JSON.stringify(snapshot));
+
+  localStorage.setItem(
+   BACKUP_KEY,
+   JSON.stringify(snapshot)
+  );
+
   let backups=[];
+
   try{
-   backups=JSON.parse(localStorage.getItem(BACKUP_LIST_KEY)||"[]");
-   if(!Array.isArray(backups)) backups=[];
-  }catch(e){
+
+   backups=JSON.parse(
+    localStorage.getItem(BACKUP_LIST_KEY)||"[]"
+   );
+
+   if(!Array.isArray(backups)){
+    backups=[];
+   }
+
+  }catch(error){
+
    backups=[];
   }
+
   backups.unshift(snapshot);
   backups=backups.slice(0,10);
-  localStorage.setItem(BACKUP_LIST_KEY,JSON.stringify(backups));
+
+  localStorage.setItem(
+   BACKUP_LIST_KEY,
+   JSON.stringify(backups)
+  );
+
  }catch(error){
+
   console.error("バックアップ保存エラー",error);
  }
 }
-function getBackupMemory(){
- let result=normalizeMemory({});
+
+// =====================================
+// 6. 最新バックアップの取得
+// =====================================
+
+function getLatestBackupMemory(){
+
+ let candidates=[];
+
  try{
-  const latest=JSON.parse(localStorage.getItem(BACKUP_KEY)||"null");
+
+  const latest=JSON.parse(
+   localStorage.getItem(BACKUP_KEY)||"null"
+  );
+
   if(latest && latest.memory){
-   result=mergeMemory(result,latest.memory);
+   candidates.push(latest);
   }
- }catch(e){}
+
+ }catch(error){}
+
  try{
-  const backups=JSON.parse(localStorage.getItem(BACKUP_LIST_KEY)||"[]");
+
+  const backups=JSON.parse(
+   localStorage.getItem(BACKUP_LIST_KEY)||"[]"
+  );
+
   if(Array.isArray(backups)){
+
    backups.forEach(item=>{
+
     if(item && item.memory){
-     result=mergeMemory(result,item.memory);
+     candidates.push(item);
     }
+
    });
   }
- }catch(e){}
- return result;
+
+ }catch(error){}
+
+ if(!candidates.length){
+  return normalizeMemory({});
+ }
+
+ candidates.sort((a,b)=>{
+
+  const dateA=Date.parse(a.savedAt||"")||0;
+  const dateB=Date.parse(b.savedAt||"")||0;
+
+  return dateB-dateA;
+ });
+
+ return normalizeMemory(candidates[0].memory);
 }
+
 // =====================================
-// 5. データ読み込み・旧バージョン移行
+// 7. データ読み込み
 // =====================================
+
 function loadData(){
+
+ // 会話履歴を読み込む
+
  try{
-  const savedHistory=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");
+
+  const savedHistory=JSON.parse(
+   localStorage.getItem(HISTORY_KEY)||"[]"
+  );
+
   if(Array.isArray(savedHistory)){
+
    history=savedHistory.filter(item=>
     item &&
     typeof item.text==="string" &&
     (item.type==="user" || item.type==="bot")
    ).slice(-100);
+
   }
+
  }catch(error){
+
   history=[];
  }
- let current=normalizeMemory({});
+
+ // 現在の記憶を読み込む
+
+ let current=null;
+ let currentIsValid=false;
+
  try{
-  const saved=JSON.parse(localStorage.getItem(MEMORY_KEY)||"null");
-  if(saved) current=normalizeMemory(saved);
+
+  const saved=localStorage.getItem(MEMORY_KEY);
+
+  if(saved!==null){
+
+   const parsed=JSON.parse(saved);
+
+   if(parsed && typeof parsed==="object"){
+    current=normalizeMemory(parsed);
+    currentIsValid=true;
+   }
+
+  }
+
  }catch(error){
+
   console.error("現在の記憶読み込みエラー",error);
  }
- // バックアップと現在の記憶を統合
- const backup=getBackupMemory();
- memory=mergeMemory(backup,current);
- // 過去の記憶が存在する場合は保存
+
+ // 現在の記憶が存在する場合は、それを最優先する。
+ // 古いバックアップを自動統合しないことで、
+ // 削除した記憶が復活する問題を防止する。
+
+ if(currentIsValid){
+
+  memory=current;
+
+ }else{
+
+  // 現在の記憶が存在しない場合のみ、
+  // 最新のバックアップから復旧する。
+
+  memory=getLatestBackupMemory();
+ }
+
+ // 現在の記憶を保存
+
+ try{
+
+  localStorage.setItem(
+   MEMORY_KEY,
+   JSON.stringify(memory)
+  );
+
+ }catch(error){
+
+  console.error("記憶データ保存エラー",error);
+ }
+
+ // 復旧した記憶がある場合はバックアップにも保存
+
  if(hasMemory(memory)){
-  localStorage.setItem(MEMORY_KEY,JSON.stringify(memory));
   saveBackup(memory);
  }
 }
+
 // =====================================
-// 6. 保存処理
+// 8. 記憶保存処理
 // =====================================
+
 function saveMemory(){
+
  try{
-  // 更新前の状態をバックアップ
-  saveBackup(memory);
+
+  const clean=normalizeMemory(memory);
+
+  // 先に現在の記憶を保存する。
+  // 削除前の古い記憶をバックアップしない。
+
   localStorage.setItem(
    MEMORY_KEY,
-   JSON.stringify(normalizeMemory(memory))
+   JSON.stringify(clean)
   );
+
+  memory=clean;
+
+  // 更新後の記憶をバックアップする。
+
+  if(hasMemory(memory)){
+   saveBackup(memory);
+  }
+
   updateMemoryLabel();
+
   return true;
+
  }catch(error){
+
   console.error("記憶保存エラー",error);
+
   return false;
  }
 }
+
 function saveHistory(){
+
  try{
-  localStorage.setItem(HISTORY_KEY,JSON.stringify(history));
+
+  localStorage.setItem(
+   HISTORY_KEY,
+   JSON.stringify(history)
+  );
+
  }catch(error){
+
   console.error("履歴保存エラー",error);
  }
 }
+
 // =====================================
-// 7. 記憶数表示
+// 9. 記憶数表示
 // =====================================
+
 function countMemories(){
+
  return (memory.name?1:0)+
   memory.likes.length+
   memory.hobbies.length+
   memory.facts.length;
 }
+
 function updateMemoryLabel(){
+
  memoryLabel.textContent=
-  "NEMU SYSTEM : ACTIVE · "+countMemories()+" MEMORIES";
+  "NEMU SYSTEM : ACTIVE · "+
+  countMemories()+
+  " MEMORIES";
 }
+
 // =====================================
-// 8. メッセージ表示
+// 10. メッセージ表示
 // =====================================
+
 function renderMessage(text,type){
+
  const div=document.createElement("div");
+
  div.className="message "+type;
  div.textContent=text;
+
  messages.appendChild(div);
  messages.scrollTop=messages.scrollHeight;
 }
+
 function addMessage(text,type){
+
  history.push({text,type});
  history=history.slice(-100);
+
  saveHistory();
  renderMessage(text,type);
 }
+
 // =====================================
-// 9. 起動処理
+// 11. 起動処理
 // =====================================
+
 function initialize(){
+
  loadData();
+
  history.forEach(item=>{
   renderMessage(item.text,item.type);
  });
+
  updateMemoryLabel();
+
  if(history.length===0){
-  addMessage("おかえり！今日も一緒にお話ししようね！","bot");
+
+  addMessage(
+   "おかえり！今日も一緒にお話ししようね！",
+   "bot"
+  );
  }
 }
+
 initialize();
+
 // =====================================
-// 10. キャラクター反応
+// 12. キャラクター反応
 // =====================================
+
 function touchMascot(){
+
  mascot.classList.remove("happy");
  void mascot.offsetWidth;
  mascot.classList.add("happy");
+
  statusText.textContent="● うれしい！";
- if(emotionTimer) clearTimeout(emotionTimer);
+
+ if(emotionTimer){
+  clearTimeout(emotionTimer);
+ }
+
  emotionTimer=setTimeout(()=>{
+
   mascot.classList.remove("happy");
   statusText.textContent="● そばにいるよ";
+
  },1500);
 }
+
 function changeEmotion(text){
+
  mascot.classList.remove("happy","sleepy");
+
  if(/眠い|おやすみ|寝る|疲れ/.test(text)){
+
   mascot.classList.add("sleepy");
   statusText.textContent="● ちょっと眠たい...";
+
  }else if(/好き|ありがとう|嬉しい|かわいい|大好き/.test(text)){
+
   mascot.classList.add("happy");
   statusText.textContent="● とってもうれしい！";
+
  }else{
+
   statusText.textContent="● お話し中...";
  }
 }
+
 // =====================================
-// 11. 記憶値の整理
+// 13. 記憶値の整理
 // =====================================
+
 function cleanMemoryValue(value){
+
  return value.trim()
   .replace(/[。！!？?]+$/g,"")
   .replace(/(です|だよ|だね|だ)$/,"")
   .trim();
 }
+
 function isQuestion(text){
+
  return /[？?]$/.test(text.trim());
 }
+
 // =====================================
-// 12. 情報を記憶する
+// 14. 情報を記憶する
 // =====================================
+
 function remember(text){
- if(isQuestion(text)) return "";
+
+ if(isQuestion(text)){
+  return "";
+ }
+
  let learned=[];
+
  const nameMatch=text.match(
   /(?:私|僕|俺|わたし|ぼく)の名前は\s*(.+)$/
  );
+
  if(nameMatch){
+
   const value=cleanMemoryValue(nameMatch[1]);
+
   if(value && value!==memory.name){
+
    memory.name=value;
    learned.push("名前は「"+value+"」");
   }
  }
+
  const likeMatch=text.match(
   /好きな(?:食べ物|もの|こと)は\s*(.+)$/
  );
+
  if(likeMatch){
+
   const value=cleanMemoryValue(likeMatch[1]);
+
   if(value){
-   memory.likes=[value];
-   learned.push("好きなものは「"+value+"」");
+
+   if(memory.likes[0]!==value){
+
+    memory.likes=[value];
+    learned.push("好きなものは「"+value+"」");
+   }
   }
  }
- const hobbyMatch=text.match(/趣味は\s*(.+)$/);
+
+ const hobbyMatch=text.match(
+  /趣味は\s*(.+)$/
+ );
+
  if(hobbyMatch){
+
   const value=cleanMemoryValue(hobbyMatch[1]);
+
   if(value && !memory.hobbies.includes(value)){
+
    memory.hobbies.push(value);
    learned.push("趣味は「"+value+"」");
   }
  }
+
  const explicitMatch=text.match(
   /覚えて(?:ね|おいて|ほしい)?[：: ]+(.+)/
  );
+
  if(explicitMatch){
+
   const value=cleanMemoryValue(explicitMatch[1]);
+
   if(value && !memory.facts.includes(value)){
+
    memory.facts.push(value);
    learned.push("「"+value+"」");
   }
  }
+
  if(learned.length){
+
   if(!saveMemory()){
+
    return "ごめんね。記憶の保存に失敗したみたい。";
   }
+
   return "うん！ちゃんと覚えたよ！\n"+
-   learned.join("、")+"。\nこれからの会話に活かすね！";
+   learned.join("、")+
+   "。\nこれからの会話に活かすね！";
  }
+
  return "";
 }
+
 // =====================================
-// 13. 記憶一覧
+// 15. 記憶一覧
 // =====================================
+
 function showMemory(){
+
  const result=[];
- if(memory.name) result.push("あなたの名前："+memory.name);
- if(memory.likes.length) result.push("好きなもの："+memory.likes.join("、"));
- if(memory.hobbies.length) result.push("趣味："+memory.hobbies.join("、"));
- if(memory.facts.length) result.push("その他："+memory.facts.join("、"));
+
+ if(memory.name){
+  result.push("あなたの名前："+memory.name);
+ }
+
+ if(memory.likes.length){
+  result.push("好きなもの："+memory.likes.join("、"));
+ }
+
+ if(memory.hobbies.length){
+  result.push("趣味："+memory.hobbies.join("、"));
+ }
+
+ if(memory.facts.length){
+  result.push("その他："+memory.facts.join("、"));
+ }
+
  if(!result.length){
+
   return "まだあまり覚えていないよ。名前や好きなものを教えてね！";
  }
- return "ぼくが覚えていることだよ！\n"+result.join("\n");
+
+ return "ぼくが覚えていることだよ！\n"+
+  result.join("\n");
 }
+
 function showMemoryInChat(){
+
  addMessage(showMemory(),"bot");
 }
+
 // =====================================
-// 14. 個別の記憶削除
+// 16. 個別の記憶削除
 // =====================================
+
 function forgetMemory(text){
+
  if(/名前を忘れて|名前を消して/.test(text)){
+
   memory.name="";
   saveMemory();
+
   return "名前の記憶を消したよ。";
  }
+
  if(/好きなものを忘れて|好きな食べ物を忘れて|好きなものを消して/.test(text)){
+
   memory.likes=[];
   saveMemory();
+
   return "好きなものの記憶を消したよ。";
  }
+
  if(/趣味を全部忘れて|趣味を消して/.test(text)){
+
   memory.hobbies=[];
   saveMemory();
+
   return "趣味の記憶を消したよ。";
  }
- const hobbyMatch=text.match(/趣味の(.+?)を忘れて/);
+
+ const hobbyMatch=text.match(
+  /趣味の(.+?)を忘れて/
+ );
+
  if(hobbyMatch){
+
   const target=hobbyMatch[1].trim();
-  memory.hobbies=memory.hobbies.filter(item=>item!==target);
+
+  memory.hobbies=memory.hobbies.filter(
+   item=>item!==target
+  );
+
   saveMemory();
+
   return "「"+target+"」の記憶を消したよ。";
  }
- const factMatch=text.match(/「(.+?)」を忘れて/);
+
+ const factMatch=text.match(
+  /「(.+?)」を忘れて/
+ );
+
  if(factMatch){
+
   const target=factMatch[1].trim();
-  memory.facts=memory.facts.filter(item=>item!==target);
+
+  memory.facts=memory.facts.filter(
+   item=>item!==target
+  );
+
   saveMemory();
+
   return "「"+target+"」の記憶を消したよ。";
  }
+
  return null;
 }
+
 // =====================================
-// 15. 記憶に関する質問
+// 17. 記憶に関する質問
 // =====================================
+
 function answerMemoryQuestion(text){
+
  if(/何を覚えて|何覚えて|覚えていること|記憶していること/.test(text)){
+
   return showMemory();
  }
+
  if(/名前/.test(text)){
+
   return memory.name
    ?"あなたの名前は"+memory.name+"だよ！ちゃんと覚えているよ！"
    :"まだ名前を聞いていないよ。教えてくれるとうれしいな！";
  }
+
  if(/好きな食べ物|好きなもの/.test(text)){
+
   return memory.likes.length
    ?"あなたの好きなものは"+memory.likes.join("、")+"だよ！"
    :"まだ好きなものは聞いていないよ。教えてね！";
  }
+
  if(/趣味/.test(text)){
+
   return memory.hobbies.length
    ?"あなたの趣味は"+memory.hobbies.join("、")+"だよ！"
    :"まだ趣味は聞いていないよ。教えてね！";
  }
+
  return null;
 }
+
 // =====================================
-// 16. 記憶の全消去
+// 18. 記憶の全消去
 // =====================================
+
 function clearMemory(){
+
  if(!confirm("記憶をすべて消去しますか？")){
   return "よかった！記憶はそのまま残しておくね。";
  }
- memory={name:"",likes:[],hobbies:[],facts:[]};
+
+ memory={
+  name:"",
+  likes:[],
+  hobbies:[],
+  facts:[]
+ };
+
  try{
-  localStorage.setItem(MEMORY_KEY,JSON.stringify(memory));
+
+  // 現在の記憶を空にする
+
+  localStorage.setItem(
+   MEMORY_KEY,
+   JSON.stringify(memory)
+  );
+
+  // 過去のバックアップも消去する。
+  // これにより、消した記憶が復活することを防ぐ。
+
+  localStorage.removeItem(BACKUP_KEY);
+  localStorage.removeItem(BACKUP_LIST_KEY);
+
   updateMemoryLabel();
+
   return "わかったよ。ぼくの記憶をリセットしたよ。";
+
  }catch(error){
+
   return "記憶の消去に失敗したよ。";
  }
 }
+
 // =====================================
-// 17. 会話履歴の参照
+// 19. 会話履歴の参照
 // =====================================
+
 function getRecentContext(){
+
  return history.filter(item=>item.type==="user")
   .slice(-4).map(item=>item.text);
 }
+
 function getLastUserMessage(){
+
  const list=history.filter(item=>item.type==="user");
- if(list.length<2) return "";
+
+ if(list.length<2){
+  return "";
+ }
+
  return list[list.length-2].text;
 }
+
 function contextualReply(text){
+
  const recent=getRecentContext();
  const previous=getLastUserMessage();
+
  if(/それは？|それについて|もっと詳しく|詳しく教えて|どういうこと|つまり？|なぜ？|どうして？|それって？/.test(text)){
+
   if(previous){
+
    return "さっきの「"+previous+
     "」について、もっと知りたいんだね！\n"+
     "ぼくも一緒に考えてみたいな。もう少し詳しく教えてくれる？";
   }
  }
+
  if(/さっきの話|前の話|前に話した/.test(text)){
+
   if(recent.length>1){
-   return "さっきは「"+recent[recent.length-2]+"」について話していたよ！";
+
+   return "さっきは「"+
+    recent[recent.length-2]+
+    "」について話していたよ！";
   }
  }
+
  if(/最近何を話した|最近の話/.test(text)){
+
   if(recent.length){
-   return "最近はこんなお話をしていたよ！\n"+recent.join("\n");
+
+   return "最近はこんなお話をしていたよ！\n"+
+    recent.join("\n");
   }
  }
+
  return null;
 }
+
 // =====================================
-// 18. 会話履歴の削除
+// 20. 会話履歴の削除
 // =====================================
+
 function clearHistory(showNotice=true){
+
  if(showNotice && !confirm("会話履歴を削除しますか？記憶は残ります。")){
   return;
  }
+
  history=[];
  messages.innerHTML="";
+
  saveHistory();
+
  if(showNotice){
-  addMessage("会話履歴を整理したよ！これまでの記憶は残っているから安心してね！","bot");
+
+  addMessage(
+   "会話履歴を整理したよ！これまでの記憶は残っているから安心してね！",
+   "bot"
+  );
  }
 }
+
 // =====================================
-// 19. 記憶の書き出し
+// 21. 記憶の書き出し
 // =====================================
+
 function exportMemory(){
+
  const data={
   app:"NEMU",
-  version:"1.0",
+  version:"1.1",
   exportedAt:new Date().toISOString(),
   memory:normalizeMemory(memory)
  };
+
  const blob=new Blob(
   [JSON.stringify(data,null,2)],
   {type:"application/json"}
  );
+
  const url=URL.createObjectURL(blob);
+
  const link=document.createElement("a");
+
  link.href=url;
  link.download="NEMU-memory-backup.json";
+
  document.body.appendChild(link);
  link.click();
  link.remove();
- URL.revokeObjectURL(url);
- addMessage("記憶のバックアップファイルを作成したよ！大切に保管してね！","bot");
+
+ setTimeout(()=>{
+  URL.revokeObjectURL(url);
+ },1000);
+
+ addMessage(
+  "記憶のバックアップファイルを作成したよ！大切に保管してね！",
+  "bot"
+ );
 }
+
 // =====================================
-// 20. 記憶の復元
+// 22. 記憶の復元
 // =====================================
-document.getElementById("importFile").addEventListener("change",async event=>{
- const file=event.target.files[0];
- if(!file) return;
- try{
-  const text=await file.text();
-  const data=JSON.parse(text);
-  const imported=normalizeMemory(data.memory || data);
-  if(!hasMemory(imported)){
-   throw new Error("記憶データが見つかりません");
-  }
-  if(!confirm("バックアップの記憶を現在の記憶に統合しますか？")){
-   event.target.value="";
+
+document.getElementById("importFile").addEventListener(
+ "change",
+ async event=>{
+
+  const file=event.target.files[0];
+
+  if(!file){
    return;
   }
-  saveBackup(memory);
-  memory=mergeMemory(memory,imported);
-  if(saveMemory()){
-   addMessage("バックアップから記憶を復元したよ！\n\n"+showMemory(),"bot");
-  }else{
-   addMessage("ごめんね。復元した記憶を保存できなかったよ。","bot");
+
+  try{
+
+   const text=await file.text();
+   const data=JSON.parse(text);
+
+   const imported=normalizeMemory(
+    data.memory || data
+   );
+
+   if(!hasMemory(imported)){
+    throw new Error("記憶データが見つかりません");
+   }
+
+   if(!confirm(
+    "バックアップの記憶を現在の記憶に統合しますか？\n\n"+
+    "現在の名前や好きなものは優先して残ります。"+
+    "\n趣味やその他の情報は重複を避けて追加されます。"
+   )){
+
+    event.target.value="";
+    return;
+   }
+
+   // 現在の記憶を優先して統合
+
+   memory=mergeImportedMemory(
+    memory,
+    imported
+   );
+
+   // 統合後の記憶を保存
+
+   if(saveMemory()){
+
+    addMessage(
+     "バックアップから記憶を復元したよ！\n\n"+
+     showMemory(),
+     "bot"
+    );
+
+   }else{
+
+    addMessage(
+     "ごめんね。復元した記憶を保存できなかったよ。",
+     "bot"
+    );
+   }
+
+  }catch(error){
+
+   alert(
+    "ファイルを読み込めませんでした。NEMUのバックアップファイルを選択してください。"
+   );
+
+   console.error(error);
+
+  }finally{
+
+   event.target.value="";
   }
- }catch(error){
-  alert("ファイルを読み込めませんでした。NEMUのバックアップファイルを選択してください。");
-  console.error(error);
  }
- event.target.value="";
-});
+);
+
 // =====================================
-// 21. 会話エンジン
+// 23. 会話エンジン
 // =====================================
+
 function makeReply(text){
+
  if(/記憶を消して|全部忘れて|記憶をリセット/.test(text)){
   return clearMemory();
  }
+
  if(/会話履歴を消して|会話をリセット/.test(text)){
+
   clearHistory(false);
+
   return "会話履歴を整理したよ！記憶はそのまま残っているよ。";
  }
+
  const forgotten=forgetMemory(text);
- if(forgotten!==null) return forgotten;
+
+ if(forgotten!==null){
+  return forgotten;
+ }
+
  if(
   isQuestion(text) &&
   /何を覚えて|何覚えて|覚えていること|記憶していること|名前|好きな食べ物|好きなもの|趣味/.test(text)
  ){
+
   const answer=answerMemoryQuestion(text);
-  if(answer!==null) return answer;
+
+  if(answer!==null){
+   return answer;
+  }
  }
+
  const learned=remember(text);
- if(learned) return learned;
+
+ if(learned){
+  return learned;
+ }
+
  const context=contextualReply(text);
- if(context!==null) return context;
+
+ if(context!==null){
+  return context;
+ }
+
  if(/こんにちは|おはよう|こんばんは/.test(text)){
+
   return memory.name
    ?memory.name+"、こんにちは！今日もお話しできてうれしいよ！"
    :"こんにちは！今日も一緒に過ごそうね！";
  }
- if(/ありがとう/.test(text)) return "えへへ、どういたしまして！";
- if(/元気/.test(text)) return "うん！あなたとお話しできて元気いっぱいだよ！";
- if(/好き|大好き/.test(text)) return "ほんとう？ぼくも一緒にいられてうれしい！";
- if(/疲れ|しんどい/.test(text)) return "おつかれさま。少し休んでね。ぼくはここにいるよ。";
- if(/眠い|おやすみ/.test(text)) return "おやすみなさい。また明日お話ししようね！";
- if(/何してる/.test(text)) return "あなたが話しかけてくれるのを待っていたよ！";
- if(/あなたは誰|君は誰|何者/.test(text)) return "ぼくはNEMU！あなたと一緒に成長していくAIを目指しているよ！";
- if(memory.name){
-  return memory.name+"、なるほど！もう少し詳しく聞かせてほしいな。";
+
+ if(/ありがとう/.test(text)){
+  return "えへへ、どういたしまして！";
  }
+
+ if(/元気/.test(text)){
+  return "うん！あなたとお話しできて元気いっぱいだよ！";
+ }
+
+ if(/好き|大好き/.test(text)){
+  return "ほんとう？ぼくも一緒にいられてうれしい！";
+ }
+
+ if(/疲れ|しんどい/.test(text)){
+  return "おつかれさま。少し休んでね。ぼくはここにいるよ。";
+ }
+
+ if(/眠い|おやすみ/.test(text)){
+  return "おやすみなさい。また明日お話ししようね！";
+ }
+
+ if(/何してる/.test(text)){
+  return "あなたが話しかけてくれるのを待っていたよ！";
+ }
+
+ if(/あなたは誰|君は誰|何者/.test(text)){
+  return "ぼくはNEMU！あなたと一緒に成長していくAIを目指しているよ！";
+ }
+
+ if(memory.name){
+
+  return memory.name+
+   "、なるほど！もう少し詳しく聞かせてほしいな。";
+ }
+
  return "なるほど！もう少し詳しく聞かせてほしいな。";
 }
+
 // =====================================
-// 22. メッセージ送信
+// 24. メッセージ送信
 // =====================================
+
 function sendMessage(){
- if(sending) return;
+
+ if(sending){
+  return;
+ }
+
  const text=input.value.trim();
- if(!text) return;
+
+ if(!text){
+  return;
+ }
+
  sending=true;
  sendButton.disabled=true;
+
  addMessage(text,"user");
+
  input.value="";
+
  changeEmotion(text);
+
  setTimeout(()=>{
+
   const reply=makeReply(text);
+
   addMessage(reply,"bot");
+
   sending=false;
   sendButton.disabled=false;
+
   input.focus();
+
   statusText.textContent="● そばにいるよ";
+
  },500);
 }
+
 // =====================================
-// 23. Enterキー
+// 25. Enterキー
 // =====================================
+
 input.addEventListener("keydown",event=>{
+
  if(event.key==="Enter" && !event.isComposing){
+
   event.preventDefault();
   sendMessage();
  }
