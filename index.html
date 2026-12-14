@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="description" content="NEMU - あなたと一緒に成長する小さなAIフレンド">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='42' fill='%23111b43'/%3E%3Cellipse cx='90' cy='96' rx='55' ry='53' fill='%23dff4ff'/%3E%3Cellipse cx='90' cy='34' rx='27' ry='9' fill='none' stroke='%2375dcff' stroke-width='6'/%3E%3Ccircle cx='72' cy='91' r='5' fill='%2317264e'/%3E%3Ccircle cx='108' cy='91' r='5' fill='%2317264e'/%3E%3Cpath d='M80 108 Q90 117 100 108' fill='none' stroke='%23a34e79' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
-<title>NEMU LIVING 1.9</title>
+<title>NEMU LIVING 2.0</title>
 <style>
 *{box-sizing:border-box}
 html,body{width:100%;height:100%;margin:0}
@@ -246,7 +246,7 @@ footer{text-align:center;color:#a0b5d7;font-size:9px;padding:2px 0 5px;flex-shri
  </div>
  <input type="file" id="importFile" accept=".json,application/json">
 </main>
-<footer>NEMU LIVING 1.9 · MEMORY & PERSONALITY EVOLUTION</footer>
+<footer>NEMU LIVING 2.0 · MEMORY & PERSONALITY EVOLUTION</footer>
 
 <script>
 "use strict";
@@ -367,7 +367,7 @@ function learnFromUser(t){
 /* バックアップとデータ */
 function saveBackup(d){
  d=normalizeMemory(d);if(!hasMemory(d))return;
- const snap={version:"LIVING-1.9",savedAt:new Date().toISOString(),memory:d};
+ const snap={version:"LIVING-2.0",savedAt:new Date().toISOString(),memory:d};
  try{
   localStorage.setItem(KEYS.backup,JSON.stringify(snap));
   const list=safeRead(KEYS.backups,[]);
@@ -411,7 +411,7 @@ function addMessage(t,type){
  history.push({text:t,type});history=history.slice(-100);saveHistory();renderMessage(t,type);
 }
 
-/* 1.9 記憶システム */
+/* 2.0 記憶システム */
 function cleanValue(v){
  return String(v||"").trim()
  .replace(/^(?:私は|僕は|俺は|わたしは|ぼくは|私の|僕の|自分の)/,"")
@@ -440,16 +440,32 @@ function extractName(t){
   /^名前は\s*(.+?)(?:です|だよ|だね)?$/
  ]));
 }
+
+/* 好きなものの抽出を強化 */
 function extractLike(t){
  if(isInterrogativeSegment(t))return [];
- const v=extractMatch(t,[
-  /(?:私は|僕は|俺は|わたしは|ぼくは)?\s*(.+?)が大好き(?:になった|です|だよ|だね)?$/,
-  /(?:私は|僕は|俺は|わたしは|ぼくは)?\s*(.+?)が好き(?:になった|です|だよ|だね)?$/,
-  /(?:私は|僕は|俺は|わたしは|ぼくは)?\s*(.+?)(?:も|も最近)?好きになった$/,
-  /(?:私は|僕は|俺は|わたしは|ぼくは)?\s*(.+?)も好き(?:です|だよ|だね)?$/,
-  /好きな(?:食べ物|もの|こと)は\s*(.+?)(?:です|だよ|だね)?$/
- ]);
- return v?splitValues(v.replace(/(?:が)?好き(?:になった|です|だよ|だね)?$/,"").replace(/も$/,"")):[];
+
+ const text=String(t).trim()
+  .replace(/[。！!？?]+$/g,"")
+  .replace(/^(?:最近|この頃|このごろ)\s*/,"");
+
+ const patterns=[
+  /^(?:(?:私は|僕は|俺は|わたしは|ぼくは)\s*)?(.+?)\s*(?:も|も最近)\s*大好き(?:になりました|になった|になっています|になってきた|です|だよ|だね)?$/,
+  /^(?:(?:私は|僕は|俺は|わたしは|ぼくは)\s*)?(.+?)\s*が\s*大好き(?:になりました|になった|になっています|になってきた|です|だよ|だね)?$/,
+  /^(?:(?:私は|僕は|俺は|わたしは|ぼくは)\s*)?(.+?)\s*も\s*好き(?:になりました|になった|になっています|になってきた|です|だよ|だね)?$/,
+  /^(?:(?:私は|僕は|俺は|わたしは|ぼくは)\s*)?(.+?)\s*が\s*好き(?:になりました|になった|になっています|になってきた|です|だよ|だね)?$/,
+  /^(?:(?:私は|僕は|俺は|わたしは|ぼくは)\s*)?(.+?)\s*好きになりました$/,
+  /^(?:(?:私は|僕は|俺は|わたしは|ぼくは)\s*)?(.+?)\s*好きになった$/,
+  /^好きな(?:食べ物|もの|こと)は\s*(.+?)(?:です|だよ|だね)?$/
+ ];
+
+ const v=extractMatch(text,patterns);
+ if(!v)return [];
+
+ return splitValues(
+  v.replace(/^(?:最近|この頃|このごろ)\s*/,"")
+   .replace(/^(?:私は|僕は|俺は|わたしは|ぼくは)\s*/,"")
+ );
 }
 function extractHobby(t){
  if(isInterrogativeSegment(t))return [];
@@ -483,14 +499,25 @@ function extractEvent(t){
   /^(?:今日|昨日|先日|この前)、?\s*(.+?)(?:があった|がありました)$/
  ]));
 }
-function splitLearningSegments(t){return t.split(/[。\n；;！!]/).map(x=>x.trim()).filter(Boolean)}
+function splitLearningSegments(t){
+ return t.split(/[。\n；;！!]/).map(x=>x.trim()).filter(Boolean);
+}
 function isLearningInstruction(t){return /^(?:これらを|これを|それを|このことを)?\s*(?:覚えて|記憶して)/.test(t)}
 function autoLearn(t){
  if(isQuestion(t)||isMemoryQuestion(t)||isNemuPreferenceQuestion(t))return "";
  const learned=[];
- for(const s of splitLearningSegments(t)){
-  if(isInterrogativeSegment(s)||isLearningInstruction(s))continue;
-  const name=extractName(s),hobbies=extractHobby(s),likes=extractLike(s),goal=extractGoal(s),event=extractEvent(s),fact=extractFact(s);
+
+ for(const raw of splitLearningSegments(t)){
+  const s=raw.replace(/[。！!？?]+$/g,"").trim();
+  if(!s||isInterrogativeSegment(s)||isLearningInstruction(s))continue;
+
+  const name=extractName(s);
+  const hobbies=extractHobby(s);
+  const likes=extractLike(s);
+  const goal=extractGoal(s);
+  const event=extractEvent(s);
+  const fact=extractFact(s);
+
   if(name&&addToMemory("name",name))learned.push("名前："+name);
   hobbies.forEach(v=>{if(addToMemory("hobbies",v))learned.push("趣味："+v)});
   likes.forEach(v=>{if(addToMemory("likes",v))learned.push("好きなもの："+v)});
@@ -498,6 +525,7 @@ function autoLearn(t){
   if(event&&addToMemory("events",event))learned.push("出来事："+event);
   if(fact&&addToMemory("facts",fact))learned.push("その他："+fact);
  }
+
  if(!learned.length)return "";
  return saveMemory()?"そうなんだね！ちゃんと覚えたよ！\n"+learned.join("\n")+"\nこれからの会話に活かすね！":"ごめんね。記憶の保存に失敗したみたい。";
 }
@@ -745,9 +773,10 @@ function makeReply(t){
  }
  const forgotten=forgetMemory(t);if(forgotten!==null)return forgotten;
 
- // 1.9：記憶に関する質問を通常会話より先に処理
+ // 記憶に関する質問を通常会話より先に処理
  if(isMemoryQuestion(t)){const answer=answerMemoryQuestion(t);if(answer!==null)return answer}
 
+ // 学習対象を通常会話より優先する
  if(!isQuestion(t)){
   const learned=autoLearn(t);if(learned)return learned;
  }
@@ -787,7 +816,7 @@ function clearHistory(showNotice=true){
 /* 記憶の保存・復元 */
 function exportMemory(){
  try{
-  const data={app:"NEMU",version:"LIVING-1.9",exportedAt:new Date().toISOString(),memory:normalizeMemory(memory),persona:normalizePersona(persona)};
+  const data={app:"NEMU",version:"LIVING-2.0",exportedAt:new Date().toISOString(),memory:normalizeMemory(memory),persona:normalizePersona(persona)};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),link=document.createElement("a");
   link.href=url;link.download="NEMU-memory-backup.json";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   addMessage("記憶のバックアップファイルを作成したよ！","bot");
