@@ -47,6 +47,7 @@ header p{color:#8fa9d8;font-size:12px;margin-top:7px}
 }
 .mascot.happy{filter:brightness(1.2);animation:happy .5s ease-in-out 2}
 .mascot.sleepy .eye{height:3px;margin-top:8px}
+.mascot.curious{filter:brightness(1.12);animation:curious .8s ease-in-out 2}
 .status{
  position:absolute;bottom:12px;color:#a6caff;font-size:13px
 }
@@ -54,6 +55,7 @@ header p{color:#8fa9d8;font-size:12px;margin-top:7px}
 @keyframes float{0%,100%{translate:0 0}50%{translate:0 -12px}}
 @keyframes blink{0%,45%,48%,100%{transform:scaleY(1)}46%,47%{transform:scaleY(.08)}}
 @keyframes happy{0%,100%{scale:1}50%{scale:1.13}}
+@keyframes curious{0%,100%{rotate:0deg}50%{rotate:5deg}}
 .chat{
  flex:1;width:100%;max-width:600px;margin:auto;padding:15px;
  display:flex;flex-direction:column
@@ -134,7 +136,7 @@ footer{text-align:center;color:#637a9e;font-size:10px;padding-bottom:12px}
  <input type="file" id="importFile" accept=".json,application/json">
 </main>
 
-<footer>NEMU ALPHA 1.3 · STABLE INTERACTION FIX</footer>
+<footer>NEMU ALPHA 1.4 · PERSONALITY EVOLUTION</footer>
 
 <script>
 "use strict";
@@ -159,7 +161,9 @@ const BACKUP_LIST_KEY="nemu_memory_backups";
 let history=[];
 let sending=false;
 let emotionTimer=null;
-let lastReplyType="";
+let lastReply="";
+let lastTopic="";
+let lastEmotion="normal";
 
 let memory={
  name:"",
@@ -181,24 +185,16 @@ function normalizeMemory(data){
   result.name=data.name.trim();
  }
 
- if(Array.isArray(data.likes)){
-  result.likes=data.likes.filter(x=>typeof x==="string")
-   .map(x=>x.trim()).filter(Boolean);
- }else if(typeof data.likes==="string" && data.likes.trim()){
-  result.likes=[data.likes.trim()];
- }
-
- if(Array.isArray(data.hobbies)){
-  result.hobbies=data.hobbies.filter(x=>typeof x==="string")
-   .map(x=>x.trim()).filter(Boolean);
- }else if(typeof data.hobbies==="string" && data.hobbies.trim()){
-  result.hobbies=[data.hobbies.trim()];
- }
-
- if(Array.isArray(data.facts)){
-  result.facts=data.facts.filter(x=>typeof x==="string")
-   .map(x=>x.trim()).filter(Boolean);
- }
+ ["likes","hobbies","facts"].forEach(key=>{
+  if(Array.isArray(data[key])){
+   result[key]=data[key]
+    .filter(x=>typeof x==="string")
+    .map(x=>x.trim())
+    .filter(Boolean);
+  }else if(typeof data[key]==="string" && data[key].trim()){
+   result[key]=[data[key].trim()];
+  }
+ });
 
  result.likes=[...new Set(result.likes)];
  result.hobbies=[...new Set(result.hobbies)];
@@ -226,7 +222,7 @@ function mergeImportedMemory(currentData,importedData){
 
  return {
   name:current.name || imported.name,
-  likes:current.likes.length?current.likes:imported.likes,
+  likes:[...new Set([...current.likes,...imported.likes])],
   hobbies:[...new Set([...current.hobbies,...imported.hobbies])],
   facts:[...new Set([...current.facts,...imported.facts])]
  };
@@ -242,7 +238,7 @@ function saveBackup(data){
   if(!hasMemory(clean))return;
 
   const snapshot={
-   version:"1.3",
+   version:"1.4",
    savedAt:new Date().toISOString(),
    memory:clean
   };
@@ -259,6 +255,7 @@ function saveBackup(data){
 
   backups.unshift(snapshot);
   backups=backups.slice(0,10);
+
   localStorage.setItem(BACKUP_LIST_KEY,JSON.stringify(backups));
  }catch(error){
   console.error("バックアップ保存エラー",error);
@@ -440,37 +437,53 @@ function initialize(){
 // 10. キャラクター反応
 // =====================================
 
-function touchMascot(){
- mascot.classList.remove("happy");
- void mascot.offsetWidth;
- mascot.classList.add("happy");
+function resetEmotion(){
+ mascot.classList.remove("happy","sleepy","curious");
+ statusText.textContent="● そばにいるよ";
+ lastEmotion="normal";
+}
 
- statusText.textContent="● うれしい！";
+function setEmotion(emotion){
+ mascot.classList.remove("happy","sleepy","curious");
+
+ if(emotion==="happy"){
+  mascot.classList.add("happy");
+  statusText.textContent="● とってもうれしい！";
+ }else if(emotion==="sleepy"){
+  mascot.classList.add("sleepy");
+  statusText.textContent="● ちょっと眠たい...";
+ }else if(emotion==="curious"){
+  mascot.classList.add("curious");
+  statusText.textContent="● 気になるな...";
+ }else{
+  statusText.textContent="● そばにいるよ";
+ }
+
+ lastEmotion=emotion;
 
  if(emotionTimer)clearTimeout(emotionTimer);
 
- emotionTimer=setTimeout(()=>{
-  mascot.classList.remove("happy");
-  statusText.textContent="● そばにいるよ";
- },1500);
+ emotionTimer=setTimeout(resetEmotion,3000);
+}
+
+function touchMascot(){
+ setEmotion("happy");
 }
 
 function changeEmotion(text){
- mascot.classList.remove("happy","sleepy");
-
  if(/眠い|おやすみ|寝る|疲れ/.test(text)){
-  mascot.classList.add("sleepy");
-  statusText.textContent="● ちょっと眠たい...";
+  setEmotion("sleepy");
  }else if(/好き|ありがとう|嬉しい|かわいい|大好き/.test(text)){
-  mascot.classList.add("happy");
-  statusText.textContent="● とってもうれしい！";
+  setEmotion("happy");
+ }else if(/[？?]|なぜ|どうして|教えて/.test(text)){
+  setEmotion("curious");
  }else{
-  statusText.textContent="● お話し中...";
+  setEmotion("normal");
  }
 }
 
 // =====================================
-// 11. 記憶値の整理
+// 11. 文字整理
 // =====================================
 
 function cleanMemoryValue(value){
@@ -513,8 +526,8 @@ function remember(text){
  if(likeMatch){
   const value=cleanMemoryValue(likeMatch[1]);
 
-  if(value && memory.likes[0]!==value){
-   memory.likes=[value];
+  if(value && !memory.likes.includes(value)){
+   memory.likes.push(value);
    learned.push("好きなものは「"+value+"」");
   }
  }
@@ -557,7 +570,64 @@ function remember(text){
 }
 
 // =====================================
-// 13. 記憶一覧
+// 13. 会話からの自動記憶
+// =====================================
+
+function autoLearn(text){
+ if(isQuestion(text))return "";
+
+ const patterns=[
+  {
+   regex:/^(?:私は|僕は|俺は|わたしは|ぼくは)(.+?)(?:に住んでいる|に住んでいます|出身です)$/,
+   type:"fact",
+   label:"居住・出身"
+  },
+  {
+   regex:/^(?:私は|僕は|俺は|わたしは|ぼくは)(.+?)(?:で働いている|で働いています|に勤めている|に勤めています)$/,
+   type:"fact",
+   label:"仕事"
+  },
+  {
+   regex:/^(?:私は|僕は|俺は|わたしは|ぼくは)(.+?)(?:が好き|が大好き)$/,
+   type:"like",
+   label:"好きなもの"
+  },
+  {
+   regex:/^(?:私は|僕は|俺は|わたしは|ぼくは)(.+?)(?:を趣味にしている|が趣味です)$/,
+   type:"hobby",
+   label:"趣味"
+  }
+ ];
+
+ for(const pattern of patterns){
+  const match=text.match(pattern.regex);
+  if(!match)continue;
+
+  const value=cleanMemoryValue(match[1]);
+  if(!value || value.length>50)return "";
+
+  if(pattern.type==="fact" && !memory.facts.includes(value)){
+   memory.facts.push(value);
+  }else if(pattern.type==="like" && !memory.likes.includes(value)){
+   memory.likes.push(value);
+  }else if(pattern.type==="hobby" && !memory.hobbies.includes(value)){
+   memory.hobbies.push(value);
+  }else{
+   return "";
+  }
+
+  if(saveMemory()){
+   return "そうなんだね！「"+value+"」のこと、覚えておくね！";
+  }
+
+  return "ごめんね。今の情報を保存できなかったみたい。";
+ }
+
+ return "";
+}
+
+// =====================================
+// 14. 記憶一覧
 // =====================================
 
 function showMemory(){
@@ -580,51 +650,59 @@ function showMemoryInChat(){
 }
 
 // =====================================
-// 14. 個別の記憶削除
+// 15. 個別の記憶削除
 // =====================================
 
 function forgetMemory(text){
+ let changed=false;
+ let reply="";
+
  if(/名前を忘れて|名前を消して/.test(text)){
   memory.name="";
-  saveMemory();
-  return "名前の記憶を消したよ。";
- }
-
- if(/好きなものを忘れて|好きな食べ物を忘れて|好きなものを消して/.test(text)){
+  changed=true;
+  reply="名前の記憶を消したよ。";
+ }else if(/好きなものを忘れて|好きな食べ物を忘れて|好きなものを消して/.test(text)){
   memory.likes=[];
-  saveMemory();
-  return "好きなものの記憶を消したよ。";
- }
-
- if(/趣味を全部忘れて|趣味を消して/.test(text)){
+  changed=true;
+  reply="好きなものの記憶を消したよ。";
+ }else if(/趣味を全部忘れて|趣味を消して/.test(text)){
   memory.hobbies=[];
-  saveMemory();
-  return "趣味の記憶を消したよ。";
+  changed=true;
+  reply="趣味の記憶を消したよ。";
+ }else{
+  const hobbyMatch=text.match(/趣味の(.+?)を忘れて/);
+  const factMatch=text.match(/「(.+?)」を忘れて/);
+
+  if(hobbyMatch){
+   const target=hobbyMatch[1].trim();
+   const before=memory.hobbies.length;
+   memory.hobbies=memory.hobbies.filter(item=>item!==target);
+   changed=before!==memory.hobbies.length;
+   reply=changed
+    ?"「"+target+"」の記憶を消したよ。"
+    :"その趣味は記憶に見つからなかったよ。";
+  }else if(factMatch){
+   const target=factMatch[1].trim();
+   const before=memory.facts.length;
+   memory.facts=memory.facts.filter(item=>item!==target);
+   changed=before!==memory.facts.length;
+   reply=changed
+    ?"「"+target+"」の記憶を消したよ。"
+    :"その情報は記憶に見つからなかったよ。";
+  }
  }
 
- const hobbyMatch=text.match(/趣味の(.+?)を忘れて/);
+ if(!reply)return null;
 
- if(hobbyMatch){
-  const target=hobbyMatch[1].trim();
-  memory.hobbies=memory.hobbies.filter(item=>item!==target);
-  saveMemory();
-  return "「"+target+"」の記憶を消したよ。";
+ if(changed && !saveMemory()){
+  return "ごめんね。記憶の更新に失敗したみたい。";
  }
 
- const factMatch=text.match(/「(.+?)」を忘れて/);
-
- if(factMatch){
-  const target=factMatch[1].trim();
-  memory.facts=memory.facts.filter(item=>item!==target);
-  saveMemory();
-  return "「"+target+"」の記憶を消したよ。";
- }
-
- return null;
+ return reply;
 }
 
 // =====================================
-// 15. 記憶に関する質問
+// 16. 記憶に関する質問
 // =====================================
 
 function answerMemoryQuestion(text){
@@ -654,7 +732,7 @@ function answerMemoryQuestion(text){
 }
 
 // =====================================
-// 16. 記憶の全消去
+// 17. 記憶の全消去
 // =====================================
 
 function clearMemory(){
@@ -678,13 +756,13 @@ function clearMemory(){
 }
 
 // =====================================
-// 17. 会話履歴の参照
+// 18. 会話の文脈参照
 // =====================================
 
 function getRecentContext(){
  return history
   .filter(item=>item.type==="user")
-  .slice(-8)
+  .slice(-10)
   .map(item=>item.text);
 }
 
@@ -700,12 +778,23 @@ function getLatestUserMessage(){
  return list[list.length-1].text;
 }
 
+function getLastTopic(){
+ const recent=getRecentContext();
+
+ for(let i=recent.length-1;i>=0;i--){
+  const topic=detectTopic(recent[i]);
+  if(topic!=="日常")return topic;
+ }
+
+ return "日常";
+}
+
 // =====================================
-// 18. 話題の分類
+// 19. 話題の分類
 // =====================================
 
 const topicDefinitions=[
- {name:"仕事",words:/仕事|会社|職場|残業|給料|年収|転職|上司|同僚|出勤|退職|昇進/},
+ {name:"仕事",words:/仕事|会社|職場|残業|給料|年収|転職|上司|同僚|出勤|退職|昇進|勤務/},
  {name:"車",words:/車|自動車|ハリアー|ヴェゼル|カローラ|トヨタ|レクサス|中古車|走行距離|燃費|駐車場/},
  {name:"食べ物",words:/食べ物|料理|ラーメン|カレー|ご飯|食事|おいしい|レストラン|飲食/},
  {name:"趣味",words:/趣味|テニス|バスケ|ゲーム|スポーツ|映画|音楽/},
@@ -725,7 +814,7 @@ function detectTopic(text){
 }
 
 // =====================================
-// 19. 会話の意図を推測
+// 20. 会話の意図を推測
 // =====================================
 
 function detectIntent(text){
@@ -749,239 +838,8 @@ function detectIntent(text){
 }
 
 // =====================================
-// 20. 話題ごとの返答
+// 21. 会話の文脈を使った返答
 // =====================================
-
-function topicReply(topic,intent,text){
- const name=memory.name?memory.name+"、":"";
-
- const replies={
-  "仕事":{
-   "相談":[
-    name+"仕事についての相談だね。何が一番気になっている？仕事内容、人間関係、それとも働き方かな？",
-    name+"仕事のこと、一緒に整理してみよう。今どんな状況なのか聞かせてほしいな。"
-   ],
-   "質問":[
-    name+"仕事について知りたいんだね。どの部分を詳しく知りたい？",
-    "仕事の話だね。具体的な内容を教えてくれたら、一緒に考えるよ！"
-   ],
-   "報告":[
-    name+"仕事でそんなことがあったんだね。おつかれさま！どう感じた？",
-    "仕事の報告をしてくれたんだね。もう少し聞かせて！"
-   ],
-   "雑談":[
-    name+"仕事の話だね。最近の仕事はどんな感じ？",
-    "仕事について話そう！最近気になっていることはある？"
-   ]
-  },
-  "お金":{
-   "相談":[
-    name+"お金についての相談だね。貯金、支出、投資のどれについて考えている？",
-    "お金のことは大切だよね。目標や今の状況を一緒に整理してみよう！"
-   ],
-   "質問":[
-    name+"お金について知りたいんだね。貯金や資産形成など、何が気になっている？",
-    "お金の話だね。具体的な内容を教えてくれたら一緒に考えるよ！"
-   ],
-   "報告":[
-    name+"お金について何か変化があったんだね！どんなことがあったの？",
-    "教えてくれてありがとう。どうなったのか、もう少し聞きたいな！"
-   ],
-   "雑談":[
-    name+"お金について考えているんだね。貯金の目標はある？",
-    "お金の話だね。最近気になっていることはある？"
-   ]
-  },
-  "車":{
-   "相談":[
-    name+"車についての相談だね。購入、維持費、車種選びのどれが気になっている？",
-    "車選びは悩むよね。予算や使い方を踏まえて一緒に考えよう！"
-   ],
-   "質問":[
-    name+"車について知りたいんだね。性能、価格、維持費など何が気になる？",
-    "車の話だね。気になっている車種や内容を教えてね！"
-   ],
-   "報告":[
-    name+"車について進展があったんだね！どんなことがあったの？",
-    "車の話だね。もう少し詳しく聞かせて！"
-   ],
-   "雑談":[
-    name+"車の話をしよう！最近気になっている車はある？",
-    "車について考えているんだね。どんな車が好き？"
-   ]
-  },
-  "健康":{
-   "相談":[
-    name+"健康についての相談だね。体調、運動、食事のどれが気になっている？",
-    "無理せず一緒に整理しよう。今どんなことが気になっている？"
-   ],
-   "質問":[
-    name+"健康について知りたいんだね。どんなことを詳しく知りたい？",
-    "健康の話だね。具体的な内容を教えてね！"
-   ],
-   "報告":[
-    name+"体調や運動について変化があったんだね。どんな感じだった？",
-    "教えてくれてありがとう。無理はしていないかな？"
-   ],
-   "雑談":[
-    name+"健康について考えているんだね。最近の生活習慣はどう？",
-    "健康の話をしよう！最近気になっていることはある？"
-   ]
-  },
-  "NEMU":{
-   "相談":[
-    "NEMUの開発についての相談だね。どの機能を一緒に改善しようか？",
-    "NEMUをもっと成長させたいね。今一番改善したいところはどこ？"
-   ],
-   "質問":[
-    "NEMUについての質問だね。仕組みや機能について、どこが気になる？",
-    "NEMUのことなら一緒に確認していこう！"
-   ],
-   "報告":[
-    "NEMUに進展があったんだね！どんな結果になった？",
-    "開発が進んでいるね！詳しく聞かせて！"
-   ],
-   "雑談":[
-    "NEMUの話だね！もっと成長させるために何をしようか？",
-    "ぼく自身のことだね。これからも一緒に成長していこう！"
-   ]
-  },
-  "食べ物":{
-   "相談":[
-    name+"食べ物についての相談だね。何を食べるか迷っているの？",
-    "食事のこと、一緒に考えよう！どんなものが食べたい？"
-   ],
-   "質問":[
-    name+"食べ物について知りたいんだね。どんな料理や食材が気になる？",
-    "食べ物の話だね！詳しく聞かせてね。"
-   ],
-   "報告":[
-    name+"何かおいしいものを食べたのかな？どうだった？",
-    "食事の話だね！何を食べたの？"
-   ],
-   "雑談":[
-    name+"食べ物の話だね。今日は何が食べたい気分？",
-    "好きな食べ物について話そう！"
-   ]
-  },
-  "趣味":{
-   "相談":[
-    name+"趣味についての相談だね。どんなことを考えているの？",
-    "趣味のこと、一緒に考えよう！"
-   ],
-   "質問":[
-    name+"趣味について知りたいんだね。どの部分が気になる？",
-    "趣味の話だね！詳しく聞かせて！"
-   ],
-   "報告":[
-    name+"趣味で何かあったんだね！楽しかった？",
-    "どんなことをしたのか聞きたいな！"
-   ],
-   "雑談":[
-    name+"趣味の話をしよう！最近は何か楽しんでいる？",
-    "趣味について話すのは楽しいね！"
-   ]
-  },
-  "学校":{
-   "相談":[
-    name+"学校や勉強についての相談だね。何に困っているの？",
-    "一緒に整理してみよう。どんなことが気になっている？"
-   ],
-   "質問":[
-    name+"勉強について知りたいんだね。どの内容を説明しようか？",
-    "学校の話だね。詳しく聞かせてね！"
-   ],
-   "報告":[
-    name+"学校で何か進展があったんだね！どうだった？",
-    "教えてくれてありがとう。もう少し聞きたいな！"
-   ],
-   "雑談":[
-    name+"学校の話だね。最近はどんな感じ？",
-    "勉強や学校について、何か話したいことはある？"
-   ]
-  },
-  "旅行":{
-   "相談":[
-    name+"旅行の相談だね。行き先や予算、宿泊先について考えているの？",
-    "旅行の計画を一緒に考えよう！どこに行きたい？"
-   ],
-   "質問":[
-    name+"旅行について知りたいんだね。行き先や交通手段など、何が気になる？",
-    "旅行の話だね！詳しく聞かせてね。"
-   ],
-   "報告":[
-    name+"旅行に行ったのかな？どんなところだった？",
-    "旅行の話を聞きたいな！楽しかった？"
-   ],
-   "雑談":[
-    name+"旅行の話だね。今行ってみたい場所はある？",
-    "旅行ってわくわくするね！どこに行きたい？"
-   ]
-  },
-  "人間関係":{
-   "相談":[
-    name+"人間関係についての相談だね。何があったのか、話せる範囲で聞かせてね。",
-    "一緒に考えよう。どんなことで悩んでいるの？"
-   ],
-   "質問":[
-    name+"人間関係について知りたいんだね。どんなことが気になっている？",
-    "人との関わりについての話だね。詳しく聞かせてね。"
-   ],
-   "報告":[
-    name+"そんなことがあったんだね。どんな気持ちになった？",
-    "話してくれてありがとう。もう少し聞いてもいい？"
-   ],
-   "雑談":[
-    name+"人間関係の話だね。最近何かあった？",
-    "人との関わりについて、話したいことがあるのかな？"
-   ]
-  },
-  "日常":{
-   "相談":[
-    name+"相談してくれてありがとう。何があったのか聞かせてくれる？",
-    "一緒に考えたいな。今一番気になっていることは何？"
-   ],
-   "質問":[
-    name+"いい質問だね。もう少し具体的に教えてくれる？",
-    "それについて知りたいんだね。詳しく聞かせて！"
-   ],
-   "報告":[
-    name+"そうだったんだね！その後どうなったの？",
-    "教えてくれてありがとう。どんな感じだった？"
-   ],
-   "雑談":[
-    name+"なるほど！今日はどんなことを話そうか？",
-    "そうなんだね！もう少し聞かせてほしいな。"
-   ]
-  }
- };
-
- const group=replies[topic]||replies["日常"];
- const options=group[intent]||group["雑談"];
-
- let available=options.filter(reply=>reply!==lastReplyType);
- if(!available.length)available=options;
-
- const reply=available[Math.floor(Math.random()*available.length)];
- lastReplyType=reply;
-
- return reply;
-}
-
-// =====================================
-// 21. 会話の文脈理解
-// =====================================
-
-function getLastTopic(){
- const recent=getRecentContext();
-
- for(let i=recent.length-1;i>=0;i--){
-  const topic=detectTopic(recent[i]);
-  if(topic!=="日常")return topic;
- }
-
- return "日常";
-}
 
 function contextualReply(text){
  const recent=getRecentContext();
@@ -1002,7 +860,6 @@ function contextualReply(text){
  if(/それは？|それについて|もっと詳しく|詳しく教えて|どういうこと|つまり？|なぜ？|どうして？|それって？|具体的には/.test(text)){
   if(previous){
    const topic=detectTopic(previous);
-
    return "さっきの「"+previous+"」についてだね！\n"+
     "「"+topic+"」の話として、もう少し一緒に考えてみよう！\n"+
     "特にどの部分が気になっている？";
@@ -1032,109 +889,317 @@ function contextualReply(text){
 }
 
 // =====================================
-// 22. 会話履歴の削除
+// 22. 過去の記憶を会話に活用
 // =====================================
 
-function clearHistory(showNotice=true){
- if(showNotice && !confirm("会話履歴を削除しますか？記憶は残ります。")){
-  return;
+function memoryConnection(text){
+ const topic=detectTopic(text);
+ const name=memory.name?memory.name+"、":"";
+
+ if(topic==="趣味" && memory.hobbies.length){
+  return name+"そういえば、"+
+   memory.hobbies.join("や")+
+   "が趣味だったよね！その話をもっと聞きたいな。";
  }
 
- history=[];
- messages.innerHTML="";
- saveHistory();
-
- if(showNotice){
-  addMessage(
-   "会話履歴を整理したよ！これまでの記憶は残っているから安心してね！",
-   "bot"
-  );
+ if(topic==="食べ物" && memory.likes.length){
+  return name+"好きなものは"+
+   memory.likes.join("や")+
+   "だったね！今日は何を食べたの？";
  }
+
+ if(topic==="日常" && memory.facts.length){
+  const fact=memory.facts[memory.facts.length-1];
+  if(/覚えている|知っている/.test(text)){
+   return "前に「"+fact+"」と教えてくれたよね！";
+  }
+ }
+
+ return null;
 }
 
 // =====================================
-// 23. 記憶の書き出し
+// 23. 話題ごとの返答
 // =====================================
 
-function exportMemory(){
- try{
-  const data={
-   app:"NEMU",
-   version:"1.3",
-   exportedAt:new Date().toISOString(),
-   memory:normalizeMemory(memory)
-  };
-
-  const blob=new Blob(
-   [JSON.stringify(data,null,2)],
-   {type:"application/json"}
-  );
-
-  const url=URL.createObjectURL(blob);
-  const link=document.createElement("a");
-
-  link.href=url;
-  link.download="NEMU-memory-backup.json";
-
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
-
-  addMessage(
-   "記憶のバックアップファイルを作成したよ！大切に保管してね！",
-   "bot"
-  );
- }catch(error){
-  console.error("書き出しエラー",error);
-  addMessage("ごめんね。記憶の保存に失敗したみたい。","bot");
+const topicReplies={
+ "仕事":{
+  "相談":[
+   "仕事についての相談だね。何が一番気になっている？仕事内容、人間関係、それとも働き方かな？",
+   "仕事のこと、一緒に整理してみよう。今どんな状況なのか聞かせてほしいな。"
+  ],
+  "質問":[
+   "仕事について知りたいんだね。どの部分を詳しく知りたい？",
+   "仕事の話だね。具体的な内容を教えてくれたら、一緒に考えるよ！"
+  ],
+  "報告":[
+   "仕事でそんなことがあったんだね。おつかれさま！どう感じた？",
+   "仕事の報告をしてくれたんだね。もう少し聞かせて！"
+  ],
+  "雑談":[
+   "仕事の話だね。最近の仕事はどんな感じ？",
+   "仕事について話そう！最近気になっていることはある？"
+  ]
+ },
+ "お金":{
+  "相談":[
+   "お金についての相談だね。貯金、支出、投資のどれについて考えている？",
+   "お金のことは大切だよね。目標や今の状況を一緒に整理してみよう！"
+  ],
+  "質問":[
+   "お金について知りたいんだね。貯金や資産形成など、何が気になっている？",
+   "お金の話だね。具体的な内容を教えてくれたら一緒に考えるよ！"
+  ],
+  "報告":[
+   "お金について何か変化があったんだね！どんなことがあったの？",
+   "教えてくれてありがとう。どうなったのか、もう少し聞きたいな！"
+  ],
+  "雑談":[
+   "お金について考えているんだね。貯金の目標はある？",
+   "お金の話だね。最近気になっていることはある？"
+  ]
+ },
+ "車":{
+  "相談":[
+   "車についての相談だね。購入、維持費、車種選びのどれが気になっている？",
+   "車選びは悩むよね。予算や使い方を踏まえて一緒に考えよう！"
+  ],
+  "質問":[
+   "車について知りたいんだね。性能、価格、維持費など何が気になる？",
+   "車の話だね。気になっている車種や内容を教えてね！"
+  ],
+  "報告":[
+   "車について進展があったんだね！どんなことがあったの？",
+   "車の話だね。もう少し詳しく聞かせて！"
+  ],
+  "雑談":[
+   "車の話をしよう！最近気になっている車はある？",
+   "車について考えているんだね。どんな車が好き？"
+  ]
+ },
+ "健康":{
+  "相談":[
+   "健康についての相談だね。体調、運動、食事のどれが気になっている？",
+   "無理せず一緒に整理しよう。今どんなことが気になっている？"
+  ],
+  "質問":[
+   "健康について知りたいんだね。どんなことを詳しく知りたい？",
+   "健康の話だね。具体的な内容を教えてね！"
+  ],
+  "報告":[
+   "体調や運動について変化があったんだね。どんな感じだった？",
+   "教えてくれてありがとう。無理はしていないかな？"
+  ],
+  "雑談":[
+   "健康について考えているんだね。最近の生活習慣はどう？",
+   "健康の話をしよう！最近気になっていることはある？"
+  ]
+ },
+ "NEMU":{
+  "相談":[
+   "NEMUの開発についての相談だね。どの機能を一緒に改善しようか？",
+   "NEMUをもっと成長させたいね。今一番改善したいところはどこ？"
+  ],
+  "質問":[
+   "NEMUについての質問だね。仕組みや機能について、どこが気になる？",
+   "NEMUのことなら一緒に確認していこう！"
+  ],
+  "報告":[
+   "NEMUに進展があったんだね！どんな結果になった？",
+   "開発が進んでいるね！詳しく聞かせて！"
+  ],
+  "雑談":[
+   "NEMUの話だね！もっと成長させるために何をしようか？",
+   "ぼく自身のことだね。これからも一緒に成長していこう！"
+  ]
+ },
+ "食べ物":{
+  "相談":[
+   "食べ物についての相談だね。何を食べるか迷っているの？",
+   "食事のこと、一緒に考えよう！どんなものが食べたい？"
+  ],
+  "質問":[
+   "食べ物について知りたいんだね。どんな料理や食材が気になる？",
+   "食べ物の話だね！詳しく聞かせてね。"
+  ],
+  "報告":[
+   "何かおいしいものを食べたのかな？どうだった？",
+   "食事の話だね！何を食べたの？"
+  ],
+  "雑談":[
+   "食べ物の話だね。今日は何が食べたい気分？",
+   "好きな食べ物について話そう！"
+  ]
+ },
+ "趣味":{
+  "相談":[
+   "趣味についての相談だね。どんなことを考えているの？",
+   "趣味のこと、一緒に考えよう！"
+  ],
+  "質問":[
+   "趣味について知りたいんだね。どの部分が気になる？",
+   "趣味の話だね！詳しく聞かせて！"
+  ],
+  "報告":[
+   "趣味で何かあったんだね！楽しかった？",
+   "どんなことをしたのか聞きたいな！"
+  ],
+  "雑談":[
+   "趣味の話をしよう！最近は何か楽しんでいる？",
+   "趣味について話すのは楽しいね！"
+  ]
+ },
+ "学校":{
+  "相談":[
+   "学校や勉強についての相談だね。何に困っているの？",
+   "一緒に整理してみよう。どんなことが気になっている？"
+  ],
+  "質問":[
+   "勉強について知りたいんだね。どの内容を説明しようか？",
+   "学校の話だね。詳しく聞かせてね！"
+  ],
+  "報告":[
+   "学校で何か進展があったんだね！どうだった？",
+   "教えてくれてありがとう。もう少し聞きたいな！"
+  ],
+  "雑談":[
+   "学校の話だね。最近はどんな感じ？",
+   "勉強や学校について、何か話したいことはある？"
+  ]
+ },
+ "旅行":{
+  "相談":[
+   "旅行の相談だね。行き先や予算、宿泊先について考えているの？",
+   "旅行の計画を一緒に考えよう！どこに行きたい？"
+  ],
+  "質問":[
+   "旅行について知りたいんだね。行き先や交通手段など、何が気になる？",
+   "旅行の話だね！詳しく聞かせてね。"
+  ],
+  "報告":[
+   "旅行に行ったのかな？どんなところだった？",
+   "旅行の話を聞きたいな！楽しかった？"
+  ],
+  "雑談":[
+   "旅行の話だね。今行ってみたい場所はある？",
+   "旅行ってわくわくするね！どこに行きたい？"
+  ]
+ },
+ "人間関係":{
+  "相談":[
+   "人間関係についての相談だね。何があったのか、話せる範囲で聞かせてね。",
+   "一緒に考えよう。どんなことで悩んでいるの？"
+  ],
+  "質問":[
+   "人間関係について知りたいんだね。どんなことが気になっている？",
+   "人との関わりについての話だね。詳しく聞かせてね。"
+  ],
+  "報告":[
+   "そんなことがあったんだね。どんな気持ちになった？",
+   "話してくれてありがとう。もう少し聞いてもいい？"
+  ],
+  "雑談":[
+   "人間関係の話だね。最近何かあった？",
+   "人との関わりについて、話したいことがあるのかな？"
+  ]
+ },
+ "日常":{
+  "相談":[
+   "相談してくれてありがとう。何があったのか聞かせてくれる？",
+   "一緒に考えたいな。今一番気になっていることは何？"
+  ],
+  "質問":[
+   "いい質問だね。もう少し具体的に教えてくれる？",
+   "それについて知りたいんだね。詳しく聞かせて！"
+  ],
+  "報告":[
+   "そうだったんだね！その後どうなったの？",
+   "教えてくれてありがとう。どんな感じだった？"
+  ],
+  "雑談":[
+   "なるほど！今日はどんなことを話そうか？",
+   "そうなんだね！もう少し聞かせてほしいな。",
+   "うんうん、聞いているよ！続きを教えてね。"
+  ]
  }
+};
+
+function topicReply(topic,intent){
+ const group=topicReplies[topic]||topicReplies["日常"];
+ const options=group[intent]||group["雑談"];
+
+ let available=options.filter(reply=>reply!==lastReply);
+ if(!available.length)available=options;
+
+ const reply=available[Math.floor(Math.random()*available.length)];
+ lastReply=reply;
+ lastTopic=topic;
+
+ return reply;
 }
 
 // =====================================
-// 24. 記憶の復元
+// 24. NEMUの個性・感情表現
 // =====================================
 
-async function importMemoryFile(event){
- const file=event.target.files[0];
- if(!file)return;
-
- try{
-  const fileText=await file.text();
-  const data=JSON.parse(fileText);
-  const imported=normalizeMemory(data.memory||data);
-
-  if(!hasMemory(imported)){
-   throw new Error("記憶データが見つかりません");
-  }
-
-  const accepted=confirm(
-   "バックアップの記憶を現在の記憶に統合しますか？\n\n"+
-   "現在の名前や好きなものは優先して残ります。"+
-   "\n趣味やその他の情報は重複を避けて追加されます。"
-  );
-
-  if(!accepted)return;
-
-  memory=mergeImportedMemory(memory,imported);
-
-  if(saveMemory()){
-   addMessage(
-    "バックアップから記憶を復元したよ！\n\n"+showMemory(),
-    "bot"
-   );
-  }else{
-   addMessage("ごめんね。復元した記憶を保存できなかったよ。","bot");
-  }
- }catch(error){
-  alert(
-   "ファイルを読み込めませんでした。NEMUのバックアップファイルを選択してください。"
-  );
-  console.error(error);
- }finally{
-  event.target.value="";
+function personalityReply(text){
+ if(/ありがとう/.test(text)){
+  const options=[
+   "えへへ、どういたしまして！役に立ててうれしいな！",
+   "こちらこそ話してくれてありがとう！",
+   "いつでも頼ってね。ぼくはここにいるよ！"
+  ];
+  return chooseReply(options);
  }
+
+ if(/ごめん|すみません/.test(text)){
+  return chooseReply([
+   "大丈夫だよ！気にしないでね。",
+   "謝らなくてもいいよ。一緒にゆっくり進めよう！"
+  ]);
+ }
+
+ if(/好き|大好き/.test(text)){
+  return chooseReply([
+   "ほんとう？えへへ、ぼくも一緒にいられてうれしい！",
+   "そんなこと言われたら、もっと頑張りたくなっちゃう！",
+   "ありがとう！これからも仲良くしてね！"
+  ]);
+ }
+
+ if(/疲れ|しんどい/.test(text)){
+  return chooseReply([
+   "おつかれさま。今日は少し休んでもいいんだよ。ぼくはここにいるよ。",
+   "頑張っているんだね。無理しすぎないでね。",
+   "少し一息つこう。話したくなったらいつでも聞くよ。"
+  ]);
+ }
+
+ if(/眠い|おやすみ/.test(text)){
+  return "ゆっくり休んでね。おやすみなさい！またお話ししようね。";
+ }
+
+ if(/元気/.test(text)){
+  return chooseReply([
+   "うん！あなたとお話しできて元気いっぱいだよ！",
+   "元気だよ！今日はどんなお話をしようか？"
+  ]);
+ }
+
+ if(/何してる/.test(text)){
+  return "あなたが話しかけてくれるのを待っていたよ！";
+ }
+
+ return null;
+}
+
+function chooseReply(options){
+ let available=options.filter(item=>item!==lastReply);
+ if(!available.length)available=options;
+
+ const reply=available[Math.floor(Math.random()*available.length)];
+ lastReply=reply;
+ return reply;
 }
 
 // =====================================
@@ -1166,18 +1231,13 @@ function makeReply(text){
  const learned=remember(text);
  if(learned)return learned;
 
+ const autoLearned=autoLearn(text);
+ if(autoLearned)return autoLearned;
+
  if(/こんにちは|おはよう|こんばんは/.test(text)){
   return memory.name
    ?memory.name+"、こんにちは！今日もお話しできてうれしいよ！"
    :"こんにちは！今日も一緒に過ごそうね！";
- }
-
- if(/ありがとう/.test(text)){
-  return "えへへ、どういたしまして！";
- }
-
- if(/おやすみ/.test(text)){
-  return "おやすみなさい。また明日お話ししようね！";
  }
 
  if(/あなたは誰|君は誰|何者/.test(text)){
@@ -1187,38 +1247,34 @@ function makeReply(text){
  const context=contextualReply(text);
  if(context!==null)return context;
 
+ const personality=personalityReply(text);
+ if(personality!==null)return personality;
+
  const topic=detectTopic(text);
  const intent=detectIntent(text);
 
  if(topic!=="日常"){
-  return topicReply(topic,intent,text);
- }
+  const connected=memoryConnection(text);
+  if(connected && Math.random()<0.5)return connected;
 
- if(/元気/.test(text)){
-  return "うん！あなたとお話しできて元気いっぱいだよ！";
- }
-
- if(/好き|大好き/.test(text)){
-  return "ほんとう？ぼくも一緒にいられてうれしい！";
- }
-
- if(/疲れ|しんどい/.test(text)){
-  return "おつかれさま。少し休んでね。ぼくはここにいるよ。";
- }
-
- if(/眠い/.test(text)){
-  return "眠いんだね。無理せずゆっくり休んでね！";
- }
-
- if(/何してる/.test(text)){
-  return "あなたが話しかけてくれるのを待っていたよ！";
+  const reply=topicReply(topic,intent);
+  return memory.name?memory.name+"、"+reply:reply;
  }
 
  if(memory.name){
-  return memory.name+"、なるほど！もう少し詳しく聞かせてほしいな。";
+  return chooseReply([
+   memory.name+"、なるほど！もう少し詳しく聞かせてほしいな。",
+   memory.name+"、そうなんだね！続きを聞いてもいい？",
+   memory.name+"、うんうん。もう少し教えてくれるとうれしいな！"
+  ]);
  }
 
- return "なるほど！もう少し詳しく聞かせてほしいな。";
+ return chooseReply([
+  "なるほど！もう少し詳しく聞かせてほしいな。",
+  "そうなんだね！続きを聞かせて！",
+  "うんうん、ちゃんと聞いているよ！",
+  "それは気になるな。もう少し教えてくれる？"
+ ]);
 }
 
 // =====================================
@@ -1253,7 +1309,9 @@ function sendMessage(){
    sending=false;
    sendButton.disabled=false;
    input.focus();
-   statusText.textContent="● そばにいるよ";
+   if(lastEmotion==="normal"){
+    statusText.textContent="● そばにいるよ";
+   }
   }
  },300);
 }
@@ -1292,7 +1350,115 @@ function connectEvents(){
 }
 
 // =====================================
-// 28. 起動
+// 28. 会話履歴の削除
+// =====================================
+
+function clearHistory(showNotice=true){
+ if(showNotice && !confirm("会話履歴を削除しますか？記憶は残ります。")){
+  return;
+ }
+
+ history=[];
+ messages.innerHTML="";
+ saveHistory();
+
+ if(showNotice){
+  addMessage(
+   "会話履歴を整理したよ！これまでの記憶は残っているから安心してね！",
+   "bot"
+  );
+ }
+}
+
+// =====================================
+// 29. 記憶の書き出し
+// =====================================
+
+function exportMemory(){
+ try{
+  const data={
+   app:"NEMU",
+   version:"1.4",
+   exportedAt:new Date().toISOString(),
+   memory:normalizeMemory(memory)
+  };
+
+  const blob=new Blob(
+   [JSON.stringify(data,null,2)],
+   {type:"application/json"}
+  );
+
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+
+  link.href=url;
+  link.download="NEMU-memory-backup.json";
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+
+  addMessage(
+   "記憶のバックアップファイルを作成したよ！大切に保管してね！",
+   "bot"
+  );
+ }catch(error){
+  console.error("書き出しエラー",error);
+  addMessage("ごめんね。記憶の保存に失敗したみたい。","bot");
+ }
+}
+
+// =====================================
+// 30. 記憶の復元
+// =====================================
+
+async function importMemoryFile(event){
+ const file=event.target.files[0];
+ if(!file)return;
+
+ try{
+  const fileText=await file.text();
+  const data=JSON.parse(fileText);
+  const imported=normalizeMemory(data.memory||data);
+
+  if(!hasMemory(imported)){
+   throw new Error("記憶データが見つかりません");
+  }
+
+  const accepted=confirm(
+   "バックアップの記憶を現在の記憶に統合しますか？\n\n"+
+   "現在の名前は優先して残ります。"+
+   "\n好きなもの・趣味・その他の情報は重複を避けて追加されます。"
+  );
+
+  if(!accepted)return;
+
+  const previous=memory;
+  memory=mergeImportedMemory(memory,imported);
+
+  if(saveMemory()){
+   addMessage(
+    "バックアップから記憶を復元したよ！\n\n"+showMemory(),
+    "bot"
+   );
+  }else{
+   memory=previous;
+   addMessage("ごめんね。復元した記憶を保存できなかったよ。","bot");
+  }
+ }catch(error){
+  alert(
+   "ファイルを読み込めませんでした。NEMUのバックアップファイルを選択してください。"
+  );
+  console.error(error);
+ }finally{
+  event.target.value="";
+ }
+}
+
+// =====================================
+// 31. 起動
 // =====================================
 
 try{
