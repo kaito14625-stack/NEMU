@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="description" content="NEMU - あなたと一緒に成長する小さなAIフレンド">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='42' fill='%23111b43'/%3E%3Cellipse cx='90' cy='96' rx='55' ry='53' fill='%23dff4ff'/%3E%3Cellipse cx='90' cy='34' rx='27' ry='9' fill='none' stroke='%2375dcff' stroke-width='6'/%3E%3Ccircle cx='72' cy='91' r='5' fill='%2317264e'/%3E%3Ccircle cx='108' cy='91' r='5' fill='%2317264e'/%3E%3Cpath d='M80 108 Q90 117 100 108' fill='none' stroke='%23a34e79' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
-<title>NEMU LIVING 2.2</title>
+<title>NEMU LIVING 2.3</title>
 <style>
 *{box-sizing:border-box}
 html,body{width:100%;height:100%;margin:0}
@@ -285,7 +285,7 @@ footer{text-align:center;color:#a0b5d7;font-size:9px;padding:2px 0 5px;flex-shri
  </div>
  <input type="file" id="importFile" accept=".json,application/json">
 </main>
-<footer>NEMU LIVING 2.2 · AUTO TEST & MEMORY EVOLUTION</footer>
+<footer>NEMU LIVING 2.3 · HOBBY MEMORY FIX</footer>
 
 <section class="test-panel" id="testPanel" aria-label="自動テスト">
  <div class="test-card">
@@ -363,7 +363,7 @@ function loadData(){
 }
 function saveBackup(d){
  d=normalizeMemory(d);if(!hasMemory(d))return;
- const snap={version:"LIVING-2.2",savedAt:new Date().toISOString(),memory:d};
+ const snap={version:"LIVING-2.3",savedAt:new Date().toISOString(),memory:d};
  try{
   localStorage.setItem(KEYS.backup,JSON.stringify(snap));
   const list=safeRead(KEYS.backups,[]);
@@ -433,9 +433,24 @@ function neuralEmotion(t){
 }
 function isQuestion(t){return /[？?]$|^(?:なぜ|どうして|何|誰|どこ|いつ|どれ|どう|いくら|どんな)/.test(t.trim())||/(?:教えてくれる|かな？|かな\?)$/.test(t.trim())}
 function isNemuPreferenceQuestion(t){return /(?:NEMU|ネム|君|きみ|あなた)/i.test(t)&&/(?:何が好き|好きなもの|好きな食べ物|好きなの|何を好む)/.test(t)}
+
+/* 修正：登録文と検索文を区別する */
 function isMemoryQuestion(t){
  if(isNemuPreferenceQuestion(t))return false;
- return /(?:覚えてる|覚えている|記憶して|何を覚えて|何覚えて|何の話|どんな話|さっき話した|前に話した|以前話した|私の名前|僕の名前|自分の名前|私の趣味|僕の趣味|趣味は|好きなものは|好きな食べ物は|目標は|夢は|買いたいと言っていた|欲しいと言っていた)/.test(t);
+ const s=String(t||"").trim();
+
+ const explicitMemoryQuestion=
+  /(?:覚えてる|覚えている|記憶して|何を覚えて|何覚えて|何の話|どんな話|さっき話した|前に話した|以前話した)/.test(s);
+
+ if(explicitMemoryQuestion)return true;
+
+ const hasMemoryTopic=
+  /名前|趣味|好きなもの|好きな食べ物|目標|夢|買いたい|欲しい/.test(s);
+
+ const hasQuestionIntent=
+  /[？?]\s*$|何|どれ|どんな|教えて|知りたい|だった|でした/.test(s);
+
+ return hasMemoryTopic&&hasQuestionIntent;
 }
 function isInterrogativeSegment(t){return isQuestion(t)||isMemoryQuestion(t)||isNemuPreferenceQuestion(t)||/(?:何が好き|何をしている|どう思う|好きなの)$/.test(t)}
 function getBrainInfo(){
@@ -499,14 +514,18 @@ function extractLike(t){
  ];
  const v=extractMatch(s,patterns);return v?splitValues(v):[];
 }
+
+/* 修正：趣味の登録表現を拡張 */
 function extractHobby(t){
  if(isInterrogativeSegment(t))return [];
- const v=extractMatch(t,[
-  /(?:趣味は)\s*(.+?)(?:です|だよ|だね)?$/,
-  /(.+?)が趣味(?:です|だよ|だね)?$/,
-  /(.+?)を趣味にしています$/,
-  /(.+?)を趣味にしている$/
- ]);
+ const s=String(t||"").trim().replace(/[。！!？?]+$/g,"");
+ const patterns=[
+  /^(?:(?:私|僕|俺|わたし|ぼく)の)?趣味は\s*(.+)$/,
+  /^(.+?)が趣味(?:です|だよ|だね|でした|だった)?$/,
+  /^(.+?)を趣味に(?:しています|している|してます|していた|しました)$/,
+  /^趣味として\s*(.+)$/
+ ];
+ const v=extractMatch(s,patterns);
  return v?splitValues(v):[];
 }
 function extractGoal(t){
@@ -842,7 +861,7 @@ function makeReply(t){
   const answer=answerPersonaQuestion(t);if(answer!==null)return answer;
  }
  const forgotten=forgetMemory(t);if(forgotten!==null)return forgotten;
- if(isMemoryQuestion(t)){const answer=answerMemoryQuestion(t);if(answer!==null)return answer}
+ if(isMemoryQuestion(t)||(/趣味/.test(t)&&isQuestion(t))){const answer=answerMemoryQuestion(t);if(answer!==null)return answer}
  const learned=autoLearn(t);if(learned)return learned;
  const context=contextualReply(t);if(context!==null)return context;
  const personality=personalityReply(t);if(personality!==null)return personality;
@@ -887,7 +906,7 @@ function clearHistory(showNotice=true){
 /* バックアップ */
 function exportMemory(){
  try{
-  const data={app:"NEMU",version:"LIVING-2.2",exportedAt:new Date().toISOString(),memory:normalizeMemory(memory),persona:normalizePersona(persona)};
+  const data={app:"NEMU",version:"LIVING-2.3",exportedAt:new Date().toISOString(),memory:normalizeMemory(memory),persona:normalizePersona(persona)};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),link=document.createElement("a");
   link.href=url;link.download="NEMU-memory-backup.json";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   addMessage("記憶のバックアップファイルを作成したよ！","bot");
@@ -979,10 +998,49 @@ function runAutomaticTests(){
    return "既存の好きなものを残して追加";
   });
 
-  test("趣味の登録",()=>{
-   autoLearn("趣味はテニスです");
+  /* 修正後の趣味登録テスト */
+  test("趣味の登録：趣味はテニスです",()=>{
+   const response=autoLearn("趣味はテニスです");
    assert(memory.hobbies.includes("テニス"),"テニスが登録されません");
-   return "テニスを趣味として登録";
+   assert(response.includes("テニス"),"登録完了の返答がありません");
+   return "「趣味はテニスです」からテニスを登録";
+  });
+
+  test("趣味の登録：テニスが趣味です",()=>{
+   autoLearn("テニスが趣味です");
+   assert(memory.hobbies.includes("テニス"),"別表現からテニスを登録できません");
+   return "「テニスが趣味です」に対応";
+  });
+
+  test("趣味の複数登録",()=>{
+   autoLearn("野球が趣味です");
+   autoLearn("趣味はサッカーです");
+   assert(memory.hobbies.includes("野球"),"野球が登録されません");
+   assert(memory.hobbies.includes("サッカー"),"サッカーが登録されません");
+   assert(memory.hobbies.includes("テニス"),"以前の趣味が消えています");
+   return "既存の趣味を維持しながら追加";
+  });
+
+  test("趣味の記憶検索",()=>{
+   const answer=memoryHistoryAnswer("私の趣味は？");
+   assert(answer&&answer.includes("テニス"),"テニスを検索できません");
+   assert(answer.includes("野球"),"野球を検索できません");
+   assert(answer.includes("サッカー"),"サッカーを検索できません");
+   return "複数の登録済み趣味を回答";
+  });
+
+  test("趣味の質問文判定",()=>{
+   assert(isMemoryQuestion("私の趣味は？"),"趣味の質問を認識できません");
+   assert(isMemoryQuestion("私の趣味は何ですか？"),"別の質問表現を認識できません");
+   assert(!isMemoryQuestion("趣味はテニスです"),"登録文を質問と誤認しています");
+   assert(!isMemoryQuestion("テニスが趣味です"),"登録文を質問と誤認しています");
+   return "趣味の登録文と質問文を正しく区別";
+  });
+
+  test("趣味の会話応答",()=>{
+   const answer=makeReply("私の趣味は何ですか？");
+   assert(answer.includes("テニス"),"会話から趣味を回答できません");
+   return "実際の会話処理から趣味を検索";
   });
 
   test("目標の登録・語尾処理",()=>{
@@ -1003,12 +1061,6 @@ function runAutomaticTests(){
    const answer=memoryHistoryAnswer("私の好きなものは？");
    assert(answer.includes("カレー")&&answer.includes("ラーメン"),"好きなものを検索できません");
    return "複数の好きなものを回答";
-  });
-
-  test("趣味の記憶検索",()=>{
-   const answer=memoryHistoryAnswer("私の趣味は？");
-   assert(answer.includes("テニス"),"趣味を検索できません");
-   return "登録済みの趣味を回答";
   });
 
   test("会話履歴の話題検索",()=>{
@@ -1112,7 +1164,7 @@ function runAutomaticTests(){
  const failed=results.length-passed;
  lastTestReport={
   app:"NEMU",
-  version:"LIVING-2.2",
+  version:"LIVING-2.3",
   executedAt:new Date().toISOString(),
   duration:Date.now()-started,
   total:results.length,
