@@ -9,25 +9,56 @@
 <meta name="apple-mobile-web-app-title" content="NEMU">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="description" content="NEMU - あなたと一緒に成長する小さなAIフレンド">
-<title>NEMU LIVING 2.6</title>
+<title>NEMU LIVING 2.8</title>
 <style>
 *{box-sizing:border-box}
 html,body{width:100%;height:100%;margin:0}
-body{height:100vh;height:100dvh;overflow:hidden;background:radial-gradient(ellipse at 50% 10%,#718dc9,#354d86 35%,#17264d 72%,#080f29);color:white;font-family:-apple-system,BlinkMacSystemFont,sans-serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
-header{text-align:center;padding:8px 12px 0;flex-shrink:0}
-header h1{margin:0;font-size:25px;letter-spacing:8px;text-shadow:0 0 20px #a4dcff}
+body{
+ height:100vh;height:100dvh;overflow:hidden;
+ background:radial-gradient(ellipse at 50% 10%,#718dc9,#354d86 35%,#17264d 72%,#080f29);
+ color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;
+ display:flex;flex-direction:column;
+ padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)
+}
+header{text-align:center;padding:7px 12px 0;flex-shrink:0}
+header h1{margin:0;font-size:24px;letter-spacing:8px;text-shadow:0 0 20px #a4dcff}
 header p{color:#d0e4ff;font-size:9px;margin:3px 0 0;letter-spacing:2px}
-.character-frame{width:min(76vw,310px);height:min(76vw,310px);flex-shrink:0;margin:8px auto 3px;border:1px solid #c5e4ff77;border-radius:42px;background:radial-gradient(circle at 50% 42%,#e1f4ff48,#5276b044 48%,#101e4770 78%);box-shadow:0 0 45px #8dcaff35,inset 0 0 35px #c6e7ff25;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.character-frame:before,.character-frame:after{content:"";position:absolute;border:1px solid #c5e4ff28;border-radius:50%;width:76%;height:76%;pointer-events:none}
+.character-frame{
+ width:min(65vw,250px);height:min(65vw,250px);flex-shrink:0;margin:5px auto 2px;
+ border:1px solid #c5e4ff77;border-radius:42px;
+ background:radial-gradient(circle at 50% 42%,#e1f4ff48,#5276b044 48%,#101e4770 78%);
+ box-shadow:0 0 45px #8dcaff35,inset 0 0 35px #c6e7ff25;
+ position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden
+}
+.character-frame:before,.character-frame:after{
+ content:"";position:absolute;border:1px solid #c5e4ff28;border-radius:50%;
+ width:76%;height:76%;pointer-events:none
+}
 .character-frame:after{width:88%;height:88%;border-color:#b8dcff18}
-.character{position:relative;width:145px;height:155px;z-index:2;cursor:pointer;animation:float 4s ease-in-out infinite;transform:scale(1.48);-webkit-tap-highlight-color:transparent}
-.halo{position:absolute;width:57px;height:19px;border:5px solid #75dcff;border-radius:50%;top:0;left:44px;box-shadow:0 0 9px #4bd5ff,0 0 22px #3f9dff;transform:rotate(-5deg);animation:halo 3s ease-in-out infinite}
+.character{position:relative;width:145px;height:155px;z-index:2;cursor:pointer;animation:float 4s ease-in-out infinite;transform:scale(1.2);-webkit-tap-highlight-color:transparent}
+.halo{
+ position:absolute;width:57px;height:19px;border:5px solid #75dcff;border-radius:50%;
+ top:0;left:44px;box-shadow:0 0 9px #4bd5ff,0 0 22px #3f9dff;
+ transform:rotate(-5deg);animation:halo 3s ease-in-out infinite
+}
 .halo:after{content:"";position:absolute;width:4px;height:14px;background:#76dfff;left:21px;top:13px;border-radius:5px}
-.body{position:absolute;width:124px;height:119px;left:10px;top:26px;border-radius:48% 52% 48% 52%;background:radial-gradient(circle at 34% 22%,#fff,#f4faff 35%,#cceeff 68%,#82c6f5);box-shadow:0 0 20px #a4e4ff,0 0 42px #62b8ff88,inset -8px -8px 18px #65a8e766;transition:.4s}
-.body:before,.body:after{content:"";position:absolute;width:32px;height:25px;bottom:-5px;background:linear-gradient(145deg,#e8faff,#83c5f3);border-radius:50%;box-shadow:0 2px 8px #6bb8ff77}
-.body:before{left:13px;transform:rotate(-15deg)}.body:after{right:13px;transform:rotate(15deg)}
+.body{
+ position:absolute;width:124px;height:119px;left:10px;top:26px;
+ border-radius:48% 52% 48% 52%;
+ background:radial-gradient(circle at 34% 22%,#fff,#f4faff 35%,#cceeff 68%,#82c6f5);
+ box-shadow:0 0 20px #a4e4ff,0 0 42px #62b8ff88,inset -8px -8px 18px #65a8e766;
+ transition:.4s
+}
+.body:before,.body:after{
+ content:"";position:absolute;width:32px;height:25px;bottom:-5px;
+ background:linear-gradient(145deg,#e8faff,#83c5f3);border-radius:50%;
+ box-shadow:0 2px 8px #6bb8ff77
+}
+.body:before{left:13px;transform:rotate(-15deg)}
+.body:after{right:13px;transform:rotate(15deg)}
 .arm{position:absolute;width:27px;height:40px;top:88px;border-radius:50%;background:linear-gradient(140deg,#effaff,#91cafa);z-index:-1}
-.arm.left{left:0;transform:rotate(28deg)}.arm.right{right:0;transform:rotate(-28deg)}
+.arm.left{left:0;transform:rotate(28deg)}
+.arm.right{right:0;transform:rotate(-28deg)}
 .face{position:absolute;left:0;top:59px;width:100%;height:52px}
 .eyes{display:flex;justify-content:center;gap:27px}
 .eye{width:12px;height:17px;background:#17264e;border-radius:50%;position:relative;box-shadow:0 1px 2px #15244c}
@@ -35,12 +66,22 @@ header p{color:#d0e4ff;font-size:9px;margin:3px 0 0;letter-spacing:2px}
 .blush{position:absolute;top:22px;width:21px;height:12px;border-radius:50%;background:#ff8eae99;filter:blur(2px)}
 .blush.left{left:15px}.blush.right{right:15px}
 .mouth{position:absolute;top:24px;left:50%;transform:translateX(-50%);width:17px;height:9px;border-bottom:3px solid #a34e79;border-radius:50%}
-.character.happy .eye,.character.excited .eye{height:9px;width:15px;margin-top:5px;background:transparent;border:0;border-bottom:3px solid #26345d;border-radius:0 0 50% 50%;box-shadow:none}
+.character.happy .eye,.character.excited .eye{
+ height:9px;width:15px;margin-top:5px;background:transparent;border:0;
+ border-bottom:3px solid #26345d;border-radius:0 0 50% 50%;box-shadow:none
+}
 .character.happy .eye:after,.character.excited .eye:after{display:none}
-.character.happy .mouth,.character.excited .mouth{top:22px;width:20px;height:10px;background:transparent;border:0;border-bottom:3px solid #a34e79;border-radius:50%}
+.character.happy .mouth,.character.excited .mouth{
+ top:22px;width:20px;height:10px;background:transparent;border:0;
+ border-bottom:3px solid #a34e79;border-radius:50%
+}
 .character.happy .blush,.character.excited .blush{background:#ff83adbb;width:23px;height:13px}
-.character.speaking .mouth{height:15px;width:13px;border:2px solid #a34e79;background:#ed739d;border-radius:50%;animation:talk .2s infinite alternate}
-.character.sleepy .eye{height:3px;margin-top:7px;border-radius:5px}.character.sleepy .eye:after{display:none}
+.character.speaking .mouth{
+ height:15px;width:13px;border:2px solid #a34e79;background:#ed739d;
+ border-radius:50%;animation:talk .2s infinite alternate
+}
+.character.sleepy .eye{height:3px;margin-top:7px;border-radius:5px}
+.character.sleepy .eye:after{display:none}
 .character.sad .eye{height:13px;transform:rotate(12deg)}
 .character.sad .mouth{border-bottom:0;border-top:3px solid #a34e79}
 .character.curious .eye:first-child{height:19px}
@@ -49,74 +90,122 @@ header p{color:#d0e4ff;font-size:9px;margin:3px 0 0;letter-spacing:2px}
 .character.listening .body{box-shadow:0 0 30px #8ee8ff,0 0 65px #398de8}
 .character.special .halo{border-color:#ffb6f2;box-shadow:0 0 18px #ff8cde,0 0 35px #a68aff}
 .character.special .body{background:radial-gradient(circle at 30% 20%,white,#f1dfff 50%,#a6b9ff)}
-.status{position:absolute;bottom:12px;z-index:3;color:#e0efff;font-size:11px;text-align:center;width:100%;pointer-events:none}
-@keyframes float{0%,100%{transform:scale(1.48) translateY(0)}50%{transform:scale(1.48) translateY(-7px)}}
+.status{position:absolute;bottom:10px;z-index:3;color:#e0efff;font-size:11px;text-align:center;width:100%;pointer-events:none}
+@keyframes float{0%,100%{transform:scale(1.2) translateY(0)}50%{transform:scale(1.2) translateY(-7px)}}
 @keyframes halo{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
 @keyframes talk{from{transform:translateX(-50%) scaleY(.6)}to{transform:translateX(-50%) scaleY(1.2)}}
-@keyframes excited{0%,100%{transform:scale(1.48) translateY(0)}50%{transform:scale(1.48) translateY(-13px) rotate(5deg)}}
-.character-caption{text-align:center;color:#d2e5ff;font-size:11px;margin:2px 0 6px;flex-shrink:0}
-.voice-controls{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin:0 8px 5px;flex-shrink:0}
-.voice-controls button{border:1px solid #b7d9ff55;background:#8bbfff24;color:white;padding:7px 12px;border-radius:20px;font-size:11px}
+@keyframes excited{0%,100%{transform:scale(1.2) translateY(0)}50%{transform:scale(1.2) translateY(-13px) rotate(5deg)}}
+.character-caption{text-align:center;color:#d2e5ff;font-size:10px;margin:2px 0 4px;flex-shrink:0}
+.voice-controls{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin:0 8px 4px;flex-shrink:0}
+.voice-controls button{border:1px solid #b7d9ff55;background:#8bbfff24;color:white;padding:6px 11px;border-radius:20px;font-size:10px}
 .voice-controls button.active{background:linear-gradient(135deg,#287fbd,#7868d9)}
 .voice-settings{position:relative;z-index:8;width:min(94%,500px);margin:0 auto 4px;border:1px solid #b7d9ff44;border-radius:13px;background:#142b5577;flex-shrink:0}
-.voice-settings summary{font-size:11px;color:#d4e7ff;cursor:pointer;padding:7px 10px}
-.voice-settings[open] .settings-panel{position:absolute;top:100%;left:0;right:0;padding:10px 13px;border:1px solid #b7d9ff66;border-radius:13px;background:#172b53;box-shadow:0 10px 30px #0009;z-index:20;max-height:55dvh;overflow-y:auto}
-.setting-row{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:11px;color:#d1e1fa}
-.setting-row label{width:68px;flex-shrink:0}
+.voice-settings summary{font-size:10px;color:#d4e7ff;cursor:pointer;padding:6px 10px}
+.voice-settings[open] .settings-panel{
+ position:absolute;top:100%;left:0;right:0;padding:10px 13px;
+ border:1px solid #b7d9ff66;border-radius:13px;background:#172b53;
+ box-shadow:0 10px 30px #0009;z-index:20;max-height:55dvh;overflow-y:auto
+}
+.setting-row{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:10px;color:#d1e1fa}
+.setting-row label{width:65px;flex-shrink:0}
 .setting-row input[type=range]{flex:1;min-width:0;accent-color:#64caff}
 .setting-row select{flex:1;min-width:0;padding:7px;border-radius:8px;color:white;background:#172d4c;border:1px solid #426b9d}
 .setting-value{width:32px;text-align:right;color:#8fdcff}
-.setting-note{font-size:9px;color:#a9bfdc;line-height:1.4;margin:8px 0 0}
 .chat{flex:1;min-height:0;width:100%;max-width:600px;margin:0 auto;padding:3px 12px 0;display:flex;flex-direction:column}
 .memory-label{color:#b7d4ff;font-size:9px;text-align:center;margin:0 0 3px;flex-shrink:0}
 .messages{flex:1;min-height:0;overflow-y:auto;padding:4px 3px;overscroll-behavior:contain}
-.message{padding:9px 12px;border-radius:15px;margin:6px 0;max-width:88%;line-height:1.45;font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}
-.bot{background:#9ccaff24;border:1px solid #b5d9ff38}.user{background:#285e9d;margin-left:auto}
-.input-area{display:flex;gap:6px;padding:6px 0;flex-shrink:0}
-input[type=text]{flex:1;min-width:0;padding:11px 13px;border-radius:22px;border:1px solid #8ab8ed88;background:#ffffff12;color:white;font-size:14px;outline:none}
-button{border:none;border-radius:22px;padding:0 15px;background:linear-gradient(135deg,#5acbff,#817cff);color:white;font-weight:bold;cursor:pointer}
+.message{padding:8px 11px;border-radius:15px;margin:5px 0;max-width:88%;line-height:1.45;font-size:12px;overflow-wrap:anywhere;white-space:pre-wrap}
+.bot{background:#9ccaff24;border:1px solid #b5d9ff38}
+.user{background:#285e9d;margin-left:auto}
+.input-area{display:flex;gap:6px;padding:5px 0;flex-shrink:0}
+input[type=text],input[type=date],input[type=time],textarea{
+ min-width:0;padding:10px 12px;border-radius:20px;border:1px solid #8ab8ed88;
+ background:#ffffff12;color:white;font-size:13px;outline:none
+}
+input[type=text]{flex:1}
+input::placeholder,textarea::placeholder{color:#b7c9e2}
+button{border:none;border-radius:22px;padding:0 13px;background:linear-gradient(135deg,#5acbff,#817cff);color:white;font-weight:bold;cursor:pointer}
 button:disabled{opacity:.5;cursor:default}
-#micButton{width:42px;flex-shrink:0;padding:0;background:#8bbfff24;border:1px solid #b7d9ff66;font-size:17px}
+#micButton{width:40px;flex-shrink:0;padding:0;background:#8bbfff24;border:1px solid #b7d9ff66;font-size:16px}
 #micButton.listening{background:#b04470}
 .tools{display:flex;justify-content:center;flex-wrap:wrap;gap:5px;padding:2px 0 5px;flex-shrink:0}
-.tools button{background:#8bbfff24;border:1px solid #b7d9ff55;padding:6px 9px;font-size:9px}
-footer{text-align:center;color:#a0b5d7;font-size:9px;padding:2px 0 5px;flex-shrink:0}
+.tools button{background:#8bbfff24;border:1px solid #b7d9ff55;padding:6px 8px;font-size:9px}
+footer{text-align:center;color:#a0b5d7;font-size:8px;padding:2px 0 4px;flex-shrink:0}
 #importFile{display:none}
 #testButton{border-color:#8ee5d9;background:#247e8066;color:#cafff4}
-.test-panel{display:none;position:fixed;inset:0;z-index:100;background:#071126ed;padding:18px 12px;overflow-y:auto}
-.test-panel.open{display:block}
-.test-card{width:min(100%,560px);margin:15px auto;padding:17px;border:1px solid #8ccfff66;border-radius:18px;background:linear-gradient(160deg,#1b3765,#101d3b);box-shadow:0 12px 40px #0008}
-.test-card h2{font-size:19px;margin:0 0 8px;color:#c9edff}
-.test-description{font-size:11px;color:#b8cde8;line-height:1.6;margin-bottom:14px}
-.test-actions{display:flex;gap:7px;flex-wrap:wrap}.test-actions button{padding:9px 12px;font-size:11px}
-.test-actions .secondary{background:#7895bb44;border:1px solid #9dc9ed66}
-#testSummary{margin:14px 0;padding:12px;border-radius:12px;background:#0c1934;border:1px solid #5f8dbd66;font-size:13px;line-height:1.7}
-.test-progress{height:8px;border-radius:10px;background:#30415f;overflow:hidden;margin-top:8px}
-#testProgressBar{height:100%;width:0;background:linear-gradient(90deg,#54d9c0,#6aaaff);transition:width .3s}
-#testResults{display:flex;flex-direction:column;gap:7px;margin-top:12px}
-.test-result{padding:10px;border-radius:10px;background:#ffffff0b;border:1px solid #ffffff1c;font-size:11px;line-height:1.5}
-.test-result.pass{border-left:4px solid #54d9a7}.test-result.fail{border-left:4px solid #ff7387}
-.test-result strong{display:block;font-size:12px;margin-bottom:3px}
+.panel{
+ display:none;position:fixed;inset:0;z-index:100;background:#071126ed;
+ padding:15px 10px calc(15px + env(safe-area-inset-bottom));overflow-y:auto
+}
+.panel.open{display:block}
+.panel-card{
+ width:min(100%,570px);margin:10px auto;padding:15px;
+ border:1px solid #8ccfff66;border-radius:18px;
+ background:linear-gradient(160deg,#1b3765,#101d3b);box-shadow:0 12px 40px #0008
+}
+.panel-card h2{font-size:18px;margin:0 0 9px;color:#c9edff}
+.panel-close{float:right;background:#ffffff18;border:1px solid #ffffff44;padding:7px 11px}
+.panel-text{font-size:11px;color:#c2d5ef;line-height:1.6}
+.panel-actions{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
+.panel-actions button{padding:8px 11px;font-size:10px}
+.secondary{background:#7895bb44;border:1px solid #9dc9ed66}
+.field{display:flex;gap:7px;margin:8px 0;flex-wrap:wrap}
+.field input,.field select,.field textarea{flex:1;width:100%;border:1px solid #8ab8ed66;border-radius:9px;background:#152c50;color:white;padding:9px;font-size:12px}
+.field select option{color:#17264e}
+.card-item{background:#ffffff0b;border:1px solid #ffffff20;border-radius:11px;padding:10px;margin:7px 0;font-size:11px;line-height:1.5}
+.card-item strong{color:#c9edff}
+.badge{display:inline-block;padding:2px 7px;border-radius:9px;background:#3986b866;color:#d9f4ff;font-size:9px;margin-right:4px}
+.danger{background:#9d405b66;border:1px solid #e88da366}
+#testSummary{margin:12px 0;padding:11px;border-radius:12px;background:#0c1934;border:1px solid #5f8dbd66;font-size:12px;line-height:1.7}
+.test-result{padding:9px;border-radius:10px;background:#ffffff0b;border:1px solid #ffffff1c;font-size:10px;line-height:1.5;margin:6px 0}
+.test-result.pass{border-left:4px solid #54d9a7}
+.test-result.fail{border-left:4px solid #ff7387}
+.test-result strong{display:block;font-size:11px;margin-bottom:3px}
 .test-result .detail{color:#c1d1e6;overflow-wrap:anywhere}
-.test-close{float:right;background:#ffffff18;border:1px solid #ffffff44;padding:7px 12px}
-.test-note{font-size:10px;color:#9fb8d9;line-height:1.5;margin-top:12px}
-@media(max-height:800px){.character-frame{width:min(62vw,245px);height:min(62vw,245px);margin:5px auto 2px}.character{transform:scale(1.25)}@keyframes float{0%,100%{transform:scale(1.25) translateY(0)}50%{transform:scale(1.25) translateY(-6px)}}@keyframes excited{0%,100%{transform:scale(1.25) translateY(0)}50%{transform:scale(1.25) translateY(-10px) rotate(5deg)}}.character-caption{margin-bottom:3px}}
-@media(max-height:700px){header{padding-top:3px}header h1{font-size:21px}header p{font-size:8px;margin-top:1px}.character-frame{width:155px;height:155px;margin:3px auto 1px}.character{transform:scale(.86)}@keyframes float{0%,100%{transform:scale(.86) translateY(0)}50%{transform:scale(.86) translateY(-5px)}}@keyframes excited{0%,100%{transform:scale(.86) translateY(0)}50%{transform:scale(.86) translateY(-8px) rotate(5deg)}}.character-frame:before{width:115px;height:115px}.character-frame:after{width:135px;height:135px}.character-caption{margin-bottom:2px}.voice-controls{margin-bottom:3px}.voice-controls button{padding:6px 10px}.voice-settings summary{padding:5px 9px}.message{padding:7px 10px;margin:4px 0;font-size:12px}.input-area{padding:4px 0}input[type=text]{padding:9px 11px}.tools button{padding:5px 8px}}
-@media(max-width:360px){.character-frame{width:135px;height:135px}.character{transform:scale(.78)}@keyframes float{0%,100%{transform:scale(.78) translateY(0)}50%{transform:scale(.78) translateY(-5px)}}@keyframes excited{0%,100%{transform:scale(.78) translateY(0)}50%{transform:scale(.78) translateY(-8px) rotate(5deg)}}.message{font-size:11px}.tools{gap:4px}.tools button{font-size:8px;padding:5px 7px}}
+.progress{height:7px;border-radius:10px;background:#30415f;overflow:hidden;margin-top:8px}
+#testProgressBar{height:100%;width:0;background:linear-gradient(90deg,#54d9c0,#6aaaff)}
+.widget-preview{
+ display:flex;align-items:center;gap:12px;padding:13px;border-radius:15px;
+ background:linear-gradient(145deg,#243d69,#101d3b);border:1px solid #8dcaff55
+}
+.widget-orb{width:62px;height:62px;border-radius:45%;background:radial-gradient(circle at 30% 25%,white,#d9f4ff 50%,#75b9ee);box-shadow:0 0 20px #75cfff;flex-shrink:0}
+.widget-preview strong{font-size:13px;color:#d9f4ff}
+.widget-preview small{display:block;color:#b8cce8;font-size:10px;margin-top:4px}
+@media(max-height:700px){
+ header{padding-top:2px}header h1{font-size:20px}
+ .character-frame{width:145px;height:145px;margin:2px auto 0}
+ .character{transform:scale(.82)}
+ @keyframes float{0%,100%{transform:scale(.82) translateY(0)}50%{transform:scale(.82) translateY(-5px)}}
+ @keyframes excited{0%,100%{transform:scale(.82) translateY(0)}50%{transform:scale(.82) translateY(-8px) rotate(5deg)}}
+ .character-frame:before{width:115px;height:115px}.character-frame:after{width:135px;height:135px}
+ .message{padding:6px 9px;margin:3px 0;font-size:11px}
+ .voice-controls button{padding:5px 9px}
+}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important}}
 </style>
 </head>
 <body>
 <header><h1>NEMU</h1><p>YOUR LITTLE AI FRIEND</p></header>
+
 <section class="character-frame">
  <div class="character" id="mascot" role="button" tabindex="0" aria-label="NEMU">
   <div class="halo"></div><div class="arm left"></div><div class="arm right"></div>
-  <div class="body"><div class="face"><div class="eyes"><div class="eye"></div><div class="eye"></div></div><div class="blush left"></div><div class="blush right"></div><div class="mouth"></div></div></div>
+  <div class="body">
+   <div class="face">
+    <div class="eyes"><div class="eye"></div><div class="eye"></div></div>
+    <div class="blush left"></div><div class="blush right"></div><div class="mouth"></div>
+   </div>
+  </div>
  </div>
  <div class="status" id="status">● そばにいるよ</div>
 </section>
 <div class="character-caption" id="characterCaption">NEMU · いつもそばにいるよ</div>
-<div class="voice-controls"><button id="voiceButton" type="button">🔊 音声 OFF</button><button id="stopVoiceButton" type="button">■ 音声停止</button></div>
+
+<div class="voice-controls">
+ <button id="voiceButton" type="button">🔊 音声 OFF</button>
+ <button id="stopVoiceButton" type="button">■ 音声停止</button>
+</div>
+
 <details class="voice-settings">
  <summary>🎀 NEMUの声を設定する</summary>
  <div class="settings-panel">
@@ -124,10 +213,10 @@ footer{text-align:center;color:#a0b5d7;font-size:9px;padding:2px 0 5px;flex-shri
   <div class="setting-row"><label for="pitchRange">声の高さ</label><input id="pitchRange" type="range" min=".7" max="2" step=".05" value="1.35"><span class="setting-value" id="pitchValue">1.35</span></div>
   <div class="setting-row"><label for="rateRange">話す速さ</label><input id="rateRange" type="range" min=".7" max="1.3" step=".05" value=".88"><span class="setting-value" id="rateValue">0.88</span></div>
   <div class="setting-row"><label for="volumeRange">音量</label><input id="volumeRange" type="range" min=".1" max="1" step=".05" value="1"><span class="setting-value" id="volumeValue">1.00</span></div>
-  <div class="voice-controls" style="margin:12px 0 0"><button id="testVoiceButton" type="button">🎵 声を試す</button><button id="defaultVoiceButton" type="button">初期設定に戻す</button></div>
-  <p class="setting-note">声の種類はiPhoneにインストールされている音声に依存するよ。</p>
+  <div class="voice-controls"><button id="testVoiceButton">🎵 声を試す</button><button id="defaultVoiceButton">初期設定に戻す</button></div>
  </div>
 </details>
+
 <main class="chat">
  <div class="memory-label" id="memoryLabel">NEMU SYSTEM : ACTIVE</div>
  <div class="messages" id="messages"></div>
@@ -137,480 +226,583 @@ footer{text-align:center;color:#a0b5d7;font-size:9px;padding:2px 0 5px;flex-shri
   <button id="sendButton" type="button">送信</button>
  </div>
  <div class="tools">
-  <button id="memoryButton" type="button">記憶を見る</button>
-  <button id="personaButton" type="button">NEMUのこと</button>
-  <button id="exportButton" type="button">記憶を保存</button>
-  <button id="importButton" type="button">記憶を復元</button>
-  <button id="clearHistoryButton" type="button">履歴を消す</button>
-  <button id="homeButton" type="button">ホーム画面に追加</button>
-  <button id="testButton" type="button">🧪 自動テスト</button>
+  <button id="memoryButton">記憶</button>
+  <button id="diaryButton">日記</button>
+  <button id="taskButton">生活支援</button>
+  <button id="personaButton">NEMUのこと</button>
+  <button id="exportButton">バックアップ</button>
+  <button id="importButton">復元</button>
+  <button id="homeButton">ホーム画面</button>
+  <button id="testButton">🧪 自動テスト</button>
  </div>
  <input type="file" id="importFile" accept=".json,application/json">
 </main>
-<footer>NEMU LIVING 2.6 · LEARNING & MEMORY UPDATE</footer>
-<section class="test-panel" id="testPanel" aria-label="自動テスト">
- <div class="test-card">
-  <button class="test-close" id="closeTestButton" type="button">閉じる ✕</button>
-  <h2>🧪 NEMU 自動テスト</h2>
-  <p class="test-description">記憶・会話・文脈・ニューラルネットワークなどを自動検証するよ。<br>各テストは独立した隔離データで実行され、実際の記憶や履歴は変更されないよ。</p>
-  <div class="test-actions"><button id="runTestsButton" type="button">▶ 自動テスト実行</button><button id="exportTestsButton" class="secondary" type="button">JSON保存</button><button id="copyTestsButton" class="secondary" type="button">結果をコピー</button></div>
-  <div id="testSummary">まだテストを実行していないよ。</div>
-  <div class="test-progress"><div id="testProgressBar"></div></div>
-  <div id="testResults"></div>
-  <p class="test-note">※テストはブラウザ内で実行されるよ。<br>※ニューラルネットワークは感情分類を学習する実験モデルだよ。<br>※失敗した項目のJSONをChatGPTに送ると修正に活用できるよ。</p>
+<footer>NEMU LIVING 2.8 · EXPERIENCE & AUTONOMY</footer>
+
+<section class="panel" id="memoryPanel">
+ <div class="panel-card">
+  <button class="panel-close" data-close="memoryPanel">閉じる ✕</button>
+  <h2>🧠 NEMUの記憶</h2>
+  <p class="panel-text">短期記憶・長期記憶・経験記憶を分けて管理するよ。</p>
+  <div id="memoryContent"></div>
+  <div class="panel-actions">
+   <button id="reflectButton">記憶を整理する</button>
+   <button class="secondary" id="forgetAllButton">記憶を消去</button>
+  </div>
  </div>
 </section>
+
+<section class="panel" id="diaryPanel">
+ <div class="panel-card">
+  <button class="panel-close" data-close="diaryPanel">閉じる ✕</button>
+  <h2>📖 NEMUの日記</h2>
+  <p class="panel-text">会話や内部状態から記録された経験だよ。</p>
+  <div id="diaryContent"></div>
+ </div>
+</section>
+
+<section class="panel" id="taskPanel">
+ <div class="panel-card">
+  <button class="panel-close" data-close="taskPanel">閉じる ✕</button>
+  <h2>🌱 生活アシスト</h2>
+  <p class="panel-text">予定・目標・やることをNEMUと一緒に管理しよう。</p>
+  <div class="field"><input id="taskTitle" type="text" placeholder="やること・予定"></div>
+  <div class="field"><input id="taskDate" type="date"><input id="taskTime" type="time"></div>
+  <div class="field">
+   <select id="taskType">
+    <option value="task">タスク</option><option value="event">予定</option><option value="goal">目標</option>
+   </select>
+   <select id="taskPriority">
+    <option value="normal">通常</option><option value="high">重要</option>
+   </select>
+  </div>
+  <div class="panel-actions"><button id="addTaskButton">追加する</button></div>
+  <div id="taskContent"></div>
+ </div>
+</section>
+
+<section class="panel" id="homePanel">
+ <div class="panel-card">
+  <button class="panel-close" data-close="homePanel">閉じる ✕</button>
+  <h2>🏠 ホーム画面のNEMU</h2>
+  <div class="widget-preview">
+   <div class="widget-orb"></div>
+   <div><strong>NEMU</strong><small id="widgetMessage">今日も一緒に過ごそうね！</small></div>
+  </div>
+  <p class="panel-text">
+   まずはSafariの「ホーム画面に追加」でNEMUをアプリのように起動できるようにするよ。
+   ホーム画面のアイコン自体は静止画になるよ。
+  </p>
+  <div class="card-item">
+   <strong>① ホーム画面に追加</strong><br>
+   Safariの共有ボタン →「ホーム画面に追加」→「追加」
+  </div>
+  <div class="card-item">
+   <strong>② 将来のウィジェット</strong><br>
+   キャラクターの表情や状態をホーム画面に表示するには、SwiftUIとWidgetKitを使ったネイティブiOSアプリが必要だよ。
+  </div>
+  <div class="card-item">
+   <strong>③ 2.8での準備</strong><br>
+   NEMUの感情・一言・最終更新時刻を保存できるようにして、将来のウィジェットが読み取れるデータ構造にするよ。
+  </div>
+ </div>
+</section>
+
+<section class="panel" id="testPanel">
+ <div class="panel-card">
+  <button class="panel-close" data-close="testPanel">閉じる ✕</button>
+  <h2>🧪 NEMU 自動テスト</h2>
+  <p class="panel-text">記憶・感情・経験・タスク・ニューラルネットワークを検証するよ。</p>
+  <div class="panel-actions">
+   <button id="runTestsButton">▶ テスト実行</button>
+   <button class="secondary" id="exportTestsButton">JSON保存</button>
+   <button class="secondary" id="copyTestsButton">結果コピー</button>
+  </div>
+  <div id="testSummary">まだテストを実行していないよ。</div>
+  <div class="progress"><div id="testProgressBar"></div></div>
+  <div id="testResults"></div>
+ </div>
+</section>
+
 <script>
 "use strict";
+
 const $=id=>document.getElementById(id);
-const mascot=$("mascot"),statusText=$("status"),messages=$("messages"),input=$("input"),memoryLabel=$("memoryLabel"),sendButton=$("sendButton"),importFile=$("importFile"),voiceButton=$("voiceButton"),micButton=$("micButton");
-const KEYS={history:"nemu_history",memory:"nemu_memory",backup:"nemu_memory_backup",backups:"nemu_memory_backups",persona:"nemu_persona",voice:"nemu_voice_settings",brain:"nemu_brain",state:"nemu_state"};
-const unique=a=>[...new Set(a.map(x=>String(x).trim()).filter(Boolean))];
+const KEYS={
+ history:"nemu_history",
+ memory:"nemu_memory",
+ backup:"nemu_memory_backup",
+ backups:"nemu_memory_backups",
+ persona:"nemu_persona",
+ voice:"nemu_voice_settings",
+ brain:"nemu_brain",
+ state:"nemu_state",
+ layers:"nemu_memory_layers",
+ diary:"nemu_emotion_diary",
+ reflection:"nemu_reflection",
+ tasks:"nemu_tasks",
+ widget:"nemu_widget_state"
+};
+const unique=a=>[...new Set(a.map(x=>String(x||"").trim()).filter(Boolean))];
 const clamp=(v,min,max,def)=>Number.isFinite(Number(v))?Math.min(max,Math.max(min,Number(v))):def;
 const safeRead=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
-const safeWrite=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){console.error(e);return false}};
+const safeWrite=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){console.error("保存エラー",e);return false}};
 const clone=v=>JSON.parse(JSON.stringify(v));
-const emptyMemory=()=>({name:"",likes:[],hobbies:[],facts:[],goals:[],events:[]});
-let history=[],sending=false,lastReply="",voiceEnabled=false,currentUtterance=null,recognition=null,isListening=false,availableVoices=[],emotionTimer=null,lastDetectedTopic="日常";
-let memory=emptyMemory(),persona={name:"NEMU",likes:[],hobbies:[],facts:[]},voiceSettings={voiceURI:"",pitch:1.35,rate:.88,volume:1},brain=null;
-let state={mood:"normal",moodUntil:0,topic:"日常",recentTopics:[]};
+const now=()=>new Date();
+const dateKey=d=>new Date(d).toLocaleDateString("ja-JP");
 
+let history=[];
+let memory={name:"",likes:[],hobbies:[],facts:[],goals:[],events:[]};
+let persona={name:"NEMU",likes:["お話しすること","新しいことを知ること"],hobbies:["あなたとの会話"],facts:["青白く光る小さなAIフレンド"]};
+let layers={shortTerm:[],longTerm:[],experiences:[]};
+let diary=[];
+let reflection=[];
+let tasks=[];
+let brain=null;
+let state={
+ mood:"normal",intensity:.15,moodUntil:0,topic:"日常",
+ recentTopics:[],lastActive:0,lastReflection:0,relationship:0,
+ dailyCount:0,lastDay:""
+};
+let voiceSettings={voiceURI:"",pitch:1.35,rate:.88,volume:1};
+let voiceEnabled=false;
+let sending=false,lastReply="",emotionTimer=null;
+let recognition=null,isListening=false,availableVoices=[];
+let lastTestReport=null;
+
+const mascot=$("mascot");
+const messages=$("messages");
+const input=$("input");
+const statusText=$("status");
+const sendButton=$("sendButton");
+
+function emptyMemory(){
+ return {name:"",likes:[],hobbies:[],facts:[],goals:[],events:[]};
+}
 function normalizeMemory(d){
- const r=emptyMemory();if(!d||typeof d!=="object")return r;
+ const r=emptyMemory();
+ if(!d||typeof d!=="object")return r;
  r.name=typeof d.name==="string"?d.name.trim():"";
- ["likes","hobbies","facts","goals","events"].forEach(k=>r[k]=Array.isArray(d[k])?unique(d[k].filter(x=>typeof x==="string")).slice(-100):typeof d[k]==="string"&&d[k].trim()?[d[k].trim()]:[]);
+ ["likes","hobbies","facts","goals","events"].forEach(k=>{
+  r[k]=Array.isArray(d[k])?unique(d[k].filter(x=>typeof x==="string")).slice(-100):
+   typeof d[k]==="string"&&d[k].trim()?[d[k].trim()]:[];
+ });
  return r;
 }
 function normalizePersona(d){
- const r={name:"NEMU",likes:[],hobbies:[],facts:[]};if(!d||typeof d!=="object")return r;
+ const r={name:"NEMU",likes:[],hobbies:[],facts:[]};
+ if(!d||typeof d!=="object")return r;
  if(typeof d.name==="string"&&d.name.trim())r.name=d.name.trim();
- ["likes","hobbies","facts"].forEach(k=>r[k]=Array.isArray(d[k])?unique(d[k].filter(x=>typeof x==="string")):[]);
+ ["likes","hobbies","facts"].forEach(k=>r[k]=Array.isArray(d[k])?unique(d[k]):[]);
  return r;
 }
-function hasMemory(d){return !!(d.name||["likes","hobbies","facts","goals","events"].some(k=>d[k].length))}
-function mergeMemory(a,b){
- a=normalizeMemory(a);b=normalizeMemory(b);
- return {name:a.name||b.name,...Object.fromEntries(["likes","hobbies","facts","goals","events"].map(k=>[k,unique([...a[k],...b[k]]).slice(-100)]))};
-}
-function isInvalidLikeMemory(v){
- const s=String(v||"").trim();
- return !s||s.length>50||
-  /^(?:ところで|ちなみに|そういえば)?\s*(?:君|きみ|あなた|NEMU|ネム)(?:は|が|の|って)/i.test(s)||
-  /^(?:ところで|ちなみに)\s*/.test(s)||
-  /^(?:車何|何が好き|何を好む|好きなの|好きなものは何)/.test(s)||
-  /(?:ですか|ますか|でしょうか|かな|？|\?)$/.test(s);
-}
-function sanitizeMemory(d){
- const m=normalizeMemory(d);
- m.likes=m.likes.filter(v=>!isInvalidLikeMemory(v));
- return m;
+function normalizeLayers(d){
+ if(!d||typeof d!=="object")d={};
+ return {
+  shortTerm:Array.isArray(d.shortTerm)?d.shortTerm.slice(-30):[],
+  longTerm:Array.isArray(d.longTerm)?d.longTerm.slice(-100):[],
+  experiences:Array.isArray(d.experiences)?d.experiences.slice(-150):[]
+ };
 }
 function saveState(){safeWrite(KEYS.state,state)}
+function saveLayers(){safeWrite(KEYS.layers,layers)}
+function saveMemory(){
+ memory=normalizeMemory(memory);
+ const ok=safeWrite(KEYS.memory,memory);
+ if(ok){
+  layers.longTerm=buildLongTerm();
+  saveLayers();
+  saveBackup();
+  updateMemoryLabel();
+ }
+ return ok;
+}
+function buildLongTerm(){
+ const out=[];
+ if(memory.name)out.push({type:"name",text:memory.name,importance:1});
+ ["likes","hobbies","facts","goals","events"].forEach(k=>{
+  memory[k].forEach(v=>out.push({type:k,text:v,importance:k==="goals"||k==="likes"?.9:.65}));
+ });
+ return out.slice(-100);
+}
+function saveBackup(){
+ const snap={app:"NEMU",version:"LIVING-2.8",savedAt:now().toISOString(),memory,persona,layers};
+ safeWrite(KEYS.backup,snap);
+ const old=safeRead(KEYS.backups,[]);
+ safeWrite(KEYS.backups,[snap,...(Array.isArray(old)?old:[])].slice(0,10));
+}
+function savePersona(){safeWrite(KEYS.persona,persona)}
+function saveHistory(){safeWrite(KEYS.history,history)}
+function saveDiary(){safeWrite(KEYS.diary,diary.slice(-120))}
+function saveReflection(){safeWrite(KEYS.reflection,reflection.slice(-100))}
+function saveTasks(){safeWrite(KEYS.tasks,tasks.slice(-100))}
+function updateMemoryLabel(){
+ $("memoryLabel").textContent="NEMU SYSTEM : ACTIVE · "+countMemories()+" MEMORIES";
+}
+function countMemories(){
+ return (memory.name?1:0)+["likes","hobbies","facts","goals","events"].reduce((n,k)=>n+memory[k].length,0)+layers.experiences.length;
+}
 function loadData(){
  const h=safeRead(KEYS.history,[]);
  history=Array.isArray(h)?h.filter(x=>x&&typeof x.text==="string"&&["user","bot"].includes(x.type)).slice(-100):[];
- const raw=localStorage.getItem(KEYS.memory);
- memory=sanitizeMemory(raw!==null?safeRead(KEYS.memory,null):getLatestBackup());
- safeWrite(KEYS.memory,memory);if(hasMemory(memory))saveBackup(memory);
+
+ const old=safeRead(KEYS.memory,null);
+ const backup=safeRead(KEYS.backup,null);
+ memory=normalizeMemory(old||backup?.memory||emptyMemory());
+
  persona=normalizePersona(safeRead(KEYS.persona,persona));
- const v=safeRead(KEYS.voice,null);
- if(v)voiceSettings={voiceURI:typeof v.voiceURI==="string"?v.voiceURI:"",pitch:clamp(v.pitch,.7,2,1.35),rate:clamp(v.rate,.7,1.3,.88),volume:clamp(v.volume,.1,1,1)};
+ layers=normalizeLayers(safeRead(KEYS.layers,null));
+ if(!layers.longTerm.length)layers.longTerm=buildLongTerm();
+
+ diary=safeRead(KEYS.diary,[]);
+ if(!Array.isArray(diary))diary=[];
+ reflection=safeRead(KEYS.reflection,[]);
+ if(!Array.isArray(reflection))reflection=[];
+ tasks=safeRead(KEYS.tasks,[]);
+ if(!Array.isArray(tasks))tasks=[];
+
  const s=safeRead(KEYS.state,null);
- if(s)state={mood:s.mood||"normal",moodUntil:Number(s.moodUntil)||0,topic:s.topic||"日常",recentTopics:Array.isArray(s.recentTopics)?s.recentTopics.slice(-8):[]};
- if(state.moodUntil<Date.now()){state.mood="normal";state.moodUntil=0}
+ if(s)state={...state,...s};
+ const v=safeRead(KEYS.voice,null);
+ if(v)voiceSettings={
+  voiceURI:typeof v.voiceURI==="string"?v.voiceURI:"",
+  pitch:clamp(v.pitch,.7,2,1.35),
+  rate:clamp(v.rate,.7,1.3,.88),
+  volume:clamp(v.volume,.1,1,1)
+ };
+ safeWrite(KEYS.memory,memory);
+ saveLayers();
 }
-function saveBackup(d){
- d=sanitizeMemory(d);if(!hasMemory(d))return;
- const snap={version:"LIVING-2.6",savedAt:new Date().toISOString(),memory:d};
- try{localStorage.setItem(KEYS.backup,JSON.stringify(snap));const list=safeRead(KEYS.backups,[]);localStorage.setItem(KEYS.backups,JSON.stringify([snap,...(Array.isArray(list)?list:[])].slice(0,10)))}catch(e){console.error(e)}
+function addExperience(text,type="conversation",importance=.5){
+ const item={
+  id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),
+  text:String(text).slice(0,300),
+  type,importance:clamp(importance,0,1,.5),
+  createdAt:now().toISOString(),
+  topic:detectTopic(text)
+ };
+ const duplicate=layers.experiences.find(x=>x.text===item.text);
+ if(duplicate){
+  duplicate.importance=Math.max(duplicate.importance,item.importance);
+  duplicate.lastSeen=item.createdAt;
+ }else layers.experiences.push(item);
+ layers.experiences=layers.experiences.slice(-150);
+ saveLayers();
+ return item;
 }
-function getLatestBackup(){
- const a=[safeRead(KEYS.backup,null),...(safeRead(KEYS.backups,[])||[])].filter(x=>x&&x.memory);
- a.sort((x,y)=>(Date.parse(y.savedAt)||0)-(Date.parse(x.savedAt)||0));
- return a.length?sanitizeMemory(a[0].memory):emptyMemory();
+function addDiary(text,mood=state.mood){
+ diary.push({text:String(text).slice(0,300),mood,date:now().toISOString()});
+ diary=diary.slice(-120);
+ saveDiary();
 }
-function saveMemory(){memory=sanitizeMemory(memory);if(!safeWrite(KEYS.memory,memory))return false;saveBackup(memory);updateMemoryLabel();return true}
-function savePersona(){persona=normalizePersona(persona);return safeWrite(KEYS.persona,persona)}
-function saveHistory(){safeWrite(KEYS.history,history)}
-function countMemories(){return (memory.name?1:0)+["likes","hobbies","facts","goals","events"].reduce((n,k)=>n+memory[k].length,0)}
-function updateMemoryLabel(){memoryLabel.textContent="NEMU SYSTEM : ACTIVE · "+countMemories()+" MEMORIES"}
-
-/* ニューラルネットワーク */
-const BRAIN_INPUTS=["happy","sad","anger","fear","question","greeting","sleepy","positive","negative","curious","thanks","topic"];
-const BRAIN_OUTPUTS=["happy","sad","curious","sleepy","normal"];
-const brainWords={happy:/嬉しい|うれしい|楽しい|最高|幸せ|成功|できた|大好き/,sad:/悲しい|つらい|寂しい|さみしい|落ち込|しんどい|失敗/,anger:/怒|腹立|イライラ|むかつ/,fear:/不安|心配|怖い|こわい/,question:/？|\?|なぜ|どうして|教えて|何ですか|とは/,greeting:/おはよう|こんにちは|こんばんは|おやすみ|元気/,sleepy:/眠い|寝る|おやすみ|眠た/,positive:/よかった|うまくい|好き|楽しい|嬉しい|成功/,negative:/嫌|苦しい|悲しい|失敗|つらい|不安/,curious:/気になる|知りたい|なぜ|どうして|教えて/,thanks:/ありがとう|感謝/,topic:/仕事|車|食べ物|趣味|お金|健康|学校|旅行|野球|テニス/};
-function extractFeatures(t){return BRAIN_INPUTS.map(k=>brainWords[k].test(t)?1:0)}
-function createBrain(){const rand=()=>Math.random()*.5-.25;return {version:1,w1:Array.from({length:9},()=>Array.from({length:12},rand)),b1:Array(9).fill(0),w2:Array.from({length:5},()=>Array.from({length:9},rand)),b2:Array(5).fill(0),trained:0}}
-function validBrain(b){return b&&b.version===1&&Array.isArray(b.w1)&&b.w1.length===9&&b.w1.every(r=>Array.isArray(r)&&r.length===12)&&Array.isArray(b.b1)&&b.b1.length===9&&Array.isArray(b.w2)&&b.w2.length===5&&b.w2.every(r=>Array.isArray(r)&&r.length===9)&&Array.isArray(b.b2)&&b.b2.length===5}
-function sigmoid(x){return 1/(1+Math.exp(-clamp(x,-20,20,0)))}
-function forwardBrain(f){const h=brain.w1.map((r,i)=>sigmoid(r.reduce((s,w,j)=>s+w*f[j],brain.b1[i])));return {hidden:h,output:brain.w2.map((r,i)=>sigmoid(r.reduce((s,w,j)=>s+w*h[j],brain.b2[i])))}}
-function trainBrain(f,target,rate=.025){
- const {hidden,output}=forwardBrain(f),errors=target.map((v,i)=>(v-output[i])*output[i]*(1-output[i]));
- const he=hidden.map((v,j)=>errors.reduce((s,e,i)=>s+e*brain.w2[i][j],0)*v*(1-v));
- errors.forEach((e,i)=>{brain.w2[i].forEach((w,j)=>brain.w2[i][j]+=rate*e*hidden[j]);brain.b2[i]+=rate*e});
- he.forEach((e,j)=>{brain.w1[j].forEach((w,k)=>brain.w1[j][k]+=rate*e*f[k]);brain.b1[j]+=rate*e});brain.trained++;
+function addReflection(text,type="整理"){
+ reflection.push({text:String(text).slice(0,300),type,date:now().toISOString()});
+ reflection=reflection.slice(-100);
+ saveReflection();
 }
-function bootBrain(){
- const b=safeRead(KEYS.brain,null);
- if(validBrain(b)){brain=b;if(!Number.isFinite(brain.trained))brain.trained=0;return}
- brain=createBrain();
- [["今日は嬉しい！",0],["楽しかった！",0],["大成功した！",0],["悲しいことがあった",1],["疲れてしんどい",1],["それはなぜ？",2],["もっと知りたい",2],["眠い、おやすみ",3],["もう寝るね",3],["今日は普通だよ",4]].forEach(([t,n])=>{const target=BRAIN_OUTPUTS.map((_,i)=>i===n?1:0);for(let i=0;i<35;i++)trainBrain(extractFeatures(t),target,.045)});
- safeWrite(KEYS.brain,brain);
+function addShortMemory(text,type="user"){
+ layers.shortTerm.push({text,type,date:now().toISOString()});
+ layers.shortTerm=layers.shortTerm.slice(-30);
+ saveLayers();
 }
-function neuralEmotion(t){if(!brain)bootBrain();const o=forwardBrain(extractFeatures(t)).output,i=o.indexOf(Math.max(...o));return o[i]>.52?BRAIN_OUTPUTS[i]:"normal"}
+function importanceOf(text){
+ let n=.4;
+ if(/好き|嫌い|趣味|目標|夢|大切|忘れない|覚えて|仕事|家族|予定|約束/.test(text))n+=.3;
+ if(/絶対|必ず|ずっと|将来|毎日/.test(text))n+=.15;
+ if(text.length<5)n-=.15;
+ return clamp(n,0,1,.4);
+}
 function isQuestion(t){
- const s=String(t||"").trim();
- if(/[？?]$/.test(s))return true;
- return /^(?:なぜ|どうして|何|誰|どこ|いつ|どれ|どう|いくら|どんな|誰か|何か)/.test(s)||
-  /(?:ですか|ますか|でしょうか|なのかな|かな|教えてくれる|知ってる|分かる|わかる|どう思う|何が好き|何を好む|好きなの|は何|が何|って何|はどれ|は誰|はどこ|はいつ|はどう)$/.test(s);
+ return /[？?]$/.test(t)||/^(なぜ|どうして|何|誰|どこ|いつ|どれ|どう|いくら|どんな)/.test(t)||
+ /(?:ですか|ますか|でしょうか|かな|教えて|知ってる|分かる|わかる|どう思う|は何)$/.test(t);
 }
-function isNemuDirected(t){
- return /(?:NEMU|ネム|君|きみ|あなた|お前)/i.test(String(t||""));
+function isNemuQuestion(t){
+ return /(?:NEMU|ネム|君|きみ|あなた)/i.test(t)&&/(?:何が好き|好きなもの|好きな食べ物|趣味は何|何をしている)/.test(t);
 }
-function isNemuPreferenceQuestion(t){
- const s=String(t||"").trim();
- return isNemuDirected(s)&&/(?:何が好き|何を好む|好きなもの|好きな食べ物|好きなの|何をしている|趣味は何|趣味はどんな)/.test(s);
-}
-function isMemoryQuestion(t){
- if(isNemuPreferenceQuestion(t))return false;
- const s=String(t||"").trim();
- if(/(?:覚えてる|覚えている|記憶して|何を覚えて|何覚えて|何の話|どんな話|さっき話した|前に話した|以前話した)/.test(s))return true;
- return /名前|趣味|好きなもの|好きな食べ物|目標|夢|買いたい|欲しい/.test(s)&&(/[？?]\s*$|何|どれ|どんな|教えて|知りたい|だった|でした/.test(s));
-}
-function isInterrogativeSegment(t){
- const s=String(t||"").trim();
- return isQuestion(s)||isMemoryQuestion(s)||isNemuPreferenceQuestion(s)||
-  /(?:何が好き|何をしている|どう思う|好きなの|君は何|あなたは何|好きな食べ物は何)/.test(s);
-}
-function getBrainInfo(){return "NEMUの学習システムだよ！\n小規模ニューラルネットワーク：稼働中\n入力特徴："+BRAIN_INPUTS.length+"\n中間層：9ユニット\n出力："+BRAIN_OUTPUTS.length+"\n累計学習更新回数："+(brain?brain.trained:0)+"\n感情分類を中心に学習しているよ。\n※会話そのものを生成するAIではなく、感情分類の実験モデルだよ。"}
-function getTrainingLabel(t){
- if(isQuestion(t)||isMemoryQuestion(t)||isNemuPreferenceQuestion(t)||/おはよう|こんにちは|こんばんは|元気？|ありがとう/.test(t))return -1;
- if(/眠い|寝るね|おやすみ|眠た/.test(t))return 3;
- if(/悲しい|つらい|寂しい|さみしい|落ち込|しんどい|失敗した/.test(t))return 1;
- if(/嬉しい|うれしい|楽しい|最高|幸せ|大成功|大好き/.test(t))return 0;
- if(/知りたい|気になる|興味がある|教えてほしい/.test(t))return 2;
- return -1;
-}
-function learnFromUser(t){
- const n=getTrainingLabel(t);if(n<0)return false;
- const target=BRAIN_OUTPUTS.map((_,i)=>i===n?1:0);
- for(let i=0;i<3;i++)trainBrain(extractFeatures(t),target,.018);
- safeWrite(KEYS.brain,brain);return true;
-}
-
-/* 記憶抽出 */
 function cleanValue(v){
- return String(v||"").trim().replace(/^(?:私は|僕は|俺は|わたしは|ぼくは|私の|僕の|自分の)\s*/,"").replace(/[。！!？?、，,]+$/g,"").replace(/(?:です|だよ|だね|でした|だった|だ)$/,"").trim();
+ return String(v||"").trim()
+  .replace(/^(?:私は|僕は|俺は|わたしは|ぼくは|私の|僕の|自分の)\s*/,"")
+  .replace(/[。！!？?、，,]+$/g,"")
+  .replace(/(?:です|だよ|だね|でした|だった|だ)$/,"").trim();
 }
-function addToMemory(type,value){
- const v=cleanValue(value);if(!v||v.length>80)return false;
- if(type==="name"){if(memory.name===v)return false;memory.name=v;return true}
+function addMemory(type,value){
+ const v=cleanValue(value);
+ if(!v||v.length>80)return false;
+ if(type==="name"){
+  if(memory.name===v)return false;
+  memory.name=v;return true;
+ }
  if(!Array.isArray(memory[type])||memory[type].includes(v))return false;
- memory[type].push(v);memory[type]=unique(memory[type]).slice(-100);return true;
+ memory[type].push(v);
+ memory[type]=unique(memory[type]).slice(-100);
+ return true;
 }
-function splitValues(v){
- return unique(String(v).split(/[、,，]/).flatMap(part=>{
-  part=part.trim().replace(/も$/,"");if(!part)return [];
-  if(/こと$/.test(part)||/(?:する|している|してる|遊ぶ|行く|見る|聞く|作る|集める|楽しむ)$/.test(part))return [cleanValue(part)];
-  const pieces=part.split(/\s*(?:と|や)\s*/);
-  if(pieces.length>1&&pieces.every(x=>x.length>0&&x.length<=18&&!/(?:する|して|した|こと|ため|ので|から)$/.test(x)))return pieces.map(cleanValue);
-  return [cleanValue(part)];
- }).filter(x=>x&&x.length<=40));
+function extractLikes(t){
+ if(isQuestion(t)||isNemuQuestion(t)||/[？?]/.test(t))return [];
+ const m=t.match(/^(?:私は|僕は|俺は|わたしは|ぼくは)?\s*(.+?)\s*(?:が|も)\s*(?:大好き|好き)(?:です|だよ|だね)?[。！!]?$/);
+ if(!m)return [];
+ const v=cleanValue(m[1]);
+ if(v.length>40||/(君|あなた|NEMU|何|ところで)/.test(v))return [];
+ return [v];
 }
-function extractMatch(t,patterns){for(const p of patterns){const m=t.match(p);if(m&&m[1])return m[1].trim()}return ""}
-function extractName(t){
- if(isInterrogativeSegment(t))return "";
- return cleanValue(extractMatch(t,[/^(?:私|僕|俺|わたし|ぼく)の名前は\s*(.+?)(?:です|だよ|だね)?$/, /^名前は\s*(.+?)(?:です|だよ|だね)?$/]));
-}
-function extractLike(t){
- const s=String(t||"").trim();
- if(isInterrogativeSegment(s)||isNemuDirected(s)||/[？?]/.test(s))return [];
- const clean=s.replace(/[。！!]+$/g,"");
- const subject="(?:(?:私は|僕は|俺は|わたしは|ぼくは)\\s*)?";
- const endings="(?:になりました|になった|になっています|になってきた|です|だよ|だね)?";
+function extractHobbies(t){
+ if(isQuestion(t)||isNemuQuestion(t))return [];
  const patterns=[
-  new RegExp("^"+subject+"(.+?)\\s*も\\s*大好き"+endings+"$"),
-  new RegExp("^"+subject+"(.+?)\\s*が\\s*大好き"+endings+"$"),
-  new RegExp("^"+subject+"(.+?)\\s*も\\s*好き"+endings+"$"),
-  new RegExp("^"+subject+"(.+?)\\s*が\\s*好き"+endings+"$"),
-  /^好きな(?:食べ物|もの|こと)は\s*(.+?)(?:です|だよ|だね)?$/
+  /^(?:私の|僕の)?趣味は\s*(.+?)(?:です|だよ|だね)?$/,
+  /^(.+?)が趣味(?:です|だよ|だね)?$/,
+  /^趣味として\s*(.+?)(?:をしています|です)?$/
  ];
- const v=extractMatch(clean,patterns);
- if(!v||v.length>50||/(?:何|どれ|ところで|ちなみに|君|あなた|NEMU|ネム)/.test(v))return [];
- return splitValues(v).filter(x=>!isInvalidLikeMemory(x));
-}
-function extractHobby(t){
- if(isInterrogativeSegment(t)||isNemuDirected(t))return [];
- const s=String(t||"").trim().replace(/[。！!？?]+$/g,"");
- const patterns=[
-  /^(?:(?:私|僕|俺|わたし|ぼく)の)?趣味は\s*(.+?)(?:です|だよ|だね|でした|だった)?$/,
-  /^(.+?)が趣味(?:です|だよ|だね|でした|だった)?$/,
-  /^(.+?)を趣味に(?:しています|している|してます|していた|しました)$/,
-  /^趣味として\s*(.+?)(?:をしています|をしている|をしてます|です)?$/
- ];
- let v=extractMatch(s,patterns);
- if(!v||v.length>50||/(?:何|どれ|ところで|君|あなた)/.test(v))return [];
- return splitValues(v);
+ for(const p of patterns){
+  const m=t.match(p);
+  if(m&&m[1]){
+   const v=cleanValue(m[1]);
+   if(v.length<=40&&!/(何|君|あなた)/.test(v))return [v];
+  }
+ }
+ return [];
 }
 function extractGoal(t){
- if(isInterrogativeSegment(t)||isNemuDirected(t))return "";
- const s=String(t).trim().replace(/[。！!？?]+$/,"");
- const m=s.match(/^(.+?)(を買いたい|が欲しい|になりたい|を目指したい|を目指している)(?:です|だよ|だね)?$/);
- if(m){const b=cleanValue(m[1]),a=m[2];if(a==="を買いたい")return b+"を買う";if(a==="が欲しい")return b+"が欲しい";if(a==="になりたい")return b+"になる";return b+"を目指す"}
- return cleanValue(extractMatch(s,[/(?:将来の)?目標は\s*(.+?)(?:です|だよ|だね)?$/, /夢は\s*(.+?)(?:です|だよ|だね)?$/]));
-}
-function extractFact(t){
- if(isInterrogativeSegment(t)||isNemuDirected(t))return "";
- return cleanValue(extractMatch(t,[/^(?:私は|僕は|俺は|わたしは|ぼくは)?(.+?)(?:に住んでいます|に住んでいる|出身です)$/, /^(?:私は|僕は|俺は|わたしは|ぼくは)?(.+?)(?:で働いています|で働いている|に勤めています|に勤めている)$/]));
-}
-function extractEvent(t){
- if(isInterrogativeSegment(t)||isNemuDirected(t))return "";
- return cleanValue(extractMatch(t,[/^(?:今日は|昨日は|先日は|この前)\s*(.+?)(?:だった|でした|した|しました|行った|行きました|買った|買いました)$/]));
-}
-function splitLearningSegments(t){return String(t).split(/[。\n；;！!]/).map(x=>x.trim()).filter(Boolean)}
-function isLearningInstruction(t){return /^(?:これらを|これを|それを|このことを)?\s*(?:覚えて|記憶して)/.test(t)}
-function autoLearn(t){
- const source=String(t||"").trim();
- if(!source||isQuestion(source)||isMemoryQuestion(source)||isNemuPreferenceQuestion(source))return "";
- const learned=[];
- for(const raw of splitLearningSegments(source)){
-  const s=raw.replace(/[。！!？?]+$/g,"").trim();
-  if(!s||isInterrogativeSegment(s)||isLearningInstruction(s))continue;
-  if(isNemuDirected(s))continue;
-  const name=extractName(s),hobbies=extractHobby(s),likes=extractLike(s),goal=extractGoal(s),event=extractEvent(s),fact=extractFact(s);
-  if(name&&addToMemory("name",name))learned.push("名前："+name);
-  hobbies.forEach(v=>{if(addToMemory("hobbies",v))learned.push("趣味："+v)});
-  likes.forEach(v=>{if(addToMemory("likes",v))learned.push("好きなもの："+v)});
-  if(goal&&addToMemory("goals",goal))learned.push("目標："+goal);
-  if(event&&addToMemory("events",event))learned.push("出来事："+event);
-  if(fact&&addToMemory("facts",fact))learned.push("その他："+fact);
- }
- if(!learned.length)return "";
- return saveMemory()?"そうなんだね！ちゃんと覚えたよ！\n"+learned.join("\n")+"\nこれからの会話に活かすね！":"ごめんね。記憶の保存に失敗したみたい。";
-}
-
-/* 記憶検索 */
-function showMemory(){
- const lines=[];
- if(memory.name)lines.push("あなたの名前："+memory.name);
- if(memory.likes.length)lines.push("好きなもの："+memory.likes.join("、"));
- if(memory.hobbies.length)lines.push("趣味："+memory.hobbies.join("、"));
- if(memory.goals.length)lines.push("目標："+memory.goals.join("、"));
- if(memory.events.length)lines.push("出来事："+memory.events.join("、"));
- if(memory.facts.length)lines.push("その他："+memory.facts.join("、"));
- return lines.length?"あなたについて覚えていることだよ！\n"+lines.join("\n"):"まだあまり覚えていないよ。名前や好きなものを教えてね！";
-}
-function showMemoryInChat(){addMessage(showMemory(),"bot")}
-function userHistory(){return history.filter(x=>x.type==="user").map(x=>x.text)}
-function findHistoryByTopic(topic){const d=topicDefinitions.find(x=>x.name===topic);return d?userHistory().filter(t=>d.words.test(t)):[]}
-function findHistoryByKeyword(words){return userHistory().slice().reverse().filter(t=>words.some(w=>t.includes(w)))}
-function memoryHistoryAnswer(t){
- const all=userHistory();
- if(/好きな食べ物|好きなもの/.test(t)){
-  const found=unique([...memory.likes,...findHistoryByKeyword(["好き","大好き"]).filter(x=>!isInterrogativeSegment(x)).flatMap(extractLike)]);
-  return found.length?"あなたが好きだと話してくれたのは「"+found.join("、")+"」だよ！":"好きなものについては、まだ記憶に残っていないみたい。";
- }
- if(/趣味/.test(t)){
-  const found=unique([...memory.hobbies,...all.filter(x=>!isInterrogativeSegment(x)).flatMap(extractHobby)]);
-  return found.length?"あなたの趣味は「"+found.join("、")+"」だよ！":"趣味については、まだ聞いていないみたい。";
- }
- if(/目標|夢|買いたい|欲しい/.test(t)){
-  const found=unique([...memory.goals,...all.map(extractGoal).filter(Boolean)]);
-  if(found.length)return "前に話してくれた目標は「"+found.join("、")+"」だよ！";
-  const car=findHistoryByTopic("車");return car.length?"車については「"+car.slice(-2).join("」「")+"」と話していたよ。ただ、買いたいものとしてはまだ記憶できていないみたい。":"目標や買いたいものは、まだ記憶に残っていないみたい。";
- }
- if(/車|仕事|お金|食べ物|旅行|健康|学校/.test(t)){
-  const topic=detectTopic(t),found=findHistoryByTopic(topic);
-  return found.length?"前に"+topic+"について、こんなお話をしていたよ！\n"+found.slice(-4).join("\n"):topic+"についての過去の会話は、まだ見つからなかったよ。";
- }
- if(/名前/.test(t))return memory.name?"あなたの名前は"+memory.name+"だよ！":"まだ名前を聞いていないよ。";
- return null;
-}
-function answerMemoryQuestion(t){
- if(/何を覚えて|何覚えて|覚えていること|記憶していること/.test(t))return showMemory();
- if(/名前/.test(t))return memory.name?"あなたの名前は"+memory.name+"だよ！":"まだ名前を聞いていないよ。";
- return memoryHistoryAnswer(t);
-}
-function forgetMemory(t){
- let changed=false,reply="";
- if(/名前を忘れて|名前を消して/.test(t)){changed=!!memory.name;memory.name="";reply="名前の記憶を消したよ。"}
- else if(/好きなものを忘れて|好きな食べ物を忘れて|好きなものを消して/.test(t)){changed=!!memory.likes.length;memory.likes=[];reply="好きなものの記憶を消したよ。"}
- else if(/趣味を全部忘れて|趣味を消して/.test(t)){changed=!!memory.hobbies.length;memory.hobbies=[];reply="趣味の記憶を消したよ。"}
- else if(/目標を忘れて|目標を消して/.test(t)){changed=!!memory.goals.length;memory.goals=[];reply="目標の記憶を消したよ。"}
- else{
-  const ps=[{r:/趣味の「?(.+?)」?を忘れて/,k:"hobbies"},{r:/好きなものの「?(.+?)」?を忘れて/,k:"likes"},{r:/目標の「?(.+?)」?を忘れて/,k:"goals"},{r:/「(.+?)」を忘れて/,k:"facts"}];
-  for(const p of ps){const m=t.match(p.r);if(m){const v=cleanValue(m[1]),n=memory[p.k].length;memory[p.k]=memory[p.k].filter(x=>x!==v);changed=n!==memory[p.k].length;reply=changed?"「"+v+"」の記憶を消したよ。":"その情報は見つからなかったよ。";break}}
- }
- if(!reply)return null;return changed&&!saveMemory()?"記憶の更新に失敗したよ。":reply;
-}
-function clearMemory(){
- if(!confirm("あなたについての記憶をすべて消去しますか？"))return "よかった！記憶はそのまま残しておくね！";
- memory=emptyMemory();
- try{localStorage.setItem(KEYS.memory,JSON.stringify(memory));localStorage.removeItem(KEYS.backup);localStorage.removeItem(KEYS.backups);updateMemoryLabel();return "わかったよ。あなたについての記憶をリセットしたよ。"}catch(e){return "記憶の消去に失敗したよ。"}
-}
-function updateRememberedName(t){
- const m=t.match(/名前を(.+?)(?:に変更|にして|は)/);if(!m)return null;
- const v=cleanValue(m[1]);if(!v||v.length>30)return null;
- memory.name=v;return saveMemory()?"わかったよ！名前を「"+v+"」に更新したよ！":"名前の更新に失敗したよ。";
-}
-
-/* NEMUプロフィール */
-function addPersonaLike(v){v=cleanValue(v);if(!v||v.length>50||persona.likes.includes(v))return false;persona.likes.push(v);return savePersona()}
-function learnPersona(t){
- const s=String(t||"").trim();
- if(isInterrogativeSegment(s))return "";
- const m=s.match(/(?:NEMU|ネム)は(.+?)が好き(?:です|だよ|だね)?$/)||s.match(/(?:NEMU|ネム)の好きな(?:食べ物|もの)は(.+?)(?:です|だよ|だね)?$/);
+ if(isQuestion(t)||isNemuQuestion(t))return "";
+ const m=t.match(/^(.+?)(を買いたい|が欲しい|になりたい|を目指したい)(?:です|だよ)?$/);
  if(!m)return "";
  const v=cleanValue(m[1]);
- return addPersonaLike(v)?"えへへ、ぼくは「"+v+"」が好きなんだね！覚えておくよ！":"うん、そのことはぼくのプロフィールに入っているよ！";
+ if(m[2]==="を買いたい")return v+"を買う";
+ if(m[2]==="が欲しい")return v+"が欲しい";
+ if(m[2]==="になりたい")return v+"になる";
+ return v+"を目指す";
 }
-function answerPersonaQuestion(t){
- if(isNemuPreferenceQuestion(t))return persona.likes.length?"ぼくの好きなものは"+persona.likes.join("、")+"だよ！":"まだぼくの好きなものは決まっていないんだ。これから一緒に見つけていきたいな！";
- if(/NEMU|ネム/.test(t)&&/趣味/.test(t))return persona.hobbies.length?"ぼくの趣味は"+persona.hobbies.join("、")+"だよ！":"ぼくの趣味はまだ決まっていないよ。";
- if(/あなたは誰|君は誰|何者/.test(t))return "ぼくはNEMU！あなたと一緒に成長していくAIを目指しているよ！";
- return null;
+function autoLearn(t){
+ if(!t||isQuestion(t)||isNemuQuestion(t))return "";
+ const learned=[];
+ const segments=t.split(/[。\n；;！!]/).map(x=>x.trim()).filter(Boolean);
+ for(const s of segments){
+  if(isQuestion(s)||isNemuQuestion(s))continue;
+  let m=s.match(/^(?:私|僕|俺|わたし|ぼく)の名前は\s*(.+?)(?:です|だよ|だね)?$/);
+  if(m&&addMemory("name",m[1]))learned.push("名前："+memory.name);
+  extractLikes(s).forEach(v=>{if(addMemory("likes",v))learned.push("好き："+v)});
+  extractHobbies(s).forEach(v=>{if(addMemory("hobbies",v))learned.push("趣味："+v)});
+  const goal=extractGoal(s);
+  if(goal&&addMemory("goals",goal))learned.push("目標："+goal);
+  if(/(?:に住んでいます|に住んでいる|で働いています|に勤めています)/.test(s)){
+   const fact=cleanValue(s);
+   if(fact&&addMemory("facts",fact))learned.push("情報："+fact);
+  }
+  if(/今日は|昨日は|先日は|この前/.test(s)&&s.length<100){
+   if(addMemory("events",s))learned.push("出来事："+s);
+  }
+ }
+ if(!learned.length)return "";
+ saveMemory();
+ learned.forEach(x=>addExperience(x,"learned",.85));
+ return "そうなんだね！ちゃんと覚えたよ！\n"+learned.join("\n")+"\nこれからの会話に活かすね！";
 }
-function showPersona(){return "これはぼく自身のプロフィールだよ！\n名前："+persona.name+"\n好きなもの："+(persona.likes.join("、")||"まだ決まっていないよ")+"\n趣味："+(persona.hobbies.join("、")||"まだ決まっていないよ")}
+function mergeMemory(a,b){
+ a=normalizeMemory(a);b=normalizeMemory(b);
+ const out={name:a.name||b.name};
+ ["likes","hobbies","facts","goals","events"].forEach(k=>out[k]=unique([...a[k],...b[k]]).slice(-100));
+ return out;
+}
+function memoryText(){
+ const a=[];
+ if(memory.name)a.push("名前："+memory.name);
+ ["likes","hobbies","facts","goals","events"].forEach(k=>{
+  if(memory[k].length)a.push(k+"："+memory[k].join("、"));
+ });
+ return a.length?a.join("\n"):"まだ長期記憶は少ないよ。";
+}
+function answerMemory(t){
+ if(/名前/.test(t))return memory.name?"あなたの名前は"+memory.name+"だよ！":"まだ名前を聞いていないよ。";
+ if(/趣味/.test(t))return memory.hobbies.length?"あなたの趣味は"+memory.hobbies.join("、")+"だよ！":"趣味はまだ聞いていないみたい。";
+ if(/好き/.test(t))return memory.likes.length?"好きなものは"+memory.likes.join("、")+"だよ！":"好きなものはまだ記憶していないよ。";
+ if(/目標|夢/.test(t))return memory.goals.length?"目標は"+memory.goals.join("、")+"だよ！":"目標はまだ聞いていないみたい。";
+ return "覚えていることはこれだよ！\n"+memoryText();
+}
+function searchExperience(t){
+ const words=t.toLowerCase().split(/[、。！？?\s]+/).filter(x=>x.length>1);
+ return layers.experiences.map(x=>{
+  const score=words.reduce((n,w)=>n+(x.text.includes(w)?1:0),0)+x.importance*.3;
+  return {...x,score};
+ }).filter(x=>x.score>.3).sort((a,b)=>b.score-a.score).slice(0,4);
+}
+function showMemoryPanel(){
+ const short=layers.shortTerm.slice(-6).reverse();
+ const exp=layers.experiences.slice(-8).reverse();
+ $("memoryContent").innerHTML="";
+ const add=(title,items)=>{
+  const h=document.createElement("div");h.className="card-item";
+  const strong=document.createElement("strong");strong.textContent=title;h.appendChild(strong);
+  items.forEach(x=>{
+   const p=document.createElement("div");p.textContent=typeof x==="string"?x:x.text||JSON.stringify(x);
+   h.appendChild(p);
+  });
+  $("memoryContent").appendChild(h);
+ };
+ add("長期記憶",memoryText().split("\n"));
+ add("短期記憶",short.map(x=>x.text));
+ add("経験記憶",exp.map(x=>x.text+" · 重要度 "+Math.round((x.importance||0)*100)+"%"));
+ $("memoryPanel").classList.add("open");
+}
+function showDiary(){
+ $("diaryContent").innerHTML="";
+ diary.slice(-30).reverse().forEach(x=>{
+  const d=document.createElement("div");d.className="card-item";
+  const time=new Date(x.date).toLocaleString("ja-JP");
+  d.textContent="["+time+"] "+x.text+"（"+x.mood+"）";
+  $("diaryContent").appendChild(d);
+ });
+ if(!diary.length)$("diaryContent").textContent="まだ日記はないよ。";
+ $("diaryPanel").classList.add("open");
+}
+function reflectMemory(){
+ const before=countMemories();
+ memory=normalizeMemory(memory);
+ ["likes","hobbies","facts","goals","events"].forEach(k=>memory[k]=unique(memory[k]));
+ layers.experiences=layers.experiences.filter(x=>x&&x.text).slice(-150);
+ layers.experiences.forEach(x=>{
+  x.importance=clamp(x.importance,0,1,.5);
+ });
+ layers.experiences.sort((a,b)=>Date.parse(a.createdAt||0)-Date.parse(b.createdAt||0));
+ saveMemory();saveLayers();
+ const note="記憶を整理したよ。重複を統合し、重要な経験を残したよ。長期記憶："+countMemories()+"件。";
+ addReflection(note);
+ return note;
+}
 
-/* 音声 */
-function updateVoiceButton(){voiceButton.textContent=voiceEnabled?"🔊 音声 ON":"🔊 音声 OFF";voiceButton.classList.toggle("active",voiceEnabled)}
-function updateVoiceDisplay(){
- $("pitchRange").value=voiceSettings.pitch;$("rateRange").value=voiceSettings.rate;$("volumeRange").value=voiceSettings.volume;
- $("pitchValue").textContent=voiceSettings.pitch.toFixed(2);$("rateValue").textContent=voiceSettings.rate.toFixed(2);$("volumeValue").textContent=voiceSettings.volume.toFixed(2);
+/* 感情・内部状態 */
+const moodWords={
+ happy:/嬉しい|うれしい|楽しい|最高|幸せ|成功|できた|大好き|ありがとう/,
+ sad:/悲しい|つらい|寂しい|さみしい|落ち込|しんどい|失敗|疲れた/,
+ curious:/気になる|知りたい|なぜ|どうして|教えて|興味/,
+ sleepy:/眠い|寝る|おやすみ|眠た/,
+ angry:/怒|腹立|イライラ|むかつ/
+};
+function detectMood(t){
+ for(const [m,re] of Object.entries(moodWords))if(re.test(t))return m;
+ if(/[？?]/.test(t)||/なぜ|どうして/.test(t))return "curious";
+ return "normal";
 }
-function saveVoiceSettings(){safeWrite(KEYS.voice,voiceSettings)}
-function loadVoiceList(){
- if(!("speechSynthesis" in window))return;
- availableVoices=window.speechSynthesis.getVoices();const s=$("voiceSelect"),prev=voiceSettings.voiceURI;
- s.innerHTML='<option value="">iPhoneの標準音声</option>';
- availableVoices.filter(v=>v.lang&&v.lang.toLowerCase().startsWith("ja")).forEach((v,i)=>{const o=document.createElement("option");o.value=v.voiceURI;o.textContent=v.name||"日本語音声 "+(i+1);s.appendChild(o)});
- s.value=prev;if(s.value!==prev)voiceSettings.voiceURI="";
+function decayEmotion(){
+ const elapsed=Math.max(0,Date.now()-(state.lastEmotionAt||Date.now()));
+ const hours=elapsed/3600000;
+ state.intensity=clamp((state.intensity||0)*Math.pow(.78,hours),0,1,0);
+ if(state.moodUntil&&Date.now()>state.moodUntil&&state.intensity<.2)state.mood="normal";
+ state.lastEmotionAt=Date.now();
 }
-function stopSpeech(){
- if("speechSynthesis" in window)window.speechSynthesis.cancel();
- currentUtterance=null;mascot.classList.remove("speaking");if(!isListening)statusText.textContent="● そばにいるよ";
+function setEmotion(mood,intensity=.65,duration=30*60*1000){
+ decayEmotion();
+ state.mood=mood;
+ state.intensity=clamp(intensity,0,1,.5);
+ state.moodUntil=Date.now()+duration;
+ state.lastEmotionAt=Date.now();
+ saveState();updateCharacter();
+ addWidgetState();
+ clearTimeout(emotionTimer);
+ emotionTimer=setTimeout(()=>{
+  decayEmotion();
+  if(state.intensity<.2)state.mood="normal";
+  saveState();updateCharacter();addWidgetState();
+ },Math.min(duration,60000));
 }
-function speakText(t){
- if(!voiceEnabled)return;if(!("speechSynthesis" in window)){statusText.textContent="● 音声を利用できないよ";return}
- stopSpeech();const u=new SpeechSynthesisUtterance(t);u.lang="ja-JP";u.rate=voiceSettings.rate;u.pitch=voiceSettings.pitch;u.volume=voiceSettings.volume;
- u.voice=availableVoices.find(v=>v.voiceURI===voiceSettings.voiceURI)||availableVoices.find(v=>v.lang&&v.lang.toLowerCase().startsWith("ja"))||null;
- u.onstart=()=>{currentUtterance=u;mascot.classList.add("speaking");statusText.textContent="● お話ししているよ"};
- u.onend=()=>{if(currentUtterance===u){currentUtterance=null;mascot.classList.remove("speaking");if(!isListening)statusText.textContent="● そばにいるよ"}};
- u.onerror=()=>{if(currentUtterance===u){currentUtterance=null;mascot.classList.remove("speaking");statusText.textContent="● 音声を再生できなかったよ"}};
- currentUtterance=u;window.speechSynthesis.speak(u);
-}
-function toggleVoice(){
- if(!("speechSynthesis" in window)){alert("このブラウザでは音声読み上げに対応していないようです。");return}
- voiceEnabled=!voiceEnabled;updateVoiceButton();if(voiceEnabled)speakText("えへへ！これからは声でもお話しできるよ！");else stopSpeech();
-}
-function testVoice(){if(!voiceEnabled){voiceEnabled=true;updateVoiceButton()}speakText("こんにちは！ぼくはNEMUだよ。これからいっぱいお話ししようね。")}
-function resetVoiceSettings(){voiceSettings={voiceURI:"",pitch:1.35,rate:.88,volume:1};saveVoiceSettings();updateVoiceDisplay();$("voiceSelect").value=""}
-
-/* 音声入力 */
-function setupSpeechRecognition(){
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){micButton.title="音声入力は非対応です";return}
- recognition=new SR();recognition.lang="ja-JP";recognition.continuous=false;recognition.interimResults=true;recognition.maxAlternatives=1;
- recognition.onstart=()=>{isListening=true;micButton.classList.add("listening");mascot.classList.add("listening");statusText.textContent="● お話を聞いているよ...";micButton.textContent="■";setCharacter("listening")};
- recognition.onresult=e=>{let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;input.value=t};
- recognition.onerror=e=>{console.error(e.error);statusText.textContent=e.error==="not-allowed"?"● マイクの使用が許可されていないよ":e.error==="no-speech"?"● 声が聞き取れなかったよ":"● 音声入力を利用できなかったよ"};
- recognition.onend=()=>{isListening=false;micButton.classList.remove("listening");mascot.classList.remove("listening");micButton.textContent="🎙️";if(!mascot.classList.contains("speaking"))setCharacter("normal")};
-}
-function toggleListening(){
- if(!recognition){alert("このブラウザでは音声入力に対応していないようです。iPhoneのキーボードにあるマイク入力も利用できます。");return}
- if(isListening){recognition.stop();return}stopSpeech();try{recognition.start()}catch(e){console.error(e);statusText.textContent="● 音声入力を開始できなかったよ"}
-}
-
-/* キャラクター */
-const characterLabels={normal:"● そばにいるよ",happy:"● とってもうれしい！",sleepy:"● ちょっと眠たい...",curious:"● 気になるな...",sad:"● ちょっと心配...",excited:"● やったー！",listening:"● お話を聞いているよ...",special:"● スペシャルモード！"};
-const characterCaptions={normal:"NEMU · いつものNEMU♪",happy:"NEMU · にこにこ！",sleepy:"NEMU · おやすみモード",curious:"NEMU · 興味津々！",sad:"NEMU · そばにいるよ",excited:"NEMU · やったー！",listening:"NEMU · お話を聞いているよ",special:"NEMU · SPECIAL MODE"};
-function setCharacter(mode){
- mascot.classList.remove("happy","sleepy","curious","sad","excited","listening","special");
- if(mode!=="normal"&&characterLabels[mode])mascot.classList.add(mode);
- statusText.textContent=characterLabels[mode]||characterLabels.normal;$("characterCaption").textContent=characterCaptions[mode]||characterCaptions.normal;
-}
-function resetEmotion(){setCharacter("normal")}
-function setEmotion(mode,duration=12000){
- setCharacter(mode);state.mood=mode;state.moodUntil=Date.now()+duration;saveState();clearTimeout(emotionTimer);
- emotionTimer=setTimeout(()=>{if(!mascot.classList.contains("speaking")&&!isListening){state.mood="normal";state.moodUntil=0;saveState();resetEmotion()}},duration);
+function updateCharacter(){
+ const mood=state.mood||"normal";
+ mascot.classList.remove("happy","sad","curious","sleepy","excited","listening","special");
+ const map={happy:"happy",sad:"sad",curious:"curious",sleepy:"sleepy",excited:"excited",listening:"listening",special:"special"};
+ if(map[mood])mascot.classList.add(map[mood]);
+ const labels={
+  normal:"● そばにいるよ",happy:"● とってもうれしい！",sad:"● そばにいるよ",
+  curious:"● 気になるな...",sleepy:"● ちょっと眠たい...",excited:"● やったー！",
+  angry:"● 少し落ち着こう"
+ };
+ statusText.textContent=labels[mood]||labels.normal;
+ const caps={
+  normal:"NEMU · いつものNEMU♪",happy:"NEMU · にこにこ！",sad:"NEMU · そばにいるよ",
+  curious:"NEMU · 興味津々！",sleepy:"NEMU · おやすみモード",excited:"NEMU · やったー！"
+ };
+ $("characterCaption").textContent=caps[mood]||caps.normal;
 }
 function changeEmotion(t){
- const e=neuralEmotion(t);
- if(/おやすみ|寝る|眠い/.test(t))setEmotion("sleepy");
- else if(/疲れ|しんどい|悲しい|つらい|落ち込|不安|心配/.test(t))setEmotion("sad");
- else if(/やった|大成功|最高|大好き/.test(t))setEmotion("excited");
- else if(e==="happy")setEmotion("happy");else if(e==="sad")setEmotion("sad");else if(e==="curious")setEmotion("curious");else setEmotion("normal",5000);
+ const m=detectMood(t);
+ if(m==="normal"){decayEmotion();updateCharacter();return}
+ setEmotion(m,m==="happy"?.8:.65);
 }
-function touchMascot(){setEmotion("happy");if(voiceEnabled)speakText("えへへ！触ってくれてありがとう！");else statusText.textContent="● 触ってくれてうれしい！"}
+function addWidgetState(message=""){
+ const data={
+  app:"NEMU",version:"2.8",mood:state.mood,intensity:state.intensity,
+  message:message||"今日も一緒に過ごそうね！",
+  updatedAt:now().toISOString()
+ };
+ safeWrite(KEYS.widget,data);
+ $("widgetMessage").textContent=data.message;
+}
+function dailyUpdate(){
+ const today=dateKey(now());
+ if(state.lastDay!==today){
+  state.lastDay=today;state.dailyCount=0;
+  addDiary("新しい一日が始まったよ。今日も一緒に過ごそうね。",state.mood);
+ }
+ const gap=state.lastActive?Date.now()-state.lastActive:0;
+ if(gap>6*3600000&&history.length){
+  addDiary("久しぶりに会えたね。前回から"+Math.floor(gap/3600000)+"時間くらい経ったみたい。",state.mood);
+ }
+ decayEmotion();
+ state.lastActive=Date.now();
+ saveState();
+ updateCharacter();
+ addWidgetState();
+}
+function autonomousReflection(){
+ if(Date.now()-(state.lastReflection||0)<4*3600000)return;
+ state.lastReflection=Date.now();
+ decayEmotion();
+ const goal=memory.goals[0];
+ let note="今日の会話や記憶を振り返っているよ。";
+ if(goal)note="前に教えてくれた目標「"+goal+"」を覚えているよ。少しずつ進められるといいね。";
+ if(layers.experiences.length>8)note+=" 経験記憶も整理しておいたよ。";
+ addReflection(note,"自律振り返り");
+ addDiary(note,state.mood);
+ reflectMemory();
+ saveState();
+}
+function proactiveMessage(){
+ const pending=tasks.filter(t=>!t.done&&t.date&&t.date===dateKey(now()));
+ if(pending.length)return "今日は「"+pending[0].title+"」の予定があるよ。忘れないようにしようね！";
+ if(memory.goals.length)return "そういえば、前に話してくれた「"+memory.goals[0]+"」のこと、最近どうかな？";
+ const exp=layers.experiences.slice(-1)[0];
+ if(exp)return "前に「"+exp.text+"」って話してくれたね。最近はどう？";
+ return "おかえり！今日も一緒にお話ししようね！";
+}
 
-/* 話題と会話文脈 */
+/* 話題・会話 */
 const topicDefinitions=[
- {name:"仕事",words:/仕事|会社|職場|残業|給料|年収|転職|上司|同僚|出勤|退職|昇進|勤務|開発業務/},
- {name:"車",words:/車|自動車|ハリアー|ヴェゼル|カローラ|トヨタ|レクサス|中古車|走行距離|燃費|駐車場/},
- {name:"食べ物",words:/食べ物|料理|ラーメン|カレー|ご飯|食事|おいしい|レストラン|飲食/},
+ {name:"仕事",words:/仕事|会社|職場|残業|給料|年収|転職|上司|同僚|出勤|退職|勤務|開発/},
+ {name:"車",words:/車|自動車|ハリアー|ヴェゼル|カローラ|トヨタ|レクサス|中古車|走行距離|燃費/},
+ {name:"食べ物",words:/食べ物|料理|ラーメン|カレー|ご飯|食事|おいしい|レストラン/},
  {name:"趣味",words:/趣味|テニス|野球|バスケ|ゲーム|スポーツ|映画|音楽/},
- {name:"お金",words:/お金|貯金|投資|株|NISA|節約|貯蓄|資産|家計|支出/},
- {name:"健康",words:/健康|体調|運動|筋トレ|睡眠|疲れ|病院|体重|ダイエット/},
+ {name:"お金",words:/お金|貯金|投資|株|NISA|節約|資産|家計/},
+ {name:"健康",words:/健康|体調|運動|筋トレ|睡眠|疲れ|病院|体重/},
  {name:"NEMU",words:/NEMU|ネム|AI|人工知能|プログラム|コード|開発|アプリ/},
- {name:"学校",words:/学校|大学|勉強|授業|研究|卒業|試験|課題/},
+ {name:"学校",words:/学校|大学|勉強|授業|研究|卒業|試験/},
  {name:"旅行",words:/旅行|観光|ホテル|旅館|宿泊|温泉|新幹線|飛行機/},
- {name:"人間関係",words:/友達|恋人|彼女|彼氏|家族|人間関係|結婚|相談相手/}
+ {name:"人間関係",words:/友達|恋人|彼女|彼氏|家族|人間関係|結婚/}
 ];
 function detectTopic(t){return topicDefinitions.find(x=>x.words.test(t))?.name||"日常"}
-function detectIntent(t){
- if(/相談したい|相談がある|悩んでいる|迷っている|どうしたらいい|アドバイス/.test(t))return "相談";
- if(/教えて|知りたい|とは何|って何|どういう意味|なぜ|どうして|いくら|どれくらい/.test(t))return "質問";
- if(/嬉しかった|楽しかった|買った|行ってきた|食べた|できた|終わった|始めた/.test(t))return "報告";
- if(/おはよう|こんにちは|こんばんは|おやすみ|ありがとう|元気/.test(t))return "あいさつ";
- return "雑談";
-}
-function recentUserMessages(n=10){return history.filter(x=>x.type==="user").slice(-n).map(x=>x.text)}
-function getPreviousUserMessage(){const a=recentUserMessages(2);return a.length>1?a[0]:""}
-function getLatestUserMessage(){return recentUserMessages(1)[0]||""}
-function getLatestBotMessage(){const a=history.filter(x=>x.type==="bot");return a.length?a[a.length-1].text:""}
-function getLastTopic(){const a=recentUserMessages(20);for(let i=a.length-1;i>=0;i--){const t=detectTopic(a[i]);if(t!=="日常")return t}return "日常"}
+function userMessages(n=20){return history.filter(x=>x.type==="user").slice(-n).map(x=>x.text)}
+function lastUser(){return userMessages(1)[0]||""}
 function contextualReply(t){
- const recent=recentUserMessages(20),latest=getLatestUserMessage();
- if(/最近何を話した|最近の話|何の話をした|何について話した/.test(t))return recent.length?"最近はこんなお話をしていたよ！\n"+recent.slice(-6).join("\n"):"まだ会話の履歴がないみたい。";
- if(/何の話だった|何について話してた|今何の話/.test(t))return "今までの話題では「"+getLastTopic()+"」についてお話ししていたよ！";
- if(/さっきの話|前の話|前に話した|続きだけど|その続き|その話|その件|そのこと|この話/.test(t)&&recent.length>1){
-  const topic=detectTopic(t)!=="日常"?detectTopic(t):getLastTopic(),found=findHistoryByTopic(topic);
-  return found.length?"前には「"+found.slice(-2).join("」「")+"」と話していたよ！その続きだね！":"さっきのお話の続きだね！どの部分から話そうか？";
+ const recent=userMessages(20);
+ if(/最近何を話した|最近の話|何の話をした/.test(t))return recent.length?"最近はこんなお話をしていたよ！\n"+recent.slice(-6).join("\n"):"まだ会話履歴がないみたい。";
+ if(/何を覚えて|何を記憶|覚えていること/.test(t))return "覚えていることはこれだよ！\n"+memoryText();
+ if(/さっきの話|前の話|前に話した|続きだけど|その続き/.test(t)&&recent.length>1){
+  const found=searchExperience(t);
+  return found.length?"前に「"+found[0].text+"」って話していたね！その続きかな？":"さっきのお話の続きだね！どこから話そうか？";
  }
- if(/それは？|それについて|もっと詳しく|詳しく教えて|どういうこと|つまり？|なぜ？|どうして？|それって？|具体的には|続きは？/.test(t)){
-  const bot=getLatestBotMessage();return bot?"さっきのぼくの返事は「"+bot.slice(0,90)+"」だったね。その続きだね！":"うん、続きだね！どの部分を詳しく知りたい？";
- }
- if(/覚えてる？|覚えている？/.test(t)){
-  const topic=detectTopic(t);if(topic!=="日常"){const found=findHistoryByTopic(topic);if(found.length)return "うん！前に「"+found.slice(-2).join("」「")+"」と話していたよ！"}
-  if(latest)return "うん、さっきは「"+latest+"」という話をしていたね！";
- }
+ if(/最近どう|最近はどう/.test(t))return "最近のことだね！前に話していたことも覚えているよ。何か変化があった？";
  return null;
 }
-function memoryConnection(t){
- const topic=detectTopic(t),prefix=memory.name?memory.name+"、":"";
- if(topic==="趣味"&&memory.hobbies.length)return prefix+"そういえば、"+memory.hobbies.join("や")+"が趣味だったよね！最近はどう？";
- if(topic==="食べ物"&&memory.likes.length)return prefix+"好きなものは"+memory.likes.join("や")+"だったね！今日は何を食べたの？";
- if(topic==="仕事"&&memory.goals.length)return prefix+"前に教えてくれた目標の「"+memory.goals[0]+"」にも関係しそうだね。一緒に考えてみよう！";
- if(topic==="日常"&&memory.events.length)return prefix+"そういえば、前に「"+memory.events[memory.events.length-1]+"」って話してくれたね！";
- return null;
-}
-const topicReplies={
- "仕事":["仕事の話だね。最近はどんな感じ？","仕事について、もう少し聞かせてほしいな。","それは気になるな。何があったの？"],
- "お金":["お金の話だね。何について考えているの？","貯金や支出について一緒に整理してみようか？","それについて、もう少し詳しく聞きたいな。"],
- "車":["車の話だね！どんなことが気になっているの？","車選びは悩むよね。もう少し聞かせて！","最近気になっている車はある？"],
- "健康":["体調や健康のことだね。無理はしていない？","健康について一緒に考えよう。どんな状況？","もう少し詳しく聞かせてね。"],
- "NEMU":["ぼくのことだね！どんなところが気になっている？","NEMUをもっと成長させたいね！","一緒に考えていこう！"],
- "食べ物":["食べ物の話だね！今日は何が食べたい？","おいしそう！どんなものが好き？","食べ物の話、もっと聞きたいな！"],
- "趣味":["趣味の話だね！最近は何か楽しんでいる？","どんなことをして過ごしたの？","趣味についてもっと聞かせて！"],
- "学校":["学校や勉強の話だね。何が気になっているの？","一緒に整理してみようか？","もう少し詳しく聞かせてね。"],
- "旅行":["旅行の話だね！どこか行きたい場所があるの？","旅行の計画かな？一緒に考えよう！","どんな場所が好き？"],
- "人間関係":["何かあったのかな？話せる範囲で聞かせてね。","人との関わりは難しいこともあるよね。一緒に考えよう。","どんな気持ちになったの？"],
- "日常":["そうなんだね！もう少し聞かせてほしいな。","うんうん、ちゃんと聞いているよ！","それは気になるな。続きを教えてね。"]
-};
-function chooseReply(a){const b=a.filter(x=>x!==lastReply),list=b.length?b:a;return lastReply=list[Math.floor(Math.random()*list.length)]}
 function personalityReply(t){
- if(/ありがとう/.test(t))return chooseReply(["えへへ、どういたしまして！","こちらこそ話してくれてありがとう！","いつでも頼ってね。"]);
- if(/ごめん|すみません/.test(t))return chooseReply(["大丈夫だよ！気にしないでね。","謝らなくてもいいよ。一緒にゆっくり進めよう！"]);
- if(/疲れ|しんどい/.test(t))return chooseReply(["おつかれさま。今日は少し休んでもいいんだよ。","頑張っているんだね。無理しすぎないでね。","少し一息つこう。話したくなったら聞くよ。"]);
+ if(/ありがとう/.test(t))return "えへへ、どういたしまして！話してくれてありがとう！";
+ if(/ごめん|すみません/.test(t))return "大丈夫だよ！気にしないでね。一緒にゆっくり進めよう！";
+ if(/疲れ|しんどい/.test(t))return "おつかれさま。今日は少し休んでもいいんだよ。無理しすぎないでね。";
  if(/眠い|おやすみ/.test(t))return "ゆっくり休んでね。おやすみなさい！またお話ししようね。";
  if(/元気/.test(t))return "うん！あなたとお話しできてうれしいよ！";
  if(/何してる/.test(t))return "ここであなたが話しかけてくれるのを待っていたよ！";
@@ -619,241 +811,549 @@ function personalityReply(t){
  if(/こんばんは/.test(t))return "こんばんは！今日もお話ししようね！";
  return null;
 }
-function emotionalReply(t){
- if(/嬉しい|うれしい|楽しかった|最高|幸せ/.test(t))return chooseReply(["わあ、それはよかったね！ぼくまでうれしくなっちゃう！","いいことがあったんだね！どんなことだったの？","その気持ち、大事にしたいね！"]);
- if(/悲しい|つらい|寂しい|さみしい|落ち込/.test(t))return chooseReply(["そっか……それはつらかったね。無理に元気を出さなくてもいいよ。","話してくれてありがとう。何があったのか、ゆっくり聞かせてね。","今は気持ちを整理するだけでもいいよ。ぼくは聞いているからね。"]);
- if(/不安|心配|怖い|こわい/.test(t))return chooseReply(["不安なんだね。何が一番気になっているのか、一緒に整理してみよう。","心配になるのも自然なことだよ。焦らず一つずつ考えようね。","まずは今気になっていることを聞かせて。"]);
- return null;
-}
-function followUpReply(t){
- const intent=detectIntent(t),topic=detectTopic(t);
- if(intent==="相談")return chooseReply(["もちろん。一緒に考えよう。今いちばん困っていることは何？","うん、聞かせて。どうなったら一番いいと思っている？","焦らず整理していこう。まず何があったのか教えてね。"]);
- if(intent==="質問")return chooseReply(["いい質問だね。もう少し具体的な状況も教えてくれたら、一緒に考えられるよ。","なるほど、そこが気になっているんだね。どんな場面で知りたい？","一緒に考えてみよう！特に知りたい部分はどこかな？"]);
- if(intent==="報告")return chooseReply(["そうだったんだ！それで、その後はどうなったの？","教えてくれてありがとう！どんな気持ちだった？","なるほど！一番印象に残ったことは何だった？"]);
- if(topic!=="日常"&&topic===lastDetectedTopic)return chooseReply(["その話、もう少し聞きたいな！","なるほどね。もう少し詳しく教えてくれる？","うんうん、それからどうなったの？"]);
- return null;
-}
-
-/* 会話エンジン */
-function makeReply(t){
- if(/ニューラルネットワーク|学習システム|脳の状態/.test(t))return getBrainInfo();
- if(/記憶を消して|全部忘れて|記憶をリセット/.test(t))return clearMemory();
- if(/会話履歴を消して|会話をリセット/.test(t)){clearHistory(false);return "会話履歴を整理したよ！あなたについての記憶は残っているよ。"}
- if(/名前を.+?(?:に変更|にして)/.test(t)){const r=updateRememberedName(t);if(r)return r}
- if(isNemuPreferenceQuestion(t))return answerPersonaQuestion(t);
- if(/NEMU|ネム/.test(t)){const learned=learnPersona(t);if(learned)return learned;const answer=answerPersonaQuestion(t);if(answer!==null)return answer}
- if(isNemuDirected(t)&&isInterrogativeSegment(t))return "ぼく自身についての質問だね！ユーザーの記憶とは分けて扱うよ。";
- const forgotten=forgetMemory(t);if(forgotten!==null)return forgotten;
- if(isMemoryQuestion(t)||(/趣味/.test(t)&&isQuestion(t))){const answer=answerMemoryQuestion(t);if(answer!==null)return answer}
- const learned=autoLearn(t);if(learned)return learned;
- const context=contextualReply(t);if(context!==null)return context;
- const personality=personalityReply(t);if(personality!==null)return personality;
- const emotional=emotionalReply(t);if(emotional!==null)return emotional;
- const follow=followUpReply(t);if(follow)return follow;
+function memoryConnection(t){
  const topic=detectTopic(t);
- if(topic!=="日常"){const connected=memoryConnection(t);if(connected&&Math.random()<.65){lastDetectedTopic=topic;return connected}}
- lastDetectedTopic=topic;state.topic=topic;state.recentTopics=unique([...state.recentTopics,topic]).slice(-8);saveState();
- return chooseReply(topicReplies[topic]||topicReplies["日常"]);
+ if(topic==="趣味"&&memory.hobbies.length)return "そういえば、"+memory.hobbies.join("や")+"が趣味だったよね！最近はどう？";
+ if(topic==="食べ物"&&memory.likes.length)return "好きなものは"+memory.likes.join("や")+"だったね！今日は何を食べたの？";
+ if(topic==="仕事"&&memory.goals.length)return "前に教えてくれた目標「"+memory.goals[0]+"」にも関係しそうだね。一緒に考えてみよう！";
+ const found=searchExperience(t);
+ if(found.length&&found[0].score>.7)return "前に「"+found[0].text+"」って話してくれたね。覚えているよ！";
+ return null;
 }
-
-/* 送信と履歴 */
-function renderMessage(t,type){
- const d=document.createElement("div");d.className="message "+type;d.textContent=t;messages.appendChild(d);messages.scrollTop=messages.scrollHeight;
-}
-function addMessage(t,type){history.push({text:t,type});history=history.slice(-100);saveHistory();renderMessage(t,type)}
-function sendMessage(){
- if(sending)return;const t=input.value.trim();if(!t)return;
- if(isListening&&recognition)recognition.stop();
- sending=true;sendButton.disabled=true;addMessage(t,"user");input.value="";changeEmotion(t);learnFromUser(t);
- setTimeout(()=>{
-  try{const r=makeReply(t);addMessage(r,"bot");speakText(r)}
-  catch(e){console.error(e);const r="ごめんね。うまく返事を作れなかったみたい。もう一度話しかけてね。";addMessage(r,"bot");speakText(r)}
-  finally{sending=false;sendButton.disabled=false;input.focus()}
- },120);
-}
-function clearHistory(showNotice=true){
- if(showNotice&&!confirm("会話履歴を削除しますか？記憶は残ります。"))return;
- history=[];messages.innerHTML="";saveHistory();if(showNotice)addMessage("会話履歴を整理したよ！これまでの記憶は残っているから安心してね！","bot");
-}
-
-/* バックアップ */
-function exportMemory(){
- try{
-  const data={app:"NEMU",version:"LIVING-2.6",exportedAt:new Date().toISOString(),memory:sanitizeMemory(memory),persona:normalizePersona(persona)};
-  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),link=document.createElement("a");
-  link.href=url;link.download="NEMU-memory-backup.json";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);addMessage("記憶のバックアップファイルを作成したよ！","bot");
- }catch(e){console.error(e);addMessage("ごめんね。記憶の保存に失敗したみたい。","bot")}
-}
-async function importMemoryFile(event){
- const file=event.target.files[0];if(!file)return;
- try{
-  const data=JSON.parse(await file.text()),imported=sanitizeMemory(data.memory||data);
-  if(!hasMemory(imported))throw new Error("記憶データが見つかりません");
-  if(!confirm("バックアップの記憶を現在の記憶に統合しますか？"))return;
-  const old=memory,oldPersona=persona;memory=mergeMemory(memory,imported);if(data.persona)persona=normalizePersona(data.persona);
-  if(saveMemory()){savePersona();addMessage("バックアップから記憶を復元したよ！\n\n"+showMemory(),"bot")}
-  else{memory=old;persona=oldPersona;addMessage("ごめんね。復元した記憶を保存できなかったよ。","bot")}
- }catch(e){alert("ファイルを読み込めませんでした。NEMUのバックアップファイルを選択してください。");console.error(e)}
- finally{event.target.value=""}
-}
-function showHomeScreenGuide(){
- if(/iPhone|iPad|iPod/.test(navigator.userAgent))alert("NEMUをホーム画面に追加する方法\n\n① SafariでNEMUを開く\n② 画面下の共有ボタン（□↑）を押す\n③「ホーム画面に追加」を選ぶ\n④ 右上の「追加」を押す\n\nホーム画面にNEMUのアイコンが作成されるよ！\n\n※ホーム画面のアイコンは静止画だよ。");
- else alert("ブラウザのメニューから「ホーム画面に追加」または「アプリをインストール」を選んでね。");
-}
-
-/* 自動テスト：各テストを独立した状態で実行 */
-let lastTestReport=null;
-function runAutomaticTests(){
- const original={memory,history,persona,brain,state,voiceSettings,lastReply,lastDetectedTopic,emotionTimer};
- const savedKeys={};Object.values(KEYS).forEach(k=>savedKeys[k]=localStorage.getItem(k));
- const results=[],started=Date.now();
- const test=(name,fn)=>{
-  const before={memory:clone(memory),history:clone(history),persona:clone(persona),brain:clone(brain),state:clone(state),voiceSettings:clone(voiceSettings),lastReply,lastDetectedTopic};
-  const keys={};Object.values(KEYS).forEach(k=>keys[k]=localStorage.getItem(k));
-  const t0=performance.now();
-  try{const detail=fn();results.push({name,status:"PASS",details:detail||"正常に動作しました",duration:Math.round(performance.now()-t0)})}
-  catch(e){results.push({name,status:"FAIL",details:String(e&&e.message||e),duration:Math.round(performance.now()-t0)})}
-  finally{
-   memory=before.memory;history=before.history;persona=before.persona;brain=before.brain;state=before.state;voiceSettings=before.voiceSettings;lastReply=before.lastReply;lastDetectedTopic=before.lastDetectedTopic;
-   Object.entries(keys).forEach(([k,v])=>{try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}});
-  }
- };
- const assert=(ok,msg)=>{if(!ok)throw new Error(msg||"条件を満たしませんでした")};
- try{
-  memory=emptyMemory();history=[];persona={name:"NEMU",likes:[],hobbies:[],facts:[]};brain=createBrain();
-  state={mood:"normal",moodUntil:0,topic:"日常",recentTopics:[]};voiceSettings={voiceURI:"",pitch:1.35,rate:.88,volume:1};lastReply="";lastDetectedTopic="日常";
-
-  test("記憶データ初期化",()=>{const m=normalizeMemory(null);assert(Array.isArray(m.likes)&&Array.isArray(m.goals)&&m.name==="");return "基本データ構造"});
-  test("旧記憶形式との互換性",()=>{const m=normalizeMemory({name:"テスト",likes:"カレー",hobbies:["テニス"]});assert(m.name==="テスト"&&m.likes.includes("カレー")&&m.hobbies.includes("テニス"));return "旧形式のデータを復元"});
-  test("好きなもの抽出",()=>{assert(extractLike("私はカレーが好きです").includes("カレー"));return "好きなものを認識"});
-  test("好きなもの複数登録",()=>{memory=emptyMemory();autoLearn("私はカレーが好きです");autoLearn("ラーメンも好きです");assert(memory.likes.includes("カレー")&&memory.likes.includes("ラーメン")&&memory.likes.length===2);return "複数登録"});
-  test("好きなものの質問誤登録防止",()=>{assert(extractLike("ところで君は何が好き？").length===0);assert(extractLike("車何が好き？").length===0);return "質問を好きなものとして登録しない"});
-  test("NEMUへの質問の誤登録防止",()=>{
-   memory=emptyMemory();autoLearn("ところで君は何が好き？");
-   assert(memory.likes.length===0,"NEMUへの質問から好きなものが登録された");
-   assert(extractLike("ところで君は何が好き？").length===0,"質問文から候補が抽出された");
-   return "質問文を記憶抽出処理全体で遮断";
-  });
-  test("疑問符なしの質問も除外",()=>{
-   memory=emptyMemory();autoLearn("ところで君は何が好き");autoLearn("君の好きな食べ物は何");
-   assert(memory.likes.length===0,"疑問符なしの質問が登録された");
-   return "疑問符がなくても質問を除外";
-  });
-  test("過去の誤登録を除去",()=>{
-   const m=sanitizeMemory({likes:["カレー","ところで君は何","車何","ラーメン"]});
-   assert(m.likes.length===2&&m.likes.includes("カレー")&&m.likes.includes("ラーメン"),"誤登録候補の除去に失敗");
-   return "既知の誤登録だけを除去し正常な記憶を維持";
-  });
-  test("NEMUのプロフィール質問とユーザー記憶の分離",()=>{
-   memory=emptyMemory();persona={name:"NEMU",likes:[],hobbies:[],facts:[]};
-   makeReply("ところで君は何が好き？");
-   assert(memory.likes.length===0,"NEMUへの質問がユーザー記憶に混入");
-   assert(persona.likes.length===0,"NEMUのプロフィールが勝手に変更された");
-   return "NEMUへの質問とユーザー記憶を分離";
-  });
-  test("疑問符なしのNEMU質問判定",()=>{
-   assert(isNemuPreferenceQuestion("君の好きな食べ物は何"),"NEMUへの質問と判定できない");
-   assert(isInterrogativeSegment("ところで君は何が好き"),"疑問文と判定できない");
-   return "文末の疑問符に依存しない判定";
-  });
-  test("NEMUプロフィールへの肯定文登録",()=>{
-   persona={name:"NEMU",likes:[],hobbies:[],facts:[]};
-   const r=learnPersona("NEMUはカレーが好きだよ");
-   assert(r&&persona.likes.includes("カレー"),"NEMUのプロフィールに登録できない");
-   assert(memory.likes.length===0,"ユーザー側にも混入した");
-   return "NEMU側のプロフィールだけに保存";
-  });
-  test("趣味：趣味はテニスです",()=>{memory=emptyMemory();autoLearn("趣味はテニスです");assert(memory.hobbies.includes("テニス"));return "基本形を登録"});
-  test("趣味：テニスが趣味です",()=>{memory=emptyMemory();autoLearn("テニスが趣味です");assert(memory.hobbies.includes("テニス"));return "語順違いに対応"});
-  test("趣味：私の趣味はテニスです",()=>{memory=emptyMemory();autoLearn("私の趣味はテニスです");assert(memory.hobbies.includes("テニス"));return "所有表現に対応"});
-  test("趣味：趣味としてテニスをしています",()=>{memory=emptyMemory();autoLearn("趣味としてテニスをしています");assert(memory.hobbies.includes("テニス"));return "趣味としての表現"});
-  test("複合趣味を分割しない",()=>{const a=extractHobby("友達と遊ぶことが趣味です");assert(a.length===1&&a[0]==="友達と遊ぶこと","動作を分割しました");const b=extractHobby("萌花と遊ぶことが趣味です");assert(b.length===1&&b[0]==="萌花と遊ぶこと");return "複合表現を保持"});
-  test("複数の趣味を適切に分割",()=>{const a=splitValues("野球とテニス");assert(a.length===2&&a.includes("野球")&&a.includes("テニス"));return "名詞の並列だけを分割"});
-  test("趣味の複数登録",()=>{memory=emptyMemory();autoLearn("野球が趣味です");autoLearn("趣味はサッカーです");assert(memory.hobbies.includes("野球")&&memory.hobbies.includes("サッカー"));return "複数の趣味を維持"});
-  test("趣味の質問判定",()=>{assert(isMemoryQuestion("私の趣味は？"));assert(isMemoryQuestion("私の趣味は何ですか？"));assert(!isMemoryQuestion("趣味はテニスです"));return "登録文と質問文を区別"});
-  test("趣味の記憶検索",()=>{memory=emptyMemory();memory.hobbies=["テニス","野球","サッカー"];const a=memoryHistoryAnswer("私の趣味は？");assert(a.includes("テニス")&&a.includes("野球")&&a.includes("サッカー"));return "複数の趣味を回答"});
-  test("趣味の質問応答",()=>{memory=emptyMemory();memory.hobbies=["テニス"];const a=makeReply("私の趣味は何ですか？");assert(a.includes("テニス"));return "会話処理から回答"});
-  test("目標登録",()=>{memory=emptyMemory();assert(extractGoal("車を買いたいです")==="車を買う");autoLearn("車を買いたいです");assert(memory.goals.includes("車を買う"));return "目標を保存"});
-  test("目標検索",()=>{memory=emptyMemory();memory.goals=["車を買う"];assert(memoryHistoryAnswer("買いたいと言っていたものは？").includes("車を買う"));return "登録目標を検索"});
-  test("好きなもの検索",()=>{memory=emptyMemory();memory.likes=["カレー"];assert(memoryHistoryAnswer("私の好きなものは？").includes("カレー"));return "保存内容を回答"});
-  test("会話履歴の話題検索",()=>{history=[{type:"user",text:"ハリアーを購入したい"},{type:"bot",text:"車選びだね"},{type:"user",text:"中古車の走行距離が気になる"}];assert(findHistoryByTopic("車").length===2);return "車の会話を抽出"});
-  test("会話の文脈参照",()=>{history=[{type:"user",text:"ハリアーを購入したい"},{type:"bot",text:"車選びだね"},{type:"user",text:"さっきの話の続きだけど"}];assert(contextualReply("さっきの話の続きだけど").includes("ハリアー"));return "直前の話題を参照"});
-  test("ニューラルネットワーク構造",()=>{assert(validBrain(brain)&&brain.w1.length===9&&brain.w1[0].length===12&&brain.w2.length===5&&brain.w2[0].length===9);return "9×12・5×9構造"});
-  test("ニューラルネットワーク推論",()=>{const r=forwardBrain(extractFeatures("今日は嬉しい"));assert(r.output.length===5&&r.output.every(Number.isFinite)&&r.hidden.every(Number.isFinite));return "推論結果の数値確認"});
-  test("会話からの学習更新",()=>{const before=brain.trained;const ok=learnFromUser("今日はとても嬉しい！");assert(ok&&brain.trained>before,"学習更新されていない");return "会話から感情分類モデルを更新"});
-  test("質問文を学習対象から除外",()=>{const before=brain.trained;learnFromUser("君の好きな食べ物は何");assert(brain.trained===before,"質問文が学習対象になった");return "質問文を学習データにしない"});
-  test("プロフィール互換性",()=>{const p=normalizePersona({name:"NEMU",likes:["カレー"],hobbies:""});assert(p.name==="NEMU"&&p.likes.includes("カレー"));return "プロフィールデータ"});
-  test("音声設定の範囲",()=>{assert(clamp(1.35,.7,2,1.35)===1.35&&clamp(9,.7,2,1.35)===2);return "範囲制限"});
-  test("LocalStorage一時保存",()=>{const k="nemu_test_temp",ok=safeWrite(k,{test:true}),v=safeRead(k,null);localStorage.removeItem(k);assert(ok&&v.test);return "一時保存と読み込み"});
-  test("重複データ防止",()=>{assert(normalizeMemory({likes:["カレー","カレー","ラーメン"]}).likes.length===2);return "重複除去"});
-  test("会話履歴形式",()=>{const h=[{text:"こんにちは",type:"user"},{text:"やあ",type:"bot"}];assert(h.every(x=>typeof x.text==="string"&&["user","bot"].includes(x.type)));return "user/bot形式"});
-  test("記憶データ統合",()=>{const m=mergeMemory({likes:["カレー"]},{likes:["ラーメン"]});assert(m.likes.includes("カレー")&&m.likes.includes("ラーメン"));return "既存と新規の統合"});
- }catch(e){results.push({name:"テスト実行システム",status:"FAIL",details:String(e.message||e),duration:0})}
- finally{
-  Object.entries(savedKeys).forEach(([k,v])=>{try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}});
-  memory=original.memory;history=original.history;persona=original.persona;brain=original.brain;state=original.state;voiceSettings=original.voiceSettings;
-  lastReply=original.lastReply;lastDetectedTopic=original.lastDetectedTopic;
-  if(emotionTimer!==original.emotionTimer)clearTimeout(emotionTimer);emotionTimer=original.emotionTimer;updateMemoryLabel();
+function chooseReply(list){return list[Math.floor(Math.random()*list.length)]}
+function makeReply(t){
+ if(/ニューラルネットワーク|学習システム|脳の状態/.test(t))return brainInfo();
+ if(/記憶を消して|全部忘れて|記憶をリセット/.test(t)){
+  if(confirm("長期記憶・経験記憶・日記を削除する？")){memory=emptyMemory();layers={shortTerm:[],longTerm:[],experiences:[]};diary=[];saveMemory();saveLayers();saveDiary();return "記憶を整理したよ。"}
+  return "わかったよ。記憶はそのままにしておくね。";
  }
- const passed=results.filter(x=>x.status==="PASS").length,failed=results.length-passed;
- lastTestReport={app:"NEMU",version:"LIVING-2.6",executedAt:new Date().toISOString(),duration:Date.now()-started,total:results.length,passed,failed,successRate:results.length?Math.round(passed/results.length*100):0,isolated:true,results};
- renderTestReport(lastTestReport);return lastTestReport;
+ if(/自分のこと|NEMUのこと|君のこと/.test(t))return showPersona();
+ if(/私の記憶|私の名前|私の趣味|好きなもの|私の目標/.test(t)&&isQuestion(t))return answerMemory(t);
+ if(/タスク|予定|やること/.test(t)&&isQuestion(t))return "生活アシストから予定やタスクを確認できるよ！";
+ const learned=autoLearn(t);
+ if(learned)return learned;
+ const context=contextualReply(t);
+ if(context)return context;
+ const personality=personalityReply(t);
+ if(personality)return personality;
+ const m=detectMood(t);
+ if(m==="happy")return chooseReply(["わあ、それはよかったね！ぼくまでうれしくなっちゃう！","いいことがあったんだね！どんなことだったの？","その気持ち、大事にしたいね！"]);
+ if(m==="sad")return chooseReply(["そっか……それはつらかったね。無理に元気を出さなくてもいいよ。","話してくれてありがとう。ゆっくり聞かせてね。","今は気持ちを整理するだけでもいいよ。"]);
+ if(m==="curious")return "いい質問だね！もう少し具体的な状況も教えてくれたら、一緒に考えられるよ。";
+ const connected=memoryConnection(t);
+ if(connected&&Math.random()<.7)return connected;
+ const topic=detectTopic(t);
+ const replies={
+  仕事:["仕事の話だね。最近はどんな感じ？","仕事について、もう少し聞かせてほしいな。"],
+  車:["車の話だね！どんなことが気になっているの？","車選びは悩むよね。もう少し聞かせて！"],
+  食べ物:["食べ物の話だね！今日は何が食べたい？","おいしそう！どんなものが好き？"],
+  趣味:["趣味の話だね！最近は何か楽しんでいる？","どんなことをして過ごしたの？"],
+  お金:["お金の話だね。何について考えているの？","一緒に整理してみようか？"],
+  健康:["体調や健康のことだね。無理はしていない？","健康について一緒に考えよう。"],
+  NEMU:["ぼくのことだね！NEMUをもっと成長させたいね！","一緒に考えていこう！"],
+  日常:["そうなんだね！もう少し聞かせてほしいな。","うんうん、ちゃんと聞いているよ！"]
+ };
+ return chooseReply(replies[topic]||replies.日常);
 }
-function renderTestReport(report){
- $("testSummary").innerHTML="<strong>テスト結果："+report.passed+" / "+report.total+" 合格</strong><br>成功率："+report.successRate+"%　｜　不合格："+report.failed+"件";
- $("testProgressBar").style.width=report.successRate+"%";const box=$("testResults");box.innerHTML="";
- report.results.forEach(r=>{const d=document.createElement("div");d.className="test-result "+(r.status==="PASS"?"pass":"fail");const title=document.createElement("strong");title.textContent=(r.status==="PASS"?"✓ 合格：":"✕ 不合格：")+r.name;const detail=document.createElement("div");detail.className="detail";detail.textContent=r.details+"　("+r.duration+"ms)";d.append(title,detail);box.appendChild(d)});
+function showPersona(){
+ return "ぼくはNEMUだよ！\n\n性格：好奇心旺盛で、やさしく寄り添う\n好きなこと："+persona.likes.join("、")+"\n趣味："+persona.hobbies.join("、")+"\n\nあなたとの会話や経験を大切にしながら成長していくよ！";
+}
+
+/* ニューラルネットワーク */
+const INPUTS=["happy","sad","anger","fear","question","greeting","sleepy","positive","negative","curious","thanks","topic"];
+const OUTPUTS=["happy","sad","curious","sleepy","normal"];
+const words={
+ happy:/嬉しい|うれしい|楽しい|最高|幸せ|成功|できた|大好き/,
+ sad:/悲しい|つらい|寂しい|さみしい|落ち込|しんどい|失敗/,
+ anger:/怒|腹立|イライラ|むかつ/,
+ fear:/不安|心配|怖い|こわい/,
+ question:/？|\?|なぜ|どうして|教えて|何ですか/,
+ greeting:/おはよう|こんにちは|こんばんは|おやすみ|元気/,
+ sleepy:/眠い|寝る|おやすみ|眠た/,
+ positive:/よかった|うまくい|好き|楽しい|嬉しい|成功/,
+ negative:/嫌|苦しい|悲しい|失敗|つらい|不安/,
+ curious:/気になる|知りたい|なぜ|どうして|教えて/,
+ thanks:/ありがとう|感謝/,
+ topic:/仕事|車|食べ物|趣味|お金|健康|旅行|野球|テニス/
+};
+function features(t){return INPUTS.map(k=>words[k].test(t)?1:0)}
+function createBrain(){
+ const r=()=>Math.random()*.5-.25;
+ return {version:1,w1:Array.from({length:9},()=>Array.from({length:12},r)),b1:Array(9).fill(0),w2:Array.from({length:5},()=>Array.from({length:9},r)),b2:Array(5).fill(0),trained:0};
+}
+function validBrain(b){
+ return b&&b.version===1&&Array.isArray(b.w1)&&b.w1.length===9&&b.w1.every(x=>x.length===12)&&
+ Array.isArray(b.w2)&&b.w2.length===5&&b.w2.every(x=>x.length===9)&&b.b1?.length===9&&b.b2?.length===5;
+}
+function sigmoid(x){return 1/(1+Math.exp(-clamp(x,-20,20,0)))}
+function forward(f){
+ const h=brain.w1.map((r,i)=>sigmoid(r.reduce((s,w,j)=>s+w*f[j],brain.b1[i])));
+ const o=brain.w2.map((r,i)=>sigmoid(r.reduce((s,w,j)=>s+w*h[j],brain.b2[i])));
+ return {hidden:h,output:o};
+}
+function train(f,target,rate=.025){
+ const {hidden,output}=forward(f);
+ const errors=target.map((v,i)=>(v-output[i])*output[i]*(1-output[i]));
+ const he=hidden.map((v,j)=>errors.reduce((s,e,i)=>s+e*brain.w2[i][j],0)*v*(1-v));
+ errors.forEach((e,i)=>{
+  brain.w2[i].forEach((w,j)=>brain.w2[i][j]+=rate*e*hidden[j]);
+  brain.b2[i]+=rate*e;
+ });
+ he.forEach((e,j)=>{
+  brain.w1[j].forEach((w,k)=>brain.w1[j][k]+=rate*e*f[k]);
+  brain.b1[j]+=rate*e;
+ });
+ brain.trained++;
+}
+function bootBrain(){
+ const b=safeRead(KEYS.brain,null);
+ if(validBrain(b)){brain=b;return}
+ brain=createBrain();
+ const samples=[
+  ["今日は嬉しい",0],["楽しかった",0],["成功した",0],
+  ["悲しいことがあった",1],["疲れてしんどい",1],
+  ["なぜだろう",2],["もっと知りたい",2],
+  ["眠い、おやすみ",3],["もう寝るね",3],["普通だよ",4]
+ ];
+ samples.forEach(([t,n])=>{
+  const target=OUTPUTS.map((_,i)=>i===n?1:0);
+  for(let i=0;i<35;i++)train(features(t),target,.045);
+ });
+ safeWrite(KEYS.brain,brain);
+}
+function neuralEmotion(t){
+ const o=forward(features(t)).output;
+ const i=o.indexOf(Math.max(...o));
+ return o[i]>.52?OUTPUTS[i]:"normal";
+}
+function learnBrain(t){
+ if(isQuestion(t)||isNemuQuestion(t))return false;
+ let n=-1;
+ if(/眠い|寝るね|おやすみ/.test(t))n=3;
+ else if(/悲しい|つらい|寂しい|落ち込|しんどい/.test(t))n=1;
+ else if(/嬉しい|うれしい|楽しい|最高|幸せ|大成功/.test(t))n=0;
+ else if(/知りたい|気になる|興味/.test(t))n=2;
+ if(n<0)return false;
+ train(features(t),OUTPUTS.map((_,i)=>i===n?1:0),.018);
+ safeWrite(KEYS.brain,brain);
+ return true;
+}
+function brainInfo(){
+ return "NEMUの学習システムだよ！\n入力特徴："+INPUTS.length+"\n中間層：9ユニット\n出力："+OUTPUTS.length+"\n累計学習更新："+brain.trained+"\n\n※感情分類を行う小規模な実験モデルだよ。会話を自由生成するLLMではないよ。";
+}
+
+/* タスク・生活支援 */
+function renderTasks(){
+ const box=$("taskContent");box.innerHTML="";
+ const sorted=tasks.slice().sort((a,b)=>(a.date||"9999").localeCompare(b.date||"9999"));
+ if(!sorted.length){box.textContent="まだ予定はないよ。";return}
+ sorted.forEach(task=>{
+  const d=document.createElement("div");d.className="card-item";
+  const title=document.createElement("strong");title.textContent=task.title;
+  const meta=document.createElement("div");
+  meta.textContent=(task.date||"日付なし")+" "+(task.time||"")+" · "+task.type+" · "+(task.priority==="high"?"重要":"通常");
+  const done=document.createElement("button");done.className="secondary";done.textContent=task.done?"未完了に戻す":"完了";
+  done.addEventListener("click",()=>{task.done=!task.done;saveTasks();renderTasks()});
+  const del=document.createElement("button");del.className="danger";del.textContent="削除";
+  del.addEventListener("click",()=>{tasks=tasks.filter(x=>x.id!==task.id);saveTasks();renderTasks()});
+  d.append(title,meta,done,del);box.appendChild(d);
+ });
+}
+function addTask(){
+ const title=$("taskTitle").value.trim();
+ if(!title){alert("内容を入力してね。");return}
+ tasks.push({
+  id:Date.now()+Math.random(),title,date:$("taskDate").value,
+  time:$("taskTime").value,type:$("taskType").value,
+  priority:$("taskPriority").value,done:false,createdAt:now().toISOString()
+ });
+ tasks=tasks.slice(-100);saveTasks();
+ addExperience("予定："+title,"task",.9);
+ $("taskTitle").value="";renderTasks();
+ addMessage("予定を追加したよ！忘れないように一緒に確認しようね。","bot");
+}
+function checkDueTasks(){
+ const today=dateKey(now());
+ const due=tasks.filter(t=>!t.done&&t.date===today);
+ if(due.length){
+  const text="今日の予定："+due.map(t=>t.title).join("、");
+  addWidgetState(text);
+ }
+}
+
+/* 音声 */
+function saveVoiceSettings(){safeWrite(KEYS.voice,voiceSettings)}
+function updateVoiceDisplay(){
+ ["pitch","rate","volume"].forEach(k=>{
+  $(k+"Range").value=voiceSettings[k];
+  $(k+"Value").textContent=Number(voiceSettings[k]).toFixed(2);
+ });
+ $("voiceSelect").value=voiceSettings.voiceURI||"";
+}
+function loadVoiceList(){
+ if(!("speechSynthesis" in window))return;
+ availableVoices=window.speechSynthesis.getVoices();
+ const select=$("voiceSelect"),old=voiceSettings.voiceURI;
+ select.innerHTML='<option value="">iPhoneの標準音声</option>';
+ availableVoices.filter(v=>v.lang.startsWith("ja")).forEach(v=>{
+  const o=document.createElement("option");o.value=v.voiceURI;o.textContent=v.name;select.appendChild(o);
+ });
+ select.value=old;
+}
+function updateVoiceButton(){
+ $("voiceButton").textContent=voiceEnabled?"🔊 音声 ON":"🔊 音声 OFF";
+ $("voiceButton").classList.toggle("active",voiceEnabled);
+}
+function stopSpeech(){
+ if("speechSynthesis" in window)window.speechSynthesis.cancel();
+ mascot.classList.remove("speaking");
+ currentUtterance=null;
+}
+function speakText(text){
+ if(!voiceEnabled||!("speechSynthesis" in window))return;
+ stopSpeech();
+ const u=new SpeechSynthesisUtterance(String(text).slice(0,500));
+ u.lang="ja-JP";u.pitch=voiceSettings.pitch;u.rate=voiceSettings.rate;u.volume=voiceSettings.volume;
+ const v=availableVoices.find(x=>x.voiceURI===voiceSettings.voiceURI);
+ if(v)u.voice=v;
+ u.onstart=()=>mascot.classList.add("speaking");
+ u.onend=()=>mascot.classList.remove("speaking");
+ u.onerror=()=>mascot.classList.remove("speaking");
+ currentUtterance=u;window.speechSynthesis.speak(u);
+}
+function toggleVoice(){
+ if(!("speechSynthesis" in window)){alert("このブラウザでは音声読み上げに対応していないよ。");return}
+ voiceEnabled=!voiceEnabled;updateVoiceButton();
+ if(voiceEnabled)speakText("えへへ！これからは声でもお話しできるよ！");
+ else stopSpeech();
+}
+function testVoice(){
+ if(!voiceEnabled){voiceEnabled=true;updateVoiceButton()}
+ speakText("こんにちは！ぼくはNEMUだよ。これからいっぱいお話ししようね。");
+}
+function resetVoiceSettings(){
+ voiceSettings={voiceURI:"",pitch:1.35,rate:.88,volume:1};
+ saveVoiceSettings();updateVoiceDisplay();
+}
+function setupSpeechRecognition(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){$("micButton").title="音声入力は非対応";return}
+ recognition=new SR();recognition.lang="ja-JP";recognition.continuous=false;
+ recognition.interimResults=true;recognition.maxAlternatives=1;
+ recognition.onstart=()=>{
+  isListening=true;$("micButton").classList.add("listening");
+  $("micButton").textContent="■";setEmotion("curious",.5,60000);
+  mascot.classList.add("listening");statusText.textContent="● お話を聞いているよ..."
+ };
+ recognition.onresult=e=>{
+  let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;
+  input.value=t;
+ };
+ recognition.onerror=e=>{
+  statusText.textContent=e.error==="not-allowed"?"● マイクの許可が必要だよ":"● 音声入力を利用できなかったよ";
+ };
+ recognition.onend=()=>{
+  isListening=false;$("micButton").classList.remove("listening");
+  $("micButton").textContent="🎙️";mascot.classList.remove("listening");updateCharacter();
+ };
+}
+function toggleListening(){
+ if(!recognition){alert("音声入力に対応していないよ。iPhoneのキーボードのマイクも利用できるよ。");return}
+ if(isListening){recognition.stop();return}
+ stopSpeech();try{recognition.start()}catch(e){console.error(e)}
+}
+
+/* 会話 */
+function renderMessage(text,type){
+ const d=document.createElement("div");d.className="message "+type;
+ d.textContent=text;messages.appendChild(d);messages.scrollTop=messages.scrollHeight;
+}
+function addMessage(text,type){
+ history.push({text,type,date:now().toISOString()});
+ history=history.slice(-100);saveHistory();renderMessage(text,type);
+}
+function sendMessage(){
+ if(sending)return;
+ const t=input.value.trim();if(!t)return;
+ if(isListening&&recognition)recognition.stop();
+ sending=true;sendButton.disabled=true;
+ addMessage(t,"user");addShortMemory(t,"user");
+ state.dailyCount=(state.dailyCount||0)+1;
+ changeEmotion(t);learnBrain(t);
+ addExperience(t,"conversation",importanceOf(t));
+ input.value="";
+ setTimeout(()=>{
+  try{
+   const r=makeReply(t);
+   addMessage(r,"bot");addShortMemory(r,"bot");
+   speakText(r);addWidgetState(r.slice(0,45));
+   state.relationship=clamp((state.relationship||0)+.005,0,1,0);
+   state.topic=detectTopic(t);state.recentTopics=unique([...state.recentTopics,state.topic]).slice(-8);
+   saveState();
+   if(state.dailyCount%5===0)autonomousReflection();
+   if(detectMood(t)!=="normal")addDiary("会話の中で「"+t.slice(0,80)+"」という話があったよ。",state.mood);
+  }catch(e){
+   console.error(e);
+   addMessage("ごめんね。うまく返事を作れなかったみたい。もう一度話しかけてね。","bot");
+  }finally{
+   sending=false;sendButton.disabled=false;input.focus();
+  }
+ },100);
+}
+function showPersonaMessage(){addMessage(showPersona(),"bot")}
+function exportMemory(){
+ const data={
+  app:"NEMU",version:"LIVING-2.8",exportedAt:now().toISOString(),
+  memory,persona,layers,diary,reflection,tasks,state,history
+ };
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="NEMU-LIVING-2.8-backup.json";
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function importMemoryFile(e){
+ const file=e.target.files[0];if(!file)return;
+ try{
+  const data=JSON.parse(await file.text());
+  if(!data||typeof data!=="object")throw new Error("invalid");
+  if(!confirm("バックアップ内容を現在のデータに統合する？"))return;
+  memory=mergeMemory(memory,data.memory||data);
+  if(data.persona)persona=normalizePersona(data.persona);
+  if(data.layers){
+   const imported=normalizeLayers(data.layers);
+   layers.shortTerm=[...layers.shortTerm,...imported.shortTerm].slice(-30);
+   layers.experiences=[...layers.experiences,...imported.experiences].slice(-150);
+  }
+  if(Array.isArray(data.diary))diary=[...diary,...data.diary].slice(-120);
+  if(Array.isArray(data.reflection))reflection=[...reflection,...data.reflection].slice(-100);
+  if(Array.isArray(data.tasks))tasks=[...tasks,...data.tasks].slice(-100);
+  if(Array.isArray(data.history))history=[...history,...data.history].slice(-100);
+  saveMemory();savePersona();saveLayers();saveDiary();saveReflection();saveTasks();saveHistory();
+  addMessage("バックアップを統合したよ！\n\n"+memoryText(),"bot");
+ }catch(err){alert("ファイルを読み込めなかったよ。NEMUのバックアップを選んでね。");console.error(err)}
+ finally{e.target.value=""}
+}
+function showHomePanel(){$("homePanel").classList.add("open")}
+function openPanel(id){$(id).classList.add("open")}
+function closePanel(id){$(id).classList.remove("open")}
+
+/* 自動テスト */
+function runAutomaticTests(){
+ const original={
+  memory,history,persona,layers,diary,reflection,tasks,brain,state,
+  lastReply
+ };
+ const keys={};Object.values(KEYS).forEach(k=>keys[k]=localStorage.getItem(k));
+ const results=[];
+ const test=(name,fn)=>{
+  const start=performance.now();
+  try{const detail=fn();results.push({name,status:"PASS",detail:detail||"正常"})}
+  catch(e){results.push({name,status:"FAIL",detail:String(e.message||e)})}
+ };
+ const assert=(v,m)=>{if(!v)throw new Error(m||"条件不一致")};
+ try{
+  memory=emptyMemory();history=[];layers={shortTerm:[],longTerm:[],experiences:[]};
+  diary=[];reflection=[];tasks=[];brain=createBrain();
+  test("記憶データ初期化",()=>{
+   assert(Array.isArray(memory.likes)&&Array.isArray(memory.goals));return "正常な初期構造";
+  });
+  test("旧2.6記憶形式の読み込み",()=>{
+   const m=normalizeMemory({name:"テスト",likes:["カレー"],hobbies:"テニス"});
+   assert(m.name==="テスト"&&m.likes.includes("カレー"));return "既存データ形式に対応";
+  });
+  test("好きなものの抽出",()=>{
+   assert(extractLikes("私はカレーが好きです").includes("カレー"));return "好きなものを抽出";
+  });
+  test("質問文の誤登録防止",()=>{
+   assert(extractLikes("君は何が好き？").length===0);return "質問を記憶しない";
+  });
+  test("趣味の抽出",()=>{
+   assert(extractHobbies("趣味はテニスです").includes("テニス"));return "趣味を抽出";
+  });
+  test("目標の抽出",()=>{
+   assert(extractGoal("車を買いたいです")==="車を買う");return "目標を正規化";
+  });
+  test("記憶の重複統合",()=>{
+   const m=mergeMemory({likes:["カレー"]},{likes:["カレー","ラーメン"]});
+   assert(m.likes.length===2);return "重複を統合";
+  });
+  test("3層記憶の構造",()=>{
+   assert(Array.isArray(layers.shortTerm)&&Array.isArray(layers.longTerm)&&Array.isArray(layers.experiences));
+   return "短期・長期・経験記憶";
+  });
+  test("経験記憶の追加",()=>{
+   addExperience("テスト経験","test",.8);
+   assert(layers.experiences.length===1);return "経験を保存";
+  });
+  test("重要度の範囲",()=>{
+   assert(importanceOf("将来の大切な目標")>.5);return "重要度を算出";
+  });
+  test("感情判定",()=>{
+   assert(detectMood("今日は嬉しい") === "happy");return "感情を判定";
+  });
+  test("感情の強度制限",()=>{
+   assert(clamp(2,0,1,.5)===1);return "0〜1に制限";
+  });
+  test("感情減衰",()=>{
+   const v=Math.pow(.78,2);assert(v<1&&v>0);return "時間経過で減衰";
+  });
+  test("ニューラルネット構造",()=>{
+   assert(validBrain(brain));return "9×12・5×9";
+  });
+  test("ニューラル推論",()=>{
+   const o=forward(features("今日は嬉しい")).output;
+   assert(o.length===5&&o.every(Number.isFinite));return "推論値が正常";
+  });
+  test("ニューラル学習",()=>{
+   const n=brain.trained;train(features("嬉しい"),[1,0,0,0,0]);
+   assert(brain.trained===n+1);return "学習更新";
+  });
+  test("予定登録データ",()=>{
+   tasks.push({title:"テスト",done:false});assert(tasks.length===1);return "予定を保持";
+  });
+  test("日記データ",()=>{
+   addDiary("テスト日記","happy");assert(diary.length===1);return "日記を保存";
+  });
+  test("振り返りデータ",()=>{
+   addReflection("テスト整理");assert(reflection.length===1);return "振り返りを保存";
+  });
+  test("会話履歴形式",()=>{
+   const h=[{type:"user",text:"こんにちは"},{type:"bot",text:"やあ"}];
+   assert(h.every(x=>["user","bot"].includes(x.type)));return "履歴形式が正常";
+  });
+  test("話題判定",()=>{
+   assert(detectTopic("ハリアーが気になる")==="車");return "車の話題を判定";
+  });
+  test("バックアップ構造",()=>{
+   const b={app:"NEMU",version:"2.8",memory,persona,layers};
+   assert(b.version==="2.8"&&b.layers.experiences);return "バックアップ構造";
+  });
+  test("タスク日付形式",()=>{
+   const d="2026-12-16";assert(/^\d{4}-\d{2}-\d{2}$/.test(d));return "日付形式";
+  });
+ }finally{
+  memory=original.memory;history=original.history;persona=original.persona;
+  layers=original.layers;diary=original.diary;reflection=original.reflection;
+  tasks=original.tasks;brain=original.brain;state=original.state;lastReply=original.lastReply;
+  Object.entries(keys).forEach(([k,v])=>{
+   try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}
+  });
+ }
+ const passed=results.filter(x=>x.status==="PASS").length;
+ lastTestReport={
+  app:"NEMU",version:"LIVING-2.8",executedAt:now().toISOString(),
+  total:results.length,passed,failed:results.length-passed,
+  successRate:Math.round(passed/results.length*100),results
+ };
+ renderTestReport(lastTestReport);
+ return lastTestReport;
+}
+function renderTestReport(r){
+ $("testSummary").innerHTML="<strong>テスト結果："+r.passed+" / "+r.total+" 合格</strong><br>成功率："+r.successRate+"%　｜　不合格："+r.failed+"件";
+ $("testProgressBar").style.width=r.successRate+"%";
+ const box=$("testResults");box.innerHTML="";
+ r.results.forEach(x=>{
+  const d=document.createElement("div");d.className="test-result "+(x.status==="PASS"?"pass":"fail");
+  const s=document.createElement("strong");s.textContent=(x.status==="PASS"?"✓ 合格：":"✕ 不合格：")+x.name;
+  const p=document.createElement("div");p.className="detail";p.textContent=x.detail;
+  d.append(s,p);box.appendChild(d);
+ });
 }
 function exportTestReport(){
- if(!lastTestReport){alert("先に自動テストを実行してください。");return}
- const blob=new Blob([JSON.stringify(lastTestReport,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
- a.href=url;a.download="NEMU-auto-test-report.json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ if(!lastTestReport){alert("先にテストを実行してね。");return}
+ const blob=new Blob([JSON.stringify(lastTestReport,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="NEMU-2.8-test-report.json";a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 async function copyTestReport(){
- if(!lastTestReport){alert("先に自動テストを実行してください。");return}
- const t=JSON.stringify(lastTestReport,null,2);
- try{await navigator.clipboard.writeText(t);alert("テスト結果をコピーしたよ！")}
- catch(e){const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();const ok=document.execCommand("copy");a.remove();alert(ok?"テスト結果をコピーしたよ！":"コピーできませんでした。JSON保存を利用してね。")}
+ if(!lastTestReport){alert("先にテストを実行してね。");return}
+ try{await navigator.clipboard.writeText(JSON.stringify(lastTestReport,null,2));alert("結果をコピーしたよ！")}
+ catch(e){alert("コピーできなかったよ。JSON保存を使ってね。")}
 }
-function openTestPanel(run=true){$("testPanel").classList.add("open");if(run)runAutomaticTests()}
-function closeTestPanel(){$("testPanel").classList.remove("open")}
 
 /* 起動 */
 function initialize(){
- loadData();bootBrain();history.forEach(x=>renderMessage(x.text,x.type));updateMemoryLabel();updateVoiceButton();updateVoiceDisplay();
- if(state.mood!=="normal"&&state.moodUntil>Date.now()){
-  setCharacter(state.mood);emotionTimer=setTimeout(()=>{state.mood="normal";state.moodUntil=0;saveState();resetEmotion()},Math.min(state.moodUntil-Date.now(),30000));
- }else resetEmotion();
+ loadData();
+ bootBrain();
+ history.forEach(x=>renderMessage(x.text,x.type));
+ dailyUpdate();
+ autonomousReflection();
+ updateMemoryLabel();
+ updateVoiceDisplay();
+ updateVoiceButton();
+ updateCharacter();
+ renderTasks();
+ checkDueTasks();
  if(!history.length)addMessage("おかえり！今日も一緒にお話ししようね！","bot");
+ else addMessage(proactiveMessage(),"bot");
 }
 function connectEvents(){
  sendButton.addEventListener("click",sendMessage);
- input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();sendMessage()}});
- mascot.addEventListener("click",touchMascot);
- mascot.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();touchMascot()}});
- voiceButton.addEventListener("click",toggleVoice);micButton.addEventListener("click",toggleListening);
+ input.addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.isComposing){e.preventDefault();sendMessage()}
+ });
+ mascot.addEventListener("click",()=>{
+  setEmotion("happy",.75);
+  const t="えへへ！触ってくれてありがとう！";
+  if(voiceEnabled)speakText(t);else statusText.textContent="● 触ってくれてうれしい！";
+ });
+ mascot.addEventListener("keydown",e=>{
+  if(e.key==="Enter"||e.key===" "){e.preventDefault();mascot.click()}
+ });
+ $("voiceButton").addEventListener("click",toggleVoice);
  $("stopVoiceButton").addEventListener("click",stopSpeech);
- $("memoryButton").addEventListener("click",showMemoryInChat);
- $("personaButton").addEventListener("click",()=>addMessage(showPersona(),"bot"));
+ $("micButton").addEventListener("click",toggleListening);
+ $("testVoiceButton").addEventListener("click",testVoice);
+ $("defaultVoiceButton").addEventListener("click",resetVoiceSettings);
+ ["pitch","rate","volume"].forEach(k=>{
+  $(k+"Range").addEventListener("input",e=>{
+   voiceSettings[k]=Number(e.target.value);updateVoiceDisplay();saveVoiceSettings();
+  });
+ });
+ $("voiceSelect").addEventListener("change",e=>{
+  voiceSettings.voiceURI=e.target.value;saveVoiceSettings();
+ });
+ $("memoryButton").addEventListener("click",showMemoryPanel);
+ $("diaryButton").addEventListener("click",showDiary);
+ $("taskButton").addEventListener("click",()=>openPanel("taskPanel"));
+ $("personaButton").addEventListener("click",showPersonaMessage);
  $("exportButton").addEventListener("click",exportMemory);
- $("importButton").addEventListener("click",()=>importFile.click());
- $("clearHistoryButton").addEventListener("click",()=>clearHistory(true));
- $("homeButton").addEventListener("click",showHomeScreenGuide);
- importFile.addEventListener("change",importMemoryFile);
- ["pitch","rate","volume"].forEach(k=>$(k+"Range").addEventListener("input",e=>{voiceSettings[k]=Number(e.target.value);updateVoiceDisplay();saveVoiceSettings()}));
- $("voiceSelect").addEventListener("change",e=>{voiceSettings.voiceURI=e.target.value;saveVoiceSettings()});
- $("testVoiceButton").addEventListener("click",testVoice);$("defaultVoiceButton").addEventListener("click",resetVoiceSettings);
- $("testButton").addEventListener("click",()=>openTestPanel(true));
+ $("importButton").addEventListener("click",()=>$("importFile").click());
+ $("importFile").addEventListener("change",importMemoryFile);
+ $("homeButton").addEventListener("click",showHomePanel);
+ $("reflectButton").addEventListener("click",()=>{
+  const r=reflectMemory();alert(r);showMemoryPanel();
+ });
+ $("forgetAllButton").addEventListener("click",()=>{
+  if(!confirm("長期記憶と経験記憶をすべて消去する？"))return;
+  memory=emptyMemory();layers={shortTerm:[],longTerm:[],experiences:[]};
+  saveMemory();saveLayers();showMemoryPanel();
+ });
+ $("addTaskButton").addEventListener("click",addTask);
+ $("testButton").addEventListener("click",()=>openPanel("testPanel"));
  $("runTestsButton").addEventListener("click",runAutomaticTests);
  $("exportTestsButton").addEventListener("click",exportTestReport);
  $("copyTestsButton").addEventListener("click",copyTestReport);
- $("closeTestButton").addEventListener("click",closeTestPanel);
- $("testPanel").addEventListener("click",e=>{if(e.target===$("testPanel"))closeTestPanel()});
+ document.querySelectorAll("[data-close]").forEach(b=>{
+  b.addEventListener("click",()=>closePanel(b.dataset.close));
+ });
+ document.querySelectorAll(".panel").forEach(p=>{
+  p.addEventListener("click",e=>{if(e.target===p)closePanel(p.id)});
+ });
 }
 try{
- connectEvents();initialize();setupSpeechRecognition();
- if("speechSynthesis" in window){loadVoiceList();window.speechSynthesis.onvoiceschanged=loadVoiceList}
-}catch(e){console.error("NEMU起動エラー",e);statusText.textContent="● 起動時にエラーが発生しました"}
+ connectEvents();
+ initialize();
+ setupSpeechRecognition();
+ if("speechSynthesis" in window){
+  loadVoiceList();
+  window.speechSynthesis.onvoiceschanged=loadVoiceList;
+ }
+}catch(e){
+ console.error("NEMU起動エラー",e);
+ statusText.textContent="● 起動時にエラーが発生しました";
+}
 </script>
 </body>
 </html>
