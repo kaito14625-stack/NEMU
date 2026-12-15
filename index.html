@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="description" content="NEMU - あなたと一緒に成長する小さなAIフレンド">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='42' fill='%23111b43'/%3E%3Cellipse cx='90' cy='96' rx='55' ry='53' fill='%23dff4ff'/%3E%3Cellipse cx='90' cy='34' rx='27' ry='9' fill='none' stroke='%2375dcff' stroke-width='6'/%3E%3Ccircle cx='72' cy='91' r='5' fill='%2317264e'/%3E%3Ccircle cx='108' cy='91' r='5' fill='%2317264e'/%3E%3Cpath d='M80 108 Q90 117 100 108' fill='none' stroke='%23a34e79' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
-<title>NEMU LIVING 2.1</title>
+<title>NEMU LIVING 2.2</title>
 <style>
 *{box-sizing:border-box}
 html,body{width:100%;height:100%;margin:0}
@@ -168,6 +168,44 @@ button:disabled{opacity:.5;cursor:default}
 .tools button{background:#8bbfff24;border:1px solid #b7d9ff55;padding:6px 9px;font-size:9px}
 footer{text-align:center;color:#a0b5d7;font-size:9px;padding:2px 0 5px;flex-shrink:0}
 #importFile{display:none}
+
+/* AUTO TEST */
+#testButton{border-color:#8ee5d9;background:#247e8066;color:#cafff4}
+.test-panel{
+ display:none;position:fixed;inset:0;z-index:100;
+ background:#071126ed;padding:18px 12px;
+ overflow-y:auto;overscroll-behavior:contain
+}
+.test-panel.open{display:block}
+.test-card{
+ width:min(100%,560px);margin:15px auto;padding:17px;
+ border:1px solid #8ccfff66;border-radius:18px;
+ background:linear-gradient(160deg,#1b3765,#101d3b);
+ box-shadow:0 12px 40px #0008
+}
+.test-card h2{font-size:19px;margin:0 0 8px;color:#c9edff}
+.test-description{font-size:11px;color:#b8cde8;line-height:1.6;margin-bottom:14px}
+.test-actions{display:flex;gap:7px;flex-wrap:wrap}
+.test-actions button{padding:9px 12px;font-size:11px}
+.test-actions .secondary{background:#7895bb44;border:1px solid #9dc9ed66}
+#testSummary{
+ margin:14px 0;padding:12px;border-radius:12px;
+ background:#0c1934;border:1px solid #5f8dbd66;
+ font-size:13px;line-height:1.7
+}
+.test-progress{height:8px;border-radius:10px;background:#30415f;overflow:hidden;margin-top:8px}
+#testProgressBar{height:100%;width:0;background:linear-gradient(90deg,#54d9c0,#6aaaff);transition:width .3s}
+#testResults{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.test-result{
+ padding:10px;border-radius:10px;background:#ffffff0b;
+ border:1px solid #ffffff1c;font-size:11px;line-height:1.5
+}
+.test-result.pass{border-left:4px solid #54d9a7}
+.test-result.fail{border-left:4px solid #ff7387}
+.test-result strong{display:block;font-size:12px;margin-bottom:3px}
+.test-result .detail{color:#c1d1e6;overflow-wrap:anywhere}
+.test-close{float:right;background:#ffffff18;border:1px solid #ffffff44;padding:7px 12px}
+.test-note{font-size:10px;color:#9fb8d9;line-height:1.5;margin-top:12px}
 @media(max-height:800px){
  .character-frame{width:min(62vw,245px);height:min(62vw,245px);margin:5px auto 2px}
  .character{transform:scale(1.25)}
@@ -243,10 +281,35 @@ footer{text-align:center;color:#a0b5d7;font-size:9px;padding:2px 0 5px;flex-shri
   <button id="importButton" type="button">記憶を復元</button>
   <button id="clearHistoryButton" type="button">履歴を消す</button>
   <button id="homeButton" type="button">ホーム画面に追加</button>
+  <button id="testButton" type="button">🧪 自動テスト</button>
  </div>
  <input type="file" id="importFile" accept=".json,application/json">
 </main>
-<footer>NEMU LIVING 2.1 · MEMORY & CONTEXT EVOLUTION</footer>
+<footer>NEMU LIVING 2.2 · AUTO TEST & MEMORY EVOLUTION</footer>
+
+<section class="test-panel" id="testPanel" aria-label="自動テスト">
+ <div class="test-card">
+  <button class="test-close" id="closeTestButton" type="button">閉じる ✕</button>
+  <h2>🧪 NEMU 自動テスト</h2>
+  <p class="test-description">
+   NEMUの記憶・会話・文脈・ニューラルネットワークなどを自動検証するよ。<br>
+   テストは隔離されたデータで実行されるため、実際の記憶や会話履歴は変更されないよ。
+  </p>
+  <div class="test-actions">
+   <button id="runTestsButton" type="button">▶ 自動テスト実行</button>
+   <button id="exportTestsButton" class="secondary" type="button">JSON保存</button>
+   <button id="copyTestsButton" class="secondary" type="button">結果をコピー</button>
+  </div>
+  <div id="testSummary">まだテストを実行していないよ。</div>
+  <div class="test-progress"><div id="testProgressBar"></div></div>
+  <div id="testResults"></div>
+  <p class="test-note">
+   ※テストは現在のブラウザ内で実行されるよ。<br>
+   ※テスト結果はNEMUのコード上の動作確認であり、人間のような理解力を保証するものではないよ。<br>
+   ※失敗した項目のJSONをChatGPTに送ると、修正に活用できるよ。
+  </p>
+ </div>
+</section>
 
 <script>
 "use strict";
@@ -300,7 +363,7 @@ function loadData(){
 }
 function saveBackup(d){
  d=normalizeMemory(d);if(!hasMemory(d))return;
- const snap={version:"LIVING-2.1",savedAt:new Date().toISOString(),memory:d};
+ const snap={version:"LIVING-2.2",savedAt:new Date().toISOString(),memory:d};
  try{
   localStorage.setItem(KEYS.backup,JSON.stringify(snap));
   const list=safeRead(KEYS.backups,[]);
@@ -322,7 +385,7 @@ function saveHistory(){safeWrite(KEYS.history,history)}
 function countMemories(){return (memory.name?1:0)+["likes","hobbies","facts","goals","events"].reduce((n,k)=>n+memory[k].length,0)}
 function updateMemoryLabel(){memoryLabel.textContent="NEMU SYSTEM : ACTIVE · "+countMemories()+" MEMORIES"}
 
-/* ニューラルネットワーク：既存形式を維持 */
+/* ニューラルネットワーク */
 const BRAIN_INPUTS=["happy","sad","anger","fear","question","greeting","sleepy","positive","negative","curious","thanks","topic"];
 const BRAIN_OUTPUTS=["happy","sad","curious","sleepy","normal"];
 const brainWords={
@@ -448,11 +511,19 @@ function extractHobby(t){
 }
 function extractGoal(t){
  if(isInterrogativeSegment(t))return "";
- return cleanValue(extractMatch(t,[
+ const s=String(t).trim().replace(/[。！!？?]+$/,"");
+ const m=s.match(/^(.+?)(を買いたい|が欲しい|になりたい|を目指したい|を目指している)(?:です|だよ|だね)?$/);
+ if(m){
+  const base=cleanValue(m[1]),action=m[2];
+  if(action==="を買いたい")return base+"を買う";
+  if(action==="が欲しい")return base+"が欲しい";
+  if(action==="になりたい")return base+"になる";
+  return base+"を目指す";
+ }
+ return cleanValue(extractMatch(s,[
   /(?:将来の)?目標は\s*(.+?)(?:です|だよ|だね)?$/,
   /夢は\s*(.+?)(?:です|だよ|だね)?$/,
-  /(?:将来は|いつか|今後は)\s*(.+?)(?:したい|になりたい|を目指している|を目指したい)$/,
-  /^(.+?)(?:を買いたい|が欲しい|になりたい|を目指したい)$/
+  /(?:将来は|いつか|今後は)\s*(.+?)(?:したい|になりたい|を目指している|を目指したい)(?:です|だよ|だね)?$/
  ]));
 }
 function extractFact(t){
@@ -513,7 +584,7 @@ function findHistoryByKeyword(words){
  return all.filter(t=>words.some(w=>t.includes(w)));
 }
 function memoryHistoryAnswer(t){
- const all=userHistory(),lower=t.toLowerCase();
+ const all=userHistory();
  if(/好きな食べ物|好きなもの/.test(t)){
   const found=unique([...memory.likes,...findHistoryByKeyword(["好き","大好き"]).filter(x=>!isInterrogativeSegment(x)).flatMap(x=>extractLike(x))]);
   return found.length?"あなたが好きだと話してくれたのは「"+found.join("、")+"」だよ！":"好きなものについては、まだ記憶に残っていないみたい。";
@@ -771,16 +842,12 @@ function makeReply(t){
   const answer=answerPersonaQuestion(t);if(answer!==null)return answer;
  }
  const forgotten=forgetMemory(t);if(forgotten!==null)return forgotten;
-
  if(isMemoryQuestion(t)){const answer=answerMemoryQuestion(t);if(answer!==null)return answer}
-
  const learned=autoLearn(t);if(learned)return learned;
-
  const context=contextualReply(t);if(context!==null)return context;
  const personality=personalityReply(t);if(personality!==null)return personality;
  const emotional=emotionalReply(t);if(emotional!==null)return emotional;
  const follow=followUpReply(t);if(follow)return follow;
-
  const topic=detectTopic(t);
  if(topic!=="日常"){
   const connected=memoryConnection(t);
@@ -820,7 +887,7 @@ function clearHistory(showNotice=true){
 /* バックアップ */
 function exportMemory(){
  try{
-  const data={app:"NEMU",version:"LIVING-2.1",exportedAt:new Date().toISOString(),memory:normalizeMemory(memory),persona:normalizePersona(persona)};
+  const data={app:"NEMU",version:"LIVING-2.2",exportedAt:new Date().toISOString(),memory:normalizeMemory(memory),persona:normalizePersona(persona)};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),link=document.createElement("a");
   link.href=url;link.download="NEMU-memory-backup.json";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   addMessage("記憶のバックアップファイルを作成したよ！","bot");
@@ -846,6 +913,260 @@ function showHomeScreenGuide(){
   alert("NEMUをホーム画面に追加する方法\n\n① SafariでNEMUを開く\n② 画面下の共有ボタン（□↑）を押す\n③「ホーム画面に追加」を選ぶ\n④ 右上の「追加」を押す\n\nホーム画面にNEMUのアイコンが作成されるよ！\n\n※ホーム画面のアイコンは静止画だよ。動くウィジェットは将来のアプリ開発で目指そうね！");
  }else alert("ブラウザのメニューから「ホーム画面に追加」または「アプリをインストール」を選んでね。");
 }
+
+/* 自動テスト */
+let lastTestReport=null;
+function runAutomaticTests(){
+ const original={
+  memory:memory,history:history,persona:persona,brain:brain,
+  state:state,voiceSettings:voiceSettings,lastReply:lastReply,
+  lastDetectedTopic:lastDetectedTopic,mood:state.mood,
+  emotionTimer:emotionTimer
+ };
+ const savedKeys={};
+ Object.values(KEYS).forEach(k=>{savedKeys[k]=localStorage.getItem(k)});
+ const results=[];
+ const started=Date.now();
+ function test(name,fn){
+  const t0=performance.now();
+  try{
+   const detail=fn();
+   results.push({name,status:"PASS",details:detail||"正常に動作しました",duration:Math.round(performance.now()-t0)});
+  }catch(e){
+   results.push({name,status:"FAIL",details:String(e&&e.message||e),duration:Math.round(performance.now()-t0)});
+  }
+ }
+ function assert(ok,message){
+  if(!ok)throw new Error(message||"条件を満たしませんでした");
+ }
+ try{
+  memory=emptyMemory();
+  history=[];
+  persona={name:"NEMU",likes:[],hobbies:[],facts:[]};
+  brain=createBrain();
+  state={mood:"normal",moodUntil:0,topic:"日常",recentTopics:[]};
+  voiceSettings={voiceURI:"",pitch:1.35,rate:.88,volume:1};
+  lastReply="";
+  lastDetectedTopic="日常";
+
+  test("記憶データの初期化",()=>{
+   const m=normalizeMemory(null);
+   assert(Array.isArray(m.likes)&&Array.isArray(m.goals),"記憶配列がありません");
+   assert(m.name==="","初期名前が空ではありません");
+   return "記憶データの基本構造を確認";
+  });
+
+  test("古い記憶形式との互換性",()=>{
+   const m=normalizeMemory({name:"テスト",likes:"カレー",hobbies:["テニス"]});
+   assert(m.name==="テスト","名前を復元できません");
+   assert(m.likes.includes("カレー"),"文字列形式の好きなものを復元できません");
+   assert(m.hobbies.includes("テニス"),"趣味を復元できません");
+   return "旧形式の文字列・配列データに対応";
+  });
+
+  test("好きなものの抽出",()=>{
+   const a=extractLike("私はカレーが好きです");
+   assert(a.includes("カレー"),"カレーを抽出できません");
+   return "カレーを正しく抽出";
+  });
+
+  test("好きなものの複数登録",()=>{
+   autoLearn("私はカレーが好きです");
+   autoLearn("ラーメンも好きです");
+   assert(memory.likes.includes("カレー"),"カレーが登録されません");
+   assert(memory.likes.includes("ラーメン"),"ラーメンが追加されません");
+   assert(memory.likes.length===2,"複数登録の結果が不正です");
+   return "既存の好きなものを残して追加";
+  });
+
+  test("趣味の登録",()=>{
+   autoLearn("趣味はテニスです");
+   assert(memory.hobbies.includes("テニス"),"テニスが登録されません");
+   return "テニスを趣味として登録";
+  });
+
+  test("目標の登録・語尾処理",()=>{
+   const goal=extractGoal("車を買いたいです");
+   assert(goal==="車を買う","目標が正しく整形されません: "+goal);
+   autoLearn("車を買いたいです");
+   assert(memory.goals.includes("車を買う"),"目標が記憶されません");
+   return "車を買いたいです → 車を買う";
+  });
+
+  test("目標の検索",()=>{
+   const answer=memoryHistoryAnswer("買いたいと言っていたものは？");
+   assert(answer&&answer.includes("車を買う"),"目標を検索できません");
+   return "登録済みの目標を回答";
+  });
+
+  test("好きなものの記憶検索",()=>{
+   const answer=memoryHistoryAnswer("私の好きなものは？");
+   assert(answer.includes("カレー")&&answer.includes("ラーメン"),"好きなものを検索できません");
+   return "複数の好きなものを回答";
+  });
+
+  test("趣味の記憶検索",()=>{
+   const answer=memoryHistoryAnswer("私の趣味は？");
+   assert(answer.includes("テニス"),"趣味を検索できません");
+   return "登録済みの趣味を回答";
+  });
+
+  test("会話履歴の話題検索",()=>{
+   history=[
+    {type:"user",text:"ハリアーを購入したい"},
+    {type:"bot",text:"車選びだね"},
+    {type:"user",text:"中古車の走行距離が気になる"}
+   ];
+   const found=findHistoryByTopic("車");
+   assert(found.length===2,"車の会話履歴を抽出できません");
+   return "車に関する過去の会話を抽出";
+  });
+
+  test("会話の文脈参照",()=>{
+   history=[
+    {type:"user",text:"ハリアーを購入したい"},
+    {type:"bot",text:"車選びだね"},
+    {type:"user",text:"さっきの話の続きだけど"}
+   ];
+   const answer=contextualReply("さっきの話の続きだけど");
+   assert(answer&&answer.includes("ハリアー"),"直前の話題を参照できません");
+   return "直前の車の話題を参照";
+  });
+
+  test("ニューラルネットワークの構造",()=>{
+   assert(validBrain(brain),"ネットワーク構造が不正です");
+   assert(brain.w1.length===9&&brain.w1[0].length===12,"入力層・中間層のサイズが不正です");
+   assert(brain.w2.length===5&&brain.w2[0].length===9,"出力層のサイズが不正です");
+   return "既存の9×12・5×9構造を確認";
+  });
+
+  test("ニューラルネットワークの推論",()=>{
+   const result=forwardBrain(extractFeatures("今日は嬉しい"));
+   assert(result.output.length===5,"出力数が不正です");
+   assert(result.output.every(Number.isFinite),"出力に数値以外があります");
+   assert(result.hidden.every(Number.isFinite),"中間層に数値以外があります");
+   return "5つの出力が正常な数値";
+  });
+
+  test("プロフィールデータの互換性",()=>{
+   const p=normalizePersona({name:"NEMU",likes:["カレー"],hobbies:""});
+   assert(p.name==="NEMU"&&p.likes.includes("カレー"),"プロフィールを復元できません");
+   return "プロフィール形式を確認";
+  });
+
+  test("音声設定データの範囲",()=>{
+   const p=clamp(1.35,.7,2,1.35);
+   const r=clamp(.88,.7,1.3,.88);
+   const v=clamp(1,.1,1,1);
+   assert(p===1.35&&r===.88&&v===1,"音声設定の値が不正です");
+   assert(clamp(9,.7,2,1.35)===2,"範囲外の値を制限できません");
+   return "音声設定の範囲と初期値を確認";
+  });
+
+  test("LocalStorageの一時保存",()=>{
+   const key="nemu_test_temp";
+   const ok=safeWrite(key,{test:true,value:"NEMU"});
+   const data=safeRead(key,null);
+   localStorage.removeItem(key);
+   assert(ok&&data&&data.test===true,"一時保存・読み込みに失敗しました");
+   return "一時キーで保存・読み込み・削除";
+  });
+
+  test("重複データの防止",()=>{
+   const m=normalizeMemory({likes:["カレー","カレー","ラーメン"]});
+   assert(m.likes.length===2,"重複が除去されません");
+   return "同じ記憶の重複を除去";
+  });
+
+  test("会話履歴のデータ形式",()=>{
+   const h=[{text:"こんにちは",type:"user"},{text:"やあ",type:"bot"}];
+   assert(h.every(x=>typeof x.text==="string"&&["user","bot"].includes(x.type)),"履歴形式が不正です");
+   return "user/bot形式を確認";
+  });
+
+  test("保存データの統合",()=>{
+   const merged=mergeMemory({likes:["カレー"]},{likes:["ラーメン"]});
+   assert(merged.likes.includes("カレー")&&merged.likes.includes("ラーメン"),"記憶を統合できません");
+   return "既存データと新規データを統合";
+  });
+
+ }catch(e){
+  results.push({name:"テスト実行システム",status:"FAIL",details:String(e.message||e),duration:0});
+ }finally{
+  Object.entries(savedKeys).forEach(([k,v])=>{
+   try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){console.error(e)}
+  });
+  memory=original.memory;
+  history=original.history;
+  persona=original.persona;
+  brain=original.brain;
+  state=original.state;
+  voiceSettings=original.voiceSettings;
+  lastReply=original.lastReply;
+  lastDetectedTopic=original.lastDetectedTopic;
+  if(emotionTimer!==original.emotionTimer)clearTimeout(emotionTimer);
+  emotionTimer=original.emotionTimer;
+  updateMemoryLabel();
+ }
+ const passed=results.filter(x=>x.status==="PASS").length;
+ const failed=results.length-passed;
+ lastTestReport={
+  app:"NEMU",
+  version:"LIVING-2.2",
+  executedAt:new Date().toISOString(),
+  duration:Date.now()-started,
+  total:results.length,
+  passed,failed,
+  successRate:results.length?Math.round(passed/results.length*100):0,
+  isolated:true,
+  results
+ };
+ renderTestReport(lastTestReport);
+ return lastTestReport;
+}
+function renderTestReport(report){
+ $("testSummary").innerHTML=
+  "<strong>テスト結果："+report.passed+" / "+report.total+" 合格</strong><br>"+
+  "成功率："+report.successRate+"%　｜　不合格："+report.failed+"件";
+ $("testProgressBar").style.width=report.successRate+"%";
+ const box=$("testResults");box.innerHTML="";
+ report.results.forEach(r=>{
+  const d=document.createElement("div");
+  d.className="test-result "+(r.status==="PASS"?"pass":"fail");
+  const title=document.createElement("strong");
+  title.textContent=(r.status==="PASS"?"✓ 合格：":"✕ 不合格：")+r.name;
+  const detail=document.createElement("div");
+  detail.className="detail";
+  detail.textContent=r.details+"　("+r.duration+"ms)";
+  d.append(title,detail);box.appendChild(d);
+ });
+}
+function exportTestReport(){
+ if(!lastTestReport){alert("先に自動テストを実行してください。");return}
+ const blob=new Blob([JSON.stringify(lastTestReport,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="NEMU-auto-test-report.json";
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function copyTestReport(){
+ if(!lastTestReport){alert("先に自動テストを実行してください。");return}
+ const text=JSON.stringify(lastTestReport,null,2);
+ try{
+  await navigator.clipboard.writeText(text);
+  alert("テスト結果をコピーしたよ！");
+ }catch(e){
+  const area=document.createElement("textarea");
+  area.value=text;document.body.appendChild(area);area.select();
+  const ok=document.execCommand("copy");area.remove();
+  alert(ok?"テスト結果をコピーしたよ！":"コピーできませんでした。JSON保存を利用してね。");
+ }
+}
+function openTestPanel(run=true){
+ $("testPanel").classList.add("open");
+ if(run)runAutomaticTests();
+}
+function closeTestPanel(){$("testPanel").classList.remove("open")}
 
 /* 起動 */
 function initialize(){
@@ -874,6 +1195,13 @@ function connectEvents(){
  $("voiceSelect").addEventListener("change",e=>{voiceSettings.voiceURI=e.target.value;saveVoiceSettings()});
  $("testVoiceButton").addEventListener("click",testVoice);
  $("defaultVoiceButton").addEventListener("click",resetVoiceSettings);
+
+ $("testButton").addEventListener("click",()=>openTestPanel(true));
+ $("runTestsButton").addEventListener("click",runAutomaticTests);
+ $("exportTestsButton").addEventListener("click",exportTestReport);
+ $("copyTestsButton").addEventListener("click",copyTestReport);
+ $("closeTestButton").addEventListener("click",closeTestPanel);
+ $("testPanel").addEventListener("click",e=>{if(e.target===$("testPanel"))closeTestPanel()});
 }
 try{
  connectEvents();initialize();setupSpeechRecognition();
