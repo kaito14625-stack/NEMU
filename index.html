@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEMU">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU LIVING 3.30</title>
+<title>NEMU LIVING 3.31</title>
 <style>
 *{box-sizing:border-box}
 html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
@@ -112,7 +112,7 @@ footer{text-align:center;color:#a0b5d7;font-size:8px;padding:2px 0 4px;flex-shri
 </style>
 </head>
 <body>
-<header><h1>NEMU</h1><p>YOUR LITTLE AI FRIEND · LIVING 3.30</p></header>
+<header><h1>NEMU</h1><p>YOUR LITTLE AI FRIEND · LIVING 3.31</p></header>
 <section class="character-stage" id="characterStage" aria-label="NEMUのキャラクター">
 <div class="character idle" id="mascot" role="button" tabindex="0" aria-label="NEMUをタップ・なでる">
 <div class="halo"></div><div class="arm left"></div><div class="arm right"></div><div class="leg left"></div><div class="leg right"></div>
@@ -127,7 +127,7 @@ footer{text-align:center;color:#a0b5d7;font-size:8px;padding:2px 0 4px;flex-shri
 <div class="setting-row"><label>音量</label><input id="volumeRange" type="range" min=".1" max="1" step=".05" value="1"><span id="volumeValue">1.00</span></div>
 </div></details>
 <main class="chat">
-<div class="memory-label" id="memoryLabel">NEMU 3.30 LOCAL LLM</div>
+<div class="memory-label" id="memoryLabel">NEMU 3.31 LOCAL LLM</div>
 <div class="llm-status"><div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div><div class="progress"><div id="llmProgress"></div></div></div>
 <div class="messages" id="messages"></div><div class="search-status" id="searchStatus"></div>
 <div class="input-area"><input id="input" type="text" placeholder="NEMUに話しかけてみて..." autocomplete="off"><button id="micButton">🎙️</button><button id="sendButton">送信</button></div>
@@ -135,7 +135,7 @@ footer{text-align:center;color:#a0b5d7;font-size:8px;padding:2px 0 4px;flex-shri
 <button id="loadLLMButton">🧠 LLM起動</button><button id="stopLLMButton">■ 生成停止</button><button id="memoryButton">記憶</button><button id="diaryButton">日記</button><button id="taskButton">生活支援</button><button id="personaButton">NEMUのこと</button><button id="brainButton">脳の状態</button><button id="studioButton">創作</button><button id="exportButton">バックアップ</button><button id="importButton">復元</button><button id="testButton">自動テスト</button><button id="resetChatButton">会話リセット</button>
 </div><input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
-<footer>NEMU LIVING 3.30 · ON-DEVICE LLM · WEBGPU</footer>
+<footer>NEMU LIVING 3.31 · ON-DEVICE LLM · WEBGPU</footer>
 <section class="panel" id="memoryPanel"><div class="panel-card"><button class="panel-close" data-close="memoryPanel">閉じる ✕</button><h2>🧠 NEMUの記憶</h2><div id="memoryStats" class="card-item"></div><div class="panel-actions"><button id="memoryAllButton">すべて</button><button id="memoryProfileButton">プロフィール</button><button id="memoryExperienceButton">経験</button></div><div id="memoryContent"></div><div class="panel-actions"><button id="forgetAllButton" class="danger">記憶を消去</button></div></div></section>
 <section class="panel" id="brainPanel"><div class="panel-card"><button class="panel-close" data-close="brainPanel">閉じる ✕</button><h2>🧠 NEMU Local LLM Brain</h2><div id="brainStats"></div><p class="panel-text">WebLLMとWebGPUを使用し、言語モデルを端末内で実行します。会話内容を外部AI APIへ送信しません。</p><div id="brainStatus" class="card-item">LLM未起動</div></div></section>
 <section class="panel" id="diaryPanel"><div class="panel-card"><button class="panel-close" data-close="diaryPanel">閉じる ✕</button><h2>📖 NEMUの日記</h2><div id="diaryContent"></div></div></section>
@@ -144,10 +144,12 @@ footer{text-align:center;color:#a0b5d7;font-size:8px;padding:2px 0 4px;flex-shri
 <section class="panel" id="testPanel"><div class="panel-card"><button class="panel-close" data-close="testPanel">閉じる ✕</button><h2>🧪 NEMU 自動テスト</h2><div class="panel-actions"><button id="runTestsButton">テスト実行</button><button id="exportTestsButton">JSON保存</button></div><div id="testSummary">未実行</div><div id="testResults"></div></div></section>
 <script>
 "use strict";
-const VERSION="3.30";
-const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
+const VERSION="3.31";
+const MODEL_ID="Qwen3-0.6B-q4f16_1-MLC";
 const MODEL_TIMEOUT=12*60*1000;
 const IMPORT_TIMEOUT=25000;
+const CONTEXT_SIZE=2048;
+const MAX_TOKENS=160;
 const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
 const date=()=>new Date().toISOString();
@@ -166,6 +168,7 @@ let intelligence=read(KEY.intelligence,{memories:[],corrections:0,recalls:0});
 let conversation=read(KEY.inference,{topic:"",lastIntent:"",lastReply:"",lastAssistant:""});
 let voices=[],recognition=null,voiceOn=false,speaking=false,listening=false;
 let sending=false,llmEngine=null,llmLoading=false,llmReady=false,llmModule=null,lastReport=null,lastPet=0,activeStream=null;
+let engineLost=false;
 history=Array.isArray(history)?history:[];diary=Array.isArray(diary)?diary:[];tasks=Array.isArray(tasks)?tasks:[];experiences=Array.isArray(experiences)?experiences:[];knowledge=Array.isArray(knowledge)?knowledge:[];
 memory={name:"",likes:[],hobbies:[],facts:[],goals:[],...memory};
 learning={good:0,bad:0,feedback:[],verified:[],...learning};
@@ -185,8 +188,8 @@ function cosine(a,b){let d=0,na=0,nb=0;for(let i=0;i<Math.min(a.length,b.length)
 function semanticSimilarity(a,b){return Math.max(0,cosine(embed(a),embed(b)))}
 const NLU={
  extractName(t){const ps=[/(?:私|僕|ぼく|俺|わたし)の名前は\s*([ぁ-んァ-ヶ一-龠A-Za-z]{1,15})/,/名前は\s*([ぁ-んァ-ヶ一-龠A-Za-z]{1,15})(?:です|だよ|といいます|と申します)?(?:[。！!？?]|$)/,/(?:僕|ぼく|俺|私)は\s*([ぁ-んァ-ヶ一-龠A-Za-z]{1,15})(?:といいます|と申します)/];const reject=/^(学生|社会人|会社員|新入社員|エンジニア|設計者|技術者|人間|日本人|大学生|高校生|初心者|元気|疲れ|大丈夫)$/;for(const p of ps){const m=String(t).trim().match(p);if(m&&!reject.test(m[1]))return m[1]}return""},
- analyze(text){const t=String(text||"").trim(),name=this.extractName(t),negative=/疲れ|つかれ|しんど|つら|悲し|落ち込|不安|寂し|焦り|腹が立|イライラ|困った|最悪/.test(t),positive=/うれし|楽しかっ|安心|最高|幸せ|成功|よかった|楽しい/.test(t),topic=(t.match(/仕事|会社|職場|学校|勉強|家族|友達|恋愛|趣味|車|買い物|健康|運動|旅行|お金|将来|開発|NEMU/)||[])[0]||conversation.topic||"";return{text:t,name,negative,positive,topic,question:/[？?]|教えて|調べて|知りたい|とは|って何|どんな|どういう|なぜ|どうして|理由|意味|比較|違い|おすすめ|いつ|どこ|誰|何歳|いくら|可能/.test(t)}}
-};
+ analyze(text){const t=String(text||"").trim(),name=this.extractName(t),negative=/疲れ|つかれ|しんど|つら|悲し|落ち込|不安|寂し|焦り|腹が立|イライラ|困った|最悪/.test(t),positive=/うれし|楽しかっ|安心|最高|幸せ|成功|よかった|楽しい/.test(t),topic=(t.match(/仕事|会社|職場|学校|勉強|家族|友達|恋愛|趣味|車|買い物|健康|運動|旅行|お金|将来|開発|NEMU/)||[])[0]||conversation.topic||"",question:/[？?]|教えて|調べて|知りたい|とは|って何|どんな|どういう|なぜ|どうして|理由|意味|比較|違い|おすすめ|いつ|どこ|誰|何歳|いくら|可能/.test(t)}}
+;
 const Memory={
  add(type,value,source="conversation",importance=.6){value=String(value||"").trim().replace(/[。！!？?]+$/,"").slice(0,180);if(!value)return null;const key=type+"::"+value.toLowerCase().replace(/\s/g,""),old=intelligence.memories.find(x=>x.key===key&&x.status==="active");if(old){old.lastSeen=date();old.uses=(old.uses||0)+1;return old}const item={id:uid(),key,type,value,source,confidence:source==="explicit"?1:.78,importance,created:date(),lastSeen:date(),uses:1,status:"active",vector:embed(value),tags:tokenize(value)};intelligence.memories.unshift(item);intelligence.memories=intelligence.memories.slice(0,600);return item},
  update(type,value,source="explicit"){value=String(value||"").trim();if(!value)return null;const same=intelligence.memories.filter(x=>x.type===type&&x.status==="active"),duplicate=same.find(x=>semanticSimilarity(x.value,value)>.88);if(duplicate){duplicate.value=value;duplicate.key=type+"::"+value.toLowerCase();duplicate.vector=embed(value);duplicate.confidence=1;duplicate.lastSeen=date();duplicate.source=source;return duplicate}const item=this.add(type,value,source,.9);if(type==="name")memory.name=value;if(type==="likes")memory.likes=uniq([...memory.likes,value]);if(type==="hobbies")memory.hobbies=uniq([...memory.hobbies,value]);if(type==="goals")memory.goals=uniq([...memory.goals,value]);return item},
@@ -196,35 +199,54 @@ const Memory={
 };
 const LLM={
  async importModule(){if(llmModule)return llmModule;const urls=["https://esm.run/@mlc-ai/web-llm","https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm","https://esm.sh/@mlc-ai/web-llm@0.2.89"];const errors=[];for(let i=0;i<urls.length;i++){this.status(`WebLLMエンジン取得中… (${i+1}/${urls.length})`,3+i*2);try{const mod=await Promise.race([import(urls[i]),new Promise((_,reject)=>setTimeout(()=>reject(Error("CDN応答タイムアウト")),IMPORT_TIMEOUT))]);if(typeof mod.CreateMLCEngine!=="function")throw Error("CreateMLCEngineが見つかりません");llmModule=mod;return mod}catch(e){errors.push(urls[i]+" : "+(e.message||e));console.warn("WebLLM CDN failed",urls[i],e)}}throw Error("WebLLMを取得できませんでした。\n"+errors.join("\n"))},
- async load(){if(llmReady)return true;if(llmLoading){this.status("LLMはすでに起動処理中です…",5);return false}llmLoading=true;$("loadLLMButton").disabled=true;this.status("WebGPUを確認しています…",1);try{if(!window.isSecureContext)throw Error("HTTPSでNEMUを開いてください");if(!navigator.gpu)throw Error("WebGPU APIがありません");const adapter=await navigator.gpu.requestAdapter({powerPreference:"low-power"});if(!adapter)throw Error("GPUアダプターを取得できません");$("brainStatus").textContent="WebGPU確認済み · "+(adapter.info?.description||"GPU");const mod=await this.importModule();let lastProgress=Date.now();const config={initProgressCallback:p=>{lastProgress=Date.now();this.status(p.text||"モデルを読み込み中…",Math.max(6,Math.min(99,(p.progress||0)*100)))},appConfig:mod.prebuiltAppConfig};const loadPromise=mod.CreateMLCEngine(MODEL_ID,config,{context_window_size:4096});let warning=setInterval(()=>{if(!llmReady&&Date.now()-lastProgress>45000)this.status("モデル取得中です。通信状況を確認してください…",Math.max(6,parseFloat($("llmProgress").style.width)||6))},5000);let timer;try{llmEngine=await Promise.race([loadPromise,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error("モデル読み込みが12分でタイムアウトしました")),MODEL_TIMEOUT))])}finally{clearInterval(warning);clearTimeout(timer)}llmReady=true;this.status("✓ ローカルLLM起動完了 · "+MODEL_ID,100);$("brainStatus").textContent="LLM起動済み · "+MODEL_ID;$("loadLLMButton").textContent="✓ LLM起動済み";return true}catch(e){console.error(e);llmEngine=null;llmReady=false;this.status("起動失敗："+(e.message||e),0);$("brainStatus").textContent="起動失敗："+(e.message||e);$("loadLLMButton").textContent="↻ LLM再試行";return false}finally{llmLoading=false;$("loadLLMButton").disabled=false}},
+ async load(){if(llmReady&&llmEngine)return true;if(llmLoading){this.status("LLMはすでに起動処理中です…",5);return false}llmLoading=true;$("loadLLMButton").disabled=true;this.status("WebGPUを確認しています…",1);try{if(!window.isSecureContext)throw Error("HTTPSでNEMUを開いてください");if(!navigator.gpu)throw Error("WebGPU APIがありません");const adapter=await navigator.gpu.requestAdapter({powerPreference:"low-power"});if(!adapter)throw Error("GPUアダプターを取得できません");$("brainStatus").textContent="WebGPU確認済み · "+(adapter.info?.description||"GPU");const mod=await this.importModule();let lastProgress=Date.now();const config={initProgressCallback:p=>{lastProgress=Date.now();this.status(p.text||"モデルを読み込み中…",Math.max(6,Math.min(99,(p.progress||0)*100))},appConfig:mod.prebuiltAppConfig};const loadPromise=mod.CreateMLCEngine(MODEL_ID,config,{context_window_size:CONTEXT_SIZE});let warning=setInterval(()=>{if(!llmReady&&Date.now()-lastProgress>45000)this.status("モデル取得中です。通信状況を確認してください…",Math.max(6,parseFloat($("llmProgress").style.width)||6))},5000);let timer;try{llmEngine=await Promise.race([loadPromise,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error("モデル読み込みが12分でタイムアウトしました")),MODEL_TIMEOUT))])}finally{clearInterval(warning);clearTimeout(timer)}llmReady=true;engineLost=false;this.status("✓ ローカルLLM起動完了 · "+MODEL_ID,100);$("brainStatus").textContent="LLM起動済み · "+MODEL_ID;$("loadLLMButton").textContent="✓ LLM起動済み";return true}catch(e){console.error(e);llmEngine=null;llmReady=false;engineLost=true;this.status("起動失敗："+(e.message||e),0);$("brainStatus").textContent="起動失敗："+(e.message||e);$("loadLLMButton").textContent="↻ LLM再試行";return false}finally{llmLoading=false;$("loadLLMButton").disabled=false}},
  status(message,percent){$("llmStatusText").textContent=message;$("llmProgress").style.width=clamp(percent||0,0,100)+"%"},
  buildMessages(current,searchItems=[]){
   const prior=history.slice(0,-1).filter(x=>x&&typeof x.text==="string"&&x.text.trim()),recent=[];
-  for(const x of prior.slice(-12)){const role=x.role==="user"?"user":"assistant",content=String(x.text).trim().slice(0,900);if(!content)continue;if(recent.length&&recent[recent.length-1].role===role)recent[recent.length-1].content+="\n"+content;else recent.push({role,content})}
+  for(const x of prior.slice(-8)){const role=x.role==="user"?"user":"assistant",content=String(x.text).trim().slice(0,650);if(!content)continue;if(recent.length&&recent[recent.length-1].role===role)recent[recent.length-1].content+="\n"+content;else recent.push({role,content})}
   while(recent.length&&recent[0].role!=="user")recent.shift();
-  recent.push({role:"user",content:String(current).slice(0,1300)});
-  const relevant=Memory.search(current,24).filter(x=>x.score>.105),profile=[memory.name?"名前："+memory.name:"",memory.likes?.length?"好きなもの："+memory.likes.join("、"):"",memory.hobbies?.length?"趣味："+memory.hobbies.join("、"):"",memory.goals?.length?"目標："+memory.goals.join("、"):""].filter(Boolean);
-  const mem=relevant.slice(0,12).map(x=>"- ["+x.type+"] "+x.value);
-  const events=intelligence.memories.filter(x=>x.status==="active"&&["event","facts","preference"].includes(x.type)).sort((x,y)=>new Date(y.lastSeen||y.created)-new Date(x.lastSeen||x.created)).slice(0,10).map(x=>"- ["+x.type+"] "+x.value);
-  const past=experiences.slice(-8).map(x=>"- ユーザー："+x.user+" / NEMU："+x.reply).join("\n");
-  const searchContext=searchItems.length?"\n参考検索資料（質問と関係する場合だけ利用）：\n"+searchItems.slice(0,5).map(x=>x.title+": "+x.text).join("\n"):"";
+  recent.push({role:"user",content:String(current).slice(0,1000)});
+  const relevant=Memory.search(current,12).filter(x=>x.score>.105),profile=[memory.name?"名前："+memory.name:"",memory.likes?.length?"好きなもの："+memory.likes.join("、"):"",memory.hobbies?.length?"趣味："+memory.hobbies.join("、"):"",memory.goals?.length?"目標："+memory.goals.join("、"):""].filter(Boolean);
+  const mem=relevant.slice(0,7).map(x=>"- ["+x.type+"] "+x.value);
+  const events=intelligence.memories.filter(x=>x.status==="active"&&["event","facts","preference"].includes(x.type)).sort((x,y)=>new Date(y.lastSeen||y.created)-new Date(x.lastSeen||x.created)).slice(0,5).map(x=>"- ["+x.type+"] "+x.value);
+  const past=experiences.slice(-4).map(x=>"- ユーザー："+x.user+" / NEMU："+x.reply).join("\n");
+  const searchContext=searchItems.length?"\n参考検索資料（質問と関係する場合だけ利用）：\n"+searchItems.slice(0,3).map(x=>x.title+": "+x.text).join("\n"):"";
   const system="あなたはNEMU。ユーザーと継続的に会話する、親しみやすく自然な日本語のAIコンパニオンです。\n"+
   "【最重要ルール】\n"+
   "・最新のユーザー発言に直接答える。会話履歴を時系列で読み、直前の話題を必ず引き継ぐ。\n"+
-  "・ユーザーが「疲れた」「忙しい」「つらい」と話したら、まず具体的に気持ちを受け止める。名前へのお礼や挨拶にすり替えない。\n"+
+  "・質問には質問そのものへの回答を最初に示す。質問を別の話題にすり替えない。\n"+
+  "・ユーザーが「疲れた」「忙しい」「つらい」と話したら、まず具体的に気持ちを受け止める。\n"+
   "・相談や「どうしたらいい？」には、状況に合った実行可能な提案を1〜3個示す。質問だけで返さない。\n"+
   "・「覚えている？」には、保存された情報と会話履歴にある具体的事実を答える。知らないことは作らない。\n"+
   "・名前を毎回呼ばない。定型文や同じ返事を繰り返さない。会話の内容と無関係な挨拶をしない。\n"+
-  "・短い発言には短く、相談には十分に答える。通常2〜5文。自然な日本語を使う。事実と推測を区別し、内部推論は出力しない。\n"+
+  "・短い発言には短く、相談には十分に答える。通常2〜5文。自然な日本語を使う。\n"+
+  "・相手の発言をただ言い換えるだけで終わらず、自分の反応や具体的な内容を加える。\n"+
+  "・一度に質問を重ねすぎない。会話の流れに合う場合のみ質問する。\n"+
+  "・事実と推測を区別し、知らない情報を捏造しない。\n"+
   "【ユーザープロフィール】\n"+(profile.join("\n")||"登録情報なし")+
   "\n【関連する長期記憶】\n"+(mem.join("\n")||"関連記憶なし")+
   "\n【最近の出来事・明示された情報】\n"+(events.join("\n")||"追加情報なし")+
-  "\n【過去の経験（繰り返し防止の参考）】\n"+(past||"過去の経験なし")+
+  "\n【過去の経験】\n"+(past||"過去の経験なし")+
   "\n【現在の話題】"+(conversation.topic||"会話履歴から判断")+searchContext+
-  "\n最新の発言に答えているか、過去の返答を繰り返していないかを確認して回答すること。";
+  "\n回答前に、最新の発言への直接回答になっているかを確認すること。";
   return[{role:"system",content:system},...recent]
  },
- async generate(current,searchItems,onToken){if(!llmReady||!llmEngine)throw Error("先にローカルLLMを起動してください");const messages=this.buildMessages(current,searchItems);const stream=await llmEngine.chat.completions.create({messages,stream:true,temperature:.55,top_p:.82,frequency_penalty:.55,presence_penalty:.12,max_tokens:320});activeStream=stream;let raw="";for await(const chunk of stream){const part=chunk.choices?.[0]?.delta?.content||"";if(part){raw+=part;const visible=raw.replace(/<think>[\s\S]*?<\/think>/gi,"").replace(/<think>[\s\S]*$/i,"").replace(/<\/?think>/gi,"").trimStart();onToken(visible)}}activeStream=null;const result=raw.replace(/<think>[\s\S]*?<\/think>/gi,"").replace(/<\/?think>/gi,"").trim();return result||"ごめんね、うまく言葉にできなかったみたい。もう一度話してみてね"},
+ async generate(current,searchItems,onToken){
+  if(!llmReady||!llmEngine)throw Error("先にローカルLLMを起動してください");
+  const messages=this.buildMessages(current,searchItems);
+  const stream=await llmEngine.chat.completions.create({messages,stream:true,temperature:.55,top_p:.82,frequency_penalty:.45,presence_penalty:.1,max_tokens:MAX_TOKENS});
+  activeStream=stream;let raw="";
+  for await(const chunk of stream){
+   if(!llmReady||engineLost)throw Error("LLMエンジンが停止しました");
+   const part=chunk.choices?.[0]?.delta?.content||"";
+   if(part){raw+=part;const visible=raw.replace(/<think>[\s\S]*?<\/think>/gi,"").replace(/<think>[\s\S]*$/i,"").replace(/<\/?think>/gi,"").trimStart();onToken(visible)}
+  }
+  activeStream=null;
+  const result=raw.replace(/<think>[\s\S]*?<\/think>/gi,"").replace(/<\/?think>/gi,"").trim();
+  return result||"ごめんね、うまく言葉にできなかったみたい。もう一度話してみてね";
+ },
+ isDeviceError(e){const s=String((e&&e.message)||e||"").toLowerCase();return/device.?lost|gpu|webgpu|out.?of.?memory|allocation|device.?destroyed|internal error|aborterror/.test(s)||e?.name==="DeviceLostError"},
+ markLost(e){engineLost=true;llmReady=false;llmEngine=null;this.status("LLM停止を検出しました。再起動してください。",0);$("brainStatus").textContent="LLM停止："+(e?.message||"GPUまたはメモリの問題");$("loadLLMButton").textContent="↻ LLM再起動";$("loadLLMButton").disabled=false},
  stop(){try{llmEngine?.interruptGenerate()}catch(e){}activeStream=null}
 };
 function addMessage(text,role="bot",id=null,sources=[]){const el=document.createElement("div");el.className="message "+(role==="user"?"user":"bot");el.textContent=text;(sources||[]).forEach(s=>{const a=document.createElement("a");a.className="source-link";a.href=s.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="📚 "+s.source+"："+s.title;el.append(a)});if(role!=="user"){const row=document.createElement("div");row.className="feedback";const yes=document.createElement("button"),no=document.createElement("button");yes.textContent="👍";no.textContent="👎";yes.onclick=()=>feedback(id,true,yes,no);no.onclick=()=>feedback(id,false,yes,no);row.append(yes,no);el.append(row)}$("messages").append(el);$("messages").scrollTop=$("messages").scrollHeight;history.push({role,text,id:id||uid(),date:date(),sources});history=history.slice(-300);save(KEY.history,history);return el}
@@ -238,30 +260,37 @@ function gesture(g,caption){const el=$("mascot");["g-bounce","g-think","g-wave",
 function setMood(m){const el=$("mascot");["happy","sad","speaking","sleepy","curious","listening"].forEach(x=>el.classList.remove(x));if(m)el.classList.add(m)}
 function gestureFor(t){if(/おはよう|こんにちは|こんばんは|ただいま/.test(t))return"wave";if(/疲れ|つら|悲し|不安|寂し/.test(t))return"comfort";if(/おやすみ|寝る/.test(t))return"sleep";if(/[？?]|なぜ|どうして/.test(t))return"think";return"bounce"}
 async function sendMessage(){
- if(sending)return;const input=$("input"),button=$("sendButton"),t=input.value.trim();if(!t)return;
- if(!llmReady){$("searchStatus").textContent="先に「LLM起動」を押してください";return}
- sending=true;button.disabled=true;input.value="";$("searchStatus").textContent="";addMessage(t,"user");
+ if(sending)return;
+ const input=$("input"),button=$("sendButton"),t=input.value.trim();
+ if(!t)return;
+ if(!llmReady||!llmEngine){$("searchStatus").textContent="先に「LLM起動」を押してください";return}
+ sending=true;button.disabled=true;$("loadLLMButton").disabled=true;input.value="";$("searchStatus").textContent="";
+ addMessage(t,"user");
+ let el=null;
  try{
   Memory.learnFromText(t);const a=NLU.analyze(t);setMood("curious");gesture("think","NEMUが考えているよ…");
-  let items=[],sources=[];if(shouldSearch(t)){try{items=await Knowledge.search(t)}catch(e){console.warn(e);$("searchStatus").textContent="検索に失敗しました。ローカルLLMで回答します"}sources=items.map(x=>({title:x.title,url:x.url,source:x.source}))}
-  const id=uid(),el=document.createElement("div");el.className="message bot";el.textContent="考え中…";$("messages").append(el);
-  let reply=await LLM.generate(t,items,visible=>{el.textContent=visible||"考え中…";$("messages").scrollTop=$("messages").scrollHeight});
-  const badBoilerplate=/名前ありがとう|今日もおはよう|覚えたよ！|何でも話してね/.test(reply)&&!/名前|覚えて/.test(t);
-  const missedSupport=/疲れ|忙し|しんど|つら|不安|困って/.test(t)&&!/大変|疲れ|忙し|しんど|つら|無理|休|負担/.test(reply);
-  const missedAdvice=/どうしたら|どうすれば|どうしたらいい|どう思う|アドバイス/.test(t)&&!/おすすめ|まず|例えば|具体的|できること|方法/.test(reply);
-  if(badBoilerplate||missedSupport||missedAdvice){
-   const messages=LLM.buildMessages(t,items);
-   messages[0]={role:"system",content:messages[0].content+"\n【回答の修正】直前の回答は不適切でした。最新のユーザー発言に直接答えてください。定型挨拶・名前へのお礼は禁止。疲労や悩みには共感し、助言を求められたら具体策を示してください。"};
-   const retry=await llmEngine.chat.completions.create({messages,stream:false,temperature:.35,top_p:.78,frequency_penalty:.65,max_tokens:260});
-   const fixed=String(retry.choices?.[0]?.message?.content||"").replace(/<think>[\s\S]*?<\/think>/gi,"").replace(/<\/?think>/gi,"").trim();if(fixed)reply=fixed
-  }
-  el.textContent=reply;sources.forEach(s=>{const link=document.createElement("a");link.className="source-link";link.href=s.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="📚 "+s.source+"："+s.title;el.append(link)});
+  let items=[],sources=[];
+  if(shouldSearch(t)){try{items=await Knowledge.search(t)}catch(e){console.warn(e);$("searchStatus").textContent="検索に失敗しました。ローカルLLMで回答します"}sources=items.map(x=>({title:x.title,url:x.url,source:x.source}))}
+  const id=uid();el=document.createElement("div");el.className="message bot";el.textContent="考え中…";$("messages").append(el);
+  const reply=await LLM.generate(t,items,visible=>{el.textContent=visible||"考え中…";$("messages").scrollTop=$("messages").scrollHeight});
+  el.textContent=reply;
+  sources.forEach(s=>{const link=document.createElement("a");link.className="source-link";link.href=s.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="📚 "+s.source+"："+s.title;el.append(link)});
   const row=document.createElement("div");row.className="feedback";const yes=document.createElement("button"),no=document.createElement("button");yes.textContent="👍";no.textContent="👎";yes.onclick=()=>feedback(id,true,yes,no);no.onclick=()=>feedback(id,false,yes,no);row.append(yes,no);el.append(row);
-  history.push({role:"bot",text:reply,id,date:date(),sources});history=history.slice(-300);Memory.rememberExperience(t,reply,"llm",id);if(voiceOn)speak(reply);setMood(a.negative?"sad":"happy");gesture(gestureFor(t));
+  history.push({role:"bot",text:reply,id,date:date(),sources});history=history.slice(-300);
+  Memory.rememberExperience(t,reply,"llm",id);
+  if(voiceOn)speak(reply);
+  setMood(a.negative?"sad":"happy");gesture(gestureFor(t));
   if(/おやすみ|寝るね/.test(t)){diary.unshift({date:date(),text:"今日は「"+t+"」と話した。"});diary=diary.slice(0,150);save(KEY.diary,diary)}
-  Core.persist();Core.updateLabel()
- }catch(e){console.error(e);$("searchStatus").textContent="LLM処理エラー："+(e.message||e);addMessage("ごめんね。ローカルLLMの処理中に問題が起きたみたい。もう一度試してみてね","bot")}
- finally{sending=false;button.disabled=false;save(KEY.history,history);input.focus()}
+  Core.persist();Core.updateLabel();
+ }catch(e){
+  console.error("NEMU inference error",e);
+  if(LLM.isDeviceError(e)){LLM.markLost(e);$("searchStatus").textContent="GPUまたはメモリの問題でLLMが停止しました。モデルを再起動してください。"}
+  else $("searchStatus").textContent="推論エラー："+(e.message||e);
+  if(el)el.textContent="ごめんね。回答の生成中に問題が起きたみたい。LLMの状態を確認して、もう一度試してみてね。";
+  else addMessage("ごめんね。回答の生成中に問題が起きたみたい。もう一度試してみてね","bot");
+ }finally{
+  sending=false;button.disabled=false;$("loadLLMButton").disabled=llmLoading;activeStream=null;save(KEY.history,history);if(llmReady)$("searchStatus").textContent="";input.focus()
+ }
 }
 function chooseVoice(){return voices.find(v=>v.voiceURI===voice.voiceURI)||voices.find(v=>/^ja/i.test(v.lang)&&/premium|enhanced|natural/i.test(v.name))||voices.find(v=>/^ja/i.test(v.lang))||null}
 function loadVoices(){if(!window.speechSynthesis)return;voices=speechSynthesis.getVoices();const s=$("voiceSelect"),selected=voice.voiceURI;s.innerHTML='<option value="">自動選択</option>';voices.filter(v=>/^ja/i.test(v.lang)).forEach(v=>{const o=document.createElement("option");o.value=v.voiceURI;o.textContent=v.name+" · "+v.lang;s.append(o)});s.value=selected||""}
@@ -279,30 +308,39 @@ function backup(){download({app:"NEMU",version:VERSION,history,memory,persona,di
 async function restore(e){const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.app!=="NEMU")throw Error("別アプリ");if(!confirm("バックアップを現在のNEMUに統合しますか？"))return;history=[...history,...(Array.isArray(d.history)?d.history:[])].slice(-300);memory={...memory,...(d.memory||{})};persona=d.persona||persona;diary=[...diary,...(d.diary||[])].slice(-150);tasks=[...tasks,...(d.tasks||[])].slice(-100);learning={...learning,...(d.learning||{})};growth={...growth,...(d.growth||{})};voice={...voice,...(d.voice||{})};knowledge=[...knowledge,...(d.knowledge||[])].slice(0,180);experiences=[...experiences,...(d.experiences||[])].slice(-500);if(d.intelligence){const map=new Map(intelligence.memories.map(x=>[x.id,x]));(d.intelligence.memories||[]).forEach(x=>map.set(x.id,x));intelligence={...intelligence,...d.intelligence,memories:[...map.values()].slice(-600)}}if(d.conversation)conversation={...conversation,...d.conversation};Core.persist();$("messages").innerHTML="";history.forEach(renderMessage);renderTasks();Core.updateLabel();alert("復元できたよ！")}catch(e){alert("読み込みに失敗しました。NEMUのバックアップを確認してください")}e.target.value=""}
 function petCharacter(){const now=Date.now();if(now-lastPet<280)return;lastPet=now;setMood("happy");gesture("purr","えへへ！なでてもらえてうれしい！")}
 function setupPetting(){const stage=$("characterStage");stage.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"&&e.button!==0)return;e.preventDefault();petCharacter()});$("mascot").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();petCharacter()}})}
-function renderBrain(){$("brainStats").innerHTML="";[["バージョン",VERSION],["推論方式","WebLLM + WebGPU"],["モデル",MODEL_ID],["LLM状態",llmReady?"起動済み":"未起動"],["会話経験",growth.turns],["記憶数",intelligence.memories.length],["経験数",experiences.length],["好評価",learning.good+" / 改善 "+learning.bad]].forEach(([k,v])=>{const d=document.createElement("div");d.className="card-item";d.textContent=k+"："+v;$("brainStats").append(d)})}
-function runTests(){const tests=[],test=(name,fn)=>{try{fn();tests.push({name,ok:true})}catch(e){tests.push({name,ok:false,error:e.message})}},assert=(v,m)=>{if(!v)throw Error(m||"条件不一致")};test("名前抽出",()=>assert(NLU.extractName("名前は海翔です")==="海翔"));test("学生を名前と誤認しない",()=>assert(NLU.extractName("私は学生です")===""));test("埋め込みベクトル",()=>assert(embed("NEMU").length===DIM));test("類似度",()=>assert(semanticSimilarity("ラーメンが好き","ラーメンが好き")>.99));test("記憶検索",()=>assert(Array.isArray(Memory.search("仕事"))));test("LLMモデルID",()=>assert(MODEL_ID==="Qwen3-1.7B-q4f16_1-MLC"));test("WebGPU機能検出",()=>assert("gpu"in navigator));test("Canvas描画関数",()=>assert(typeof drawArtwork==="function"));test("バックアップ関数",()=>assert(typeof backup==="function"));test("ローカル保存",()=>{assert(save("nemu_test_temp",{ok:true}));assert(read("nemu_test_temp",{}).ok);localStorage.removeItem("nemu_test_temp")});lastReport={app:"NEMU",version:VERSION,date:date(),total:tests.length,passed:tests.filter(x=>x.ok).length,failed:tests.filter(x=>!x.ok).length,tests};$("testSummary").textContent=`${lastReport.passed}/${tests.length} 合格 · 成功率 ${Math.round(lastReport.passed/tests.length*100)}%`;$("testResults").innerHTML="";tests.forEach(x=>{const d=document.createElement("div");d.className="test-result "+(x.ok?"pass":"fail");d.textContent=(x.ok?"✓ ":"✕ ")+x.name+(x.error?"："+x.error:"");$("testResults").append(d)})}
+function renderBrain(){$("brainStats").innerHTML="";[["バージョン",VERSION],["推論方式","WebLLM + WebGPU"],["モデル",MODEL_ID],["コンテキスト",CONTEXT_SIZE],["最大生成トークン",MAX_TOKENS],["LLM状態",llmReady?"起動済み":"未起動"],["会話経験",growth.turns],["記憶数",intelligence.memories.length],["経験数",experiences.length],["好評価",learning.good+" / 改善 "+learning.bad]].forEach(([k,v])=>{const d=document.createElement("div");d.className="card-item";d.textContent=k+"："+v;$("brainStats").append(d)})}
+function runTests(){const tests=[],test=(name,fn)=>{try{fn();tests.push({name,ok:true})}catch(e){tests.push({name,ok:false,error:e.message})}},assert=(v,m)=>{if(!v)throw Error(m||"条件不一致")};test("名前抽出",()=>assert(NLU.extractName("名前は海翔です")==="海翔"));test("学生を名前と誤認しない",()=>assert(NLU.extractName("私は学生です")===""));test("埋め込みベクトル",()=>assert(embed("NEMU").length===DIM));test("類似度",()=>assert(semanticSimilarity("ラーメンが好き","ラーメンが好き")>.99));test("記憶検索",()=>assert(Array.isArray(Memory.search("仕事"))));test("LLMモデルID",()=>assert(MODEL_ID==="Qwen3-0.6B-q4f16_1-MLC"));test("軽量コンテキスト",()=>assert(CONTEXT_SIZE===2048));test("生成上限",()=>assert(MAX_TOKENS===160));test("WebGPU機能検出",()=>assert("gpu"in navigator));test("Canvas描画関数",()=>assert(typeof drawArtwork==="function"));test("バックアップ関数",()=>assert(typeof backup==="function"));test("ローカル保存",()=>{assert(save("nemu_test_temp",{ok:true}));assert(read("nemu_test_temp",{}).ok);localStorage.removeItem("nemu_test_temp")});lastReport={app:"NEMU",version:VERSION,date:date(),total:tests.length,passed:tests.filter(x=>x.ok).length,failed:tests.filter(x=>!x.ok).length,tests};$("testSummary").textContent=`${lastReport.passed}/${tests.length} 合格 · 成功率 ${Math.round(lastReport.passed/tests.length*100)}%`;$("testResults").innerHTML="";tests.forEach(x=>{const d=document.createElement("div");d.className="test-result "+(x.ok?"pass":"fail");d.textContent=(x.ok?"✓ ":"✕ ")+x.name+(x.error?"："+x.error:"");$("testResults").append(d)})}
 function bind(id,fn){const el=$(id);if(el)el.addEventListener("click",fn)}
 function init(){
- bind("loadLLMButton",()=>LLM.load());bind("stopLLMButton",()=>{LLM.stop();$("searchStatus").textContent="生成停止を要求しました。"});bind("sendButton",sendMessage);
+ bind("loadLLMButton",()=>LLM.load());
+ bind("stopLLMButton",()=>{LLM.stop();$("searchStatus").textContent="生成停止を要求しました。"});
+ bind("sendButton",sendMessage);
  $("input").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();sendMessage()}});
  bind("voiceButton",()=>{voiceOn=!voiceOn;$("voiceButton").textContent=voiceOn?"🔊 音声 ON":"🔊 音声 OFF";if(voiceOn)speak("これから声でもお話しできるよ！");else if(window.speechSynthesis){speechSynthesis.cancel();speaking=false;setMood("happy")}});
- bind("stopVoiceButton",()=>{if(window.speechSynthesis)speechSynthesis.cancel();speaking=false;setMood("happy")});bind("voiceTestButton",()=>speak("こんにちは！ぼくはNEMUだよ。これから一緒に、いろんなお話をしようね。"));
+ bind("stopVoiceButton",()=>{if(window.speechSynthesis)speechSynthesis.cancel();speaking=false;setMood("happy")});
+ bind("voiceTestButton",()=>speak("こんにちは！ぼくはNEMUだよ。これから一緒に、いろんなお話をしようね。"));
  bind("micButton",()=>{if(!recognition)return alert("このSafari環境では音声入力に対応していないよ");if(listening)recognition.stop();else recognition.start()});
  $("voiceSelect").addEventListener("change",e=>{voice.voiceURI=e.target.value;save(KEY.voice,voice)});
  ["pitch","rate","volume"].forEach(k=>{const r=$(k+"Range"),v=$(k+"Value");r.value=voice[k];v.textContent=Number(voice[k]).toFixed(2);r.addEventListener("input",e=>{voice[k]=Number(e.target.value);v.textContent=voice[k].toFixed(2);save(KEY.voice,voice)})});
- bind("memoryButton",()=>{$("memoryPanel").classList.add("open");renderMemory("all")});bind("memoryAllButton",()=>renderMemory("all"));bind("memoryProfileButton",()=>renderMemory("profile"));bind("memoryExperienceButton",()=>renderMemory("experience"));
- bind("diaryButton",()=>{$("diaryPanel").classList.add("open");showDiary()});bind("taskButton",()=>{$("taskPanel").classList.add("open");renderTasks()});bind("personaButton",()=>addMessage(showPersona()));bind("addTaskButton",addTask);
- bind("brainButton",()=>{$("brainPanel").classList.add("open");renderBrain()});bind("studioButton",()=>$("studioPanel").classList.add("open"));
+ bind("memoryButton",()=>{$("memoryPanel").classList.add("open");renderMemory("all")});
+ bind("memoryAllButton",()=>renderMemory("all"));bind("memoryProfileButton",()=>renderMemory("profile"));bind("memoryExperienceButton",()=>renderMemory("experience"));
+ bind("diaryButton",()=>{$("diaryPanel").classList.add("open");showDiary()});
+ bind("taskButton",()=>{$("taskPanel").classList.add("open");renderTasks()});
+ bind("personaButton",()=>addMessage(showPersona()));bind("addTaskButton",addTask);
+ bind("brainButton",()=>{$("brainPanel").classList.add("open");renderBrain()});
+ bind("studioButton",()=>$("studioPanel").classList.add("open"));
  bind("generateArtButton",()=>drawArtwork($("artPrompt").value||"星空の海に浮かぶ青い光の島"));
  bind("saveArtButton",()=>$("artCanvas").toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download="NEMU-Creation.png";a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)},"image/png"));
  bind("exportButton",backup);bind("importButton",()=>$("importFile").click());$("importFile").addEventListener("change",restore);
  bind("resetChatButton",()=>{if(!confirm("会話履歴だけをリセットする？記憶・経験・日記・予定は残ります。"))return;Core.resetConversation();$("messages").innerHTML="";addMessage("新しい会話を始めよう！また何でも話してね。")});
- bind("testButton",()=>$("testPanel").classList.add("open"));bind("runTestsButton",runTests);bind("exportTestsButton",()=>lastReport?download(lastReport,"NEMU-"+VERSION+"-tests.json"):alert("先にテストを実行してね"));
+ bind("testButton",()=>$("testPanel").classList.add("open"));bind("runTestsButton",runTests);
+ bind("exportTestsButton",()=>lastReport?download(lastReport,"NEMU-"+VERSION+"-tests.json"):alert("先にテストを実行してね"));
  bind("forgetAllButton",()=>{if(!confirm("NEMUの長期記憶と経験をすべて削除する？"))return;memory={name:"",likes:[],hobbies:[],facts:[],goals:[]};experiences=[];intelligence={memories:[],corrections:0,recalls:0};Core.persist();renderMemory();Core.updateLabel()});
  document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>$(b.dataset.close).classList.remove("open")));
  document.querySelectorAll(".panel").forEach(p=>p.addEventListener("click",e=>{if(e.target===p)p.classList.remove("open")}));
  history.forEach(renderMessage);if(!history.length)addMessage("おかえり！今日も一緒にお話ししようね。");
- renderTasks();Core.updateLabel();setupMic();setupPetting();if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
+ renderTasks();Core.updateLabel();setupMic();setupPetting();
+ if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
  if(!navigator.gpu)LLM.status("WebGPUが未検出です。Safariの対応状況を確認してください。",0)
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
