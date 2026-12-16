@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEMU">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU LIVING 3.20</title>
+<title>NEMU LIVING 3.20.1</title>
 <style>
 *{box-sizing:border-box}
 html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
@@ -111,7 +111,7 @@ footer{text-align:center;color:#a0b5d7;font-size:8px;padding:2px 0 4px;flex-shri
 </style>
 </head>
 <body>
-<header><h1>NEMU</h1><p>YOUR LITTLE AI FRIEND · LIVING 3.20</p></header>
+<header><h1>NEMU</h1><p>YOUR LITTLE AI FRIEND · LIVING 3.20.1</p></header>
 
 <section class="character-stage">
 <div class="character idle" id="mascot" role="button" tabindex="0" aria-label="NEMUをタッチしたり撫でたりできます">
@@ -146,7 +146,7 @@ footer{text-align:center;color:#a0b5d7;font-size:8px;padding:2px 0 4px;flex-shri
 </div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
-<footer>NEMU LIVING 3.20 · MEMORY INTELLIGENCE ENGINE</footer>
+<footer>NEMU LIVING 3.20.1 · MEMORY INTELLIGENCE ENGINE</footer>
 
 <section class="panel" id="memoryPanel"><div class="panel-card">
 <button class="panel-close" data-close="memoryPanel">閉じる ✕</button><h2>🧠 NEMUの記憶</h2>
@@ -327,7 +327,7 @@ function updateLabel(){
  $("memoryLabel").textContent=`MEMORY ${intelligence.memories.length} · EXPERIENCES ${experiences.length} · LEVEL ${growth.level||1}`;
 }
 
-/* ---------------- MEMORY INTELLIGENCE ---------------- */
+/* MEMORY INTELLIGENCE */
 const MEMORY_TYPES={
  name:"プロフィール",likes:"好み",hobbies:"趣味",goals:"目標",
  facts:"本人情報",event:"出来事",preference:"会話の好み",plan:"予定"
@@ -477,7 +477,6 @@ function retrieveMemories(query,limit=5){
  return result;
 }
 function retrieveExperiences(t){
- const words=tokenize(t);
  return experiences.map(e=>{
   const sim=similarity(t,e.user);
   const recent=Math.exp(-Math.max(0,Date.now()-new Date(e.date).getTime())/86400000/90)*.08;
@@ -698,17 +697,12 @@ function questionAnswer(t,k){
 }
 
 /* RESPONSE COMPOSER */
-function responseFromMemory(t){
- const found=retrieveExperiences(t),best=found.find(x=>x.quality===1);
- return best&&best.score>.42?best.reply:"";
-}
 function composeReply(t,ctx){
  const i=classify(t),m=sentiment(t),recall=recallPhrase(ctx);
  if(i==="goodnight")return"おやすみ！今日も一日おつかれさま。ゆっくり休んでね。また明日お話ししよう。";
  if(i==="greeting")return"こんにちは！来てくれてうれしいよ。今日はどんな一日だった？";
  if(i==="thanks")return"どういたしまして！役に立ててうれしいな。ほかにも気になることがあれば何でも話してね。";
  if(i==="emotion"){
-  const related=ctx.memories.find(x=>x.type==="preference"&&x.score>.2);
   return"そっか、今日は大変だったんだね。おつかれさま。\n"+(recall?recall+"\n":"")+"無理に元気を出さなくても大丈夫だよ。よかったら、何があったか聞かせて？";
  }
  if(i==="advice"){
@@ -731,42 +725,64 @@ function composeReply(t,ctx){
 }
 function makeReply(t){return composeReply(t,contextFor(t))}
 function addAutoDiary(t,reply){
- diary.unshift({date:now(),text:"会話：「"+t+"」／NEMU：「"+reply+"」});
- diary=diary.slice(0,150);save(K.diary,diary);
+ diary.unshift({
+  date:now(),
+  text:"会話：「"+t+"」／NEMU：「"+reply+"」"
+ });
+ diary=diary.slice(0,150);
+ save(K.diary,diary);
 }
+
+/* SEND MESSAGE - SAFER EXECUTION */
 async function sendMessage(){
  if(sending)return;
- const t=$("input").value.trim();if(!t)return;
- sending=true;$("sendButton").disabled=true;$("input").value="";
+ const input=$("input");
+ const button=$("sendButton");
+ const t=input.value.trim();
+ if(!t)return;
+ sending=true;button.disabled=true;input.value="";
  addMessage(t,"user");
- const correction=processCorrection(t);
- rememberFromText(t);
- const intent=classify(t);
- conversation.lastUser=t;conversation.topic=intent;conversation.updated=Date.now();
- setMood("curious");setGesture("think","お話と記憶を整理しているよ…");
- let reply="",source=null;
- if(correction){
-  reply=correction;
- }else if(intent==="question"){
-  const ctx=contextFor(t);
-  const cached=retrieveKnowledge(t),online=await internalSearch(t),k=online||cached[0]||null;
-  reply=questionAnswer(t,k);if(k)source={title:k.title,url:k.url,source:k.source||"保存済み知識"};
-  const recall=recallPhrase(ctx);if(recall)reply+="\n\n"+recall;
- }else{
-  const ctx=contextFor(t);
-  reply=composeReply(t,ctx);
+ try{
+  const correction=processCorrection(t);
+  rememberFromText(t);
+  const intent=classify(t);
+  conversation.lastUser=t;conversation.topic=intent;conversation.updated=Date.now();
+  setMood("curious");setGesture("think","お話と記憶を整理しているよ…");
+  let reply="",source=null;
+  if(correction){
+   reply=correction;
+  }else if(intent==="question"){
+   const ctx=contextFor(t);
+   const cached=retrieveKnowledge(t);
+   const online=await internalSearch(t);
+   const k=online||cached[0]||null;
+   reply=questionAnswer(t,k);
+   if(k)source={title:k.title,url:k.url,source:k.source||"保存済み知識"};
+   const recall=recallPhrase(ctx);if(recall)reply+="\n\n"+recall;
+  }else{
+   const ctx=contextFor(t);
+   reply=composeReply(t,ctx);
+  }
+  const id=uid();
+  addMessage(reply,"bot",id,source);
+  rememberExperience(t,reply,intent,id);
+  learnFromText(t,reply,intent);
+  state.relationship=(state.relationship||0)+1;save(K.state,state);
+  const mood=moodForReply(reply),gesture=gestureForReply(reply);
+  setMood(mood);setGesture(gesture);
+  if(voiceOn)speak(reply,{mood,gesture});
+  if(intent==="goodnight")addAutoDiary(t,reply);
+  persist();updateLabel();
+  if(detectMediaRequest(t))generateMediaFromConversation(t);
+ }catch(error){
+  console.error("NEMU send error:",error);
+  addMessage("ごめんね、処理中に問題が起きたみたい。もう一度送ってみてね。");
+ }finally{
+  sending=false;
+  button.disabled=false;
+  input.blur();
+  window.scrollTo(0,0);
  }
- const id=uid();
- addMessage(reply,"bot",id,source);
- rememberExperience(t,reply,intent,id);
- learnFromText(t,reply,intent);
- state.relationship=(state.relationship||0)+1;save(K.state,state);
- const mood=moodForReply(reply),gesture=gestureForReply(reply);
- setMood(mood);setGesture(gesture);if(voiceOn)speak(reply,{mood,gesture});
- if(intent==="goodnight")addAutoDiary(t,reply);
- persist();updateLabel();
- if(detectMediaRequest(t))generateMediaFromConversation(t);
- sending=false;$("sendButton").disabled=false;$("input").blur();window.scrollTo(0,0);
 }
 function learnFromText(t,reply,intent){
  tokenize(t).forEach(w=>growth.concepts[w]=(growth.concepts[w]||0)+1);
@@ -1006,7 +1022,7 @@ function download(data,name){
  const a=document.createElement("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
 }
 function backup(){
- download({app:"NEMU",version:"3.20",history,memory,persona,layers,diary,tasks,state,learning,growth,voice,artHistory,knowledge,experiences,patterns,visualBrain,visualExamples,memoryGraph,reflections,intelligence},"NEMU-3.20-backup.json");
+ download({app:"NEMU",version:"3.20.1",history,memory,persona,layers,diary,tasks,state,learning,growth,voice,artHistory,knowledge,experiences,patterns,visualBrain,visualExamples,memoryGraph,reflections,intelligence},"NEMU-3.20.1-backup.json");
 }
 async function restore(e){
  const f=e.target.files[0];if(!f)return;
@@ -1069,7 +1085,13 @@ function runTests(){
   assert(save("nemu_test_temp",{ok:true}));
   assert(read("nemu_test_temp",{}).ok);localStorage.removeItem("nemu_test_temp");
  });
- lastReport={app:"NEMU",version:"3.20",date:now(),total:tests.length,passed:tests.filter(x=>x.ok).length,failed:tests.filter(x=>!x.ok).length,tests};
+ test("日記保存処理",()=>{
+  const old=diary.length;
+  addAutoDiary("テスト会話","テスト応答");
+  assert(diary.length===old+1);
+  diary.shift();save(K.diary,diary);
+ });
+ lastReport={app:"NEMU",version:"3.20.1",date:now(),total:tests.length,passed:tests.filter(x=>x.ok).length,failed:tests.filter(x=>!x.ok).length,tests};
  $("testSummary").textContent=`${lastReport.passed}/${tests.length} 合格 · 成功率 ${Math.round(lastReport.passed/tests.length*100)}%`;
  $("testResults").innerHTML="";
  tests.forEach(x=>{
@@ -1077,15 +1099,14 @@ function runTests(){
   d.textContent=(x.ok?"✓ ":"✕ ")+x.n+"： "+x.r;$("testResults").append(d);
  });
 }
-function learnFromText(t,reply,intent){
- tokenize(t).forEach(w=>growth.concepts[w]=(growth.concepts[w]||0)+1);
- growth.links[intent]=(growth.links[intent]||0)+1;save(K.growth,growth);
+function bind(id,fn){
+ const el=$(id);
+ if(!el){console.warn("NEMU: element not found",id);return}
+ el.addEventListener("click",fn);
 }
-function detectMediaRequest(t){return/画像にして|画像を作|画像生成|絵にして|絵を描|描いて|イラストにして/.test(t)}
-function bind(id,fn){$(id).addEventListener("click",fn)}
 function init(){
  bind("sendButton",sendMessage);
- $("input").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing)sendMessage()});
+ $("input").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();sendMessage()}});
  bind("voiceButton",()=>{
   voiceOn=!voiceOn;$("voiceButton").textContent=voiceOn?"🔊 音声 ON":"🔊 音声 OFF";
   if(voiceOn)speak("これから声でもお話しできるよ！",{mood:"happy",gesture:"bounce"});
@@ -1139,7 +1160,7 @@ function init(){
  });
  bind("testButton",()=>$("testPanel").classList.add("open"));
  bind("runTestsButton",runTests);
- bind("exportTestsButton",()=>lastReport?download(lastReport,"NEMU-3.20-tests.json"):alert("先にテストを実行してね"));
+ bind("exportTestsButton",()=>lastReport?download(lastReport,"NEMU-3.20.1-tests.json"):alert("先にテストを実行してね"));
  bind("forgetAllButton",()=>{
   if(!confirm("NEMUの長期記憶と経験をすべて削除する？"))return;
   memory={name:"",likes:[],hobbies:[],facts:[],goals:[]};
