@@ -205,9 +205,21 @@ function runTests(){let tests=[],test=(n,fn)=>{try{let r=fn();tests.push({n,ok:t
 function bind(id,fn){$(id).addEventListener("click",fn)}
 function init(){
 bind("sendButton",sendMessage);$("input").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing)sendMessage()});
-bind("voiceButton",()=>{voiceOn=!voiceOn;$("voiceButton").textContent=voiceOn?"🔊 音声 ON":"🔊 音声 OFF";if(voiceOn)speak("これから声でもお話しできるよ！");else speechSynthesis?.cancel()});
-bind("stopVoiceButton",()=>speechSynthesis?.cancel());bind("micButton",()=>{if(!recognition)return alert("音声入力に対応していないよ");if(listening)recognition.stop();else recognition.start()});
-["pitch","rate","volume"].forEach(k=>$(k+"Range").addEventListener("input",e=>{voice[k]=Number(e.target.value);$(" "+k+"Value")?.textContent; $("voice"+k)?.textContent=voice[k].toFixed(2);save(K.voice,voice)}));
+bind("voiceButton",()=>{voiceOn=!voiceOn;$("voiceButton").textContent=voiceOn?"🔊 音声 ON":"🔊 音声 OFF";if(voiceOn)speak("これから声でもお話しできるよ！");else if(window.speechSynthesis)speechSynthesis.cancel()});
+bind("stopVoiceButton",()=>{if(window.speechSynthesis)speechSynthesis.cancel()});
+bind("micButton",()=>{if(!recognition)return alert("音声入力に対応していないよ");if(listening)recognition.stop();else recognition.start()});
+
+["pitch","rate","volume"].forEach(k=>{
+const range=$(k+"Range"),display=$(k+"Value");
+range.value=voice[k];
+display.textContent=Number(voice[k]).toFixed(2);
+range.addEventListener("input",e=>{
+voice[k]=Number(e.target.value);
+display.textContent=voice[k].toFixed(2);
+save(K.voice,voice);
+});
+});
+
 $("voiceSelect").addEventListener("change",e=>{voice.voiceURI=e.target.value;save(K.voice,voice)});
 bind("memoryButton",showMemory);bind("diaryButton",showDiary);bind("taskButton",()=>{$("taskPanel").classList.add("open");renderTasks()});bind("personaButton",()=>addMessage(showPersona()));
 bind("addTaskButton",addTask);bind("exportButton",backup);bind("importButton",()=>$("importFile").click());$("importFile").addEventListener("change",restore);
