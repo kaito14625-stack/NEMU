@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEMU">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU LIVING 3.32</title>
+<title>NEMU LIVING 3.33</title>
 <style>
 *{box-sizing:border-box}
 html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
@@ -112,7 +112,7 @@ footer{text-align:center;color:#a0b5d7;font-size:8px;padding:2px 0 4px;flex-shri
 </style>
 </head>
 <body>
-<header><h1>NEMU</h1><p>YOUR LITTLE AI FRIEND · LIVING 3.32</p></header>
+<header><h1>NEMU</h1><p>YOUR LITTLE AI FRIEND · LIVING 3.33</p></header>
 <section class="character-stage" id="characterStage" aria-label="NEMUのキャラクター">
 <div class="character idle" id="mascot" role="button" tabindex="0" aria-label="NEMUをタップ・なでる">
 <div class="halo"></div><div class="arm left"></div><div class="arm right"></div><div class="leg left"></div><div class="leg right"></div>
@@ -127,7 +127,7 @@ footer{text-align:center;color:#a0b5d7;font-size:8px;padding:2px 0 4px;flex-shri
 <div class="setting-row"><label>音量</label><input id="volumeRange" type="range" min=".1" max="1" step=".05" value="1"><span id="volumeValue">1.00</span></div>
 </div></details>
 <main class="chat">
-<div class="memory-label" id="memoryLabel">NEMU 3.32 LOCAL LLM</div>
+<div class="memory-label" id="memoryLabel">NEMU 3.33 LOCAL LLM</div>
 <div class="llm-status"><div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div><div class="progress"><div id="llmProgress"></div></div></div>
 <div class="messages" id="messages"></div><div class="search-status" id="searchStatus"></div>
 <div class="input-area"><input id="input" type="text" placeholder="NEMUに話しかけてみて..." autocomplete="off"><button id="micButton">🎙️</button><button id="sendButton">送信</button></div>
@@ -135,7 +135,7 @@ footer{text-align:center;color:#a0b5d7;font-size:8px;padding:2px 0 4px;flex-shri
 <button id="loadLLMButton">🧠 LLM起動</button><button id="stopLLMButton">■ 生成停止</button><button id="memoryButton">記憶</button><button id="diaryButton">日記</button><button id="taskButton">生活支援</button><button id="personaButton">NEMUのこと</button><button id="brainButton">脳の状態</button><button id="studioButton">創作</button><button id="exportButton">バックアップ</button><button id="importButton">復元</button><button id="testButton">自動テスト</button><button id="resetChatButton">会話リセット</button>
 </div><input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
-<footer>NEMU LIVING 3.32 · ON-DEVICE LLM · WEBGPU</footer>
+<footer>NEMU LIVING 3.33 · ON-DEVICE LLM · WEBGPU</footer>
 <section class="panel" id="memoryPanel"><div class="panel-card"><button class="panel-close" data-close="memoryPanel">閉じる ✕</button><h2>🧠 NEMUの記憶</h2><div id="memoryStats" class="card-item"></div><div class="panel-actions"><button id="memoryAllButton">すべて</button><button id="memoryProfileButton">プロフィール</button><button id="memoryExperienceButton">経験</button></div><div id="memoryContent"></div><div class="panel-actions"><button id="forgetAllButton" class="danger">記憶を消去</button></div></div></section>
 <section class="panel" id="brainPanel"><div class="panel-card"><button class="panel-close" data-close="brainPanel">閉じる ✕</button><h2>🧠 NEMU Local LLM Brain</h2><div id="brainStats"></div><p class="panel-text">WebLLMとWebGPUを使用し、言語モデルを端末内で実行します。会話内容を外部AI APIへ送信しません。</p><div id="brainStatus" class="card-item">LLM未起動</div></div></section>
 <section class="panel" id="diaryPanel"><div class="panel-card"><button class="panel-close" data-close="diaryPanel">閉じる ✕</button><h2>📖 NEMUの日記</h2><div id="diaryContent"></div></div></section>
@@ -144,7 +144,7 @@ footer{text-align:center;color:#a0b5d7;font-size:8px;padding:2px 0 4px;flex-shri
 <section class="panel" id="testPanel"><div class="panel-card"><button class="panel-close" data-close="testPanel">閉じる ✕</button><h2>🧪 NEMU 自動テスト</h2><div class="panel-actions"><button id="runTestsButton">テスト実行</button><button id="exportTestsButton">JSON保存</button></div><div id="testSummary">未実行</div><div id="testResults"></div></div></section>
 <script>
 "use strict";
-const VERSION="3.32";
+const VERSION="3.33";
 const MODEL_ID="Qwen3-0.6B-q4f16_1-MLC";
 const MODEL_TIMEOUT=12*60*1000;
 const IMPORT_TIMEOUT=25000;
@@ -234,16 +234,18 @@ const LLM={
  async generate(current,searchItems,onToken){
   if(!llmReady||!llmEngine)throw Error("先にローカルLLMを起動してください");
   const messages=this.buildMessages(current,searchItems);
-  const stream=await llmEngine.chat.completions.create({messages,stream:true,temperature:.55,top_p:.82,frequency_penalty:.45,presence_penalty:.1,max_tokens:MAX_TOKENS});
-  activeStream=stream;let raw="";
-  for await(const chunk of stream){
-   if(!llmReady||engineLost)throw Error("LLMエンジンが停止しました");
-   const part=chunk.choices?.[0]?.delta?.content||"";
-   if(part){raw+=part;const visible=raw.replace(/<think>[\s\S]*?<\/think>/gi,"").replace(/<think>[\s\S]*$/i,"").replace(/<\/?think>/gi,"").trimStart();onToken(visible)}
-  }
-  activeStream=null;
-  const result=raw.replace(/<think>[\s\S]*?<\/think>/gi,"").replace(/<\/?think>/gi,"").trim();
-  return result||"ごめんね、うまく言葉にできなかったみたい。もう一度話してみてね";
+  let timer;
+  try{
+   const request=llmEngine.chat.completions.create({messages,stream:false,temperature:.65,top_p:.9,max_tokens:MAX_TOKENS});
+   const result=await Promise.race([request,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("回答生成が90秒でタイムアウトしました")),90000)})]);
+   const content=result?.choices?.[0]?.message?.content;
+   const answer=Array.isArray(content)?content.map(x=>x.text||"").join(""):String(content||"");
+   const reply=answer.replace(/<think>[\s\S]*?<\/think>/gi,"").replace(/<\/?think>/gi,"").trim();
+   if(!reply)throw Error("LLMから空の回答が返されました");
+   if(typeof onToken==="function")onToken(reply);
+   return reply;
+  }catch(e){console.error("[NEMU 3.33 GENERATION]",e);throw e}
+  finally{clearTimeout(timer);activeStream=null}
  },
  isDeviceError(e){const s=String((e&&e.message)||e||"").toLowerCase();return/device.?lost|gpu|webgpu|out.?of.?memory|allocation|device.?destroyed|internal error|aborterror/.test(s)||e?.name==="DeviceLostError"},
  markLost(e){engineLost=true;llmReady=false;llmEngine=null;this.status("LLM停止を検出しました。再起動してください。",0);$("brainStatus").textContent="LLM停止："+(e?.message||"GPUまたはメモリの問題");$("loadLLMButton").textContent="↻ LLM再起動";$("loadLLMButton").disabled=false},
@@ -283,11 +285,14 @@ async function sendMessage(){
   if(/おやすみ|寝るね/.test(t)){diary.unshift({date:date(),text:"今日は「"+t+"」と話した。"});diary=diary.slice(0,150);save(KEY.diary,diary)}
   Core.persist();Core.updateLabel();
  }catch(e){
-  console.error("NEMU inference error",e);
-  if(LLM.isDeviceError(e)){LLM.markLost(e);$("searchStatus").textContent="GPUまたはメモリの問題でLLMが停止しました。モデルを再起動してください。"}
-  else $("searchStatus").textContent="推論エラー："+(e.message||e);
-  if(el)el.textContent="ごめんね。回答の生成中に問題が起きたみたい。LLMの状態を確認して、もう一度試してみてね。";
-  else addMessage("ごめんね。回答の生成中に問題が起きたみたい。もう一度試してみてね","bot");
+  console.error("NEMU 3.33 inference error:",e);
+  const detail=String(e?.message||e||"不明なエラー").slice(0,300);
+  if(LLM.isDeviceError(e)){
+   LLM.markLost(e);
+   $("searchStatus").textContent="GPU・メモリ関連のエラーです。LLMを再起動してください。";
+  }else $("searchStatus").textContent="生成エラー："+detail;
+  const errorText="ごめんね、回答を作る途中で問題が発生したよ。\nエラー："+detail;
+  if(el)el.textContent=errorText;else addMessage(errorText,"bot");
  }finally{
   sending=false;button.disabled=false;$("loadLLMButton").disabled=llmLoading;activeStream=null;save(KEY.history,history);if(llmReady)$("searchStatus").textContent="";input.focus()
  }
