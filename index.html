@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEMU">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU LIVING 3.17</title>
+<title>NEMU LIVING 3.18</title>
 <style>
 *{box-sizing:border-box}
 html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
@@ -75,6 +75,18 @@ header p{color:#d0e4ff;font-size:8px;margin:2px}
 @keyframes gNod{50%{transform:scale(.70) translateY(5px)}}
 @keyframes gSleep{50%{transform:scale(.70) translateY(4px) rotate(-3deg)}}
 .character-caption{text-align:center;color:#d2e5ff;font-size:9px;margin:0 0 3px;flex-shrink:0}
+.character-stage{touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
+.character.pet .body{animation:petBody .42s ease-in-out 2;box-shadow:0 0 34px #fff2a8,0 0 72px #ff9ed6}
+.character.pet .blush{background:#ff7eafdd;filter:blur(3px);transform:scale(1.25)}
+.character.pet .eye{height:9px;margin-top:5px;background:transparent;border-bottom:3px solid #26345d}
+.character.pet .mouth{width:19px;height:12px;border-bottom:4px solid #d65c91}
+.character.pet .arm.right{animation:petWave .35s ease-in-out 3}
+.pet-heart{position:absolute;z-index:8;pointer-events:none;font-size:18px;animation:heartRise 1s ease-out forwards;text-shadow:0 0 9px #ff9dcc}
+@keyframes petBody{0%,100%{transform:scale(1)}45%{transform:scale(1.07,.94)}}
+@keyframes petWave{50%{transform:rotate(-85deg)}}
+@keyframes heartRise{to{transform:translateY(-55px) scale(1.5);opacity:0}}
+.character.idle .eye{height:17px;background:#17264e;border-bottom:0;margin-top:0}
+.character.idle .mouth{border-bottom:3px solid #a34e79;border-top:0}
 .voice-controls{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:0 8px 3px;flex-shrink:0}
 .voice-controls button,.voice-settings button{border:1px solid #b7d9ff55;background:#8bbfff24;color:white;padding:5px 10px;border-radius:20px;font-size:9px}
 .voice-settings{width:min(94%,500px);margin:0 auto 3px;border:1px solid #b7d9ff44;border-radius:13px;background:#142b5577;flex-shrink:0}
@@ -131,10 +143,10 @@ footer{text-align:center;color:#a0b5d7;font-size:8px;padding:2px 0 4px;flex-shri
 </style>
 </head>
 <body>
-<header><h1>NEMU</h1><p>YOUR LITTLE AI FRIEND · LIVING 3.17</p></header>
+<header><h1>NEMU</h1><p>YOUR LITTLE AI FRIEND · LIVING 3.18</p></header>
 
 <section class="character-stage">
-<div class="character idle" id="mascot">
+<div class="character idle" id="mascot" role="button" tabindex="0" aria-label="NEMUをタッチしたり撫でたりできます">
 <div class="halo"></div><div class="arm left"></div><div class="arm right"></div>
 <div class="leg left"></div><div class="leg right"></div>
 <div class="body">
@@ -144,7 +156,7 @@ footer{text-align:center;color:#a0b5d7;font-size:8px;padding:2px 0 4px;flex-shri
 </div>
 </section>
 
-<div class="character-caption" id="characterCaption">NEMU · いつもそばにいるよ</div>
+<div class="character-caption" id="characterCaption">NEMU · タッチしたり、なでてみてね</div>
 
 <div class="voice-controls">
 <button id="voiceButton">🔊 音声 OFF</button>
@@ -168,7 +180,7 @@ footer{text-align:center;color:#a0b5d7;font-size:8px;padding:2px 0 4px;flex-shri
 <div class="setting-row"><label>声の高さ</label><input id="pitchRange" type="range" min=".7" max="1.8" step=".05" value="1.2"><span id="pitchValue">1.20</span></div>
 <div class="setting-row"><label>話す速さ</label><input id="rateRange" type="range" min=".7" max="1.3" step=".05" value=".92"><span id="rateValue">0.92</span></div>
 <div class="setting-row"><label>音量</label><input id="volumeRange" type="range" min=".1" max="1" step=".05" value="1"><span id="volumeValue">1.00</span></div>
-<p class="panel-text">声の種類はiPhoneに登録された音声から選びます。キャラスタイルは高さ・速さ・抑揚を組み合わせたNEMU独自の音声設定です。</p>
+<p class="panel-text">声の種類はiPhoneに登録された音声から選びます。声の本体はiPhoneに搭載された日本語音声です。NEMUは文章の区切り・間・感情に合わせた話し方を調整し、対応する高品質音声があれば優先して選びます。</p>
 </div>
 </details>
 
@@ -188,7 +200,7 @@ footer{text-align:center;color:#a0b5d7;font-size:8px;padding:2px 0 4px;flex-shri
 </div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
-<footer>NEMU LIVING 3.17 · LOCAL LEARNING + ONLINE KNOWLEDGE</footer>
+<footer>NEMU LIVING 3.18 · CONVERSATIONAL SUMMARY + INTERACTIVE CHARACTER</footer>
 
 <section class="panel" id="memoryPanel"><div class="panel-card">
 <button class="panel-close" data-close="memoryPanel">閉じる ✕</button>
@@ -276,7 +288,8 @@ learning={good:0,bad:0,feedback:[],graph:{},...learning};
 growth={turns:0,topics:{},concepts:{},links:{},reviews:[],level:1,...growth};
 
 let voiceOn=false,voices=[],recognition=null,listening=false,sending=false;
-let speaking=false,gestureTimer=null,lastBotMessage=null,lastReport=null;
+let speaking=false,gestureTimer=null,idleFaceTimer=null,lastBotMessage=null,lastReport=null;
+let petPointer=null,lastPetAt=0,petCount=read("nemu_pet_count",0);
 let artFrame=0,autoSearchAt=0,conversation={topic:"",lastUser:"",updated:0};
 
 function persist(){
@@ -310,9 +323,9 @@ function setGesture(g,caption,hold=false){
  if(g&&g!=="normal"&&!hold){
   gestureTimer=setTimeout(()=>{
    el.classList.remove("g-"+g);
-   if(!speaking&&!listening)el.classList.add("idle");
+   if(!speaking&&!listening){setMood("normal");el.classList.add("idle");scheduleIdleFace()}
   },g==="wave"?2500:1900);
- }else if(!speaking&&!listening&&g==="normal")el.classList.add("idle");
+ }else if(!speaking&&!listening&&g==="normal"){setMood("normal");el.classList.add("idle")}
 }
 function gestureForReply(t){
  if(/おやすみ|ゆっくり休んで|また明日|いい夢/.test(t))return"sleep";
@@ -529,10 +542,27 @@ function knowledgeContext(k){
  return"確認できた参考情報：\n"+k.title+"："+k.text+
  "\n\n出典の内容をもとにした説明だよ。情報の更新日や正確性が重要な場合は、リンク先の原文も確認してね。";
 }
+function summarizeJapanese(text,query){
+ const clean=String(text||"").replace(/\[[^\]]*\]/g,"").replace(/\s+/g," ").trim();
+ if(!clean)return [];
+ const terms=tokenize(query);
+ const sentences=(clean.match(/[^。！？.!?]+[。！？.!?]?/g)||[clean]).map(x=>x.trim()).filter(x=>x.length>=12&&x.length<=180);
+ const scored=sentences.map((text,index)=>{
+  const words=tokenize(text),overlap=terms.filter(w=>text.toLowerCase().includes(w)).length;
+  return{text,index,score:overlap*3+Math.min(words.length,12)*.12+(index===0?.35:0)-(text.length>145?.5:0)};
+ });
+ const chosen=scored.sort((a,b)=>b.score-a.score).slice(0,3).sort((a,b)=>a.index-b.index);
+ return(chosen.length?chosen:scored.slice(0,2)).map(x=>x.text);
+}
 function questionAnswer(t,k){
- if(!k)return"ごめんね。今はインターネット上の参考情報を取得できなかったよ。未確認の情報を正しいと決めつけたくないから、少し言い換えて質問するか、あとでもう一度試してみてね。";
- return k.title+"について確認したよ。\n\n"+k.text+
- "\n\nぼくが確認できた範囲では、以上が参考になる情報だよ。詳しい説明が必要なら、一緒に掘り下げようね。";
+ if(!k)return "調べてみたけれど、今は参考情報を取得できなかったよ。未確認のことを正しいとは言いたくないから、少し言い換えてもう一度聞いてみてね。";
+ const points=summarizeJapanese(k.text,t);
+ if(!points.length)return "「"+k.title+"」という情報源は見つかったけれど、説明に使える本文を読み取れなかったよ。リンク先を一緒に確認してみよう。";
+ let answer="調べてみたよ！「"+k.title+"」について、ポイントをまとめるね。\n\n";
+ answer+=points.map((x,i)=>(i+1)+". "+x).join("\n\n");
+ answer+="\n\nつまり、まず押さえておきたいのは「"+points[0].replace(/[。.!?]+$/,"")+"」ということだよ。";
+ answer+="\n\nこれは取得できた参考情報をぼくなりに整理した要約だよ。大事な判断に使うときは、下の出典も確認してね。";
+ return answer;
 }
 function addAutoDiary(t,reply){
  diary.unshift({date:new Date().toISOString(),text:"会話：「"+t+"」／NEMU：「"+reply+"」"});
@@ -578,70 +608,103 @@ async function sendMessage(){
 
 /* VOICE ENGINE */
 const voiceProfiles={
- anime:{pitch:1.35,rate:1.02,volume:1},
- sweet:{pitch:1.55,rate:.91,volume:1},
- sister:{pitch:1.04,rate:.88,volume:1},
- tiny:{pitch:1.7,rate:1.12,volume:.95},
- calm:{pitch:.95,rate:.84,volume:.95},
- normal:{pitch:1.2,rate:.92,volume:1}
+ anime:{pitch:1.22,rate:.96,volume:1},sweet:{pitch:1.28,rate:.91,volume:1},
+ sister:{pitch:1.02,rate:.91,volume:1},tiny:{pitch:1.34,rate:1.02,volume:.96},
+ calm:{pitch:.98,rate:.88,volume:.96},normal:{pitch:1.08,rate:.94,volume:1}
 };
 function applyVoiceProfile(){
  const p=voiceProfiles[voice.style]||voiceProfiles.anime;
  voice.pitch=p.pitch;voice.rate=p.rate;voice.volume=p.volume;
- ["pitch","rate","volume"].forEach(k=>{
-  $(k+"Range").value=voice[k];
-  $(k+"Value").textContent=Number(voice[k]).toFixed(2);
- });
+ ["pitch","rate","volume"].forEach(k=>{$(k+"Range").value=voice[k];$(k+"Value").textContent=Number(voice[k]).toFixed(2)});
  save(K.voice,voice);
 }
 function chooseJapaneseVoice(){
- const ja=voices.filter(v=>/^ja/i.test(v.lang));
- if(!ja.length)return null;
- if(voice.voiceURI)return ja.find(v=>v.voiceURI===voice.voiceURI)||null;
- return ja.find(v=>/kyoko|haruka|nanami|sayaka|mei|sakura/i.test(v.name))||ja[0];
+ const ja=voices.filter(v=>/^ja/i.test(v.lang));if(!ja.length)return null;
+ if(voice.voiceURI){const selected=ja.find(v=>v.voiceURI===voice.voiceURI);if(selected)return selected}
+ return ja.find(v=>/enhanced|premium|高品質|拡張|自然|kyoko|haruka|nanami/i.test(v.name))||ja.find(v=>v.default)||ja[0];
 }
 function voiceSettings(m){
- const b={pitch:Number(voice.pitch)||1.2,rate:Number(voice.rate)||.92,volume:Number(voice.volume)||1};
- if(m==="happy")return{pitch:Math.min(1.8,b.pitch+.08),rate:Math.min(1.3,b.rate+.04),volume:b.volume};
- if(m==="sad"||m==="sleepy")return{pitch:Math.max(.7,b.pitch-.1),rate:Math.max(.7,b.rate-.08),volume:b.volume};
+ const b={pitch:Number(voice.pitch)||1.08,rate:Number(voice.rate)||.94,volume:Number(voice.volume)||1};
+ if(m==="happy")return{pitch:Math.min(1.65,b.pitch+.035),rate:Math.min(1.16,b.rate+.025),volume:b.volume};
+ if(m==="sad")return{pitch:Math.max(.82,b.pitch-.025),rate:Math.max(.78,b.rate-.07),volume:b.volume};
+ if(m==="sleepy")return{pitch:Math.max(.82,b.pitch-.035),rate:Math.max(.78,b.rate-.10),volume:b.volume*.94};
+ if(m==="curious")return{pitch:Math.min(1.6,b.pitch+.025),rate:b.rate,volume:b.volume};
  return b;
+}
+function speechChunks(text){
+ const normalized=String(text).replace(/https?:\/\/\S+/g,"リンク先").replace(/\s+/g," ")
+  .replace(/([。！？!?])/g,"$1|").split("|").map(x=>x.trim()).filter(Boolean);
+ const out=[];
+ normalized.forEach(sentence=>{
+  if(sentence.length<=76){out.push(sentence);return}
+  const clauses=sentence.split(/(?<=[、，,：:])/);let part="";
+  clauses.forEach(c=>{if((part+c).length>62&&part){out.push(part);part=c}else part+=c});
+  if(part)out.push(part);
+ });
+ return out.length?out:[String(text)];
 }
 function speak(t,o={}){
  if(!voiceOn||!window.speechSynthesis)return;
  speechSynthesis.cancel();speaking=true;
  const m=o.mood||"normal",g=o.gesture||"normal";
  setMood("speaking");setGesture(g,o.caption,true);
- const v=chooseJapaneseVoice(),s=voiceSettings(m);
- const parts=String(t).match(/[^。！？\n]+[。！？]?|\n/g)?.filter(x=>x.trim())||[String(t)];
+ const v=chooseJapaneseVoice(),base=voiceSettings(m),parts=speechChunks(t);
  let i=0,ended=false;
  function finish(){
-  if(ended)return;ended=true;speaking=false;setMood(m);setGesture("normal");
+  if(ended)return;ended=true;speaking=false;setMood("normal");setGesture("normal");scheduleIdleFace();
  }
  function next(){
   if(i>=parts.length){finish();return}
-  const u=new SpeechSynthesisUtterance(parts[i++].trim());
-  u.lang="ja-JP";u.pitch=s.pitch;u.rate=s.rate;u.volume=s.volume;
-  if(v)u.voice=v;
-  u.onend=()=>i<parts.length?setTimeout(next,100):finish();
-  u.onerror=finish;speechSynthesis.speak(u);
+  const phrase=parts[i++],u=new SpeechSynthesisUtterance(phrase);
+  u.lang="ja-JP";u.pitch=base.pitch;u.rate=base.rate;u.volume=base.volume;if(v)u.voice=v;
+  if(/[？?]$/.test(phrase)){u.pitch=Math.min(1.7,u.pitch+.035);u.rate=Math.max(.78,u.rate-.025)}
+  if(/[！!]$/.test(phrase))u.pitch=Math.min(1.7,u.pitch+.045);
+  u.onend=()=>setTimeout(next,/[。！？!?]$/.test(phrase)?190:95);u.onerror=finish;speechSynthesis.speak(u);
  }
  next();
 }
 function loadVoices(){
- if(!window.speechSynthesis)return;
- voices=speechSynthesis.getVoices();
+ if(!window.speechSynthesis)return;voices=speechSynthesis.getVoices();
  const s=$("voiceSelect"),selected=voice.voiceURI;
- s.innerHTML='<option value="">自動選択（NEMUおすすめ）</option>';
+ s.innerHTML='<option value="">自動選択（高品質音声を優先）</option>';
  voices.filter(v=>/^ja/i.test(v.lang)).forEach(v=>{
-  const o=document.createElement("option");
-  o.value=v.voiceURI;o.textContent=v.name+" · "+v.lang+(v.default?" · 標準":"");
-  s.append(o);
+  const o=document.createElement("option");o.value=v.voiceURI;
+  o.textContent=v.name+" · "+v.lang+(v.default?" · 標準":"")+(v.localService===false?" · ネットワーク音声":"");s.append(o);
  });
  s.value=selected||"";
- if(!selected){
-  const v=chooseJapaneseVoice();
-  if(v){voice.voiceURI=v.voiceURI;save(K.voice,voice);s.value=v.voiceURI}
- }
+ if(!selected){const v=chooseJapaneseVoice();if(v){voice.voiceURI=v.voiceURI;save(K.voice,voice);s.value=v.voiceURI}}
+}
+function scheduleIdleFace(){
+ clearTimeout(idleFaceTimer);
+ idleFaceTimer=setTimeout(()=>{
+  if(!speaking&&!listening){$("mascot").classList.remove("pet");setMood("normal");setGesture("normal");$("characterCaption").textContent="NEMU · いつもそばにいるよ"}
+ },2600);
+}
+function petCharacter(x,y){
+ const now=Date.now();if(now-lastPetAt<420)return;lastPetAt=now;
+ petCount++;save("nemu_pet_count",petCount);
+ const el=$("mascot"),stage=document.querySelector(".character-stage");
+ el.classList.remove("pet");void el.offsetWidth;el.classList.add("pet");
+ setMood("happy");setGesture("bounce","えへへ！なでてもらえてうれしい！");
+ const heart=document.createElement("span");heart.className="pet-heart";heart.textContent=petCount%4===0?"💖":"♥";
+ const rect=stage.getBoundingClientRect();
+ heart.style.left=Math.max(10,Math.min(rect.width-25,x-rect.left))+"px";
+ heart.style.top=Math.max(5,Math.min(rect.height-20,y-rect.top))+"px";
+ stage.append(heart);setTimeout(()=>heart.remove(),1050);
+ clearTimeout(gestureTimer);
+ gestureTimer=setTimeout(()=>{el.classList.remove("pet","g-bounce");if(!speaking&&!listening){setMood("normal");setGesture("normal")}},2100);
+}
+function setupPetting(){
+ const stage=document.querySelector(".character-stage");
+ stage.addEventListener("pointerdown",e=>{petPointer={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0};try{stage.setPointerCapture(e.pointerId)}catch{}});
+ stage.addEventListener("pointermove",e=>{
+  if(!petPointer||petPointer.id!==e.pointerId)return;
+  const d=Math.hypot(e.clientX-petPointer.x,e.clientY-petPointer.y);
+  if(d>8){petPointer.moved+=d;petPointer.x=e.clientX;petPointer.y=e.clientY;if(petPointer.moved>12)petCharacter(e.clientX,e.clientY)}
+ });
+ stage.addEventListener("pointerup",e=>{if(!petPointer||petPointer.id!==e.pointerId)return;if(petPointer.moved<12)petCharacter(e.clientX,e.clientY);petPointer=null});
+ stage.addEventListener("pointercancel",()=>petPointer=null);
+ $("mascot").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();const r=stage.getBoundingClientRect();petCharacter(r.left+r.width/2,r.top+r.height/2)}});
 }
 function setupMic(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -943,10 +1006,10 @@ function download(data,name){
 }
 function backup(){
  download({
-  app:"NEMU",version:"3.17",history,memory,persona,layers,diary,tasks,state,
+  app:"NEMU",version:"3.18",history,memory,persona,layers,diary,tasks,state,
   learning,growth,voice,artHistory,knowledge,experiences,patterns,
   visualBrain,visualExamples
- },"NEMU-3.17-backup.json");
+ },"NEMU-3.18-backup.json");
 }
 async function restore(e){
  const f=e.target.files[0];if(!f)return;
@@ -986,6 +1049,9 @@ function runTests(){
  test("経験検索",()=>{assert(Array.isArray(retrieveExperiences("仕事で疲れた")));return"検索可能"});
  test("応答評価",()=>{assert(typeof rateReply==="function");return"評価機構"});
  test("オンライン検索関数",()=>{assert(typeof internalSearch==="function");return"検索機構"});
+ test("検索結果の会話要約",()=>{const q=questionAnswer("富士山について",{title:"富士山",text:"富士山は日本の山です。標高は3776メートルです。日本を代表する山です。",url:"#"});assert(q.includes("ポイントをまとめる")&&q.includes("3776"));return"自然な要約応答"});
+ test("キャラクター撫で反応",()=>{assert(typeof setupPetting==="function"&&typeof petCharacter==="function");return"タッチ・撫でイベント"});
+ test("自然な音声分割",()=>{assert(speechChunks("こんにちは。元気？").length===2);return"文節・間・抑揚"});
  test("知識保存",()=>{assert(typeof saveAutoKnowledge==="function");return"保存機構"});
  test("記憶分類",()=>{assert(typeof extractFacts==="function");return"記憶"});
  test("画像プロンプト",()=>{assert(parsePrompt("月夜の海辺の猫").cat);return"解析"});
@@ -996,7 +1062,7 @@ function runTests(){
  test("バックアップ",()=>{assert(typeof backup==="function");return"正常"});
  test("画面固定設定",()=>{assert(getComputedStyle(document.body).position==="fixed");return"固定表示"});
  lastReport={
-  app:"NEMU",version:"3.17",date:new Date().toISOString(),
+  app:"NEMU",version:"3.18",date:new Date().toISOString(),
   total:tests.length,passed:tests.filter(x=>x.ok).length,
   failed:tests.filter(x=>!x.ok).length,tests
  };
@@ -1068,7 +1134,7 @@ function init(){
  });
  bind("testButton",()=>$("testPanel").classList.add("open"));
  bind("runTestsButton",runTests);
- bind("exportTestsButton",()=>lastReport?download(lastReport,"NEMU-3.17-tests.json"):alert("先にテストを実行してね"));
+ bind("exportTestsButton",()=>lastReport?download(lastReport,"NEMU-3.18-tests.json"):alert("先にテストを実行してね"));
  bind("reflectButton",()=>{
   experiences=experiences.filter((x,i,a)=>a.findIndex(y=>y.user===x.user&&y.reply===x.reply)===i).slice(-500);
   layers.experiences=layers.experiences.filter((x,i,a)=>a.findIndex(y=>y.text===x.text)===i).slice(-250);
@@ -1084,7 +1150,7 @@ function init(){
  document.querySelectorAll(".panel").forEach(p=>p.addEventListener("click",e=>{if(e.target===p)p.classList.remove("open")}));
  history.forEach(renderMessage);
  if(!history.length)addMessage("おかえり！今日も一緒にお話ししようね。");
- renderTasks();renderArtHistory();initVisualBrain();updateLabel();setupMic();
+ renderTasks();renderArtHistory();initVisualBrain();updateLabel();setupMic();setupPetting();
  if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
  // iOS Safariの入力時の自動スクロールを抑制
  $("input").addEventListener("focus",()=>{
