@@ -2,193 +2,114 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111b43">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="NEMU">
 <title>NEMU LIVING 3.42</title>
 <style>
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111b43}
-body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;color:white}
-#loader{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 10%,#718dc9,#17264d 72%,#080f29);text-align:center;padding:25px}
-#loader div{max-width:340px;font-size:14px;line-height:1.8}
-#loader small{color:#bcdcff}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#101d3b;color:white;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
+#nemu-loader{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:radial-gradient(ellipse at 50% 10%,#718dc9,#354d86 35%,#17264d 72%,#080f29);z-index:99999}
+#nemu-loader h1{letter-spacing:8px;text-shadow:0 0 20px #a4dcff}
+#nemu-loader p{font-size:13px;color:#d0e4ff;line-height:1.7}
+#nemu-loader .bar{width:min(260px,80%);height:5px;background:#ffffff33;border-radius:9px;overflow:hidden}
+#nemu-loader .bar i{display:block;width:35%;height:100%;background:#9eeaff;animation:loadmove 1s ease-in-out infinite alternate}
+@keyframes loadmove{to{width:100%}}
+#nemu-error{display:none;max-width:500px;color:#ffdce3;font-size:13px;line-height:1.8;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
-<div id="loader">
-<div>
-<strong>NEMU LIVING 3.42</strong><br>
-3.41の機能を読み込んでいます。<br>
-<small id="status">初期化中…</small>
-</div>
+<div id="nemu-loader">
+<h1>NEMU</h1>
+<p>3.42 を準備しています。<br>以前の機能と記憶を読み込んでいます。</p>
+<div class="bar"><i></i></div>
+<p id="nemu-loading-status">本体を読み込み中...</p>
+<div id="nemu-error"></div>
 </div>
 <script>
+(async function(){
 "use strict";
+const BASE="https://raw.githubusercontent.com/kaito14625-stack/NEMU/73ba48e3c3e8d5bc8dcdeb796102484af016cebd/index.html";
+const status=document.getElementById("nemu-loading-status");
+const error=document.getElementById("nemu-error");
 
-(async()=>{
- const status=document.getElementById("status");
+try{
+ status.textContent="3.41の完全な本体を取得中...";
+ const response=await fetch(BASE,{cache:"no-store"});
+ if(!response.ok)throw new Error("本体取得エラー: HTTP "+response.status);
+ let html=await response.text();
+ if(!html.includes('const VERSION="3.41"')||!html.includes('id="mascot"')){
+  throw new Error("取得した本体の確認に失敗しました。");
+ }
 
- /* 修正：3.41の正しいコミットURL */
- const BASE="https://raw.githubusercontent.com/kaito14625-stack/NEMU/73ba48e3c3e8d5bc8dcdeb796102484af016cebd/index.html";
+ status.textContent="3.42への更新を適用中...";
+ html=html.replaceAll("3.41","3.42");
+ html=html.replace(
+  "</style>",
+  `
+/* NEMU 3.42 WALK ANIMATION */
+@keyframes nemuWalkLeft{
+  0%,100%{transform:rotate(24deg)}
+  50%{transform:rotate(48deg)}
+}
+@keyframes nemuWalkRight{
+  0%,100%{transform:rotate(-24deg)}
+  50%{transform:rotate(-48deg)}
+}
+@keyframes nemuLegLeft{
+  0%,100%{transform:translateY(0) rotate(0)}
+  50%{transform:translateY(-5px) rotate(-18deg)}
+}
+@keyframes nemuLegRight{
+  0%,100%{transform:translateY(-5px) rotate(18deg)}
+  50%{transform:translateY(0) rotate(0)}
+}
+/* 左右移動中も顔は常に正面を維持 */
+.character.roaming{
+  transform:scale(.7)!important;
+}
+.character.roaming .arm.left{
+  animation:nemuWalkLeft .55s ease-in-out infinite;
+}
+.character.roaming .arm.right{
+  animation:nemuWalkRight .55s ease-in-out infinite;
+}
+.character.roaming .leg.left{
+  animation:nemuLegLeft .55s ease-in-out infinite;
+}
+.character.roaming .leg.right{
+  animation:nemuLegRight .55s ease-in-out infinite;
+}
+.character.held .arm.left,
+.character.held .arm.right{
+  animation:none!important;
+}
+.character.held .leg.left,
+.character.held .leg.right{
+  animation:none!important;
+}
+</style>`
+ );
 
- try{
-  status.textContent="既存機能を読み込んでいます…";
-
-  const response=await fetch(BASE,{cache:"no-store"});
-  if(!response.ok)throw new Error("ベースソース取得失敗："+response.status);
-
-  let html=await response.text();
-
-  if(!html.includes('const VERSION="3.41"')){
-   throw new Error("取得したソースのバージョンが一致しません");
-  }
-
-  html=html.replaceAll("3.41","3.42");
-  html=html.replace("__NEMU341_INIT__","__NEMU342_INIT__");
-
-  const css=`
-.character.walking{
- animation:n342WalkBody .34s ease-in-out infinite!important;
-}
-@keyframes n342WalkBody{
- 0%,100%{transform:scale(.7) translateY(0)}
- 50%{transform:scale(.7) translateY(-5px)}
-}
-.character.walking .arm.left{
- animation:n342WalkLeft .30s ease-in-out infinite!important;
-}
-.character.walking .arm.right{
- animation:n342WalkRight .30s ease-in-out infinite!important;
-}
-.character.walking .leg.left{
- animation:n342LegLeft .30s ease-in-out infinite!important;
-}
-.character.walking .leg.right{
- animation:n342LegRight .30s ease-in-out infinite!important;
-}
-@keyframes n342WalkLeft{
- 0%,100%{transform:rotate(48deg)}
- 50%{transform:rotate(-22deg)}
-}
-@keyframes n342WalkRight{
- 0%,100%{transform:rotate(-48deg)}
- 50%{transform:rotate(22deg)}
-}
-@keyframes n342LegLeft{
- 0%,100%{transform:translateY(0) rotate(0)}
- 50%{transform:translateY(-5px) rotate(-18deg)}
-}
-@keyframes n342LegRight{
- 0%,100%{transform:translateY(-5px) rotate(18deg)}
- 50%{transform:translateY(0) rotate(0)}
-}
+ const loaderScript=`
+<script>
+window.__NEMU342_LOADER__=true;
+<\/script>
 `;
+ html=html.replace("</body>",loaderScript+"</body>");
+ document.open();
+ document.write(html);
+ document.close();
 
-  html=html.replace("</style>",css+"</style>");
-
-  const patch=`
-/* NEMU 3.42 WALK ENGINE */
-let mascotWalkTimer342=null;
-
-const mascotSetPosition341=mascotSetPosition;
-
-mascotSetPosition=function(x,y,animate=true){
- const beforeX=mascotX;
- const beforeY=mascotY;
-
- mascotSetPosition341(x,y,animate);
-
- const m=$("mascot");
- if(!m)return;
-
- const distance=Math.hypot(mascotX-beforeX,mascotY-beforeY);
-
- clearTimeout(mascotWalkTimer342);
-
- if(animate&&distance>5&&!mascotHeld){
-  m.classList.add("walking");
-  mascotWalkTimer342=setTimeout(()=>{
-   m.classList.remove("walking");
-  },2800);
- }else{
-  m.classList.remove("walking");
- }
-};
-
-const mascotPointerDown341=mascotPointerDown;
-
-mascotPointerDown=function(e){
- clearTimeout(mascotWalkTimer342);
- $("mascot")?.classList.remove("walking");
- return mascotPointerDown341(e);
-};
-
-const mascotPointerUp341=mascotPointerUp;
-
-mascotPointerUp=function(e){
- clearTimeout(mascotWalkTimer342);
- $("mascot")?.classList.remove("walking");
- return mascotPointerUp341(e);
-};
-
-document.addEventListener("visibilitychange",()=>{
- if(document.hidden){
-  clearTimeout(mascotWalkTimer342);
-  $("mascot")?.classList.remove("walking");
- }
-});
-
-const runTests342=runTests;
-
-runTests=function(){
- runTests342();
-
- const checks=[
-  ["歩行アニメーションCSS",!!document.querySelector("style")],
-  ["歩行制御関数",typeof mascotSetPosition==="function"],
-  ["ドラッグ操作",typeof mascotPointerDown==="function"],
-  ["自動移動",typeof mascotScheduleRoam==="function"]
- ];
-
- const box=$("testResults");
- checks.forEach(([name,ok])=>{
-  const d=document.createElement("div");
-  d.className="test-result "+(ok?"pass":"fail");
-  d.textContent=(ok?"✓ ":"✕ ")+name;
-  box.append(d);
- });
-
- if(typeof lastReport!=="undefined"&&lastReport){
-  lastReport.version="3.42";
-  lastReport.total+=checks.length;
-  lastReport.passed+=checks.filter(x=>x[1]).length;
-  lastReport.failed+=checks.filter(x=>!x[1]).length;
- }
-};
-`;
-
-  const initMarker='if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();';
-
-  if(!html.includes(initMarker)){
-   throw new Error("初期化位置が見つかりません。安全のため起動を中止しました");
-  }
-
-  html=html.replace(initMarker,patch+"\n"+initMarker);
-
-  status.textContent="NEMU 3.42を起動しています…";
-
-  document.open();
-  document.write(html);
-  document.close();
-
- }catch(error){
-  console.error("NEMU 3.42 loading error",error);
-  document.getElementById("loader").innerHTML=
-   '<div><strong>NEMU 3.42 起動エラー</strong><br>'+
-   '<span style="color:#ffd5df">'+String(error.message)+'</span><br>'+
-   '<small>通信またはソースの取得に失敗しました。</small></div>';
- }
+}catch(e){
+ console.error("NEMU 3.42 loading error",e);
+ status.style.display="none";
+ document.querySelector("#nemu-loader .bar").style.display="none";
+ error.style.display="block";
+ error.innerHTML=
+  "NEMU本体の読み込みに失敗しました。<br><br>"+
+  "エラー："+String(e.message||e)+
+  "<br><br>通信環境を確認して、ページを再読み込みしてください。";
+}
 })();
 </script>
 </body>
