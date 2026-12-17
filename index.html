@@ -4,113 +4,1811 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111b43">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NEMU">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>NEMU LIVING 3.42</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:#101d3b;color:white;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
-#nemu-loader{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:radial-gradient(ellipse at 50% 10%,#718dc9,#354d86 35%,#17264d 72%,#080f29);z-index:99999}
-#nemu-loader h1{letter-spacing:8px;text-shadow:0 0 20px #a4dcff}
-#nemu-loader p{font-size:13px;color:#d0e4ff;line-height:1.7}
-#nemu-loader .bar{width:min(260px,80%);height:5px;background:#ffffff33;border-radius:9px;overflow:hidden}
-#nemu-loader .bar i{display:block;width:35%;height:100%;background:#9eeaff;animation:loadmove 1s ease-in-out infinite alternate}
-@keyframes loadmove{to{width:100%}}
-#nemu-error{display:none;max-width:500px;color:#ffdce3;font-size:13px;line-height:1.8;overflow-wrap:anywhere}
+html,body{width:100%;height:100%;margin:0;overflow:hidden}
+body{position:fixed;inset:0;height:100svh;color:white;font-family:-apple-system,BlinkMacSystemFont,sans-serif;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 10%,#718dc9,#354d86 35%,#17264d 72%,#080f29);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button,input,select{font-family:inherit}
+button{border:0;border-radius:22px;padding:8px 12px;background:linear-gradient(135deg,#5acbff,#817cff);color:white;font-weight:bold;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.4;pointer-events:none}
+header{text-align:center;padding:2px 12px 0;flex-shrink:0;z-index:3}
+header h1{margin:0;font-size:19px;letter-spacing:7px;text-shadow:0 0 20px #a4dcff}
+header p{color:#d0e4ff;font-size:7px;margin:1px}
+.character-stage{width:100%;height:0;flex-shrink:0;margin:0;position:relative;pointer-events:none}
+.character-stage:before{display:none}
+@keyframes aura{50%{transform:scale(1.12);opacity:.85}}
+.character{position:fixed;width:145px;height:155px;flex:0 0 145px;z-index:15;transform:scale(.7);transform-origin:top left;pointer-events:auto;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;will-change:left,top}
+.character:before{content:"";position:absolute;width:125px;height:125px;left:10px;top:20px;border-radius:50%;background:radial-gradient(circle,#a6e5ff55,transparent 70%);filter:blur(12px);z-index:-1}
+.character.idle{animation:float 4s ease-in-out infinite}
+@keyframes float{50%{transform:scale(.7) translateY(-5px)}}
+.halo{position:absolute;width:57px;height:19px;border:5px solid #75dcff;border-radius:50%;top:0;left:44px;z-index:4;box-shadow:0 0 9px #4bd5ff,0 0 22px #3f9dff}
+.halo:after{content:"";position:absolute;width:4px;height:14px;background:#76dfff;left:21px;top:13px;border-radius:5px}
+.body{position:absolute;width:124px;height:119px;left:10px;top:26px;z-index:3;border-radius:48% 52% 48% 52%;background:radial-gradient(circle at 34% 22%,#fff,#f4faff 35%,#cceeff 68%,#82c6f5);box-shadow:0 0 20px #a4e4ff,0 0 42px #62b8ff88,inset -8px -8px 18px #65a8f766}
+.body:before,.body:after{content:"";position:absolute;width:30px;height:23px;bottom:-4px;background:linear-gradient(145deg,#e8faff,#83c5f3);border-radius:50%}
+.body:before{left:14px}.body:after{right:14px}
+.arm{position:absolute;width:17px;height:34px;top:83px;z-index:2;border-radius:48%;background:linear-gradient(140deg,#f8fdff,#a5d7f7);transform-origin:50% 12%}
+.arm.left{left:7px;transform:rotate(24deg)}.arm.right{right:7px;transform:rotate(-24deg)}
+.leg{position:absolute;top:128px;width:19px;height:19px;z-index:1;border-radius:45%;background:linear-gradient(145deg,#f3fcff,#9bd2f5)}
+.leg.left{left:45px}.leg.right{right:45px}
+.face{position:absolute;left:0;top:59px;width:100%;height:52px;z-index:4}
+.eyes{display:flex;justify-content:center;gap:27px}
+.eye{width:12px;height:17px;background:#17264e;border-radius:50%;position:relative;animation:blink 5.5s infinite}
+.eye:after{content:"";position:absolute;width:4px;height:5px;background:white;border-radius:50%;top:3px;left:3px}
+@keyframes blink{0%,45%,49%,100%{transform:scaleY(1)}47%{transform:scaleY(.08)}}
+.blush{position:absolute;top:22px;width:21px;height:12px;border-radius:50%;background:#ff8eae99;filter:blur(2px)}
+.blush.left{left:15px}.blush.right{right:15px}
+.mouth{position:absolute;top:24px;left:50%;transform:translateX(-50%);width:17px;height:9px;border-bottom:3px solid #a34e79;border-radius:50%}
+.character.happy .eye{height:9px;margin-top:5px;background:transparent;border-bottom:3px solid #26345d}
+.character.sad .mouth{border:0;border-top:3px solid #a34e79}
+.character.speaking .mouth{height:15px;width:13px;border:2px solid #a34e79;background:#ed739d;border-radius:50%;animation:mouth .22s infinite alternate}
+@keyframes mouth{to{transform:translateX(-50%) scaleY(.45)}}
+.character.sleepy .eye{height:3px;margin-top:7px}
+.character.curious .mouth{width:8px;height:8px;border:2px solid #a34e79;border-radius:50%}
+.character.listening .body{box-shadow:0 0 30px #8ee8ff,0 0 65px #398de8}
+.character.thinking .arm.right{animation:thinkArm 1.5s ease-in-out infinite}
+.character.thinking .arm.left{animation:thinkLeft 2.5s ease-in-out infinite}
+.character.thinking .body{animation:thinkBody 2.2s ease-in-out infinite}
+.character.thinking .eye{animation:thinkEyes 2.2s ease-in-out infinite}
+.character.thinking .mouth{width:8px;height:8px;border:2px solid #a34e79;border-radius:50%}
+@keyframes thinkArm{0%,100%{transform:rotate(-24deg)}45%,65%{transform:rotate(-105deg) translateY(-2px)}}
+@keyframes thinkLeft{0%,100%{transform:rotate(24deg)}50%{transform:rotate(38deg)}}
+@keyframes thinkBody{0%,100%{transform:translateY(0) rotate(0)}35%{transform:translateY(-3px) rotate(-2deg)}70%{transform:translateY(1px) rotate(2deg)}}
+@keyframes thinkEyes{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+.character.g-bounce{animation:gBounce .65s ease-in-out 2}
+.character.g-wave .arm.right{animation:gWave .38s ease-in-out 6}
+.character.g-sleep{animation:gSleep 2s ease-in-out 2}
+.character.g-comfort{animation:gComfort 1.4s ease-in-out 2}
+@keyframes gBounce{0%,100%{transform:scale(.7)}35%{transform:scale(.7) translateY(-19px)}65%{transform:scale(.7) translateY(2px)}}
+@keyframes gWave{0%,100%{transform:rotate(-24deg)}50%{transform:rotate(-115deg)}}
+@keyframes gSleep{0%,100%{transform:scale(.7)}50%{transform:scale(.7) translateY(5px)}}
+@keyframes gComfort{0%,100%{transform:scale(.7)}50%{transform:scale(.73) translateY(-3px)}}
+.character.panic{animation:panicBody .22s ease-in-out infinite alternate!important}
+.character.panic .eye{width:15px;height:21px;animation:none!important}
+.character.panic .mouth{width:14px;height:15px;border:2px solid #a34e79;background:#ed739d;border-radius:50%}
+.character.panic .arm.left{animation:panicLeft .18s ease-in-out infinite alternate!important}
+.character.panic .arm.right{animation:panicRight .16s ease-in-out infinite alternate!important}
+.character.panic .leg.left{animation:panicLeg .2s ease-in-out infinite alternate}
+.character.panic .leg.right{animation:panicLeg .23s ease-in-out infinite alternate-reverse}
+@keyframes panicBody{from{rotate:-5deg}to{rotate:5deg}}
+@keyframes panicLeft{from{transform:rotate(24deg)}to{transform:rotate(125deg)}}
+@keyframes panicRight{from{transform:rotate(-24deg)}to{transform:rotate(-130deg)}}
+@keyframes panicLeg{from{translate:0 0}to{translate:0 7px}}
+.character.held{cursor:grabbing;filter:drop-shadow(0 8px 12px #07112699)}
+.character.roaming{transition:left 2.8s cubic-bezier(.2,.7,.25,1),top 2.8s cubic-bezier(.2,.7,.25,1)}
+
+/* 3.42 WALK: 体と顔は正面のまま、手足だけを動かす */
+.character.roaming .arm.left{animation:nemuWalkArmLeft .42s ease-in-out infinite alternate}
+.character.roaming .arm.right{animation:nemuWalkArmRight .42s ease-in-out infinite alternate}
+.character.roaming .leg.left{animation:nemuWalkLegLeft .42s ease-in-out infinite alternate}
+.character.roaming .leg.right{animation:nemuWalkLegRight .42s ease-in-out infinite alternate}
+@keyframes nemuWalkArmLeft{from{transform:rotate(24deg)}to{transform:rotate(-18deg)}}
+@keyframes nemuWalkArmRight{from{transform:rotate(-24deg)}to{transform:rotate(18deg)}}
+@keyframes nemuWalkLegLeft{from{transform:rotate(-13deg) translateY(0)}to{transform:rotate(13deg) translateY(-2px)}}
+@keyframes nemuWalkLegRight{from{transform:rotate(13deg) translateY(-2px)}to{transform:rotate(-13deg) translateY(0)}}
+.character.held .arm.left,.character.held .arm.right,
+.character.held .leg.left,.character.held .leg.right{animation:none}
+.voice-controls{display:flex;justify-content:center;gap:5px;flex-wrap:wrap;margin:0 5px 2px;flex-shrink:0;z-index:3}
+.voice-controls button,.voice-settings button{border:1px solid #b7d9ff55;background:#8bbfff24;color:white;padding:4px 9px;border-radius:20px;font-size:9px}
+.voice-settings{width:min(94%,500px);margin:0 auto 2px;border:1px solid #b7d9ff44;border-radius:13px;background:#142b5577;flex-shrink:0;z-index:3}
+.voice-settings summary{font-size:9px;color:#d4e7ff;padding:4px 9px}
+.settings-panel{padding:6px 10px}
+.setting-row{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:10px;color:#d1e1fa}
+.setting-row label{width:75px;flex-shrink:0}
+.setting-row input,.setting-row select{flex:1;min-width:0}
+.chat{flex:1;min-height:0;width:100%;max-width:650px;margin:0 auto;padding:2px 10px 0;display:flex;flex-direction:column;z-index:2}
+.memory-label{color:#b7d4ff;font-size:8px;text-align:center;margin:0 0 2px;flex-shrink:0}
+.llm-status{font-size:9px;color:#d7ecff;text-align:center;padding:3px 6px;margin:1px 0;border:1px solid #b7d9ff44;border-radius:9px;background:#142b5577;flex-shrink:0}
+.progress{height:4px;background:#ffffff22;border-radius:8px;overflow:hidden;margin-top:3px}
+.progress>div{height:100%;width:0;background:linear-gradient(90deg,#5acbff,#b6f2ff);transition:width .2s}
+.messages{flex:1;min-height:0;overflow-y:auto;padding:4px 3px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.message{padding:8px 11px;border-radius:15px;margin:5px 0;max-width:90%;line-height:1.55;font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}
+.bot{background:#9ccaff24;border:1px solid #b5d9ff38}
+.user{background:#285e9d;margin-left:auto}
+.sources{margin-top:8px;padding-top:6px;border-top:1px solid #ffffff30;font-size:10px}
+.sources a{display:block;color:#9ee3ff;margin:4px 0}
+.feedback{display:flex;gap:5px;margin-top:5px;align-items:center}
+.feedback button{padding:3px 8px;font-size:10px;background:#ffffff17;border:1px solid #ffffff25}
+.input-area{display:flex;gap:6px;padding:5px 0;flex-shrink:0}
+input{min-width:0;padding:10px 12px;border-radius:20px;border:1px solid #8ab8ed88;background:#ffffff12;color:white;font-size:16px;outline:none}
+input::placeholder{color:#b7c9e2}
+#input{flex:1;min-width:0}
+#micButton{width:40px;flex-shrink:0;padding:0;background:#8bbfff24;border:1px solid #b7d9ff66;font-size:16px}
+.tools{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;padding:2px 0 4px;flex-shrink:0}
+.tools button{background:#8bbfff24;border:1px solid #b7d9ff55;padding:6px 8px;font-size:9px}
+#resetChatButton{background:#9d405b66}
+footer{text-align:center;color:#a0b5d7;font-size:7px;padding:1px 0 2px;flex-shrink:0}
+.panel{display:none;position:fixed;inset:0;z-index:100;background:#071126ed;padding:15px 10px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.panel.open{display:block}
+.panel-card{width:min(100%,570px);margin:10px auto;padding:15px;border:1px solid #8ccfff66;border-radius:18px;background:linear-gradient(160deg,#1b3765,#101d3b)}
+.panel-card h2{font-size:18px;margin:0 0 9px;color:#c9edff}
+.panel-close{float:right;background:#ffffff18;border:1px solid #ffffff44;padding:7px 11px}
+.panel-text{font-size:11px;color:#c2d5ef;line-height:1.6}
+.panel-actions{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
+.panel-actions button{padding:8px 11px;font-size:10px}
+.card-item{background:#ffffff0b;border:1px solid #ffffff20;border-radius:11px;padding:10px;margin:7px 0;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.danger{background:#9d405b66}
+.test-result{padding:9px;border-radius:10px;background:#ffffff0b;border:1px solid #ffffff1c;font-size:10px;margin:6px 0}
+.pass{border-left:4px solid #54d9a7}
+.fail{border-left:4px solid #ff7387}
+.search-status{font-size:10px;color:#c6e7ff;margin:3px 0;min-height:12px}
+@media(max-height:700px){
+ header{padding-top:0}header h1{font-size:17px}
+ .message{padding:6px 9px;margin:3px 0;font-size:12px}
+ .tools button{padding:5px 7px;font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
 </style>
 </head>
 <body>
-<div id="nemu-loader">
-<h1>NEMU</h1>
-<p>3.42 を準備しています。<br>以前の機能と記憶を読み込んでいます。</p>
-<div class="bar"><i></i></div>
-<p id="nemu-loading-status">本体を読み込み中...</p>
-<div id="nemu-error"></div>
+<header><h1>NEMU</h1><p>YOUR LITTLE AI FRIEND · LIVING 3.42</p></header>
+<section class="character-stage">
+<div class="character idle" id="mascot" role="button" tabindex="0" aria-label="NEMUをつかんで移動できます">
+<div class="halo"></div><div class="arm left"></div><div class="arm right"></div><div class="leg left"></div><div class="leg right"></div>
+<div class="body"><div class="face"><div class="eyes"><div class="eye"></div><div class="eye"></div></div><div class="blush left"></div><div class="blush right"></div><div class="mouth"></div></div></div>
 </div>
+</section>
+<div id="characterCaption" style="text-align:center;color:#d2e5ff;font-size:8px;margin:0 0 2px">NEMU · いつもそばにいるよ</div>
+<div class="voice-controls">
+<button id="voiceButton" type="button">🔊 音声 OFF</button><button id="stopVoiceButton" type="button">■ 音声停止</button><button id="voiceTestButton" type="button">🎀 声を試す</button>
+</div>
+<details class="voice-settings">
+<summary>🎀 NEMUの声を設定</summary>
+<div class="settings-panel">
+<div class="setting-row"><label>声の種類</label><select id="voiceSelect"><option value="">自動選択</option></select></div>
+<div class="setting-row"><label>声の高さ</label><input id="pitchRange" type="range" min=".7" max="1.8" step=".05"><span id="pitchValue">1.20</span></div>
+<div class="setting-row"><label>話す速さ</label><input id="rateRange" type="range" min=".7" max="1.3" step=".05"><span id="rateValue">0.92</span></div>
+<div class="setting-row"><label>音量</label><input id="volumeRange" type="range" min=".1" max="1" step=".05"><span id="volumeValue">1.00</span></div>
+</div>
+</details>
+<main class="chat">
+<div class="memory-label" id="memoryLabel">NEMU 3.42 · KNOWLEDGE MEMORY</div>
+<div class="llm-status">
+<div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
+<div class="progress"><div id="llmProgress"></div></div>
+<div id="storageStatus" style="font-size:8px;margin-top:3px;color:#bcdcff"></div>
+</div>
+<div class="messages" id="messages"></div><div class="search-status" id="searchStatus" aria-live="polite"></div>
+<div class="input-area">
+<input id="input" type="text" placeholder="NEMUに話しかけてみて..." autocomplete="off">
+<button id="micButton" type="button">🎙️</button><button id="sendButton" type="button">送信</button>
+</div>
+<div class="tools">
+<button id="loadLLMButton" type="button">🧠 LLM起動</button><button id="stopLLMButton" type="button">■ 生成停止</button>
+<button id="memoryButton" type="button">記憶</button><button id="knowledgeButton" type="button">知識</button>
+<button id="diaryButton" type="button">日記</button><button id="taskButton" type="button">生活支援</button>
+<button id="personaButton" type="button">NEMUのこと</button><button id="brainButton" type="button">脳の状態</button>
+<button id="studioButton" type="button">創作</button><button id="exportButton" type="button">バックアップ</button>
+<button id="importButton" type="button">復元</button><button id="testButton" type="button">自動テスト</button>
+<button id="resetChatButton" type="button">会話リセット</button>
+</div>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+</main>
+<footer>NEMU LIVING 3.42 · LOCAL LLM + RESEARCH + KNOWLEDGE + FREE ROAM</footer>
+
+<section class="panel" id="memoryPanel"><div class="panel-card">
+<button class="panel-close" data-close="memoryPanel" type="button">閉じる ✕</button><h2>🧠 NEMUの記憶・学習</h2>
+<div id="memoryStats" class="card-item"></div>
+<div class="panel-actions"><button id="memoryAllButton" type="button">すべて</button><button id="memoryProfileButton" type="button">プロフィール</button><button id="memoryExperienceButton" type="button">経験</button></div>
+<div id="memoryContent"></div><div class="panel-actions"><button id="forgetAllButton" class="danger" type="button">記憶を消去</button></div>
+</div></section>
+
+<section class="panel" id="knowledgePanel"><div class="panel-card">
+<button class="panel-close" data-close="knowledgePanel" type="button">閉じる ✕</button><h2>📚 NEMUの知識記憶</h2>
+<div id="knowledgeStats" class="card-item"></div>
+<p class="panel-text">調査した情報の要約と出典を端末内に保存します。関連する質問をしたときに、保存した知識を会話に再利用します。LLM自体の再学習ではありません。</p>
+<div class="panel-actions"><button id="knowledgeRefreshButton" type="button">更新</button><button id="knowledgeClearButton" class="danger" type="button">知識を全消去</button></div>
+<div id="knowledgeContent"></div>
+</div></section>
+
+<section class="panel" id="brainPanel"><div class="panel-card">
+<button class="panel-close" data-close="brainPanel" type="button">閉じる ✕</button><h2>🧠 NEMU Research Brain</h2>
+<div id="brainStats"></div>
+<p class="panel-text">LLMが質問を分析し、必要に応じてインターネット上の資料を取得します。調査結果は知識記憶に保存し、次の会話で再利用します。外部AI APIは使用しません。</p>
+<div id="brainStatus" class="card-item">LLM未起動</div>
+</div></section>
+
+<section class="panel" id="diaryPanel"><div class="panel-card">
+<button class="panel-close" data-close="diaryPanel" type="button">閉じる ✕</button><h2>📖 NEMUの日記</h2><div id="diaryContent"></div>
+</div></section>
+
+<section class="panel" id="taskPanel"><div class="panel-card">
+<button class="panel-close" data-close="taskPanel" type="button">閉じる ✕</button><h2>🌱 生活支援</h2>
+<input id="taskTitle" type="text" placeholder="やること・予定" style="width:100%">
+<div style="display:flex;gap:6px;margin-top:8px"><input id="taskDate" type="date"><input id="taskTime" type="time"></div>
+<div class="panel-actions"><button id="addTaskButton" type="button">追加する</button></div><div id="taskContent"></div>
+</div></section>
+
+<section class="panel" id="studioPanel"><div class="panel-card">
+<button class="panel-close" data-close="studioPanel" type="button">閉じる ✕</button><h2>🎨 NEMU Creative Studio</h2>
+<p class="panel-text">端末内Canvas描画機能です。画像生成AIモデルではありません。</p>
+<input id="artPrompt" type="text" placeholder="例：月夜の海辺に座る白い猫" style="width:100%">
+<div class="panel-actions"><button id="generateArtButton" type="button">画像を生成</button><button id="saveArtButton" type="button">PNG保存</button></div>
+<canvas id="artCanvas" width="720" height="480" style="display:block;width:100%;height:auto;border-radius:14px;background:#0b1734"></canvas><div id="studioStatus" class="panel-text"></div>
+</div></section>
+
+<section class="panel" id="testPanel"><div class="panel-card">
+<button class="panel-close" data-close="testPanel" type="button">閉じる ✕</button><h2>🧪 NEMU 自動テスト</h2>
+<div class="panel-actions"><button id="runTestsButton" type="button">テスト実行</button><button id="exportTestsButton" type="button">JSON保存</button></div>
+<div id="testSummary">未実行</div><div id="testResults"></div>
+</div></section>
+
 <script>
-(async function(){
 "use strict";
-const BASE="https://raw.githubusercontent.com/kaito14625-stack/NEMU/73ba48e3c3e8d5bc8dcdeb796102484af016cebd/index.html";
-const status=document.getElementById("nemu-loading-status");
-const error=document.getElementById("nemu-error");
+const VERSION="3.42";
+const MODEL_ID="Qwen3-0.6B-q4f16_1-MLC";
+const $=id=>document.getElementById(id);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
+const date=()=>new Date().toISOString();
+const safeRead=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const safeWrite=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){console.warn("Storage write failed",k,e);return false}};
+const uniq=a=>[...new Set((a||[]).map(x=>String(x).trim()).filter(Boolean))];
 
-try{
- status.textContent="3.41の完全な本体を取得中...";
- const response=await fetch(BASE,{cache:"no-store"});
- if(!response.ok)throw new Error("本体取得エラー: HTTP "+response.status);
- let html=await response.text();
- if(!html.includes('const VERSION="3.41"')||!html.includes('id="mascot"')){
-  throw new Error("取得した本体の確認に失敗しました。");
+const KEY={
+ history:"nemu_history",memory:"nemu_memory",diary:"nemu_diary",tasks:"nemu_tasks",
+ voice:"nemu_voice_settings",learning:"nemu_learning",experiences:"nemu_auto_experiences",
+ persona:"nemu_persona",knowledge:"nemu_knowledge",model:"nemu_model_state"
+};
+
+let history=safeRead(KEY.history,[]);
+let memory=safeRead(KEY.memory,{name:"",nameReading:"",likes:[],hobbies:[],facts:[],goals:[]});
+let diary=safeRead(KEY.diary,[]);
+let tasks=safeRead(KEY.tasks,[]);
+let voice=safeRead(KEY.voice,{voiceURI:"",pitch:1.2,rate:.92,volume:1});
+let learning=safeRead(KEY.learning,{good:0,bad:0,corrections:[],rules:[],positiveExamples:[],negativeExamples:[]});
+let experiences=safeRead(KEY.experiences,[]);
+let persona=safeRead(KEY.persona,{likes:["おしゃべり","新しい発見"],hobbies:["想像すること"]});
+let knowledge=safeRead(KEY.knowledge,[]);
+let modelState=safeRead(KEY.model,{lastSuccess:"",lastModel:"",attempts:0});
+
+history=Array.isArray(history)?history:[];
+diary=Array.isArray(diary)?diary:[];
+tasks=Array.isArray(tasks)?tasks:[];
+experiences=Array.isArray(experiences)?experiences:[];
+knowledge=Array.isArray(knowledge)?knowledge:[];
+memory={name:"",nameReading:"",likes:[],hobbies:[],facts:[],goals:[],...memory};
+learning={good:0,bad:0,corrections:[],rules:[],positiveExamples:[],negativeExamples:[],...learning};
+["corrections","rules","positiveExamples","negativeExamples"].forEach(k=>learning[k]=Array.isArray(learning[k])?learning[k]:[]);
+
+let engine=null,llmReady=false,llmLoading=false,sending=false,voices=[],recognition=null;
+let voiceOn=false,speaking=false,listening=false,thinking=false,lastReport=null;
+let currentAbort=null,lastResearchTopic="";
+let mascotHeld=false,mascotDragged=false,mascotPointer=null,mascotRoamTimer=null,mascotWalkTimer=null;
+let mascotX=0,mascotY=0,mascotLastX=0,mascotLastY=0,mascotLastMove=0;
+
+const Core={
+ persist(){
+  safeWrite(KEY.history,history);safeWrite(KEY.memory,memory);safeWrite(KEY.diary,diary);
+  safeWrite(KEY.tasks,tasks);safeWrite(KEY.voice,voice);safeWrite(KEY.learning,learning);
+  safeWrite(KEY.experiences,experiences);safeWrite(KEY.persona,persona);safeWrite(KEY.knowledge,knowledge);
+ },
+ label(){
+  $("memoryLabel").textContent=`NEMU 3.42 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 👍 ${learning.good}`;
  }
+};
 
- status.textContent="3.42への更新を適用中...";
- html=html.replaceAll("3.41","3.42");
- html=html.replace(
-  "</style>",
-  `
-/* NEMU 3.42 WALK ANIMATION */
-@keyframes nemuWalkLeft{
-  0%,100%{transform:rotate(24deg)}
-  50%{transform:rotate(48deg)}
+/* =========================================
+   CHARACTER / FREE ROAM
+========================================= */
+function setMood(mood){
+ const m=$("mascot");if(!m||mascotHeld)return;
+ m.classList.remove("thinking","idle","happy","sad","curious","speaking","sleepy","listening");
+ m.classList.add(mood);
 }
-@keyframes nemuWalkRight{
-  0%,100%{transform:rotate(-24deg)}
-  50%{transform:rotate(-48deg)}
+function setThinking(active,status="NEMUが考えています…"){
+ thinking=!!active;
+ const m=$("mascot");
+ if(active){
+  if(!mascotHeld){
+   m.classList.remove("idle","happy","sad","curious","speaking","sleepy","listening");
+   m.classList.add("thinking");
+  }
+  $("characterCaption").textContent=mascotHeld?"わわっ！つかまっちゃった！":"NEMU · うーん…考え中だよ";
+  clearTimeout(mascotRoamTimer);
+ }else{
+  m.classList.remove("thinking");
+  if(!speaking&&!listening&&!mascotHeld)m.classList.add("idle");
+  $("characterCaption").textContent=mascotHeld?"わわっ！ちょっと待って〜！":"NEMU · いつもそばにいるよ";
+  $("searchStatus").textContent=status;
+ }
 }
-@keyframes nemuLegLeft{
-  0%,100%{transform:translateY(0) rotate(0)}
-  50%{transform:translateY(-5px) rotate(-18deg)}
+function gesture(kind="g-bounce"){
+ const m=$("mascot");if(thinking||mascotHeld)return;
+ m.classList.remove("g-bounce","g-wave","g-sleep","g-comfort");
+ void m.offsetWidth;m.classList.add(kind);
+ setTimeout(()=>m.classList.remove(kind),2400);
 }
-@keyframes nemuLegRight{
-  0%,100%{transform:translateY(-5px) rotate(18deg)}
-  50%{transform:translateY(0) rotate(0)}
+function finishMood(t){
+ if(speaking)return;
+ if(/悲し|寂し|不安|つら|疲れ/.test(t)){setMood("sad");gesture("g-comfort")}
+ else if(/おやすみ|寝る/.test(t)){setMood("sleepy");gesture("g-sleep")}
+ else{setMood("happy");if(/ありがとう|こんにちは|おはよう/.test(t))gesture("g-wave");else gesture("g-bounce")}
 }
-/* 左右移動中も顔は常に正面を維持 */
-.character.roaming{
-  transform:scale(.7)!important;
+function mascotSetPosition(x,y,animate=true){
+ const m=$("mascot");if(!m)return;
+ const maxX=Math.max(4,innerWidth-105),maxY=Math.max(4,innerHeight-110);
+ mascotX=Math.max(4,Math.min(maxX,x));
+ mascotY=Math.max(4,Math.min(maxY,y));
+ clearTimeout(mascotWalkTimer);
+ m.classList.toggle("roaming",!!animate);
+ m.style.left=mascotX+"px";m.style.top=mascotY+"px";
+ if(animate){
+  mascotWalkTimer=setTimeout(()=>{
+   m.classList.remove("roaming");
+   mascotWalkTimer=null;
+  },2850);
+ }
 }
-.character.roaming .arm.left{
-  animation:nemuWalkLeft .55s ease-in-out infinite;
+function mascotCanRoam(){
+ return !mascotHeld&&!document.hidden&&!sending&&!thinking&&!speaking&&!listening&&
+ !document.querySelector(".panel.open")&&
+ !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
-.character.roaming .arm.right{
-  animation:nemuWalkRight .55s ease-in-out infinite;
+function mascotScheduleRoam(){
+ clearTimeout(mascotRoamTimer);
+ if(!mascotCanRoam())return;
+ mascotRoamTimer=setTimeout(()=>{
+  if(!mascotCanRoam()){mascotScheduleRoam();return}
+  const maxX=Math.max(5,innerWidth-110);
+  const maxY=Math.max(35,Math.min(innerHeight*.28,210));
+  const x=5+Math.random()*Math.max(1,maxX-5);
+  const y=35+Math.random()*Math.max(1,maxY-35);
+  mascotSetPosition(x,y,true);
+  mascotScheduleRoam();
+ },4200+Math.random()*2800);
 }
-.character.roaming .leg.left{
-  animation:nemuLegLeft .55s ease-in-out infinite;
+function mascotStartRoam(){
+ clearTimeout(mascotRoamTimer);
+ mascotScheduleRoam();
 }
-.character.roaming .leg.right{
-  animation:nemuLegRight .55s ease-in-out infinite;
+function mascotPointerDown(e){
+ if(e.pointerType==="mouse"&&e.button!==0)return;
+ const m=$("mascot");
+ mascotHeld=true;mascotDragged=false;mascotPointer=e.pointerId;
+ mascotLastX=e.clientX;mascotLastY=e.clientY;mascotLastMove=Date.now();
+ const r=m.getBoundingClientRect();
+ mascotX=r.left;mascotY=r.top;
+ clearTimeout(mascotRoamTimer);clearTimeout(mascotWalkTimer);
+ m.classList.remove("idle","thinking","happy","sad","curious","speaking","sleepy","listening","g-bounce","g-wave","g-sleep","g-comfort","roaming");
+ m.classList.add("held","panic");
+ $("characterCaption").textContent="わわっ！ちょっと待って〜！";
+ try{m.setPointerCapture(e.pointerId)}catch(err){}
+ e.preventDefault();
 }
-.character.held .arm.left,
-.character.held .arm.right{
-  animation:none!important;
+function mascotPointerMove(e){
+ if(!mascotHeld||e.pointerId!==mascotPointer)return;
+ const dx=e.clientX-mascotLastX,dy=e.clientY-mascotLastY;
+ if(Math.abs(dx)+Math.abs(dy)>2)mascotDragged=true;
+ mascotLastX=e.clientX;mascotLastY=e.clientY;mascotLastMove=Date.now();
+ mascotSetPosition(mascotX+dx,mascotY+dy,false);
+ const speed=Math.hypot(dx,dy);
+ $("characterCaption").textContent=speed>18?"わわわっ！はやいよ〜！":"わわっ！つかまっちゃった！";
+ e.preventDefault();
 }
-.character.held .leg.left,
-.character.held .leg.right{
-  animation:none!important;
+function mascotPointerUp(e){
+ if(!mascotHeld||e.pointerId!==mascotPointer)return;
+ const m=$("mascot");
+ mascotHeld=false;mascotPointer=null;
+ m.classList.remove("held","panic","roaming");
+ m.classList.add("g-bounce");
+ $("characterCaption").textContent="ふぅ〜！びっくりした！";
+ setTimeout(()=>{
+  m.classList.remove("g-bounce");
+  if(!thinking&&!speaking&&!listening)m.classList.add("idle");
+  $("characterCaption").textContent="NEMU · いつもそばにいるよ";
+  mascotStartRoam();
+ },750);
+ try{m.releasePointerCapture(e.pointerId)}catch(err){}
 }
-</style>`
- );
+function setupMascot(){
+ const m=$("mascot");
+ if(!m)return;
+ mascotSetPosition(Math.max(5,(innerWidth-105)/2),38,false);
+ m.addEventListener("pointerdown",mascotPointerDown);
+ m.addEventListener("pointermove",mascotPointerMove);
+ m.addEventListener("pointerup",mascotPointerUp);
+ m.addEventListener("pointercancel",mascotPointerUp);
+ m.addEventListener("lostpointercapture",e=>{
+  if(mascotHeld)mascotPointerUp(e);
+ });
+ m.addEventListener("click",e=>{
+  if(mascotDragged){mascotDragged=false;e.preventDefault();return}
+  if(!mascotHeld)gesture("g-wave");
+ });
+ m.addEventListener("keydown",e=>{
+  if(e.key==="Enter"||e.key===" "){e.preventDefault();gesture("g-wave")}
+ });
+ window.addEventListener("resize",()=>{
+  mascotSetPosition(Math.min(mascotX,innerWidth-105),Math.min(mascotY,innerHeight-110),false);
+ });
+ document.addEventListener("visibilitychange",()=>{
+  if(document.hidden)clearTimeout(mascotRoamTimer);
+  else mascotStartRoam();
+ });
+ mascotStartRoam();
+}
 
- const loaderScript=`
-<script>
-window.__NEMU342_LOADER__=true;
-<\/script>
-`;
- html=html.replace("</body>",loaderScript+"</body>");
- document.open();
- document.write(html);
- document.close();
-
-}catch(e){
- console.error("NEMU 3.42 loading error",e);
- status.style.display="none";
- document.querySelector("#nemu-loader .bar").style.display="none";
- error.style.display="block";
- error.innerHTML=
-  "NEMU本体の読み込みに失敗しました。<br><br>"+
-  "エラー："+String(e.message||e)+
-  "<br><br>通信環境を確認して、ページを再読み込みしてください。";
+/* =========================================
+   CHAT DISPLAY
+========================================= */
+function addMessage(text,role="bot",sources=[],id=uid()){
+ const box=$("messages"),el=document.createElement("div");
+ el.className="message "+(role==="user"?"user":"bot");el.dataset.id=id;
+ const body=document.createElement("div");body.textContent=String(text);el.append(body);
+ if(role!=="user"){
+  if(sources.length){
+   const src=document.createElement("div");src.className="sources";src.textContent="参照した情報源";
+   sources.forEach((s,i)=>{
+    const a=document.createElement("a");a.href=s.url;a.target="_blank";a.rel="noopener noreferrer";
+    a.textContent=`[${i+1}] ${s.displayTitle||s.title} · ${s.site||"資料"}`;src.append(a);
+   });
+   el.append(src);
+  }
+  const fb=document.createElement("div");fb.className="feedback";
+  const yes=document.createElement("button"),no=document.createElement("button");
+  yes.type=no.type="button";yes.textContent="👍";no.textContent="👎";
+  yes.addEventListener("click",()=>feedback(id,true,yes,no));
+  no.addEventListener("click",()=>feedback(id,false,yes,no));
+  fb.append(yes,no);el.append(fb);
+ }
+ box.append(el);box.scrollTop=box.scrollHeight;return el;
 }
+function renderHistory(){
+ $("messages").innerHTML="";
+ history.slice(-120).forEach(m=>addMessage(m.text,m.role,m.sources||[],m.id));
+}
+
+/* =========================================
+   MEMORY / LEARNING
+========================================= */
+function remember(text,reply){
+ const t=String(text||"").trim();if(!t)return;
+ experiences.unshift({id:uid(),text:t,reply:String(reply||"").slice(0,500),date:date()});
+ experiences=experiences.slice(0,400);
+ const read=t.match(/([一-龠々]{1,8})は([ぁ-ん]{1,12})と読みます/);
+ if(read){memory.name=read[1];memory.nameReading=read[2];learning.corrections.unshift({text:t,date:date()})}
+ const name=t.match(/(?:名前は|僕は|ぼくは|私は)\s*([一-龠ぁ-んァ-ヶ]{1,12})(?:です|だよ|といいます)/);
+ if(name&&!/学生|社会人|会社員|日本人/.test(name[1]))memory.name=name[1];
+ if(/今後は|これからは|覚えておいて|忘れないで|しないで|してほしい|してください/.test(t)){
+  learning.rules.unshift({text:t,date:date()});learning.rules=learning.rules.slice(0,100);
+ }
+ if(/好き/.test(t))memory.likes=uniq([...memory.likes,t.slice(0,80)]).slice(-50);
+ Core.persist();Core.label();
+}
+function feedback(id,good,yes,no){
+ yes.disabled=true;no.disabled=true;
+ if(good){learning.good++;learning.positiveExamples.unshift({id,date:date()})}
+ else{
+  learning.bad++;learning.negativeExamples.unshift({id,date:date()});
+  const fix=prompt("どこが違っていた？正しい内容を教えてください（任意）","");
+  if(fix&&fix.trim())learning.corrections.unshift({text:fix.trim(),date:date()});
+ }
+ learning.positiveExamples=learning.positiveExamples.slice(0,100);
+ learning.negativeExamples=learning.negativeExamples.slice(0,100);
+ learning.corrections=learning.corrections.slice(0,150);
+ Core.persist();Core.label();
+}
+
+/* =========================================
+   LOCAL CONVERSATION
+========================================= */
+function localReply(t){
+ if(/お腹が空|腹減|空腹/.test(t))return"そっか、お腹が空いたんだね。何か食べようか！";
+ if(/おはよう/.test(t))return"おはよう！今日も一緒に頑張ろうね。";
+ if(/こんにちは/.test(t))return"こんにちは！来てくれてうれしいよ。";
+ if(/こんばんは/.test(t))return"こんばんは！今日はどんな一日だった？";
+ if(/ありがとう|助かった/.test(t))return"どういたしまして！役に立ててうれしいな。";
+ if(/疲れ|しんど/.test(t))return"お疲れさま。今日は頑張ったんだね。少しゆっくりしよう。";
+ if(/おやすみ|寝るね/.test(t))return"おやすみ！ゆっくり休んでね。";
+ if(/悲し|寂し|不安/.test(t))return"そっか、そんな気持ちなんだね。無理に元気を出さなくても大丈夫だよ。";
+ if(/名前は/.test(t))return"教えてくれてありがとう！これからその名前で呼ぶね。";
+ return"なるほど！もう少し詳しく聞かせてもらえる？";
+}
+function isSimpleChat(t){
+ return /^(おはよう|こんにちは|こんばんは|ありがとう|ありがと|お腹が空きました|疲れました|眠い|おやすみ|ただいま|行ってきます)[。！!？?]*$/.test(t);
+}
+
+/* =========================================
+   LLM ENGINE / MODEL CACHE STATUS
+========================================= */
+function updateStorageStatus(){
+ try{
+  if(!navigator.storage?.estimate){$("storageStatus").textContent="ブラウザのストレージ情報は取得できません";return}
+  navigator.storage.estimate().then(x=>{
+   const used=x.usage||0,quota=x.quota||0;
+   const mb=n=>(n/1024/1024).toFixed(1);
+   $("storageStatus").textContent=`ブラウザ保存領域：約${mb(used)}MB使用 / ${quota?mb(quota)+"MB利用可能":"容量不明"} · モデル本体のキャッシュ状況を直接保証する表示ではありません`;
+  }).catch(()=>{$("storageStatus").textContent="保存領域情報を取得できません"});
+ }catch(e){}
+}
+const LLM={
+ async load(){
+  if(llmLoading||llmReady)return;
+  if(!navigator.gpu){
+   $("llmStatusText").textContent="WebGPUが利用できません。対応ブラウザを確認してください。";
+   return;
+  }
+  llmLoading=true;$("loadLLMButton").disabled=true;
+  modelState.attempts=(modelState.attempts||0)+1;safeWrite(KEY.model,modelState);
+  const previous=modelState.lastModel===MODEL_ID&&modelState.lastSuccess;
+  $("llmProgress").style.width="0%";
+  $("llmStatusText").textContent=previous
+   ?"前回起動履歴あり · 保存済みモデルの再利用を確認しています…"
+   :"初回起動の可能性があります · モデルデータを準備しています…";
+  try{
+   const mod=await import("https://esm.run/@mlc-ai/web-llm");
+   $("llmStatusText").textContent="WebLLMエンジンを初期化しています…";
+   engine=await mod.CreateMLCEngine(MODEL_ID,{
+    initProgressCallback:p=>{
+     const progress=Math.max(0,Math.min(1,Number(p.progress)||0));
+     $("llmProgress").style.width=Math.round(progress*100)+"%";
+     $("llmStatusText").textContent=(p.text||"モデルを準備しています…")+" · "+Math.round(progress*100)+"%";
+    }
+   });
+   llmReady=true;
+   modelState.lastSuccess=date();modelState.lastModel=MODEL_ID;safeWrite(KEY.model,modelState);
+   $("llmStatusText").textContent="LLM起動完了 · 端末内推論";
+   $("llmProgress").style.width="100%";
+   $("brainStatus").textContent="LLM起動済み · "+MODEL_ID;
+   updateStorageStatus();
+  }catch(e){
+   console.error(e);engine=null;llmReady=false;
+   $("llmStatusText").textContent="LLM起動失敗："+(e.message||e)+" · 再試行できます";
+  }finally{
+   llmLoading=false;$("loadLLMButton").disabled=false;
+  }
+ },
+ async ask(messages,maxTokens=220){
+  if(!llmReady||!engine)return"";
+  const result=await engine.chat.completions.create({
+   messages,temperature:.2,top_p:.85,max_tokens:maxTokens
+  });
+  return result.choices?.[0]?.message?.content?.trim()||"";
+ },
+ stop(){
+  try{engine?.interruptGenerate?.()}catch(e){}
+ }
+};
+
+/* =========================================
+   RESEARCH DECISION
+========================================= */
+function mustResearch(t){
+ return /について教えて|について|とは何|とは？|って何|誰ですか|誰なの|いつ起き|何年に|どこで起き|歴史|由来|仕組み|原理|科学的|事実|最新|現在の|最近の|ニュース|比較して|違いを教えて|根拠|出典|調べて|何者|何があった|何年|どのような人物/.test(t);
+}
+async function decideResearch(t){
+ const rule=mustResearch(t);
+ if(!llmReady)return{search:rule,query:t,reason:rule?"事実確認が必要な質問":"日常会話"};
+ setThinking(true,"🧠 質問の内容を検討しています…");
+ try{
+  const prompt=`質問を分類し、JSONだけ返してください。
+{"search":true,"query":"短い検索語","reason":"理由"} または {"search":false,"query":"","reason":"理由"}
+人物・歴史・科学・技術・制度・統計・具体的事実・最新情報・出典が必要ならsearch=true。
+挨拶、感情表現、雑談、個人的相談は通常search=false。
+前の話題への「それは？」「彼は？」のような質問は会話文脈を考慮してください。
+質問:${t}`;
+  const raw=await LLM.ask([{role:"system",content:"分類専用。日本語。JSON以外は禁止。"},
+   {role:"user",content:prompt}],100);
+  const match=raw.match(/\{[\s\S]*\}/);
+  if(match){
+   const obj=JSON.parse(match[0]);
+   return{search:rule||obj.search===true,query:String(obj.query||t).slice(0,100),reason:rule?"事実確認ルール":String(obj.reason||"LLM判定")};
+  }
+ }catch(e){console.warn("検索判定エラー",e)}
+ return{search:rule,query:t,reason:rule?"事実確認ルール":"検索不要"};
+}
+
+/* =========================================
+   NETWORK / WIKIPEDIA / WIKIDATA
+========================================= */
+async function fetchTimeout(url,ms=12000){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);
+ try{return await fetch(url,{signal:controller.signal})}finally{clearTimeout(timer)}
+}
+async function wikiSearch(query,lang="ja"){
+ const base=lang==="ja"?"https://ja.wikipedia.org/w/api.php":"https://en.wikipedia.org/w/api.php";
+ const url=base+"?"+new URLSearchParams({
+  action:"query",generator:"search",gsrsearch:query,gsrlimit:"4",
+  prop:"extracts|info",exintro:"1",explaintext:"1",exchars:"2600",
+  inprop:"url",format:"json",formatversion:"2",origin:"*"
+ });
+ const response=await fetchTimeout(url,12000);
+ if(!response.ok)throw new Error("Wikipedia応答 "+response.status);
+ const data=await response.json();
+ return(data.query?.pages||[]).map(p=>({
+  title:p.title,displayTitle:lang==="ja"?p.title:"英語資料："+p.title,
+  extract:String(p.extract||"").replace(/\s+/g," ").trim().slice(0,1800),
+  url:p.fullurl||`https://${lang}.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g,"_"))}`,
+  site:lang==="ja"?"日本語版Wikipedia":"英語版Wikipedia",language:lang,kind:"encyclopedia"
+ })).filter(p=>p.extract);
+}
+async function wikidataSearch(query){
+ const url="https://www.wikidata.org/w/api.php?"+new URLSearchParams({
+  action:"wbsearchentities",search:query,language:"ja",uselang:"ja",
+  type:"item",limit:"4",format:"json",origin:"*"
+ });
+ const response=await fetchTimeout(url,10000);
+ if(!response.ok)throw new Error("Wikidata応答 "+response.status);
+ const data=await response.json();
+ return(data.search||[]).map(x=>({
+  title:x.label||x.id,displayTitle:"Wikidata："+(x.label||x.id),
+  extract:[x.description,x.match?.text].filter(Boolean).join(" · ").slice(0,600),
+  url:x.concepturi||`https://www.wikidata.org/wiki/${x.id}`,
+  site:"Wikidata",language:"ja",kind:"structured"
+ })).filter(x=>x.extract);
+}
+async function research(query){
+ setThinking(true,"🌐 WikipediaとWikidataから資料を取得しています…");
+ const results=[];
+ const jobs=[
+  wikiSearch(query,"ja").then(x=>results.push(...x)).catch(e=>console.warn("日本語Wikipedia",e)),
+  wikidataSearch(query).then(x=>results.push(...x)).catch(e=>console.warn("Wikidata",e))
+ ];
+ await Promise.all(jobs);
+ if(results.filter(x=>x.kind==="encyclopedia").length<2){
+  try{results.push(...await wikiSearch(query,"en"))}catch(e){console.warn("英語Wikipedia",e)}
+ }
+ const seen=new Set();
+ const unique=results.filter(x=>{
+  const k=x.url||x.title;if(seen.has(k))return false;seen.add(k);return true;
+ });
+ const wiki=unique.filter(x=>x.kind==="encyclopedia").slice(0,4);
+ const structured=unique.filter(x=>x.kind==="structured").slice(0,3);
+ const combined=[...wiki,...structured].slice(0,7);
+ if(!combined.length)throw new Error("関連資料を取得できませんでした");
+ lastResearchTopic=query;
+ return combined;
+}
+
+/* =========================================
+   KNOWLEDGE MEMORY
+========================================= */
+function normalizeText(s){
+ return String(s||"").toLowerCase().replace(/[「」『』【】（）()\[\]{}。、！？!?,.：:・\s]/g,"").trim();
+}
+function tokenizeJapanese(s){
+ const text=String(s||"").toLowerCase();
+ try{
+  if(typeof Intl!=="undefined"&&Intl.Segmenter){
+   const seg=new Intl.Segmenter("ja",{granularity:"word"});
+   const words=[...seg.segment(text)].map(x=>x.segment.trim()).filter(x=>x.length>=2);
+   if(words.length)return uniq(words);
+  }
+ }catch(e){}
+ const chunks=text.match(/[一-龠々ぁ-んァ-ヶA-Za-z0-9]{2,}/g)||[];
+ const out=[];
+ chunks.forEach(w=>{
+  out.push(w);
+  if(w.length>=4)for(let i=0;i<w.length-1;i++)out.push(w.slice(i,i+2));
+ });
+ return uniq(out);
+}
+function knowledgeScore(item,query){
+ const q=tokenizeJapanese(query),hay=tokenizeJapanese([item.title,item.summary,item.keywords||""].join(" "));
+ if(!q.length)return 0;
+ const set=new Set(hay);
+ let score=0;
+ q.forEach(w=>{if(set.has(w))score+=w.length>=4?3:1});
+ const nq=normalizeText(query),nt=normalizeText(item.title);
+ if(nq&&nt&&(nt.includes(nq)||nq.includes(nt)))score+=8;
+ return score;
+}
+function findKnowledge(query,limit=3){
+ return knowledge.map(k=>({...k,_score:knowledgeScore(k,query)}))
+  .filter(k=>k._score>0).sort((a,b)=>b._score-a._score).slice(0,limit);
+}
+function saveKnowledge(question,summary,sources){
+ const clean=String(summary||"").trim();
+ if(!clean||!sources?.length)return null;
+ const primary=sources.filter(s=>s.kind==="encyclopedia").slice(0,4);
+ const refs=sources.slice(0,7).map(s=>({
+  title:String(s.title||"資料").slice(0,160),
+  url:String(s.url||""),
+  site:String(s.site||"資料"),
+  kind:s.kind||"unknown"
+ }));
+ const title=primary[0]?.title||sources[0]?.title||question.slice(0,70);
+ const normalized=normalizeText(title);
+ const existing=knowledge.find(k=>normalizeText(k.title)===normalized);
+ const record={
+  id:existing?.id||uid(),title,query:String(question).slice(0,200),
+  summary:clean.slice(0,2400),sources:refs,
+  keywords:uniq([...tokenizeJapanese(question),...tokenizeJapanese(title)]).slice(0,80).join(" "),
+  updatedAt:date(),createdAt:existing?.createdAt||date()
+ };
+ if(existing)knowledge=knowledge.map(k=>k.id===existing.id?record:k);
+ else knowledge.unshift(record);
+ knowledge=knowledge.slice(0,100);
+ safeWrite(KEY.knowledge,knowledge);
+ Core.label();
+ return record;
+}
+function knowledgeContext(items){
+ if(!items.length)return"";
+ return items.map((k,i)=>`【保存知識${i+1}】${k.title}\n${k.summary}\n出典:${(k.sources||[]).slice(0,3).map(s=>s.title+" "+s.url).join(" / ")}`).join("\n\n").slice(0,4500);
+}
+function renderKnowledge(){
+ const box=$("knowledgeContent");box.innerHTML="";
+ $("knowledgeStats").textContent=`保存件数 ${knowledge.length} / 100件 · 端末内保存 · 最終更新 ${knowledge[0]?.updatedAt?new Date(knowledge[0].updatedAt).toLocaleString("ja-JP"):"なし"}`;
+ if(!knowledge.length){box.textContent="まだ調査知識は保存されていません。人物や歴史などを調べると、ここに保存されます。";return}
+ knowledge.forEach(k=>{
+  const d=document.createElement("div");d.className="card-item";
+  const h=document.createElement("strong");h.textContent=k.title+" ";
+  const p=document.createElement("div");p.style.marginTop="5px";p.textContent=k.summary;
+  const meta=document.createElement("div");meta.className="panel-text";meta.style.marginTop="6px";
+  meta.textContent=`出典 ${(k.sources||[]).length}件 · ${new Date(k.updatedAt||k.createdAt).toLocaleString("ja-JP")}`;
+  const del=document.createElement("button");del.className="danger";del.textContent="削除";del.style.marginTop="7px";
+  del.addEventListener("click",()=>{
+   knowledge=knowledge.filter(x=>x.id!==k.id);safeWrite(KEY.knowledge,knowledge);renderKnowledge();Core.label();
+  });
+  d.append(h,p,meta,del);box.append(d);
+ });
+}
+/* =========================================================
+   NEMU LIVING 3.42 — PART 2/2
+   会話・音声・記憶・日記・タスク・バックアップ・自動テスト
+   ========================================================= */
+
+(function(){
+"use strict";
+
+const $ = id => document.getElementById(id);
+const safeJSON = (value,fallback)=>{
+  try{return JSON.parse(value)}catch(e){return fallback}
+};
+const readStore = (key,fallback)=>{
+  try{
+    const value=localStorage.getItem(key);
+    return value===null?fallback:safeJSON(value,fallback);
+  }catch(e){return fallback}
+};
+const writeStore = (key,value)=>{
+  try{
+    localStorage.setItem(key,JSON.stringify(value));
+    return true;
+  }catch(e){
+    console.warn("NEMU storage error:",key,e);
+    return false;
+  }
+};
+const escapeHTML = value => String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+
+const getArray = (key)=>Array.isArray(readStore(key,[]))?readStore(key,[]):[];
+const getObject = (key)=> {
+  const v=readStore(key,{});
+  return v&&typeof v==="object"&&!Array.isArray(v)?v:{};
+};
+
+let sending342=false;
+let currentRecognition342=null;
+let voiceList342=[];
+let activeUtterance342=null;
+let panel342=null;
+let testResults342=[];
+let currentSources342=[];
+let stopRequested342=false;
+
+/* ---------- 保存データ ---------- */
+
+const STORAGE342={
+  history:"nemu_history",
+  memory:"nemu_memory",
+  diary:"nemu_diary",
+  tasks:"nemu_tasks",
+  knowledge:"nemu_knowledge",
+  persona:"nemu_persona",
+  voice:"nemu_voice",
+  backups:"nemu_backups"
+};
+
+function loadData342(){
+  const data={};
+  Object.entries(STORAGE342).forEach(([name,key])=>{
+    data[name]=readStore(key,
+      name==="voice"?{enabled:false,rate:1,pitch:1,volume:1}:
+      name==="persona"?{name:"NEMU"}:
+      []
+    );
+  });
+  return data;
+}
+
+function saveData342(name,value){
+  const key=STORAGE342[name];
+  if(!key)return false;
+  return writeStore(key,value);
+}
+
+function getHistory342(){
+  return getArray(STORAGE342.history);
+}
+function setHistory342(value){
+  saveData342("history",value.slice(-120));
+}
+function getMemory342(){
+  return getArray(STORAGE342.memory);
+}
+function setMemory342(value){
+  saveData342("memory",value);
+}
+
+/* ---------- 会話表示 ---------- */
+
+function addMessage342(role,text,sources=[]){
+  const history=getHistory342();
+  const item={
+    id:"m342_"+Date.now()+"_"+Math.random().toString(36).slice(2,7),
+    role,
+    text:String(text??""),
+    sources:Array.isArray(sources)?sources:[],
+    date:new Date().toISOString()
+  };
+  history.push(item);
+  setHistory342(history);
+
+  const box=$("chatMessages")||$("messages")||$("chat");
+  if(box){
+    const row=document.createElement("div");
+    row.className="message "+(role==="user"?"user":"assistant");
+    const body=document.createElement("div");
+    body.className="message-content";
+    body.textContent=item.text;
+    row.appendChild(body);
+
+    if(item.sources.length){
+      const sourceBox=document.createElement("div");
+      sourceBox.className="message-sources";
+      item.sources.forEach((source,index)=>{
+        const a=document.createElement("a");
+        a.href=source.url||"#";
+        a.target="_blank";
+        a.rel="noopener noreferrer";
+        a.textContent=source.title||("参考資料 "+(index+1));
+        sourceBox.appendChild(a);
+      });
+      row.appendChild(sourceBox);
+    }
+    box.appendChild(row);
+    box.scrollTop=box.scrollHeight;
+  }
+  return item;
+}
+
+function renderHistory342(){
+  const box=$("chatMessages")||$("messages")||$("chat");
+  if(!box)return;
+  box.innerHTML="";
+  getHistory342().forEach(item=>{
+    const row=document.createElement("div");
+    row.className="message "+(item.role==="user"?"user":"assistant");
+    const body=document.createElement("div");
+    body.className="message-content";
+    body.textContent=item.text||"";
+    row.appendChild(body);
+    if(item.sources&&item.sources.length){
+      const links=document.createElement("div");
+      links.className="message-sources";
+      item.sources.forEach(source=>{
+        const a=document.createElement("a");
+        a.href=source.url||"#";
+        a.target="_blank";
+        a.rel="noopener noreferrer";
+        a.textContent=source.title||"参考資料";
+        links.appendChild(a);
+      });
+      row.appendChild(links);
+    }
+    box.appendChild(row);
+  });
+  box.scrollTop=box.scrollHeight;
+}
+
+/* ---------- 記憶 ---------- */
+
+function remember342(text){
+  const value=String(text||"").trim();
+  if(!value)return;
+  const list=getMemory342();
+  const duplicate=list.some(item=>
+    (typeof item==="string"?item:item.text)===value
+  );
+  if(!duplicate){
+    list.push({text:value,date:new Date().toISOString()});
+    setMemory342(list.slice(-300));
+  }
+}
+
+function searchMemory342(query){
+  const q=String(query||"").toLowerCase();
+  return getMemory342().filter(item=>{
+    const text=typeof item==="string"?item:item.text||"";
+    return text.toLowerCase().includes(q);
+  });
+}
+
+function renderMemory342(){
+  const box=$("memoryList")||$("memoryContent");
+  if(!box)return;
+  box.innerHTML="";
+  getMemory342().slice().reverse().forEach((item,index)=>{
+    const text=typeof item==="string"?item:item.text||"";
+    const row=document.createElement("div");
+    row.className="memory-item";
+    const span=document.createElement("span");
+    span.textContent=text;
+    const del=document.createElement("button");
+    del.type="button";
+    del.textContent="削除";
+    del.addEventListener("click",()=>{
+      const list=getMemory342();
+      list.splice(list.length-1-index,1);
+      setMemory342(list);
+      renderMemory342();
+    });
+    row.append(span,del);
+    box.appendChild(row);
+  });
+}
+
+/* ---------- ローカルLLM ---------- */
+
+async function askLocalModel342(prompt){
+  try{
+    if(typeof engine!=="undefined"&&engine&&typeof engine.chat==="function"){
+      const result=await engine.chat.completions.create({
+        messages:[
+          {role:"system",content:
+            "あなたはNEMUという日本語の会話パートナーです。"+
+            "自然な会話のキャッチボールを行い、質問には直接答えてください。"+
+            "知らない事実を作らず、不確かな場合は不確かだと伝えてください。"+
+            "過剰な聞き返しや、毎回同じ相づちは避けてください。"
+          },
+          ...getHistory342().slice(-12).map(m=>({
+            role:m.role==="user"?"user":"assistant",
+            content:m.text
+          })),
+          {role:"user",content:prompt}
+        ],
+        temperature:0.7,
+        max_tokens:500
+      });
+      return result.choices?.[0]?.message?.content?.trim()||null;
+    }
+
+    if(typeof nemuEngine!=="undefined"&&nemuEngine){
+      if(typeof nemuEngine.generate==="function"){
+        return await nemuEngine.generate(prompt);
+      }
+      if(typeof nemuEngine.chat==="function"){
+        return await nemuEngine.chat(prompt);
+      }
+    }
+  }catch(error){
+    console.warn("NEMU local model error:",error);
+  }
+  return null;
+}
+
+/* ---------- 会話フォールバック ---------- */
+
+function localReply342(text){
+  const t=String(text||"").trim();
+  const lower=t.toLowerCase();
+
+  if(/^(こんにちは|おはよう|こんばんは|やあ)/.test(t)){
+    return "こんにちは！今日も話しかけてくれてうれしいよ。";
+  }
+  if(/お腹が空|腹減|おなかすい/.test(t)){
+    return "お腹が空いたんだね。温かいものもいいし、しっかり食べて元気をつけよう！";
+  }
+  if(/疲れた|つかれた/.test(t)){
+    return "お疲れさま。少し休んでもいいと思うよ。今日はどんな一日だった？";
+  }
+  if(/ありがとう/.test(t)){
+    return "どういたしまして！役に立ててよかった。";
+  }
+  if(/名前/.test(t)&&/海翔/.test(t)){
+    return "海翔だね。ちゃんと覚えているよ！";
+  }
+  if(/覚えて|記憶/.test(t)){
+    const memory=getMemory342().slice(-8).map(x=>
+      typeof x==="string"?x:x.text
+    ).filter(Boolean);
+    return memory.length?
+      "今、覚えていることはこんな感じだよ。\n"+memory.join("\n"):
+      "まだ覚えている情報は少ないよ。これから少しずつ覚えていくね。";
+  }
+  if(/何してる|なにしてる/.test(t)){
+    return "海翔と話す準備をしていたところだよ。今は何をしているの？";
+  }
+  if(/おやすみ/.test(t)){
+    return "おやすみなさい。ゆっくり休んでね。またいつでも話しかけて！";
+  }
+  if(/好き/.test(t)){
+    return "そうなんだ！そのこと、もう少し聞いてみたいな。";
+  }
+  if(/[?？]$/.test(t)){
+    return "いい質問だね。今の私の知識だけでは確実な答えを出せない場合があるよ。必要なら情報を調べて確認しよう。";
+  }
+  return "なるほど、そういうことなんだね。ちゃんと受け取ったよ。もう少し詳しく聞かせてもらえる？";
+}
+
+/* ---------- 検索・情報整理 ---------- */
+
+async function research342(query){
+  const q=String(query||"").trim();
+  if(!q)return {text:"",sources:[]};
+
+  const sources=[];
+  let summary="";
+
+  try{
+    const url="https://ja.wikipedia.org/w/api.php?action=query&generator=search"+
+      "&gsrsearch="+encodeURIComponent(q)+
+      "&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&format=json&origin=*";
+    const response=await fetch(url);
+    if(response.ok){
+      const data=await response.json();
+      const pages=Object.values(data.query?.pages||{});
+      pages.forEach(page=>{
+        if(page.extract){
+          sources.push({
+            title:page.title,
+            url:"https://ja.wikipedia.org/wiki/"+encodeURIComponent(page.title),
+            text:page.extract.slice(0,1800)
+          });
+        }
+      });
+    }
+  }catch(error){
+    console.warn("Wikipedia research:",error);
+  }
+
+  if(sources.length){
+    summary=sources.map((s,i)=>
+      "【"+(i+1)+"】"+s.title+"\n"+s.text
+    ).join("\n\n");
+  }
+  return {text:summary,sources};
+}
+
+function shouldResearch342(text){
+  const t=String(text||"");
+  return /(について教えて|とは何|何者|いつ|どこ|歴史|最新|現在|調べて|調査して|ニュース|仕組み|違い|比較して)/.test(t);
+}
+
+async function createResearchAnswer342(query){
+  const result=await research342(query);
+  if(!result.sources.length){
+    return {
+      text:"関連する情報源を確認できなかったよ。正確性を優先して、今は断定しないでおくね。",
+      sources:[]
+    };
+  }
+
+  const prompt=
+    "次の調査資料だけを根拠に、日本語で自然に要約してください。"+
+    "資料にない情報を補ってはいけません。分からないことは不明としてください。\n\n"+
+    "質問："+query+"\n\n資料：\n"+result.text;
+
+  const answer=await askLocalModel342(prompt);
+  return {
+    text:answer||(
+      result.sources.slice(0,3).map(s=>s.title+"："+
+        s.text.slice(0,350)).join("\n\n")+
+      "\n\n上記の資料をもとにした要約だよ。"
+    ),
+    sources:result.sources.map(s=>({title:s.title,url:s.url}))
+  };
+}
+
+/* ---------- 音声読み上げ ---------- */
+
+function getVoiceSettings342(){
+  const value=getObject(STORAGE342.voice);
+  return {
+    enabled:!!value.enabled,
+    rate:Number(value.rate)||1,
+    pitch:Number(value.pitch)||1,
+    volume:Number(value.volume??1)
+  };
+}
+
+function stopVoice342(){
+  try{
+    if("speechSynthesis" in window)window.speechSynthesis.cancel();
+  }catch(e){}
+  activeUtterance342=null;
+}
+
+function speak342(text){
+  const settings=getVoiceSettings342();
+  if(!settings.enabled||!("speechSynthesis" in window))return;
+
+  stopVoice342();
+  const utterance=new SpeechSynthesisUtterance(String(text||""));
+  utterance.lang="ja-JP";
+  utterance.rate=Math.max(.6,Math.min(1.5,settings.rate));
+  utterance.pitch=Math.max(.5,Math.min(1.8,settings.pitch));
+  utterance.volume=Math.max(0,Math.min(1,settings.volume));
+
+  if(voiceList342.length){
+    const japanese=voiceList342.find(v=>v.lang==="ja-JP")||
+      voiceList342.find(v=>v.lang.startsWith("ja"));
+    if(japanese)utterance.voice=japanese;
+  }
+  utterance.onstart=()=>document.body.classList.add("nemu-speaking");
+  utterance.onend=()=>{
+    document.body.classList.remove("nemu-speaking");
+    activeUtterance342=null;
+  };
+  utterance.onerror=()=>{
+    document.body.classList.remove("nemu-speaking");
+    activeUtterance342=null;
+  };
+  activeUtterance342=utterance;
+  window.speechSynthesis.speak(utterance);
+}
+
+function refreshVoices342(){
+  if(!("speechSynthesis" in window))return;
+  voiceList342=window.speechSynthesis.getVoices()||[];
+  const select=$("voiceSelect");
+  if(!select)return;
+  select.innerHTML="";
+  voiceList342.filter(v=>v.lang.startsWith("ja")).forEach(v=>{
+    const option=document.createElement("option");
+    option.value=v.name;
+    option.textContent=v.name;
+    select.appendChild(option);
+  });
+}
+
+/* ---------- 音声入力 ---------- */
+
+function startMic342(){
+  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SpeechRecognition){
+    alert("このブラウザでは音声入力に対応していません。");
+    return;
+  }
+  if(currentRecognition342){
+    try{currentRecognition342.stop()}catch(e){}
+    currentRecognition342=null;
+    return;
+  }
+
+  const recognition=new SpeechRecognition();
+  recognition.lang="ja-JP";
+  recognition.continuous=false;
+  recognition.interimResults=true;
+  currentRecognition342=recognition;
+
+  const input=$("userInput")||$("messageInput")||$("chatInput");
+  recognition.onresult=event=>{
+    let text="";
+    for(let i=event.resultIndex;i<event.results.length;i++){
+      text+=event.results[i][0].transcript;
+    }
+    if(input)input.value=text;
+  };
+  recognition.onerror=event=>{
+    console.warn("Speech recognition:",event.error);
+  };
+  recognition.onend=()=>{
+    currentRecognition342=null;
+    document.body.classList.remove("nemu-listening");
+  };
+  document.body.classList.add("nemu-listening");
+  recognition.start();
+}
+
+/* ---------- 送信処理 ---------- */
+
+async function sendMessage342(){
+  if(sending342)return;
+  const input=$("userInput")||$("messageInput")||$("chatInput");
+  if(!input)return;
+
+  const text=input.value.trim();
+  if(!text)return;
+
+  sending342=true;
+  stopRequested342=false;
+  input.value="";
+  addMessage342("user",text);
+  remember342(text);
+
+  const send=$("sendButton");
+  if(send)send.disabled=true;
+
+  try{
+    if(typeof setThinking==="function")setThinking(true,"考えています…");
+
+    let answer="";
+    let sources=[];
+
+    if(shouldResearch342(text)){
+      if(typeof setThinking==="function")setThinking(true,"情報を確認しています…");
+      const researched=await createResearchAnswer342(text);
+      answer=researched.text;
+      sources=researched.sources;
+    }else{
+      const memoryMatches=searchMemory342(text);
+      const context=memoryMatches.length?
+        "\n\n関連する記憶："+memoryMatches.map(m=>
+          typeof m==="string"?m:m.text
+        ).join("、"):"";
+
+      if(typeof setThinking==="function")setThinking(true,"返答を考えています…");
+      answer=await askLocalModel342(text+context);
+      if(!answer)answer=localReply342(text);
+    }
+
+    if(stopRequested342)return;
+    if(!answer)answer="ごめんね。うまく答えを作れなかったみたい。もう一度試してみてね。";
+
+    addMessage342("assistant",answer,sources);
+    speak342(answer);
+
+    if(typeof finishMood==="function")finishMood();
+    if(typeof setThinking==="function")setThinking(false,"準備完了");
+  }catch(error){
+    console.error("NEMU send error:",error);
+    addMessage342("assistant","ごめんね。処理中に問題が起きたよ。もう一度試してみてね。");
+    if(typeof setThinking==="function")setThinking(false,"エラー");
+  }finally{
+    sending342=false;
+    if(send)send.disabled=false;
+  }
+}
+
+/* ---------- パネル ---------- */
+
+function openPanel342(title,content){
+  closePanel342();
+  const overlay=document.createElement("div");
+  overlay.id="nemuDynamicPanel342";
+  overlay.className="nemu-panel-overlay";
+  overlay.innerHTML=
+    '<section class="nemu-panel-card">'+
+      '<header><strong></strong><button type="button" aria-label="閉じる">×</button></header>'+
+      '<div class="nemu-panel-body"></div>'+
+    '</section>';
+
+  overlay.querySelector("strong").textContent=title;
+  overlay.querySelector(".nemu-panel-body").appendChild(content);
+  overlay.querySelector("header button").addEventListener("click",closePanel342);
+  overlay.addEventListener("click",e=>{
+    if(e.target===overlay)closePanel342();
+  });
+
+  if(!document.getElementById("nemuPanelStyle342")){
+    const style=document.createElement("style");
+    style.id="nemuPanelStyle342";
+    style.textContent=
+      ".nemu-panel-overlay{position:fixed;inset:0;z-index:99999;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px}"+
+      ".nemu-panel-card{width:min(560px,100%);max-height:85vh;overflow:auto;background:#fff;color:#222;border-radius:20px;padding:18px;box-shadow:0 12px 40px #0004}"+
+      ".nemu-panel-card header{display:flex;justify-content:space-between;align-items:center;font-size:18px;margin-bottom:14px}"+
+      ".nemu-panel-card header button{border:0;background:#eee;border-radius:50%;width:34px;height:34px;font-size:22px}"+
+      ".nemu-panel-body button,.nemu-panel-body input,.nemu-panel-body textarea{margin:5px;padding:9px;border-radius:9px;max-width:100%}"+
+      ".nemu-panel-body textarea{width:100%;min-height:90px}"+
+      ".nemu-panel-row{padding:10px;border-bottom:1px solid #ddd;display:flex;gap:8px;align-items:center;justify-content:space-between}"+
+      ".nemu-panel-row span{overflow-wrap:anywhere}";
+    document.head.appendChild(style);
+  }
+  document.body.appendChild(overlay);
+  panel342=overlay;
+}
+
+function closePanel342(){
+  const old=document.getElementById("nemuDynamicPanel342");
+  if(old)old.remove();
+  panel342=null;
+}
+
+function openMemoryPanel342(){
+  const wrap=document.createElement("div");
+  const list=document.createElement("div");
+  getMemory342().slice().reverse().forEach((item,index)=>{
+    const text=typeof item==="string"?item:item.text||"";
+    const row=document.createElement("div");
+    row.className="nemu-panel-row";
+    const span=document.createElement("span");
+    span.textContent=text;
+    const del=document.createElement("button");
+    del.textContent="削除";
+    del.addEventListener("click",()=>{
+      const data=getMemory342();
+      data.splice(data.length-1-index,1);
+      setMemory342(data);
+      openMemoryPanel342();
+    });
+    row.append(span,del);
+    list.appendChild(row);
+  });
+  const clear=document.createElement("button");
+  clear.textContent="記憶をすべて削除";
+  clear.addEventListener("click",()=>{
+    if(confirm("保存した記憶をすべて削除しますか？")){
+      setMemory342([]);
+      openMemoryPanel342();
+    }
+  });
+  wrap.append(list,clear);
+  openPanel342("NEMUの記憶",wrap);
+}
+
+/* ---------- 日記 ---------- */
+
+function getDiary342(){return getArray(STORAGE342.diary)}
+function saveDiary342(data){saveData342("diary",data)}
+
+function renderDiary342(){
+  const box=$("diaryList");
+  if(!box)return;
+  box.innerHTML="";
+  getDiary342().slice().reverse().forEach(item=>{
+    const row=document.createElement("div");
+    row.className="diary-item";
+    const title=document.createElement("strong");
+    title.textContent=item.title||"日記";
+    const body=document.createElement("p");
+    body.textContent=item.text||"";
+    const date=document.createElement("small");
+    date.textContent=item.date||"";
+    row.append(title,body,date);
+    box.appendChild(row);
+  });
+}
+
+function openDiaryPanel342(){
+  const wrap=document.createElement("div");
+  const title=document.createElement("input");
+  title.placeholder="タイトル";
+  title.style.width="100%";
+  const body=document.createElement("textarea");
+  body.placeholder="今日の出来事を書いてね";
+  const save=document.createElement("button");
+  save.textContent="日記を保存";
+  save.addEventListener("click",()=>{
+    if(!body.value.trim())return;
+    const data=getDiary342();
+    data.push({
+      title:title.value.trim()||"日記",
+      text:body.value.trim(),
+      date:new Date().toLocaleString("ja-JP")
+    });
+    saveDiary342(data.slice(-500));
+    alert("日記を保存したよ！");
+    closePanel342();
+    renderDiary342();
+  });
+  wrap.append(title,body,save);
+  openPanel342("日記",wrap);
+}
+
+/* ---------- タスク ---------- */
+
+function getTasks342(){return getArray(STORAGE342.tasks)}
+function saveTasks342(data){saveData342("tasks",data)}
+
+function renderTasks342(){
+  const box=$("taskList");
+  if(!box)return;
+  box.innerHTML="";
+  getTasks342().forEach((task,index)=>{
+    const row=document.createElement("div");
+    row.className="task-item";
+    const label=document.createElement("label");
+    const check=document.createElement("input");
+    check.type="checkbox";
+    check.checked=!!task.done;
+    check.addEventListener("change",()=>{
+      const data=getTasks342();
+      data[index].done=check.checked;
+      saveTasks342(data);
+      renderTasks342();
+    });
+    const span=document.createElement("span");
+    span.textContent=task.text||"";
+    if(task.done)span.style.textDecoration="line-through";
+    label.append(check,span);
+    const del=document.createElement("button");
+    del.type="button";
+    del.textContent="削除";
+    del.addEventListener("click",()=>{
+      const data=getTasks342();
+      data.splice(index,1);
+      saveTasks342(data);
+      renderTasks342();
+    });
+    row.append(label,del);
+    box.appendChild(row);
+  });
+}
+
+function openTaskPanel342(){
+  const wrap=document.createElement("div");
+  const input=document.createElement("input");
+  input.placeholder="追加するタスク";
+  input.style.width="100%";
+  const add=document.createElement("button");
+  add.textContent="追加";
+  add.addEventListener("click",()=>{
+    if(!input.value.trim())return;
+    const data=getTasks342();
+    data.push({text:input.value.trim(),done:false,date:new Date().toISOString()});
+    saveTasks342(data);
+    input.value="";
+    renderTasks342();
+  });
+  wrap.append(input,add);
+  openPanel342("タスク管理",wrap);
+}
+
+/* ---------- バックアップ ---------- */
+
+function exportBackup342(){
+  const backup={
+    app:"NEMU",
+    version:"3.42",
+    createdAt:new Date().toISOString(),
+    data:{}
+  };
+  Object.entries(STORAGE342).forEach(([name,key])=>{
+    backup.data[name]=readStore(key,null);
+  });
+
+  const blob=new Blob([JSON.stringify(backup,null,2)],{
+    type:"application/json"
+  });
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download="NEMU_backup_342_"+Date.now()+".json";
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+function importBackup342(file){
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const backup=JSON.parse(reader.result);
+      if(!backup||!backup.data)throw new Error("形式が違います");
+      if(!confirm("バックアップの内容で現在のデータを復元しますか？"))return;
+      Object.entries(STORAGE342).forEach(([name,key])=>{
+        if(Object.prototype.hasOwnProperty.call(backup.data,name)){
+          localStorage.setItem(key,JSON.stringify(backup.data[name]));
+        }
+      });
+      alert("バックアップを復元しました。画面を再読み込みします。");
+      location.reload();
+    }catch(error){
+      alert("バックアップを読み込めませんでした。ファイルを確認してください。");
+      console.error(error);
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ---------- 自動テスト ---------- */
+
+function runTests342(){
+  const results=[];
+  const test=(name,fn)=>{
+    try{
+      const ok=!!fn();
+      results.push({name,ok,detail:ok?"正常":"条件を満たしていません"});
+    }catch(error){
+      results.push({name,ok:false,detail:String(error)});
+    }
+  };
+
+  test("バージョン情報",()=>document.title.includes("3.42"));
+  test("localStorage利用",()=>typeof localStorage!=="undefined");
+  test("会話履歴の読み込み",()=>Array.isArray(getHistory342()));
+  test("記憶データの読み込み",()=>Array.isArray(getMemory342()));
+  test("日記データの読み込み",()=>Array.isArray(getDiary342()));
+  test("タスクデータの読み込み",()=>Array.isArray(getTasks342()));
+  test("知識データの読み込み",()=>Array.isArray(getArray(STORAGE342.knowledge)));
+  test("バックアップ関数",()=>typeof exportBackup342==="function");
+  test("音声読み上げ関数",()=>typeof speak342==="function");
+  test("音声入力関数",()=>typeof startMic342==="function");
+  test("歩行アニメーション停止タイマー",()=>typeof mascotWalkTimer!=="undefined");
+  test("キャラクター位置制御",()=>typeof mascotSetPosition==="function");
+
+  testResults342=results;
+  renderTests342();
+  return results;
+}
+
+function renderTests342(){
+  let box=$("testResults");
+  if(!box){
+    box=document.createElement("div");
+    box.id="testResults";
+    box.style.cssText="padding:12px;font-size:14px";
+    openPanel342("NEMU 自動テスト",box);
+  }
+  box.innerHTML="";
+  const heading=document.createElement("h3");
+  const passed=testResults342.filter(x=>x.ok).length;
+  heading.textContent="テスト結果："+passed+"/"+testResults342.length+" 成功";
+  box.appendChild(heading);
+
+  testResults342.forEach(item=>{
+    const row=document.createElement("div");
+    row.className="nemu-panel-row";
+    const label=document.createElement("span");
+    label.textContent=item.name+"："+item.detail;
+    const status=document.createElement("strong");
+    status.textContent=item.ok?"PASS":"FAIL";
+    status.style.color=item.ok?"green":"red";
+    row.append(label,status);
+    box.appendChild(row);
+  });
+
+  const download=document.createElement("button");
+  download.textContent="テスト結果をJSON出力";
+  download.addEventListener("click",()=>{
+    const blob=new Blob([JSON.stringify({
+      version:"3.42",
+      date:new Date().toISOString(),
+      results:testResults342
+    },null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");
+    a.href=url;
+    a.download="NEMU_test_342.json";
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+  box.appendChild(download);
+}
+
+/* ---------- クリエイティブスタジオ ---------- */
+
+function openStudio342(){
+  const wrap=document.createElement("div");
+  const canvas=document.createElement("canvas");
+  canvas.width=900;
+  canvas.height=520;
+  canvas.style.cssText="width:100%;height:auto;border:1px solid #ccc;border-radius:10px;touch-action:none";
+  const ctx=canvas.getContext("2d");
+  ctx.fillStyle="#ffffff";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle="#27364a";
+  ctx.lineWidth=5;
+  ctx.lineCap="round";
+  let drawing=false;
+
+  const point=e=>{
+    const r=canvas.getBoundingClientRect();
+    return {
+      x:(e.clientX-r.left)*canvas.width/r.width,
+      y:(e.clientY-r.top)*canvas.height/r.height
+    };
+  };
+  canvas.addEventListener("pointerdown",e=>{
+    drawing=true;
+    const p=point(e);
+    ctx.beginPath();
+    ctx.moveTo(p.x,p.y);
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove",e=>{
+    if(!drawing)return;
+    const p=point(e);
+    ctx.lineTo(p.x,p.y);
+    ctx.stroke();
+  });
+  const end=()=>drawing=false;
+  canvas.addEventListener("pointerup",end);
+  canvas.addEventListener("pointercancel",end);
+
+  const controls=document.createElement("div");
+  const color=document.createElement("input");
+  color.type="color";
+  color.value="#27364a";
+  color.addEventListener("input",()=>ctx.strokeStyle=color.value);
+  const width=document.createElement("input");
+  width.type="range";
+  width.min="1";
+  width.max="24";
+  width.value="5";
+  width.addEventListener("input",()=>ctx.lineWidth=Number(width.value));
+  const clear=document.createElement("button");
+  clear.textContent="消去";
+  clear.addEventListener("click",()=>{
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle="#fff";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+  });
+  const save=document.createElement("button");
+  save.textContent="画像を保存";
+  save.addEventListener("click",()=>{
+    const a=document.createElement("a");
+    a.href=canvas.toDataURL("image/png");
+    a.download="NEMU_studio.png";
+    a.click();
+  });
+  controls.append(color,width,clear,save);
+  wrap.append(controls,canvas);
+  openPanel342("クリエイティブスタジオ",wrap);
+}
+
+/* ---------- 設定パネル ---------- */
+
+function openVoicePanel342(){
+  const settings=getVoiceSettings342();
+  const wrap=document.createElement("div");
+
+  const enabled=document.createElement("input");
+  enabled.type="checkbox";
+  enabled.checked=settings.enabled;
+  const enabledLabel=document.createElement("label");
+  enabledLabel.append(enabled,document.createTextNode(" 音声読み上げを有効にする"));
+
+  const makeRange=(label,min,max,value)=>{
+    const box=document.createElement("div");
+    const name=document.createElement("label");
+    name.textContent=label+" ";
+    const range=document.createElement("input");
+    range.type="range";
+    range.min=min;
+    range.max=max;
+    range.step=".05";
+    range.value=value;
+    name.appendChild(range);
+    box.appendChild(name);
+    return {box,range};
+  };
+
+  const rate=makeRange("話す速さ",.6,1.5,settings.rate);
+  const pitch=makeRange("声の高さ",.5,1.8,settings.pitch);
+  const volume=makeRange("音量",0,1,settings.volume);
+
+  const save=document.createElement("button");
+  save.textContent="音声設定を保存";
+  save.addEventListener("click",()=>{
+    saveData342("voice",{
+      enabled:enabled.checked,
+      rate:Number(rate.range.value),
+      pitch:Number(pitch.range.value),
+      volume:Number(volume.range.value)
+    });
+    alert("音声設定を保存したよ！");
+    closePanel342();
+  });
+
+  const stop=document.createElement("button");
+  stop.textContent="音声を停止";
+  stop.addEventListener("click",stopVoice342);
+
+  wrap.append(enabledLabel,rate.box,pitch.box,volume.box,save,stop);
+  openPanel342("音声設定",wrap);
+}
+
+/* ---------- UI接続 ---------- */
+
+function bindClick342(ids,handler){
+  ids.forEach(id=>{
+    const element=$(id);
+    if(element)element.addEventListener("click",handler);
+  });
+}
+
+function initialize342(){
+  renderHistory342();
+  renderMemory342();
+  renderDiary342();
+  renderTasks342();
+  refreshVoices342();
+
+  if("speechSynthesis" in window){
+    window.speechSynthesis.onvoiceschanged=refreshVoices342;
+  }
+
+  bindClick342(["sendButton","sendBtn"],sendMessage342);
+  bindClick342(["micButton","micBtn"],startMic342);
+  bindClick342(["stopVoiceButton","voiceStopButton"],stopVoice342);
+  bindClick342(["memoryButton","memoryBtn"],openMemoryPanel342);
+  bindClick342(["diaryButton","diaryBtn"],openDiaryPanel342);
+  bindClick342(["taskButton","taskBtn"],openTaskPanel342);
+  bindClick342(["voiceButton","voiceSettingsButton"],openVoicePanel342);
+  bindClick342(["studioButton","creativeButton"],openStudio342);
+  bindClick342(["testButton","runTestButton"],runTests342);
+  bindClick342(["backupButton","exportButton"],exportBackup342);
+
+  const importButton=$("importButton");
+  const importInput=$("importFile");
+  if(importButton&&importInput){
+    importButton.addEventListener("click",()=>importInput.click());
+    importInput.addEventListener("change",()=>{
+      if(importInput.files&&importInput.files[0]){
+        importBackup342(importInput.files[0]);
+      }
+    });
+  }
+
+  const input=$("userInput")||$("messageInput")||$("chatInput");
+  if(input){
+    input.addEventListener("keydown",event=>{
+      if(event.key==="Enter"&&!event.shiftKey){
+        event.preventDefault();
+        sendMessage342();
+      }
+    });
+  }
+
+  const backupInput=$("backupFileInput");
+  if(backupInput){
+    backupInput.addEventListener("change",()=>{
+      if(backupInput.files&&backupInput.files[0]){
+        importBackup342(backupInput.files[0]);
+      }
+    });
+  }
+
+  const voiceToggle=$("voiceToggle");
+  if(voiceToggle){
+    voiceToggle.checked=getVoiceSettings342().enabled;
+    voiceToggle.addEventListener("change",()=>{
+      const s=getVoiceSettings342();
+      s.enabled=voiceToggle.checked;
+      saveData342("voice",s);
+    });
+  }
+
+  if(typeof setupMascot==="function"){
+    try{setupMascot()}catch(error){console.warn("Mascot setup:",error)}
+  }
+
+  runTests342();
+  console.info("NEMU LIVING 3.42 initialized.");
+}
+
+/* ---------- エラー監視 ---------- */
+
+window.addEventListener("error",event=>{
+  console.error("NEMU runtime error:",event.message,event.filename,event.lineno);
+});
+
+window.addEventListener("unhandledrejection",event=>{
+  console.error("NEMU async error:",event.reason);
+});
+
+/* ---------- 起動 ---------- */
+
+if(document.readyState==="loading"){
+  document.addEventListener("DOMContentLoaded",initialize342,{once:true});
+}else{
+  initialize342();
+}
+
+window.NEMU342={
+  send:sendMessage342,
+  speak:speak342,
+  stopVoice:stopVoice342,
+  remember:remember342,
+  searchMemory:searchMemory342,
+  research:research342,
+  exportBackup:exportBackup342,
+  runTests:runTests342,
+  version:"3.42"
+};
+
 })();
 </script>
 </body>
-</html>
+</html> 
