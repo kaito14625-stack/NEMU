@@ -545,7 +545,8 @@ footer{
   <button class="panel-close" data-close="taskPanel" type="button">閉じる ✕</button>
   <h2>🌱 生活支援</h2>
   <input id="taskTitle" type="text" placeholder="やること・予定" style="width:100%">
-  <div style="display:flex;gap:6px;margin-top:8px">
+  <div style="display:flex
+   ;gap:6px;margin-top:8px">
    <input id="taskDate" type="date">
    <input id="taskTime" type="time">
   </div>
@@ -1373,285 +1374,8 @@ function resolveFollowup(text){
  return t;
 }
 
-/* =========================================
-   AUTONOMOUS LEARNING ENGINE
-========================================= */
-
-/*
- * 自律学習の基本方針
- * 1. 個人情報・健康情報・金融情報などは候補にしない
- * 2. 一般的な知識テーマを選ぶ
- * 3. Wikipedia等の公開資料を取得する
- * 4. 端末内の知識ベースに保存する
- * 5. 学習回数・頻度を制限する
- *
- * モデル自体の重みを更新する機能ではなく、
- * 検索・整理・保存によって知識ベースを育てる方式。
- */
-
-const SELF_LEARNING_SEEDS=[
- "宇宙の誕生と進化",
- "太陽系の惑星",
- "人工知能の歴史",
- "機械学習の基本",
- "日本の歴史",
- "世界の古代文明",
- "物理学の基本法則",
- "生物の進化",
- "海洋と深海の生態系",
- "地球の気候と環境",
- "数学の歴史",
- "ロボット工学",
- "コンピューターの仕組み",
- "日本の伝統文化",
- "世界の地理",
- "エネルギー技術",
- "宇宙探査の歴史",
- "建築技術の発展",
- "自動車技術の歴史",
- "言語の起源"
-];
-
-const PRIVATE_TOPIC_PATTERNS=[
- /私の|僕の|ぼくの|自分の|家族|友人|恋人|職場|会社の人/,
- /住所|電話番号|メールアドレス|パスワード|口座|クレジット/,
- /病気|診断|薬|通院|検査結果|症状|健康診断/,
- /年収|給料|貯金|借金|投資額|資産|税金/,
- /個人情報|秘密|プライベート/
-];
-
-function isSafeLearningTopic(topic){
- const t=String(topic||"").trim();
-
- if(t.length<3||t.length>70)return false;
- if(/[?？!！]/.test(t))return false;
-
- return !PRIVATE_TOPIC_PATTERNS.some(re=>re.test(t));
-}
-
-function isAlreadyKnown(topic){
- const q=normalizeText(topic);
- if(!q)return true;
-
- if(selfLearning.completed[q])return true;
-
- return knowledge.some(k=>{
-  const title=normalizeText(k.title);
-  return title===q||title.includes(q)||q.includes(title);
- });
-}
-
-function persistSelfLearning(){
- safeWrite(KEY.selfLearning,selfLearning);
- Core.label();
- renderLearningStatus();
-}
-
-function resetDailyLearningCount(){
- const today=new Date().toISOString().slice(0,10);
-
- if(selfLearning.dailyDate!==today){
-  selfLearning.dailyDate=today;
-  selfLearning.dailyCount=0;
-  persistSelfLearning();
- }
-}
-
-function addLearningCandidate(topic,reason="自律学習"){
- const t=String(topic||"").trim();
- if(!isSafeLearningTopic(t))return false;
- if(isAlreadyKnown(t))return false;
-
- const key=normalizeText(t);
-
- if(selfLearning.queue.some(x=>normalizeText(x.topic)===key)){
-  return false;
- }
-
- selfLearning.queue.push({
-  id:uid(),
-  topic:t,
-  reason,
-  addedAt:date(),
-  priority:reason==="会話から抽出"?2:1
- });
-
- selfLearning.queue.sort((a,b)=>b.priority-a.priority);
- selfLearning.queue=selfLearning.queue.slice(0,40);
-
- persistSelfLearning();
- return true;
-}
-
-function seedLearningQueue(){
- let added=0;
-
- for(const topic of SELF_LEARNING_SEEDS){
-  if(selfLearning.queue.length>=25)break;
-  if(addLearningCandidate(topic,"NEMUの自主学習テーマ"))added++;
- }
-
- return added;
-}
-
-/*
- * 会話から学習候補を抽出する。
- * 発言全文を外部検索に送るのではなく、
- * 一般的な固有テーマらしい語句だけを候補化する。
- */
-function extractLearningCandidates(text){
- const t=String(text||"").trim();
- if(!t||!isSafeLearningTopic(t))return 0;
-
- const patterns=[
-  /(.{2,25}?)(?:について教えて|について話そう|を調べて|を知りたい)/g,
-  /(.{2,25}?)(?:とは何|とは？|の歴史|の仕組み)/g,
-  /(?:興味がある|気になっている|知りたいのは)(.{2,25})/g
- ];
-
- let added=0;
-
- for(const re of patterns){
-  let m;
-  while((m=re.exec(t))!==null){
-   const candidate=m[1].trim()
-    .replace(/^(?:ところで|ちなみに|あと|それと)/,"")
-    .trim();
-
-   if(isSafeLearningTopic(candidate)){
-    if(addLearningCandidate(candidate,"会話から抽出"))added++;
-   }
-  }
- }
-
- return added;
-}
-
-function updateLearningCandidates(){
- let added=seedLearningQueue();
-
- /*
-  * 会話の話題を参考にするが、
-  * 名前・プロフィール・私生活の情報は候補化しない。
-  */
- const recent=history.slice(-30);
-
- for(const item of recent){
-  if(item.role!=="user")continue;
-  added+=extractLearningCandidates(item.text);
- }
-
- $("learningQueue").textContent=
-  `学習候補：${selfLearning.queue.length}件\n`+
-  `今回追加：${added}件\n`+
-  `保存済み知識：${knowledge.length}件`;
-
- persistSelfLearning();
- return added;
-}
-
-function getLearningTopic(){
- resetDailyLearningCount();
-
- while(selfLearning.queue.length){
-  const item=selfLearning.queue.shift();
-
-  if(!item||!isSafeLearningTopic(item.topic))continue;
-  if(isAlreadyKnown(item.topic))continue;
-
-  return item;
- }
-
- return null;
-}
-
-function logLearning(topic,status,detail=""){
- selfLearning.logs.unshift({
-  topic,
-  status,
-  detail:String(detail).slice(0,300),
-  date:date()
- });
-
- selfLearning.logs=selfLearning.logs.slice(0,100);
- persistSelfLearning();
- renderLearningLog();
-}
-
-async function performSelfLearning(){
- if(!selfLearning.enabled)return false;
- if(selfLearningBusy)return false;
- if(selfLearningPaused)return false;
- if(document.visibilityState==="hidden")return false;
-
- resetDailyLearningCount();
-
- const DAILY_LIMIT=5;
-
- if(selfLearning.dailyCount>=DAILY_LIMIT){
-  $("learningStatus").textContent=
-   "本日の自律学習上限に達しました。明日また学習します。";
-  return false;
- }
-
- const item=getLearningTopic();
-
- if(!item){
-  updateLearningCandidates();
-  return false;
- }
-
- selfLearningBusy=true;
- selfLearningLastInteraction=Date.now();
-
- const topic=item.topic;
-
- $("learningStatus").textContent=
-  "🌱 自律学習中："+topic;
-
- $("searchStatus").textContent=
-  "NEMUが自主的に公開情報を調べています…";
-
- try{
-  /*
-   * 検索対象は一般的なテーマのみ。
-   * ユーザーの発言全文は送信しない。
-   */
-  const results=await research(topic);
-
-  if(!results.length){
-   logLearning(topic,"未取得","公開資料を取得できませんでした");
-   return false;
-  }
-
-  let saved=0;
-
-  for(const result of results.slice(0,3)){
-   if(!result.summary||result.summary.length<40)continue;
-
-   const ok=saveKnowledge({
-    ...result,
-    keywords:topic+" "+result.title,
-    learnedBy:"autonomous"
-   });
-
-   if(ok)saved++;
-  }
-
-  selfLearning.dailyCount++;
-  selfLearning.totalRuns++;
-  selfLearning.totalSaved+=saved;
-  selfLearning.lastRun=date();
-  selfLearning.completed[normalizeText(topic)]=date();
-
-  logLearning(
-   topic,
-   saved?"学習完了":"資料確認",
-   `${results.length}件確認・${saved}件保存`
-  );
-
-  $("learningStatus").textContent=
-   `🌱 自律学習完了：${topic} · ${saved}件保存`;
+/* ====================
+    `🌱 自律学習完了：${topic} · ${saved}件保存`;
 
   Core.persist();
   renderLearningCenter();
@@ -1925,8 +1649,7 @@ async function sendMessage(){
  }
 }
 
-/* ここから3/3へ続く */
- /* =========================================
+/* =========================================
    CHARACTER / EMOTION
 ========================================= */
 
@@ -2478,7 +2201,7 @@ function drawArtwork(prompt){
 
  const g=ctx.createLinearGradient(0,0,w,h);
  g.addColorStop(0,colors[0]);
- g.addColorStop(.58,colors[1]);
+  g.addColorStop(.58,colors[1]);
  g.addColorStop(1,colors[2]);
 
  ctx.fillStyle=g;
@@ -2899,6 +2622,7 @@ function runTests(){
    (x.error?"："+x.error:"");
 
   $("testResults").append(d);
+    $("testResults").append(d);
  });
 
  return lastReport;
