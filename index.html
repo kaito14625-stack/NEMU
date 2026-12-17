@@ -26,23 +26,16 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;color:white}
 <script>
 "use strict";
 
-/*
- NEMU 3.42 COMPACT LOADER
- Base: NEMU 3.41
- Pinned commit:
- c76b1e829e342fc91b7f4930afd3b48b4e2e3554
-
- 既存機能を維持したまま、3.42の歩行アニメーションを追加します。
-*/
-
 (async()=>{
  const status=document.getElementById("status");
- const BASE="https://raw.githubusercontent.com/kaito14625-stack/NEMU/c76b1e829e342fc91b7f4930afd3b48b4e2e3554/index.html";
+
+ /* 修正：3.41の正しいコミットURL */
+ const BASE="https://raw.githubusercontent.com/kaito14625-stack/NEMU/73ba48e3c3e8d5bc8dcdeb796102484af016cebd/index.html";
 
  try{
   status.textContent="既存機能を読み込んでいます…";
 
-  const response=await fetch(BASE,{cache:"force-cache"});
+  const response=await fetch(BASE,{cache:"no-store"});
   if(!response.ok)throw new Error("ベースソース取得失敗："+response.status);
 
   let html=await response.text();
@@ -51,11 +44,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;color:white}
    throw new Error("取得したソースのバージョンが一致しません");
   }
 
-  /* バージョン更新 */
   html=html.replaceAll("3.41","3.42");
   html=html.replace("__NEMU341_INIT__","__NEMU342_INIT__");
 
-  /* 3.42 歩行アニメーション */
   const css=`
 .character.walking{
  animation:n342WalkBody .34s ease-in-out infinite!important;
@@ -92,14 +83,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;color:white}
  0%,100%{transform:translateY(-5px) rotate(18deg)}
  50%{transform:translateY(0) rotate(0)}
 }
-.character.held.walking{
- animation:panicBody .22s ease-in-out infinite alternate!important;
-}
 `;
 
   html=html.replace("</style>",css+"</style>");
 
-  /* 既存の移動処理を維持して歩行表現だけ追加 */
   const patch=`
 /* NEMU 3.42 WALK ENGINE */
 let mascotWalkTimer342=null;
@@ -129,7 +116,6 @@ mascotSetPosition=function(x,y,animate=true){
  }
 };
 
-/* つかまれた瞬間は歩行を停止 */
 const mascotPointerDown341=mascotPointerDown;
 
 mascotPointerDown=function(e){
@@ -138,7 +124,6 @@ mascotPointerDown=function(e){
  return mascotPointerDown341(e);
 };
 
-/* ドラッグ終了後は既存の驚きジェスチャーを優先 */
 const mascotPointerUp341=mascotPointerUp;
 
 mascotPointerUp=function(e){
@@ -147,7 +132,6 @@ mascotPointerUp=function(e){
  return mascotPointerUp341(e);
 };
 
-/* 画面を離れた際に歩行タイマーを整理 */
 document.addEventListener("visibilitychange",()=>{
  if(document.hidden){
   clearTimeout(mascotWalkTimer342);
@@ -155,13 +139,11 @@ document.addEventListener("visibilitychange",()=>{
  }
 });
 
-/* 3.42追加テスト */
 const runTests342=runTests;
 
 runTests=function(){
  runTests342();
 
- const m=$("mascot");
  const checks=[
   ["歩行アニメーションCSS",!!document.querySelector("style")],
   ["歩行制御関数",typeof mascotSetPosition==="function"],
@@ -205,7 +187,7 @@ runTests=function(){
   document.getElementById("loader").innerHTML=
    '<div><strong>NEMU 3.42 起動エラー</strong><br>'+
    '<span style="color:#ffd5df">'+String(error.message)+'</span><br>'+
-   '<small>インターネット接続を確認してください。</small></div>';
+   '<small>通信またはソースの取得に失敗しました。</small></div>';
  }
 })();
 </script>
