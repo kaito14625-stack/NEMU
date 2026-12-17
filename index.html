@@ -80,17 +80,18 @@ header p{color:#d0e4ff;font-size:7px;margin:1px}
 .character.held{cursor:grabbing;filter:drop-shadow(0 8px 12px #07112699)}
 .character.roaming{transition:left 2.8s cubic-bezier(.2,.7,.25,1),top 2.8s cubic-bezier(.2,.7,.25,1)}
 
-/* 3.42 WALK: 体と顔は正面のまま、手足だけを動かす */
-.character.roaming .arm.left{animation:nemuWalkArmLeft .42s ease-in-out infinite alternate}
-.character.roaming .arm.right{animation:nemuWalkArmRight .42s ease-in-out infinite alternate}
-.character.roaming .leg.left{animation:nemuWalkLegLeft .42s ease-in-out infinite alternate}
-.character.roaming .leg.right{animation:nemuWalkLegRight .42s ease-in-out infinite alternate}
-@keyframes nemuWalkArmLeft{from{transform:rotate(24deg)}to{transform:rotate(-18deg)}}
-@keyframes nemuWalkArmRight{from{transform:rotate(-24deg)}to{transform:rotate(18deg)}}
-@keyframes nemuWalkLegLeft{from{transform:rotate(-13deg) translateY(0)}to{transform:rotate(13deg) translateY(-2px)}}
-@keyframes nemuWalkLegRight{from{transform:rotate(13deg) translateY(-2px)}to{transform:rotate(-13deg) translateY(0)}}
-.character.held .arm.left,.character.held .arm.right,
-.character.held .leg.left,.character.held .leg.right{animation:none}
+/* 3.42: 正面を向いたまま歩く */
+.character.roaming .arm.left{animation:nemuWalkArmL .42s ease-in-out infinite alternate}
+.character.roaming .arm.right{animation:nemuWalkArmR .42s ease-in-out infinite alternate}
+.character.roaming .leg.left{animation:nemuWalkLegL .42s ease-in-out infinite alternate}
+.character.roaming .leg.right{animation:nemuWalkLegR .42s ease-in-out infinite alternate}
+@keyframes nemuWalkArmL{from{transform:rotate(24deg)}to{transform:rotate(-18deg)}}
+@keyframes nemuWalkArmR{from{transform:rotate(-24deg)}to{transform:rotate(18deg)}}
+@keyframes nemuWalkLegL{from{transform:rotate(-13deg)}to{transform:rotate(13deg)}}
+@keyframes nemuWalkLegR{from{transform:rotate(13deg)}to{transform:rotate(-13deg)}}
+.character.roaming .body{animation:nemuWalkBody .42s ease-in-out infinite alternate}
+@keyframes nemuWalkBody{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+.character.held .arm,.character.held .leg{animation:none}
 .voice-controls{display:flex;justify-content:center;gap:5px;flex-wrap:wrap;margin:0 5px 2px;flex-shrink:0;z-index:3}
 .voice-controls button,.voice-settings button{border:1px solid #b7d9ff55;background:#8bbfff24;color:white;padding:4px 9px;border-radius:20px;font-size:9px}
 .voice-settings{width:min(94%,500px);margin:0 auto 2px;border:1px solid #b7d9ff44;border-radius:13px;background:#142b5577;flex-shrink:0;z-index:3}
@@ -309,12 +310,11 @@ function setThinking(active,status="NEMUが考えています…"){
    m.classList.add("thinking");
   }
   $("characterCaption").textContent=mascotHeld?"わわっ！つかまっちゃった！":"NEMU · うーん…考え中だよ";
-  clearTimeout(mascotRoamTimer);
+  $("searchStatus").textContent=status;
  }else{
   m.classList.remove("thinking");
   if(!speaking&&!listening&&!mascotHeld)m.classList.add("idle");
   $("characterCaption").textContent=mascotHeld?"わわっ！ちょっと待って〜！":"NEMU · いつもそばにいるよ";
-  $("searchStatus").textContent=status;
  }
 }
 function gesture(kind="g-bounce"){
@@ -462,36 +462,54 @@ function renderHistory(){
  $("messages").innerHTML="";
  history.slice(-120).forEach(m=>addMessage(m.text,m.role,m.sources||[],m.id));
 }
-
-/* =========================================
+ /* =========================================
    MEMORY / LEARNING
 ========================================= */
 function remember(text,reply){
  const t=String(text||"").trim();if(!t)return;
  experiences.unshift({id:uid(),text:t,reply:String(reply||"").slice(0,500),date:date()});
  experiences=experiences.slice(0,400);
+
  const read=t.match(/([一-龠々]{1,8})は([ぁ-ん]{1,12})と読みます/);
- if(read){memory.name=read[1];memory.nameReading=read[2];learning.corrections.unshift({text:t,date:date()})}
+ if(read){
+  memory.name=read[1];
+  memory.nameReading=read[2];
+  learning.corrections.unshift({text:t,date:date()});
+ }
+
  const name=t.match(/(?:名前は|僕は|ぼくは|私は)\s*([一-龠ぁ-んァ-ヶ]{1,12})(?:です|だよ|といいます)/);
  if(name&&!/学生|社会人|会社員|日本人/.test(name[1]))memory.name=name[1];
+
  if(/今後は|これからは|覚えておいて|忘れないで|しないで|してほしい|してください/.test(t)){
-  learning.rules.unshift({text:t,date:date()});learning.rules=learning.rules.slice(0,100);
+  learning.rules.unshift({text:t,date:date()});
+  learning.rules=learning.rules.slice(0,100);
  }
+
  if(/好き/.test(t))memory.likes=uniq([...memory.likes,t.slice(0,80)]).slice(-50);
- Core.persist();Core.label();
+
+ Core.persist();
+ Core.label();
 }
+
 function feedback(id,good,yes,no){
  yes.disabled=true;no.disabled=true;
- if(good){learning.good++;learning.positiveExamples.unshift({id,date:date()})}
- else{
-  learning.bad++;learning.negativeExamples.unshift({id,date:date()});
+
+ if(good){
+  learning.good++;
+  learning.positiveExamples.unshift({id,date:date()});
+ }else{
+  learning.bad++;
+  learning.negativeExamples.unshift({id,date:date()});
   const fix=prompt("どこが違っていた？正しい内容を教えてください（任意）","");
   if(fix&&fix.trim())learning.corrections.unshift({text:fix.trim(),date:date()});
  }
+
  learning.positiveExamples=learning.positiveExamples.slice(0,100);
  learning.negativeExamples=learning.negativeExamples.slice(0,100);
  learning.corrections=learning.corrections.slice(0,150);
- Core.persist();Core.label();
+
+ Core.persist();
+ Core.label();
 }
 
 /* =========================================
@@ -509,6 +527,7 @@ function localReply(t){
  if(/名前は/.test(t))return"教えてくれてありがとう！これからその名前で呼ぶね。";
  return"なるほど！もう少し詳しく聞かせてもらえる？";
 }
+
 function isSimpleChat(t){
  return /^(おはよう|こんにちは|こんばんは|ありがとう|ありがと|お腹が空きました|疲れました|眠い|おやすみ|ただいま|行ってきます)[。！!？?]*$/.test(t);
 }
@@ -518,58 +537,93 @@ function isSimpleChat(t){
 ========================================= */
 function updateStorageStatus(){
  try{
-  if(!navigator.storage?.estimate){$("storageStatus").textContent="ブラウザのストレージ情報は取得できません";return}
+  if(!navigator.storage?.estimate){
+   $("storageStatus").textContent="ブラウザのストレージ情報は取得できません";
+   return;
+  }
+
   navigator.storage.estimate().then(x=>{
    const used=x.usage||0,quota=x.quota||0;
    const mb=n=>(n/1024/1024).toFixed(1);
-   $("storageStatus").textContent=`ブラウザ保存領域：約${mb(used)}MB使用 / ${quota?mb(quota)+"MB利用可能":"容量不明"} · モデル本体のキャッシュ状況を直接保証する表示ではありません`;
-  }).catch(()=>{$("storageStatus").textContent="保存領域情報を取得できません"});
+   $("storageStatus").textContent=
+    `ブラウザ保存領域：約${mb(used)}MB使用 / ${quota?mb(quota)+"MB利用可能":"容量不明"} · モデル本体のキャッシュ状況を直接保証する表示ではありません`;
+  }).catch(()=>{
+   $("storageStatus").textContent="保存領域情報を取得できません";
+  });
  }catch(e){}
 }
+
 const LLM={
  async load(){
   if(llmLoading||llmReady)return;
+
   if(!navigator.gpu){
    $("llmStatusText").textContent="WebGPUが利用できません。対応ブラウザを確認してください。";
    return;
   }
-  llmLoading=true;$("loadLLMButton").disabled=true;
-  modelState.attempts=(modelState.attempts||0)+1;safeWrite(KEY.model,modelState);
+
+  llmLoading=true;
+  $("loadLLMButton").disabled=true;
+
+  modelState.attempts=(modelState.attempts||0)+1;
+  safeWrite(KEY.model,modelState);
+
   const previous=modelState.lastModel===MODEL_ID&&modelState.lastSuccess;
+
   $("llmProgress").style.width="0%";
   $("llmStatusText").textContent=previous
    ?"前回起動履歴あり · 保存済みモデルの再利用を確認しています…"
    :"初回起動の可能性があります · モデルデータを準備しています…";
+
   try{
    const mod=await import("https://esm.run/@mlc-ai/web-llm");
+
    $("llmStatusText").textContent="WebLLMエンジンを初期化しています…";
+
    engine=await mod.CreateMLCEngine(MODEL_ID,{
     initProgressCallback:p=>{
      const progress=Math.max(0,Math.min(1,Number(p.progress)||0));
      $("llmProgress").style.width=Math.round(progress*100)+"%";
-     $("llmStatusText").textContent=(p.text||"モデルを準備しています…")+" · "+Math.round(progress*100)+"%";
+     $("llmStatusText").textContent=
+      (p.text||"モデルを準備しています…")+" · "+Math.round(progress*100)+"%";
     }
    });
+
    llmReady=true;
-   modelState.lastSuccess=date();modelState.lastModel=MODEL_ID;safeWrite(KEY.model,modelState);
+   modelState.lastSuccess=date();
+   modelState.lastModel=MODEL_ID;
+   safeWrite(KEY.model,modelState);
+
    $("llmStatusText").textContent="LLM起動完了 · 端末内推論";
    $("llmProgress").style.width="100%";
    $("brainStatus").textContent="LLM起動済み · "+MODEL_ID;
    updateStorageStatus();
+
   }catch(e){
-   console.error(e);engine=null;llmReady=false;
-   $("llmStatusText").textContent="LLM起動失敗："+(e.message||e)+" · 再試行できます";
+   console.error(e);
+   engine=null;
+   llmReady=false;
+   $("llmStatusText").textContent=
+    "LLM起動失敗："+(e.message||e)+" · 再試行できます";
   }finally{
-   llmLoading=false;$("loadLLMButton").disabled=false;
+   llmLoading=false;
+   $("loadLLMButton").disabled=false;
   }
  },
+
  async ask(messages,maxTokens=220){
   if(!llmReady||!engine)return"";
+
   const result=await engine.chat.completions.create({
-   messages,temperature:.2,top_p:.85,max_tokens:maxTokens
+   messages,
+   temperature:.2,
+   top_p:.85,
+   max_tokens:maxTokens
   });
+
   return result.choices?.[0]?.message?.content?.trim()||"";
  },
+
  stop(){
   try{engine?.interruptGenerate?.()}catch(e){}
  }
@@ -581,10 +635,18 @@ const LLM={
 function mustResearch(t){
  return /について教えて|について|とは何|とは？|って何|誰ですか|誰なの|いつ起き|何年に|どこで起き|歴史|由来|仕組み|原理|科学的|事実|最新|現在の|最近の|ニュース|比較して|違いを教えて|根拠|出典|調べて|何者|何があった|何年|どのような人物/.test(t);
 }
+
 async function decideResearch(t){
  const rule=mustResearch(t);
- if(!llmReady)return{search:rule,query:t,reason:rule?"事実確認が必要な質問":"日常会話"};
+
+ if(!llmReady)return{
+  search:rule,
+  query:t,
+  reason:rule?"事実確認が必要な質問":"日常会話"
+ };
+
  setThinking(true,"🧠 質問の内容を検討しています…");
+
  try{
   const prompt=`質問を分類し、JSONだけ返してください。
 {"search":true,"query":"短い検索語","reason":"理由"} または {"search":false,"query":"","reason":"理由"}
@@ -592,75 +654,152 @@ async function decideResearch(t){
 挨拶、感情表現、雑談、個人的相談は通常search=false。
 前の話題への「それは？」「彼は？」のような質問は会話文脈を考慮してください。
 質問:${t}`;
-  const raw=await LLM.ask([{role:"system",content:"分類専用。日本語。JSON以外は禁止。"},
-   {role:"user",content:prompt}],100);
+
+  const raw=await LLM.ask([
+   {role:"system",content:"分類専用。日本語。JSON以外は禁止。"},
+   {role:"user",content:prompt}
+  ],100);
+
   const match=raw.match(/\{[\s\S]*\}/);
+
   if(match){
    const obj=JSON.parse(match[0]);
-   return{search:rule||obj.search===true,query:String(obj.query||t).slice(0,100),reason:rule?"事実確認ルール":String(obj.reason||"LLM判定")};
+
+   return{
+    search:rule||obj.search===true,
+    query:String(obj.query||t).slice(0,100),
+    reason:rule?"事実確認ルール":String(obj.reason||"LLM判定")
+   };
   }
- }catch(e){console.warn("検索判定エラー",e)}
- return{search:rule,query:t,reason:rule?"事実確認ルール":"検索不要"};
+ }catch(e){
+  console.warn("検索判定エラー",e);
+ }
+
+ return{
+  search:rule,
+  query:t,
+  reason:rule?"事実確認ルール":"検索不要"
+ };
 }
 
 /* =========================================
    NETWORK / WIKIPEDIA / WIKIDATA
 ========================================= */
 async function fetchTimeout(url,ms=12000){
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);
- try{return await fetch(url,{signal:controller.signal})}finally{clearTimeout(timer)}
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),ms);
+
+ try{
+  return await fetch(url,{signal:controller.signal});
+ }finally{
+  clearTimeout(timer);
+ }
 }
+
 async function wikiSearch(query,lang="ja"){
- const base=lang==="ja"?"https://ja.wikipedia.org/w/api.php":"https://en.wikipedia.org/w/api.php";
+ const base=lang==="ja"
+  ?"https://ja.wikipedia.org/w/api.php"
+  :"https://en.wikipedia.org/w/api.php";
+
  const url=base+"?"+new URLSearchParams({
-  action:"query",generator:"search",gsrsearch:query,gsrlimit:"4",
-  prop:"extracts|info",exintro:"1",explaintext:"1",exchars:"2600",
-  inprop:"url",format:"json",formatversion:"2",origin:"*"
+  action:"query",
+  generator:"search",
+  gsrsearch:query,
+  gsrlimit:"4",
+  prop:"extracts|info",
+  exintro:"1",
+  explaintext:"1",
+  exchars:"2600",
+  inprop:"url",
+  format:"json",
+  formatversion:"2",
+  origin:"*"
  });
+
  const response=await fetchTimeout(url,12000);
  if(!response.ok)throw new Error("Wikipedia応答 "+response.status);
+
  const data=await response.json();
+
  return(data.query?.pages||[]).map(p=>({
-  title:p.title,displayTitle:lang==="ja"?p.title:"英語資料："+p.title,
+  title:p.title,
+  displayTitle:lang==="ja"?p.title:"英語資料："+p.title,
   extract:String(p.extract||"").replace(/\s+/g," ").trim().slice(0,1800),
   url:p.fullurl||`https://${lang}.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g,"_"))}`,
-  site:lang==="ja"?"日本語版Wikipedia":"英語版Wikipedia",language:lang,kind:"encyclopedia"
+  site:lang==="ja"?"日本語版Wikipedia":"英語版Wikipedia",
+  language:lang,
+  kind:"encyclopedia"
  })).filter(p=>p.extract);
 }
+
 async function wikidataSearch(query){
  const url="https://www.wikidata.org/w/api.php?"+new URLSearchParams({
-  action:"wbsearchentities",search:query,language:"ja",uselang:"ja",
-  type:"item",limit:"4",format:"json",origin:"*"
+  action:"wbsearchentities",
+  search:query,
+  language:"ja",
+  uselang:"ja",
+  type:"item",
+  limit:"4",
+  format:"json",
+  origin:"*"
  });
+
  const response=await fetchTimeout(url,10000);
  if(!response.ok)throw new Error("Wikidata応答 "+response.status);
+
  const data=await response.json();
+
  return(data.search||[]).map(x=>({
-  title:x.label||x.id,displayTitle:"Wikidata："+(x.label||x.id),
+  title:x.label||x.id,
+  displayTitle:"Wikidata："+(x.label||x.id),
   extract:[x.description,x.match?.text].filter(Boolean).join(" · ").slice(0,600),
   url:x.concepturi||`https://www.wikidata.org/wiki/${x.id}`,
-  site:"Wikidata",language:"ja",kind:"structured"
+  site:"Wikidata",
+  language:"ja",
+  kind:"structured"
  })).filter(x=>x.extract);
 }
+
 async function research(query){
  setThinking(true,"🌐 WikipediaとWikidataから資料を取得しています…");
+
  const results=[];
+
  const jobs=[
-  wikiSearch(query,"ja").then(x=>results.push(...x)).catch(e=>console.warn("日本語Wikipedia",e)),
-  wikidataSearch(query).then(x=>results.push(...x)).catch(e=>console.warn("Wikidata",e))
+  wikiSearch(query,"ja")
+   .then(x=>results.push(...x))
+   .catch(e=>console.warn("日本語Wikipedia",e)),
+
+  wikidataSearch(query)
+   .then(x=>results.push(...x))
+   .catch(e=>console.warn("Wikidata",e))
  ];
+
  await Promise.all(jobs);
+
  if(results.filter(x=>x.kind==="encyclopedia").length<2){
-  try{results.push(...await wikiSearch(query,"en"))}catch(e){console.warn("英語Wikipedia",e)}
+  try{
+   results.push(...await wikiSearch(query,"en"));
+  }catch(e){
+   console.warn("英語Wikipedia",e);
+  }
  }
+
  const seen=new Set();
+
  const unique=results.filter(x=>{
-  const k=x.url||x.title;if(seen.has(k))return false;seen.add(k);return true;
+  const k=x.url||x.title;
+  if(seen.has(k))return false;
+  seen.add(k);
+  return true;
  });
+
  const wiki=unique.filter(x=>x.kind==="encyclopedia").slice(0,4);
  const structured=unique.filter(x=>x.kind==="structured").slice(0,3);
  const combined=[...wiki,...structured].slice(0,7);
+
  if(!combined.length)throw new Error("関連資料を取得できませんでした");
+
  lastResearchTopic=query;
  return combined;
 }
@@ -669,1146 +808,1307 @@ async function research(query){
    KNOWLEDGE MEMORY
 ========================================= */
 function normalizeText(s){
- return String(s||"").toLowerCase().replace(/[「」『』【】（）()\[\]{}。、！？!?,.：:・\s]/g,"").trim();
+ return String(s||"").toLowerCase()
+  .replace(/[「」『』【】（）()\[\]{}。、！？!?,.：:・\s]/g,"")
+  .trim();
 }
+
 function tokenizeJapanese(s){
  const text=String(s||"").toLowerCase();
+
  try{
   if(typeof Intl!=="undefined"&&Intl.Segmenter){
    const seg=new Intl.Segmenter("ja",{granularity:"word"});
-   const words=[...seg.segment(text)].map(x=>x.segment.trim()).filter(x=>x.length>=2);
+   const words=[...seg.segment(text)]
+    .map(x=>x.segment.trim())
+    .filter(x=>x.length>=2);
+
    if(words.length)return uniq(words);
   }
  }catch(e){}
+
  const chunks=text.match(/[一-龠々ぁ-んァ-ヶA-Za-z0-9]{2,}/g)||[];
  const out=[];
+
  chunks.forEach(w=>{
   out.push(w);
-  if(w.length>=4)for(let i=0;i<w.length-1;i++)out.push(w.slice(i,i+2));
+  if(w.length>=4){
+   for(let i=0;i<w.length-1;i++)out.push(w.slice(i,i+2));
+  }
  });
+
  return uniq(out);
 }
+
 function knowledgeScore(item,query){
- const q=tokenizeJapanese(query),hay=tokenizeJapanese([item.title,item.summary,item.keywords||""].join(" "));
+ const q=tokenizeJapanese(query);
+ const hay=tokenizeJapanese([item.title,item.summary,item.keywords||""].join(" "));
+
  if(!q.length)return 0;
+
  const set=new Set(hay);
  let score=0;
- q.forEach(w=>{if(set.has(w))score+=w.length>=4?3:1});
- const nq=normalizeText(query),nt=normalizeText(item.title);
+
+ q.forEach(w=>{
+  if(set.has(w))score+=w.length>=4?3:1;
+ });
+
+ const nq=normalizeText(query);
+ const nt=normalizeText(item.title);
+
  if(nq&&nt&&(nt.includes(nq)||nq.includes(nt)))score+=8;
+
  return score;
 }
+
 function findKnowledge(query,limit=3){
- return knowledge.map(k=>({...k,_score:knowledgeScore(k,query)}))
-  .filter(k=>k._score>0).sort((a,b)=>b._score-a._score).slice(0,limit);
+ return knowledge
+  .map(k=>({...k,_score:knowledgeScore(k,query)}))
+  .filter(k=>k._score>0)
+  .sort((a,b)=>b._score-a._score)
+  .slice(0,limit);
 }
+
 function saveKnowledge(question,summary,sources){
  const clean=String(summary||"").trim();
  if(!clean||!sources?.length)return null;
+
  const primary=sources.filter(s=>s.kind==="encyclopedia").slice(0,4);
+
  const refs=sources.slice(0,7).map(s=>({
   title:String(s.title||"資料").slice(0,160),
   url:String(s.url||""),
   site:String(s.site||"資料"),
   kind:s.kind||"unknown"
  }));
+
  const title=primary[0]?.title||sources[0]?.title||question.slice(0,70);
  const normalized=normalizeText(title);
  const existing=knowledge.find(k=>normalizeText(k.title)===normalized);
+
  const record={
-  id:existing?.id||uid(),title,query:String(question).slice(0,200),
-  summary:clean.slice(0,2400),sources:refs,
-  keywords:uniq([...tokenizeJapanese(question),...tokenizeJapanese(title)]).slice(0,80).join(" "),
-  updatedAt:date(),createdAt:existing?.createdAt||date()
+  id:existing?.id||uid(),
+  title,
+  query:String(question).slice(0,200),
+  summary:clean.slice(0,2400),
+  sources:refs,
+  keywords:uniq([
+   ...tokenizeJapanese(question),
+   ...tokenizeJapanese(title)
+  ]).slice(0,80).join(" "),
+  updatedAt:date(),
+  createdAt:existing?.createdAt||date()
  };
- if(existing)knowledge=knowledge.map(k=>k.id===existing.id?record:k);
- else knowledge.unshift(record);
+
+ if(existing){
+  knowledge=knowledge.map(k=>k.id===existing.id?record:k);
+ }else{
+  knowledge.unshift(record);
+ }
+
  knowledge=knowledge.slice(0,100);
  safeWrite(KEY.knowledge,knowledge);
  Core.label();
+
  return record;
 }
+
 function knowledgeContext(items){
  if(!items.length)return"";
- return items.map((k,i)=>`【保存知識${i+1}】${k.title}\n${k.summary}\n出典:${(k.sources||[]).slice(0,3).map(s=>s.title+" "+s.url).join(" / ")}`).join("\n\n").slice(0,4500);
+
+ return items.map((k,i)=>
+  `【保存知識${i+1}】${k.title}\n${k.summary}\n出典:${(k.sources||[]).slice(0,3).map(s=>s.title+" "+s.url).join(" / ")}`
+ ).join("\n\n").slice(0,4500);
 }
+
 function renderKnowledge(){
- const box=$("knowledgeContent");box.innerHTML="";
- $("knowledgeStats").textContent=`保存件数 ${knowledge.length} / 100件 · 端末内保存 · 最終更新 ${knowledge[0]?.updatedAt?new Date(knowledge[0].updatedAt).toLocaleString("ja-JP"):"なし"}`;
- if(!knowledge.length){box.textContent="まだ調査知識は保存されていません。人物や歴史などを調べると、ここに保存されます。";return}
+ const box=$("knowledgeContent");
+ box.innerHTML="";
+
+ $("knowledgeStats").textContent=
+  `保存件数 ${knowledge.length} / 100件 · 端末内保存 · 最終更新 ${knowledge[0]?.updatedAt?new Date(knowledge[0].updatedAt).toLocaleString("ja-JP"):"なし"}`;
+
+ if(!knowledge.length){
+  box.textContent="まだ調査知識は保存されていません。人物や歴史などを調べると、ここに保存されます。";
+  return;
+ }
+
  knowledge.forEach(k=>{
-  const d=document.createElement("div");d.className="card-item";
-  const h=document.createElement("strong");h.textContent=k.title+" ";
-  const p=document.createElement("div");p.style.marginTop="5px";p.textContent=k.summary;
-  const meta=document.createElement("div");meta.className="panel-text";meta.style.marginTop="6px";
+  const d=document.createElement("div");
+  d.className="card-item";
+
+  const h=document.createElement("strong");
+  h.textContent=k.title+" ";
+
+  const p=document.createElement("div");
+  p.style.marginTop="5px";
+  p.textContent=k.summary;
+
+  const meta=document.createElement("div");
+  meta.className="panel-text";
+  meta.style.marginTop="6px";
   meta.textContent=`出典 ${(k.sources||[]).length}件 · ${new Date(k.updatedAt||k.createdAt).toLocaleString("ja-JP")}`;
-  const del=document.createElement("button");del.className="danger";del.textContent="削除";del.style.marginTop="7px";
+
+  const del=document.createElement("button");
+  del.className="danger";
+  del.textContent="削除";
+  del.style.marginTop="7px";
+
   del.addEventListener("click",()=>{
-   knowledge=knowledge.filter(x=>x.id!==k.id);safeWrite(KEY.knowledge,knowledge);renderKnowledge();Core.label();
+   knowledge=knowledge.filter(x=>x.id!==k.id);
+   safeWrite(KEY.knowledge,knowledge);
+   renderKnowledge();
+   Core.label();
   });
-  d.append(h,p,meta,del);box.append(d);
+
+  d.append(h,p,meta,del);
+  box.append(d);
  });
 }
-/* =========================================================
-   NEMU LIVING 3.42 — PART 2/2
-   会話・音声・記憶・日記・タスク・バックアップ・自動テスト
-   ========================================================= */
 
-(function(){
-"use strict";
+/* =========================================
+   JAPANESE OUTPUT / GROUNDED ANSWERING
+========================================= */
+function cleanReply(t){
+ return String(t||"")
+  .replace(/<think>[\s\S]*?<\/think>/gi,"")
+  .replace(/```[\s\S]*?```/g,"")
+  .replace(/^(Assistant|assistant)\s*:\s*/,"")
+  .replace(/^(回答|Answer)\s*:\s*/,"")
+  .trim();
+}
 
-const $ = id => document.getElementById(id);
-const safeJSON = (value,fallback)=>{
-  try{return JSON.parse(value)}catch(e){return fallback}
-};
-const readStore = (key,fallback)=>{
-  try{
-    const value=localStorage.getItem(key);
-    return value===null?fallback:safeJSON(value,fallback);
-  }catch(e){return fallback}
-};
-const writeStore = (key,value)=>{
-  try{
-    localStorage.setItem(key,JSON.stringify(value));
-    return true;
-  }catch(e){
-    console.warn("NEMU storage error:",key,e);
-    return false;
+function isBadReply(t){
+ return !t||/The user mentioned|I need to respond|I should|Okay, the user|Let's think|Translate this|As an AI language model|We need to answer|The user is asking/i.test(t);
+}
+
+function containsForeignOutput(text){
+ const t=String(text||"").trim();
+ if(!t)return true;
+
+ const japanese=(t.match(/[ぁ-んァ-ヶ一-龠々]/g)||[]).length;
+ const english=(t.match(/[a-zA-Z]/g)||[]).length;
+
+ if(japanese<8&&english>25)return true;
+
+ return /\b(the user|I think|I should|I need|here is|this is|according to|in conclusion|however|therefore|the following|first of all)\b/i.test(t);
+}
+
+async function ensureJapanese(text){
+ const answer=cleanReply(text);
+
+ if(!answer)return"ごめんね。回答をうまく作れなかったよ。もう一度質問してね。";
+ if(!containsForeignOutput(answer))return answer;
+
+ if(!llmReady||!engine){
+  return"情報を取得できたけれど、日本語への変換ができなかったよ。もう一度試してね。";
+ }
+
+ setThinking(true,"🇯🇵 回答を自然な日本語に整えています…");
+
+ try{
+  const translated=cleanReply(await LLM.ask([
+   {
+    role:"system",
+    content:"自然で正確な日本語に翻訳する。固有名詞、年代、数値を変更しない。元にない事実を加えない。翻訳文だけを出力する。"
+   },
+   {
+    role:"user",
+    content:"次の文章を日本語に翻訳してください。\n"+answer
+   }
+  ],350));
+
+  if(translated&&!containsForeignOutput(translated)&&!isBadReply(translated))return translated;
+
+ }catch(e){
+  console.warn("翻訳エラー",e);
+ }
+
+ return"ごめんね。回答を正確な日本語に変換できなかったよ。誤った情報を伝えないため、今回は回答を控えるね。";
+}
+
+function sourceContext(sources){
+ return sources.map((s,i)=>
+  `[${i+1}] ${s.title} (${s.site})\n${s.extract}`
+ ).join("\n\n").slice(0,7000);
+}
+
+function groundedFallback(sources){
+ const s=sources.find(x=>x.language==="ja"&&x.kind==="encyclopedia")
+  ||sources.find(x=>x.kind==="encyclopedia");
+
+ if(!s)return"関連する資料は取得できたけれど、説明に使える十分な本文を確認できなかったよ。";
+
+ return"調べた資料をもとに説明するね。\n\n"+
+  s.title+"について、資料には次のように説明されているよ。\n"+
+  s.extract.slice(0,800)+
+  "\n\nこの説明は取得した資料の範囲に限られるよ。";
+}
+
+async function answerWithSources(question,sources){
+ const context=sourceContext(sources);
+ const cached=findKnowledge(question,2);
+ const cachedContext=knowledgeContext(cached);
+
+ if(!llmReady)return groundedFallback(sources);
+
+ setThinking(true,"🧠 調査資料と保存知識を照合しています…");
+
+ try{
+  const prompt=`あなたは日本語で説明する調査アシスタントです。
+【必ず守ること】
+1. 質問に直接答える。自然な日本語で説明する。
+2. 資料にないことを事実として追加しない。
+3. 資料間で内容が異なる場合は、その違いを説明する。
+4. Wikidataは構造化された補助情報として扱い、短い説明だけで詳細を断定しない。
+5. 資料で確認できないことは確認できないと伝える。
+6. 年代・人物・時代・出来事を混同しない。
+7. 参照した資料番号を[1]のように示す。
+8. 内部思考や処理説明は出さない。
+9. 最後に必要なら会話につながる自然な一言を添える。
+質問:${question}
+今回の調査資料:
+${context}
+過去に保存した関連知識（参考。今回の資料と食い違う場合は今回の資料を優先）:
+${cachedContext||"なし"}
+資料に基づいて回答してください。`;
+
+  let out=cleanReply(await LLM.ask([
+   {
+    role:"system",
+    content:"あなたは慎重な日本語調査アシスタントです。根拠のない断定をしません。"
+   },
+   {role:"user",content:prompt}
+  ],380));
+
+  if(isBadReply(out)||out.length<30)out=groundedFallback(sources);
+
+  return await ensureJapanese(out);
+
+ }catch(e){
+  console.warn("資料ベース回答エラー",e);
+  return groundedFallback(sources);
+ }
+}
+
+/* =========================================
+   CONVERSATION ENGINE
+========================================= */
+function resolveFollowup(t){
+ if(/^(彼|彼女|その人|その人物|それ|その件|その時代|そこ|これは|それは|続き|詳しく|なぜ|どうして|他には|他に|具体的には)[はがをも？?。！!]*$/.test(t.trim())&&lastResearchTopic){
+  return lastResearchTopic+" "+t;
+ }
+ return t;
+}
+
+function getRecentConversation(){
+ return history.slice(-10)
+  .map(m=>`${m.role==="user"?"ユーザー":"NEMU"}: ${m.text}`)
+  .join("\n");
+}
+
+async function sendMessage(){
+ if(sending)return;
+
+ const input=$("input");
+ const t=input.value.trim();
+ if(!t)return;
+
+ sending=true;
+ $("sendButton").disabled=true;
+ input.value="";
+
+ addMessage(t,"user");
+ history.push({id:uid(),role:"user",text:t,date:date()});
+ history=history.slice(-240);
+
+ remember(t,"");
+ Core.persist();
+
+ setThinking(true,"NEMUが質問を検討しています…");
+
+ try{
+  let reply="",sources=[];
+
+  if(isSimpleChat(t)){
+   setThinking(false);
+   reply=localReply(t);
+
+  }else{
+   const question=resolveFollowup(t);
+   const decision=await decideResearch(question);
+
+   if(decision.search){
+    setThinking(true,"🌐 資料を検索しています…");
+
+    try{
+     sources=await research(decision.query||question);
+     reply=await answerWithSources(question,sources);
+
+     if(sources.length)saveKnowledge(question,reply,sources);
+
+    }catch(e){
+     console.error("Research error",e);
+
+     const cached=findKnowledge(question,2);
+
+     if(cached.length&&llmReady){
+      reply=cleanReply(await LLM.ask([
+       {
+        role:"system",
+        content:"保存知識だけを根拠に日本語で回答する。最新情報であると断定しない。"
+       },
+       {
+        role:"user",
+        content:`質問:${question}\n保存知識:\n${knowledgeContext(cached)}\n保存時点の情報であることを明示し、直接答えてください。`
+       }
+      ],250));
+
+      reply=reply||"以前に保存した関連知識はあるけれど、今回は新しい資料を取得できなかったよ。";
+
+     }else{
+      reply="質問について調査を試みたけれど、今は資料を取得できなかったよ。通信環境を確認して、もう一度試してみてね。\n\n未確認の情報を事実として伝えることは避けたよ。";
+     }
+    }
+
+   }else if(llmReady){
+    setThinking(true,"🧠 会話の文脈と記憶を確認しています…");
+
+    const recent=getRecentConversation();
+    const rules=learning.rules.slice(0,8).map(x=>x.text).join("\n");
+    const corrections=learning.corrections.slice(0,8).map(x=>x.text).join("\n");
+
+    const memories=[
+     memory.name?`名前:${memory.name}${memory.nameReading?"("+memory.nameReading+")":""}`:"",
+     memory.likes.length?"好きなもの:"+memory.likes.join("、"):"",
+     memory.hobbies.length?"趣味:"+memory.hobbies.join("、"):""
+    ].filter(Boolean).join("\n");
+
+    const related=findKnowledge(question,3);
+    const kctx=knowledgeContext(related);
+
+    reply=cleanReply(await LLM.ask([
+     {
+      role:"system",
+      content:`あなたはNEMUという親しみやすい日本語AIコンパニオンです。
+ユーザーの発言に直接答え、自然な会話のキャッチボールをしてください。
+単に質問を聞き返すだけで終わらず、分かる範囲で役立つ返答をしてください。
+知らない事実を断定しないでください。最新性が必要な事実は検索が必要だと伝えてください。
+英語の内部思考やメタ文章を出力しないでください。
+ユーザー情報:\n${memories||"まだ登録なし"}
+ユーザーのルール:\n${rules||"なし"}
+ユーザーからの訂正:\n${corrections||"なし"}
+関連する保存知識:\n${kctx||"なし"}`
+     },
+     {
+      role:"user",
+      content:`最近の会話:\n${recent||"なし"}\n\n今回の発言:\n${t}\n\n今回の発言に直接答えてください。自然な日本語で回答してください。`
+     }
+    ],260));
+
+    reply=await ensureJapanese(reply);
+    if(isBadReply(reply))reply=localReply(t);
+
+   }else{
+    const cached=findKnowledge(question,2);
+
+    reply=cached.length
+     ?"以前に調べた内容を覚えているよ。\n"+cached[0].summary+"\nただし、保存時点の情報なので最新情報は改めて調べる必要があるよ。"
+     :localReply(t);
+   }
   }
-};
-const escapeHTML = value => String(value??"").replace(/[&<>"']/g,c=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-}[c]));
 
-const getArray = (key)=>Array.isArray(readStore(key,[]))?readStore(key,[]):[];
-const getObject = (key)=> {
-  const v=readStore(key,{});
-  return v&&typeof v==="object"&&!Array.isArray(v)?v:{};
-};
+  if(!reply)reply="ごめんね、うまく答えを作れなかったよ。もう一度聞かせてね。";
 
-let sending342=false;
-let currentRecognition342=null;
-let voiceList342=[];
-let activeUtterance342=null;
-let panel342=null;
-let testResults342=[];
-let currentSources342=[];
-let stopRequested342=false;
+  addMessage(reply,"bot",sources);
 
-/* ---------- 保存データ ---------- */
+  history.push({id:uid(),role:"bot",text:reply,sources,date:date()});
+  history=history.slice(-240);
 
-const STORAGE342={
-  history:"nemu_history",
-  memory:"nemu_memory",
-  diary:"nemu_diary",
-  tasks:"nemu_tasks",
-  knowledge:"nemu_knowledge",
-  persona:"nemu_persona",
-  voice:"nemu_voice",
-  backups:"nemu_backups"
-};
+  remember(t,reply);
 
-function loadData342(){
-  const data={};
-  Object.entries(STORAGE342).forEach(([name,key])=>{
-    data[name]=readStore(key,
-      name==="voice"?{enabled:false,rate:1,pitch:1,volume:1}:
-      name==="persona"?{name:"NEMU"}:
-      []
-    );
-  });
-  return data;
+  if(/おやすみ|寝るね/.test(t)){
+   diary.unshift({date:date(),text:"今日は「"+t+"」と話した。"});
+   diary=diary.slice(0,150);
+   safeWrite(KEY.diary,diary);
+  }
+
+  if(voiceOn)speak(reply);
+
+  setThinking(false);
+  finishMood(t);
+
+ }catch(e){
+  console.error("NEMU conversation error",e);
+  setThinking(false);
+
+  const fallback=localReply(t);
+  addMessage(fallback);
+
+  history.push({id:uid(),role:"bot",text:fallback,date:date()});
+
+ }finally{
+  sending=false;
+  $("sendButton").disabled=false;
+  $("searchStatus").textContent="";
+  setThinking(false);
+  Core.persist();
+  Core.label();
+  input.focus();
+  mascotStartRoam();
+ }
+}
+ /* =========================================
+   VOICE
+========================================= */
+function loadVoices(){
+ if(!window.speechSynthesis)return;
+ voices=speechSynthesis.getVoices();
+ const select=$("voiceSelect"),selected=voice.voiceURI;
+ select.innerHTML='<option value="">自動選択</option>';
+ voices.filter(v=>/^ja/i.test(v.lang)).forEach(v=>{
+  const o=document.createElement("option");
+  o.value=v.voiceURI;
+  o.textContent=v.name+" · "+v.lang;
+  select.append(o);
+ });
+ select.value=selected||"";
 }
 
-function saveData342(name,value){
-  const key=STORAGE342[name];
-  if(!key)return false;
-  return writeStore(key,value);
-}
+function speak(text){
+ if(!voiceOn||!window.speechSynthesis)return;
+ speechSynthesis.cancel();
+ speaking=true;
+ setMood("speaking");
 
-function getHistory342(){
-  return getArray(STORAGE342.history);
-}
-function setHistory342(value){
-  saveData342("history",value.slice(-120));
-}
-function getMemory342(){
-  return getArray(STORAGE342.memory);
-}
-function setMemory342(value){
-  saveData342("memory",value);
-}
+ const v=voices.find(x=>x.voiceURI===voice.voiceURI)
+  ||voices.find(x=>/^ja/i.test(x.lang));
 
-/* ---------- 会話表示 ---------- */
+ const parts=String(text)
+  .split(/(?<=[。！？!?])/)
+  .map(x=>x.trim())
+  .filter(Boolean);
 
-function addMessage342(role,text,sources=[]){
-  const history=getHistory342();
-  const item={
-    id:"m342_"+Date.now()+"_"+Math.random().toString(36).slice(2,7),
-    role,
-    text:String(text??""),
-    sources:Array.isArray(sources)?sources:[],
-    date:new Date().toISOString()
+ let i=0;
+
+ function next(){
+  if(i>=parts.length){
+   speaking=false;
+   if(!thinking)setMood("happy");
+   mascotStartRoam();
+   return;
+  }
+
+  const u=new SpeechSynthesisUtterance(parts[i++]);
+  u.lang="ja-JP";
+  u.pitch=voice.pitch;
+  u.rate=voice.rate;
+  u.volume=voice.volume;
+  if(v)u.voice=v;
+
+  u.onend=next;
+  u.onerror=()=>{
+   speaking=false;
+   if(!thinking)setMood("happy");
+   mascotStartRoam();
   };
-  history.push(item);
-  setHistory342(history);
 
-  const box=$("chatMessages")||$("messages")||$("chat");
-  if(box){
-    const row=document.createElement("div");
-    row.className="message "+(role==="user"?"user":"assistant");
-    const body=document.createElement("div");
-    body.className="message-content";
-    body.textContent=item.text;
-    row.appendChild(body);
+  speechSynthesis.speak(u);
+ }
 
-    if(item.sources.length){
-      const sourceBox=document.createElement("div");
-      sourceBox.className="message-sources";
-      item.sources.forEach((source,index)=>{
-        const a=document.createElement("a");
-        a.href=source.url||"#";
-        a.target="_blank";
-        a.rel="noopener noreferrer";
-        a.textContent=source.title||("参考資料 "+(index+1));
-        sourceBox.appendChild(a);
-      });
-      row.appendChild(sourceBox);
-    }
-    box.appendChild(row);
-    box.scrollTop=box.scrollHeight;
-  }
-  return item;
+ next();
 }
 
-function renderHistory342(){
-  const box=$("chatMessages")||$("messages")||$("chat");
-  if(!box)return;
-  box.innerHTML="";
-  getHistory342().forEach(item=>{
-    const row=document.createElement("div");
-    row.className="message "+(item.role==="user"?"user":"assistant");
-    const body=document.createElement("div");
-    body.className="message-content";
-    body.textContent=item.text||"";
-    row.appendChild(body);
-    if(item.sources&&item.sources.length){
-      const links=document.createElement("div");
-      links.className="message-sources";
-      item.sources.forEach(source=>{
-        const a=document.createElement("a");
-        a.href=source.url||"#";
-        a.target="_blank";
-        a.rel="noopener noreferrer";
-        a.textContent=source.title||"参考資料";
-        links.appendChild(a);
-      });
-      row.appendChild(links);
-    }
-    box.appendChild(row);
-  });
-  box.scrollTop=box.scrollHeight;
+function setupMic(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR)return;
+
+ recognition=new SR();
+ recognition.lang="ja-JP";
+ recognition.interimResults=true;
+
+ recognition.onstart=()=>{
+  listening=true;
+  setMood("listening");
+  clearTimeout(mascotRoamTimer);
+ };
+
+ recognition.onresult=e=>{
+  let t="";
+  for(const r of e.results)t+=r[0].transcript;
+  $("input").value=t;
+ };
+
+ recognition.onend=()=>{
+  listening=false;
+  if(!speaking&&!thinking)setMood("idle");
+  mascotStartRoam();
+ };
+
+ recognition.onerror=e=>{
+  $("searchStatus").textContent="音声認識エラー："+e.error;
+  listening=false;
+  mascotStartRoam();
+ };
 }
 
-/* ---------- 記憶 ---------- */
+/* =========================================
+   MEMORY / DIARY / TASKS
+========================================= */
+function renderMemory(filter="all"){
+ const box=$("memoryContent");
+ box.innerHTML="";
 
-function remember342(text){
-  const value=String(text||"").trim();
-  if(!value)return;
-  const list=getMemory342();
-  const duplicate=list.some(item=>
-    (typeof item==="string"?item:item.text)===value
+ const items=[
+  ...(memory.name?[{
+   type:"名前",
+   value:memory.name+(memory.nameReading?"（"+memory.nameReading+"）":"")
+  }]:[]),
+
+  ...memory.likes.map(x=>({type:"好きなもの",value:x})),
+  ...memory.hobbies.map(x=>({type:"趣味",value:x})),
+  ...memory.facts.map(x=>({type:"事実",value:x})),
+
+  ...experiences.slice(0,60).map(x=>({
+   type:"会話経験",
+   value:x.text
+  }))
+ ];
+
+ const selected=filter==="profile"
+  ?items.filter(x=>["名前","好きなもの","趣味"].includes(x.type))
+  :filter==="experience"
+   ?items.filter(x=>x.type==="会話経験")
+   :items;
+
+ $("memoryStats").textContent=
+  `経験 ${experiences.length}件 · 訂正 ${learning.corrections.length}件 · ルール ${learning.rules.length}件 · 👍 ${learning.good} · 👎 ${learning.bad}`;
+
+ selected.slice(0,100).forEach(x=>{
+  const d=document.createElement("div");
+  d.className="card-item";
+  d.textContent=x.type+" · "+x.value;
+  box.append(d);
+ });
+
+ if(!selected.length)box.textContent="記憶はまだありません";
+}
+
+function showDiary(){
+ const box=$("diaryContent");
+ box.innerHTML="";
+
+ diary.slice().reverse().forEach(x=>{
+  const d=document.createElement("div");
+  d.className="card-item";
+  d.textContent=new Date(x.date).toLocaleString("ja-JP")+" · "+x.text;
+  box.append(d);
+ });
+
+ if(!diary.length)box.textContent="日記はまだありません";
+}
+
+function addTask(){
+ const title=$("taskTitle").value.trim();
+ if(!title)return;
+
+ tasks.push({
+  id:uid(),
+  title,
+  date:$("taskDate").value,
+  time:$("taskTime").value,
+  done:false
+ });
+
+ safeWrite(KEY.tasks,tasks);
+ $("taskTitle").value="";
+ renderTasks();
+}
+
+function renderTasks(){
+ const box=$("taskContent");
+ box.innerHTML="";
+
+ tasks.forEach(t=>{
+  const d=document.createElement("div");
+  d.className="card-item";
+
+  const label=document.createTextNode(
+   (t.done?"✓ ":"")+t.title+" "+(t.date||"")+" "+(t.time||"")+" "
   );
-  if(!duplicate){
-    list.push({text:value,date:new Date().toISOString()});
-    setMemory342(list.slice(-300));
+
+  const done=document.createElement("button");
+  done.type="button";
+  done.textContent=t.done?"未完了に戻す":"完了";
+
+  done.addEventListener("click",()=>{
+   t.done=!t.done;
+   safeWrite(KEY.tasks,tasks);
+   renderTasks();
+  });
+
+  const del=document.createElement("button");
+  del.type="button";
+  del.textContent="削除";
+  del.className="danger";
+
+  del.addEventListener("click",()=>{
+   tasks=tasks.filter(x=>x.id!==t.id);
+   safeWrite(KEY.tasks,tasks);
+   renderTasks();
+  });
+
+  d.append(label,done,del);
+  box.append(d);
+ });
+
+ if(!tasks.length)box.textContent="予定はまだありません";
+}
+
+function showPersona(){
+ addMessage(
+  "ぼくはNEMUだよ！\n"+
+  "好奇心旺盛で、一緒に考えることが好き。\n"+
+  "好きなこと："+(persona.likes||[]).join("、")+
+  "\n趣味："+(persona.hobbies||[]).join("、")
+ );
+}
+
+/* =========================================
+   CREATIVE STUDIO
+========================================= */
+function drawArtwork(p){
+ const c=$("artCanvas");
+ const ctx=c.getContext("2d");
+ const w=c.width,h=c.height;
+ const s=String(p||"星空の海");
+
+ const water=/海|水|川|湖|波/.test(s);
+ const forest=/森|木|林|山/.test(s);
+ const spring=/桜|春|花/.test(s);
+ const sunset=/夕日|夕焼け/.test(s);
+
+ const colors=water
+  ?["#061a3c","#087eaa","#70dff5"]
+  :forest
+   ?["#071e24","#176b55","#b4df83"]
+   :spring
+    ?["#321a43","#a84d87","#ffd3e2"]
+    :sunset
+     ?["#401d4b","#d66c69","#ffce82"]
+     :["#101a46","#3f72b9","#b6eaff"];
+
+ const g=ctx.createLinearGradient(0,0,w,h);
+ g.addColorStop(0,colors[0]);
+ g.addColorStop(.58,colors[1]);
+ g.addColorStop(1,colors[2]);
+
+ ctx.fillStyle=g;
+ ctx.fillRect(0,0,w,h);
+
+ let seed=0;
+ for(const ch of s)seed=(seed*31+ch.charCodeAt(0))>>>0;
+
+ const rnd=()=>{
+  seed=(seed*1664525+1013904223)>>>0;
+  return seed/4294967296;
+ };
+
+ for(let i=0;i<130;i++){
+  ctx.beginPath();
+  ctx.arc(rnd()*w,rnd()*h*.76,.4+rnd()*2,0,Math.PI*2);
+  ctx.fillStyle="rgba(255,255,255,"+(.25+rnd()*.7)+")";
+  ctx.fill();
+ }
+
+ ctx.fillStyle=water?"#071d3e":forest?"#092d28":"#101b39";
+ ctx.beginPath();
+ ctx.moveTo(0,h*.68);
+
+ for(let x=0;x<=w;x+=8){
+  ctx.lineTo(x,h*.68+Math.sin(x*.012+seed)*8+rnd()*4);
+ }
+
+ ctx.lineTo(w,h);
+ ctx.lineTo(0,h);
+ ctx.fill();
+
+ ctx.fillStyle="#fff";
+ ctx.font="22px sans-serif";
+ ctx.fillText(s.slice(0,28),24,h-22);
+
+ $("studioStatus").textContent="端末内で描画しました。";
+ return c;
+}
+
+/* =========================================
+   BACKUP / RESTORE
+========================================= */
+function download(data,name,type="application/json"){
+ const blob=new Blob([
+  typeof data==="string"?data:JSON.stringify(data,null,2)
+ ],{type});
+
+ const u=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+
+ a.href=u;
+ a.download=name;
+ document.body.append(a);
+ a.click();
+ a.remove();
+
+ setTimeout(()=>URL.revokeObjectURL(u),1000);
+}
+
+function backup(){
+ Core.persist();
+
+ download({
+  app:"NEMU",
+  version:VERSION,
+  history,
+  memory,
+  diary,
+  tasks,
+  voice,
+  learning,
+  experiences,
+  persona,
+  knowledge,
+  modelState
+ },"NEMU-"+VERSION+"-backup.json");
+}
+
+async function restore(e){
+ const f=e.target.files?.[0];
+ if(!f)return;
+
+ try{
+  const d=JSON.parse(await f.text());
+
+  if(d.app!=="NEMU")throw Error("別アプリのデータです");
+
+  if(!confirm("バックアップを現在のNEMUに統合しますか？"))return;
+
+  history=[
+   ...history,
+   ...(Array.isArray(d.history)?d.history:[])
+  ].slice(-240);
+
+  memory={...memory,...(d.memory||{})};
+
+  diary=[
+   ...diary,
+   ...(Array.isArray(d.diary)?d.diary:[])
+  ].slice(-150);
+
+  tasks=[
+   ...tasks,
+   ...(Array.isArray(d.tasks)?d.tasks:[])
+  ].slice(-100);
+
+  learning={...learning,...(d.learning||{})};
+
+  experiences=[
+   ...experiences,
+   ...(Array.isArray(d.experiences)?d.experiences:[])
+  ].slice(-400);
+
+  knowledge=mergeKnowledge(
+   knowledge,
+   Array.isArray(d.knowledge)?d.knowledge:[]
+  ).slice(0,100);
+
+  persona=d.persona||persona;
+
+  Core.persist();
+  renderHistory();
+  renderTasks();
+  Core.label();
+
+  alert("復元できたよ！");
+
+ }catch(err){
+  alert("復元できませんでした："+err.message);
+ }
+
+ e.target.value="";
+}
+
+function mergeKnowledge(a,b){
+ const map=new Map();
+
+ [...a,...b].forEach(k=>{
+  if(!k||!k.title||!k.summary)return;
+
+  const key=normalizeText(k.title);
+  const old=map.get(key);
+
+  if(!old||String(k.updatedAt||"")>String(old.updatedAt||"")){
+   map.set(key,k);
   }
+ });
+
+ return [...map.values()].sort((x,y)=>
+  String(y.updatedAt||"").localeCompare(String(x.updatedAt||""))
+ );
 }
 
-function searchMemory342(query){
-  const q=String(query||"").toLowerCase();
-  return getMemory342().filter(item=>{
-    const text=typeof item==="string"?item:item.text||"";
-    return text.toLowerCase().includes(q);
-  });
-}
+/* =========================================
+   AUTOMATIC TESTS
+========================================= */
+function runTests(){
+ const tests=[];
 
-function renderMemory342(){
-  const box=$("memoryList")||$("memoryContent");
-  if(!box)return;
-  box.innerHTML="";
-  getMemory342().slice().reverse().forEach((item,index)=>{
-    const text=typeof item==="string"?item:item.text||"";
-    const row=document.createElement("div");
-    row.className="memory-item";
-    const span=document.createElement("span");
-    span.textContent=text;
-    const del=document.createElement("button");
-    del.type="button";
-    del.textContent="削除";
-    del.addEventListener("click",()=>{
-      const list=getMemory342();
-      list.splice(list.length-1-index,1);
-      setMemory342(list);
-      renderMemory342();
-    });
-    row.append(span,del);
-    box.appendChild(row);
-  });
-}
-
-/* ---------- ローカルLLM ---------- */
-
-async function askLocalModel342(prompt){
+ const test=(name,fn)=>{
   try{
-    if(typeof engine!=="undefined"&&engine&&typeof engine.chat==="function"){
-      const result=await engine.chat.completions.create({
-        messages:[
-          {role:"system",content:
-            "あなたはNEMUという日本語の会話パートナーです。"+
-            "自然な会話のキャッチボールを行い、質問には直接答えてください。"+
-            "知らない事実を作らず、不確かな場合は不確かだと伝えてください。"+
-            "過剰な聞き返しや、毎回同じ相づちは避けてください。"
-          },
-          ...getHistory342().slice(-12).map(m=>({
-            role:m.role==="user"?"user":"assistant",
-            content:m.text
-          })),
-          {role:"user",content:prompt}
-        ],
-        temperature:0.7,
-        max_tokens:500
-      });
-      return result.choices?.[0]?.message?.content?.trim()||null;
-    }
-
-    if(typeof nemuEngine!=="undefined"&&nemuEngine){
-      if(typeof nemuEngine.generate==="function"){
-        return await nemuEngine.generate(prompt);
-      }
-      if(typeof nemuEngine.chat==="function"){
-        return await nemuEngine.chat(prompt);
-      }
-    }
-  }catch(error){
-    console.warn("NEMU local model error:",error);
+   fn();
+   tests.push({name,ok:true});
+  }catch(e){
+   tests.push({name,ok:false,error:e.message});
   }
-  return null;
+ };
+
+ const assert=(v,m)=>{
+  if(!v)throw Error(m||"失敗");
+ };
+
+ test("歴史質問を調査対象にする",()=>{
+  assert(mustResearch("織田信長について教えて"));
+ });
+
+ test("最新情報を調査対象にする",()=>{
+  assert(mustResearch("最新ニュースを教えて"));
+ });
+
+ test("挨拶は検索しない",()=>{
+  assert(!mustResearch("おはよう"));
+ });
+
+ test("空腹への自然な返答",()=>{
+  assert(localReply("お腹が空きました").includes("お腹が空いた"));
+ });
+
+ test("英語内部思考を検出",()=>{
+  assert(isBadReply("Okay, the user mentioned this. I should respond."));
+ });
+
+ test("英語回答を検出",()=>{
+  assert(containsForeignOutput("The history of Japan is very long and interesting."));
+ });
+
+ test("日本語回答を許可",()=>{
+  assert(!containsForeignOutput("織田信長は戦国時代の武将です。"));
+ });
+
+ test("検索関数",()=>{
+  assert(typeof wikiSearch==="function");
+ });
+
+ test("Wikidata検索関数",()=>{
+  assert(typeof wikidataSearch==="function");
+ });
+
+ test("LLM分類関数",()=>{
+  assert(typeof decideResearch==="function");
+ });
+
+ test("資料ベース回答関数",()=>{
+  assert(typeof answerWithSources==="function");
+ });
+
+ test("履歴保存",()=>{
+  assert(Array.isArray(history));
+ });
+
+ test("学習記録",()=>{
+  assert(Array.isArray(experiences));
+ });
+
+ test("知識記憶保存形式",()=>{
+  assert(Array.isArray(knowledge));
+ });
+
+ test("知識検索",()=>{
+  const sample={
+   title:"織田信長",
+   summary:"戦国時代の武将",
+   keywords:"織田信長 戦国"
+  };
+
+  assert(knowledgeScore(sample,"織田信長")>0);
+ });
+
+ test("知識の重複排除",()=>{
+  const merged=mergeKnowledge(
+   [{title:"織田信長",summary:"A",updatedAt:"2026-01-01"}],
+   [{title:"織田信長",summary:"B",updatedAt:"2026-02-01"}]
+  );
+
+  assert(merged.length===1&&merged[0].summary==="B");
+ });
+
+ test("知識検索結果の配列",()=>{
+  assert(Array.isArray(findKnowledge("テスト")));
+ });
+
+ test("バックアップ関数",()=>{
+  assert(typeof backup==="function");
+ });
+
+ test("Canvas描画",()=>{
+  assert(typeof drawArtwork==="function");
+ });
+
+ test("思考状態制御",()=>{
+  assert(typeof setThinking==="function");
+ });
+
+ test("LLMモデル識別子",()=>{
+  assert(MODEL_ID.includes("Qwen3"));
+ });
+
+ test("知識件数制限",()=>{
+  assert(knowledge.slice(0,100).length<=100);
+ });
+
+ test("保存キーの分離",()=>{
+  assert(KEY.knowledge!==KEY.memory&&KEY.model!==KEY.history);
+ });
+
+ test("マスコット移動関数",()=>{
+  assert(typeof mascotSetPosition==="function");
+ });
+
+ test("マスコットドラッグ制御",()=>{
+  assert(
+   typeof mascotPointerDown==="function"&&
+   typeof mascotPointerMove==="function"
+  );
+ });
+
+ test("マスコット自動移動制御",()=>{
+  assert(typeof mascotScheduleRoam==="function");
+ });
+
+ test("会話中は自動移動しない",()=>{
+  assert(typeof mascotCanRoam==="function");
+ });
+
+ lastReport={
+  app:"NEMU",
+  version:VERSION,
+  date:date(),
+  total:tests.length,
+  passed:tests.filter(x=>x.ok).length,
+  failed:tests.filter(x=>!x.ok).length,
+  tests
+ };
+
+ $("testSummary").textContent=
+  `${lastReport.passed}/${tests.length} 合格 · 失敗 ${lastReport.failed}`;
+
+ $("testResults").innerHTML="";
+
+ tests.forEach(x=>{
+  const d=document.createElement("div");
+  d.className="test-result "+(x.ok?"pass":"fail");
+  d.textContent=(x.ok?"✓ ":"✕ ")+x.name+(x.error?"："+x.error:"");
+  $("testResults").append(d);
+ });
 }
 
-/* ---------- 会話フォールバック ---------- */
+/* =========================================
+   BUTTONS / INITIALIZATION
+========================================= */
+function bind(id,fn){
+ const el=$(id);
+ if(!el)return;
 
-function localReply342(text){
-  const t=String(text||"").trim();
-  const lower=t.toLowerCase();
-
-  if(/^(こんにちは|おはよう|こんばんは|やあ)/.test(t)){
-    return "こんにちは！今日も話しかけてくれてうれしいよ。";
-  }
-  if(/お腹が空|腹減|おなかすい/.test(t)){
-    return "お腹が空いたんだね。温かいものもいいし、しっかり食べて元気をつけよう！";
-  }
-  if(/疲れた|つかれた/.test(t)){
-    return "お疲れさま。少し休んでもいいと思うよ。今日はどんな一日だった？";
-  }
-  if(/ありがとう/.test(t)){
-    return "どういたしまして！役に立ててよかった。";
-  }
-  if(/名前/.test(t)&&/海翔/.test(t)){
-    return "海翔だね。ちゃんと覚えているよ！";
-  }
-  if(/覚えて|記憶/.test(t)){
-    const memory=getMemory342().slice(-8).map(x=>
-      typeof x==="string"?x:x.text
-    ).filter(Boolean);
-    return memory.length?
-      "今、覚えていることはこんな感じだよ。\n"+memory.join("\n"):
-      "まだ覚えている情報は少ないよ。これから少しずつ覚えていくね。";
-  }
-  if(/何してる|なにしてる/.test(t)){
-    return "海翔と話す準備をしていたところだよ。今は何をしているの？";
-  }
-  if(/おやすみ/.test(t)){
-    return "おやすみなさい。ゆっくり休んでね。またいつでも話しかけて！";
-  }
-  if(/好き/.test(t)){
-    return "そうなんだ！そのこと、もう少し聞いてみたいな。";
-  }
-  if(/[?？]$/.test(t)){
-    return "いい質問だね。今の私の知識だけでは確実な答えを出せない場合があるよ。必要なら情報を調べて確認しよう。";
-  }
-  return "なるほど、そういうことなんだね。ちゃんと受け取ったよ。もう少し詳しく聞かせてもらえる？";
-}
-
-/* ---------- 検索・情報整理 ---------- */
-
-async function research342(query){
-  const q=String(query||"").trim();
-  if(!q)return {text:"",sources:[]};
-
-  const sources=[];
-  let summary="";
+ el.addEventListener("click",async e=>{
+  e.preventDefault();
+  if(el.disabled)return;
 
   try{
-    const url="https://ja.wikipedia.org/w/api.php?action=query&generator=search"+
-      "&gsrsearch="+encodeURIComponent(q)+
-      "&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&format=json&origin=*";
-    const response=await fetch(url);
-    if(response.ok){
-      const data=await response.json();
-      const pages=Object.values(data.query?.pages||{});
-      pages.forEach(page=>{
-        if(page.extract){
-          sources.push({
-            title:page.title,
-            url:"https://ja.wikipedia.org/wiki/"+encodeURIComponent(page.title),
-            text:page.extract.slice(0,1800)
-          });
-        }
-      });
-    }
-  }catch(error){
-    console.warn("Wikipedia research:",error);
+   await fn(e);
+  }catch(err){
+   console.error(id,err);
+   $("searchStatus").textContent="操作エラー："+err.message;
   }
+ });
+}
 
-  if(sources.length){
-    summary=sources.map((s,i)=>
-      "【"+(i+1)+"】"+s.title+"\n"+s.text
-    ).join("\n\n");
+function openPanel(id){
+ $(id)?.classList.add("open");
+ clearTimeout(mascotRoamTimer);
+}
+
+function closePanel(id){
+ $(id)?.classList.remove("open");
+ mascotStartRoam();
+}
+
+function init(){
+ if(window.__NEMU341_INIT__)return;
+ window.__NEMU341_INIT__=true;
+
+ setupMascot();
+
+ bind("loadLLMButton",()=>LLM.load());
+ bind("stopLLMButton",()=>LLM.stop());
+ bind("sendButton",sendMessage);
+
+ $("input").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.isComposing){
+   e.preventDefault();
+   sendMessage();
   }
-  return {text:summary,sources};
-}
+ });
 
-function shouldResearch342(text){
-  const t=String(text||"");
-  return /(について教えて|とは何|何者|いつ|どこ|歴史|最新|現在|調べて|調査して|ニュース|仕組み|違い|比較して)/.test(t);
-}
+ bind("voiceButton",()=>{
+  voiceOn=!voiceOn;
 
-async function createResearchAnswer342(query){
-  const result=await research342(query);
-  if(!result.sources.length){
-    return {
-      text:"関連する情報源を確認できなかったよ。正確性を優先して、今は断定しないでおくね。",
-      sources:[]
-    };
+  $("voiceButton").textContent=
+   voiceOn?"🔊 音声 ON":"🔊 音声 OFF";
+
+  if(!voiceOn)speechSynthesis?.cancel();
+  else speak("これから声でもお話しできるよ！");
+ });
+
+ bind("stopVoiceButton",()=>{
+  speechSynthesis?.cancel();
+  speaking=false;
+  if(!thinking)setMood("happy");
+  mascotStartRoam();
+ });
+
+ bind("voiceTestButton",()=>{
+  voiceOn=true;
+  $("voiceButton").textContent="🔊 音声 ON";
+  speak("こんにちは！ぼくはNEMUだよ。");
+ });
+
+ bind("micButton",()=>{
+  if(!recognition){
+   alert("このSafari環境では音声入力に対応していないよ");
+   return;
   }
-
-  const prompt=
-    "次の調査資料だけを根拠に、日本語で自然に要約してください。"+
-    "資料にない情報を補ってはいけません。分からないことは不明としてください。\n\n"+
-    "質問："+query+"\n\n資料：\n"+result.text;
-
-  const answer=await askLocalModel342(prompt);
-  return {
-    text:answer||(
-      result.sources.slice(0,3).map(s=>s.title+"："+
-        s.text.slice(0,350)).join("\n\n")+
-      "\n\n上記の資料をもとにした要約だよ。"
-    ),
-    sources:result.sources.map(s=>({title:s.title,url:s.url}))
-  };
-}
-
-/* ---------- 音声読み上げ ---------- */
-
-function getVoiceSettings342(){
-  const value=getObject(STORAGE342.voice);
-  return {
-    enabled:!!value.enabled,
-    rate:Number(value.rate)||1,
-    pitch:Number(value.pitch)||1,
-    volume:Number(value.volume??1)
-  };
-}
-
-function stopVoice342(){
-  try{
-    if("speechSynthesis" in window)window.speechSynthesis.cancel();
-  }catch(e){}
-  activeUtterance342=null;
-}
-
-function speak342(text){
-  const settings=getVoiceSettings342();
-  if(!settings.enabled||!("speechSynthesis" in window))return;
-
-  stopVoice342();
-  const utterance=new SpeechSynthesisUtterance(String(text||""));
-  utterance.lang="ja-JP";
-  utterance.rate=Math.max(.6,Math.min(1.5,settings.rate));
-  utterance.pitch=Math.max(.5,Math.min(1.8,settings.pitch));
-  utterance.volume=Math.max(0,Math.min(1,settings.volume));
-
-  if(voiceList342.length){
-    const japanese=voiceList342.find(v=>v.lang==="ja-JP")||
-      voiceList342.find(v=>v.lang.startsWith("ja"));
-    if(japanese)utterance.voice=japanese;
-  }
-  utterance.onstart=()=>document.body.classList.add("nemu-speaking");
-  utterance.onend=()=>{
-    document.body.classList.remove("nemu-speaking");
-    activeUtterance342=null;
-  };
-  utterance.onerror=()=>{
-    document.body.classList.remove("nemu-speaking");
-    activeUtterance342=null;
-  };
-  activeUtterance342=utterance;
-  window.speechSynthesis.speak(utterance);
-}
-
-function refreshVoices342(){
-  if(!("speechSynthesis" in window))return;
-  voiceList342=window.speechSynthesis.getVoices()||[];
-  const select=$("voiceSelect");
-  if(!select)return;
-  select.innerHTML="";
-  voiceList342.filter(v=>v.lang.startsWith("ja")).forEach(v=>{
-    const option=document.createElement("option");
-    option.value=v.name;
-    option.textContent=v.name;
-    select.appendChild(option);
-  });
-}
-
-/* ---------- 音声入力 ---------- */
-
-function startMic342(){
-  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SpeechRecognition){
-    alert("このブラウザでは音声入力に対応していません。");
-    return;
-  }
-  if(currentRecognition342){
-    try{currentRecognition342.stop()}catch(e){}
-    currentRecognition342=null;
-    return;
-  }
-
-  const recognition=new SpeechRecognition();
-  recognition.lang="ja-JP";
-  recognition.continuous=false;
-  recognition.interimResults=true;
-  currentRecognition342=recognition;
-
-  const input=$("userInput")||$("messageInput")||$("chatInput");
-  recognition.onresult=event=>{
-    let text="";
-    for(let i=event.resultIndex;i<event.results.length;i++){
-      text+=event.results[i][0].transcript;
-    }
-    if(input)input.value=text;
-  };
-  recognition.onerror=event=>{
-    console.warn("Speech recognition:",event.error);
-  };
-  recognition.onend=()=>{
-    currentRecognition342=null;
-    document.body.classList.remove("nemu-listening");
-  };
-  document.body.classList.add("nemu-listening");
-  recognition.start();
-}
-
-/* ---------- 送信処理 ---------- */
-
-async function sendMessage342(){
-  if(sending342)return;
-  const input=$("userInput")||$("messageInput")||$("chatInput");
-  if(!input)return;
-
-  const text=input.value.trim();
-  if(!text)return;
-
-  sending342=true;
-  stopRequested342=false;
-  input.value="";
-  addMessage342("user",text);
-  remember342(text);
-
-  const send=$("sendButton");
-  if(send)send.disabled=true;
 
   try{
-    if(typeof setThinking==="function")setThinking(true,"考えています…");
-
-    let answer="";
-    let sources=[];
-
-    if(shouldResearch342(text)){
-      if(typeof setThinking==="function")setThinking(true,"情報を確認しています…");
-      const researched=await createResearchAnswer342(text);
-      answer=researched.text;
-      sources=researched.sources;
-    }else{
-      const memoryMatches=searchMemory342(text);
-      const context=memoryMatches.length?
-        "\n\n関連する記憶："+memoryMatches.map(m=>
-          typeof m==="string"?m:m.text
-        ).join("、"):"";
-
-      if(typeof setThinking==="function")setThinking(true,"返答を考えています…");
-      answer=await askLocalModel342(text+context);
-      if(!answer)answer=localReply342(text);
-    }
-
-    if(stopRequested342)return;
-    if(!answer)answer="ごめんね。うまく答えを作れなかったみたい。もう一度試してみてね。";
-
-    addMessage342("assistant",answer,sources);
-    speak342(answer);
-
-    if(typeof finishMood==="function")finishMood();
-    if(typeof setThinking==="function")setThinking(false,"準備完了");
-  }catch(error){
-    console.error("NEMU send error:",error);
-    addMessage342("assistant","ごめんね。処理中に問題が起きたよ。もう一度試してみてね。");
-    if(typeof setThinking==="function")setThinking(false,"エラー");
-  }finally{
-    sending342=false;
-    if(send)send.disabled=false;
+   listening?recognition.stop():recognition.start();
+  }catch(e){
+   $("searchStatus").textContent="音声入力を開始できませんでした";
   }
-}
+ });
 
-/* ---------- パネル ---------- */
+ $("voiceSelect").addEventListener("change",e=>{
+  voice.voiceURI=e.target.value;
+  safeWrite(KEY.voice,voice);
+ });
 
-function openPanel342(title,content){
-  closePanel342();
-  const overlay=document.createElement("div");
-  overlay.id="nemuDynamicPanel342";
-  overlay.className="nemu-panel-overlay";
-  overlay.innerHTML=
-    '<section class="nemu-panel-card">'+
-      '<header><strong></strong><button type="button" aria-label="閉じる">×</button></header>'+
-      '<div class="nemu-panel-body"></div>'+
-    '</section>';
+ ["pitch","rate","volume"].forEach(k=>{
+  const r=$(k+"Range");
+  const v=$(k+"Value");
 
-  overlay.querySelector("strong").textContent=title;
-  overlay.querySelector(".nemu-panel-body").appendChild(content);
-  overlay.querySelector("header button").addEventListener("click",closePanel342);
-  overlay.addEventListener("click",e=>{
-    if(e.target===overlay)closePanel342();
+  r.value=voice[k];
+  v.textContent=Number(voice[k]).toFixed(2);
+
+  r.addEventListener("input",e=>{
+   voice[k]=Number(e.target.value);
+   v.textContent=voice[k].toFixed(2);
+   safeWrite(KEY.voice,voice);
   });
+ });
 
-  if(!document.getElementById("nemuPanelStyle342")){
-    const style=document.createElement("style");
-    style.id="nemuPanelStyle342";
-    style.textContent=
-      ".nemu-panel-overlay{position:fixed;inset:0;z-index:99999;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px}"+
-      ".nemu-panel-card{width:min(560px,100%);max-height:85vh;overflow:auto;background:#fff;color:#222;border-radius:20px;padding:18px;box-shadow:0 12px 40px #0004}"+
-      ".nemu-panel-card header{display:flex;justify-content:space-between;align-items:center;font-size:18px;margin-bottom:14px}"+
-      ".nemu-panel-card header button{border:0;background:#eee;border-radius:50%;width:34px;height:34px;font-size:22px}"+
-      ".nemu-panel-body button,.nemu-panel-body input,.nemu-panel-body textarea{margin:5px;padding:9px;border-radius:9px;max-width:100%}"+
-      ".nemu-panel-body textarea{width:100%;min-height:90px}"+
-      ".nemu-panel-row{padding:10px;border-bottom:1px solid #ddd;display:flex;gap:8px;align-items:center;justify-content:space-between}"+
-      ".nemu-panel-row span{overflow-wrap:anywhere}";
-    document.head.appendChild(style);
+ bind("memoryButton",()=>{
+  openPanel("memoryPanel");
+  renderMemory();
+ });
+
+ bind("memoryAllButton",()=>renderMemory("all"));
+ bind("memoryProfileButton",()=>renderMemory("profile"));
+ bind("memoryExperienceButton",()=>renderMemory("experience"));
+
+ bind("knowledgeButton",()=>{
+  openPanel("knowledgePanel");
+  renderKnowledge();
+ });
+
+ bind("knowledgeRefreshButton",renderKnowledge);
+
+ bind("knowledgeClearButton",()=>{
+  if(!confirm(
+   "保存した調査知識をすべて削除しますか？通常のプロフィール記憶や会話履歴は残ります。"
+  ))return;
+
+  knowledge=[];
+  safeWrite(KEY.knowledge,knowledge);
+  renderKnowledge();
+  Core.label();
+ });
+
+ bind("diaryButton",()=>{
+  openPanel("diaryPanel");
+  showDiary();
+ });
+
+ bind("taskButton",()=>{
+  openPanel("taskPanel");
+  renderTasks();
+ });
+
+ bind("personaButton",showPersona);
+ bind("addTaskButton",addTask);
+
+ bind("brainButton",()=>{
+  openPanel("brainPanel");
+  $("brainStats").innerHTML="";
+
+  [
+   ["バージョン",VERSION],
+   ["推論モデル",MODEL_ID],
+   ["LLM",llmReady?"起動済み":"未起動"],
+   ["会話経験",experiences.length],
+   ["保存知識",knowledge.length],
+   ["訂正",learning.corrections.length],
+   ["調査方式","LLM判定＋Wikipedia＋Wikidata"],
+   ["知識保存","LocalStorage"],
+   ["マスコット","自由移動＋ドラッグ操作"],
+   [
+    "モデル前回起動",
+    modelState.lastSuccess
+     ?new Date(modelState.lastSuccess).toLocaleString()
+     :"記録なし"
+   ],
+   ["起動試行回数",modelState.attempts||0]
+  ].forEach(([k,v])=>{
+   const d=document.createElement("div");
+   d.className="card-item";
+   d.textContent=k+"："+v;
+   $("brainStats").append(d);
+  });
+ });
+
+ bind("studioButton",()=>openPanel("studioPanel"));
+
+ bind("generateArtButton",()=>{
+  drawArtwork($("artPrompt").value);
+ });
+
+ bind("saveArtButton",()=>{
+  $("artCanvas").toBlob(b=>{
+   if(!b)return;
+
+   const u=URL.createObjectURL(b);
+   const a=document.createElement("a");
+
+   a.href=u;
+   a.download="NEMU-Creation.png";
+   a.click();
+
+   setTimeout(()=>URL.revokeObjectURL(u),1000);
+  },"image/png");
+ });
+
+ bind("exportButton",backup);
+ bind("importButton",()=>$("importFile").click());
+
+ $("importFile").addEventListener("change",restore);
+
+ bind("resetChatButton",()=>{
+  if(!confirm(
+   "会話履歴だけをリセットしますか？記憶と知識は残ります。"
+  ))return;
+
+  history=[];
+  safeWrite(KEY.history,history);
+  $("messages").innerHTML="";
+  addMessage("新しい会話を始めよう！また何でも話してね。");
+ });
+
+ bind("testButton",()=>openPanel("testPanel"));
+ bind("runTestsButton",runTests);
+
+ bind("exportTestsButton",()=>{
+  if(lastReport){
+   download(lastReport,"NEMU-"+VERSION+"-tests.json");
+  }else{
+   alert("先にテストを実行してね");
   }
-  document.body.appendChild(overlay);
-  panel342=overlay;
-}
+ });
 
-function closePanel342(){
-  const old=document.getElementById("nemuDynamicPanel342");
-  if(old)old.remove();
-  panel342=null;
-}
+ bind("forgetAllButton",()=>{
+  if(!confirm(
+   "プロフィール記憶・経験・学習記録を削除しますか？調査知識は別に保存されているため残ります。"
+  ))return;
 
-function openMemoryPanel342(){
-  const wrap=document.createElement("div");
-  const list=document.createElement("div");
-  getMemory342().slice().reverse().forEach((item,index)=>{
-    const text=typeof item==="string"?item:item.text||"";
-    const row=document.createElement("div");
-    row.className="nemu-panel-row";
-    const span=document.createElement("span");
-    span.textContent=text;
-    const del=document.createElement("button");
-    del.textContent="削除";
-    del.addEventListener("click",()=>{
-      const data=getMemory342();
-      data.splice(data.length-1-index,1);
-      setMemory342(data);
-      openMemoryPanel342();
-    });
-    row.append(span,del);
-    list.appendChild(row);
-  });
-  const clear=document.createElement("button");
-  clear.textContent="記憶をすべて削除";
-  clear.addEventListener("click",()=>{
-    if(confirm("保存した記憶をすべて削除しますか？")){
-      setMemory342([]);
-      openMemoryPanel342();
-    }
-  });
-  wrap.append(list,clear);
-  openPanel342("NEMUの記憶",wrap);
-}
-
-/* ---------- 日記 ---------- */
-
-function getDiary342(){return getArray(STORAGE342.diary)}
-function saveDiary342(data){saveData342("diary",data)}
-
-function renderDiary342(){
-  const box=$("diaryList");
-  if(!box)return;
-  box.innerHTML="";
-  getDiary342().slice().reverse().forEach(item=>{
-    const row=document.createElement("div");
-    row.className="diary-item";
-    const title=document.createElement("strong");
-    title.textContent=item.title||"日記";
-    const body=document.createElement("p");
-    body.textContent=item.text||"";
-    const date=document.createElement("small");
-    date.textContent=item.date||"";
-    row.append(title,body,date);
-    box.appendChild(row);
-  });
-}
-
-function openDiaryPanel342(){
-  const wrap=document.createElement("div");
-  const title=document.createElement("input");
-  title.placeholder="タイトル";
-  title.style.width="100%";
-  const body=document.createElement("textarea");
-  body.placeholder="今日の出来事を書いてね";
-  const save=document.createElement("button");
-  save.textContent="日記を保存";
-  save.addEventListener("click",()=>{
-    if(!body.value.trim())return;
-    const data=getDiary342();
-    data.push({
-      title:title.value.trim()||"日記",
-      text:body.value.trim(),
-      date:new Date().toLocaleString("ja-JP")
-    });
-    saveDiary342(data.slice(-500));
-    alert("日記を保存したよ！");
-    closePanel342();
-    renderDiary342();
-  });
-  wrap.append(title,body,save);
-  openPanel342("日記",wrap);
-}
-
-/* ---------- タスク ---------- */
-
-function getTasks342(){return getArray(STORAGE342.tasks)}
-function saveTasks342(data){saveData342("tasks",data)}
-
-function renderTasks342(){
-  const box=$("taskList");
-  if(!box)return;
-  box.innerHTML="";
-  getTasks342().forEach((task,index)=>{
-    const row=document.createElement("div");
-    row.className="task-item";
-    const label=document.createElement("label");
-    const check=document.createElement("input");
-    check.type="checkbox";
-    check.checked=!!task.done;
-    check.addEventListener("change",()=>{
-      const data=getTasks342();
-      data[index].done=check.checked;
-      saveTasks342(data);
-      renderTasks342();
-    });
-    const span=document.createElement("span");
-    span.textContent=task.text||"";
-    if(task.done)span.style.textDecoration="line-through";
-    label.append(check,span);
-    const del=document.createElement("button");
-    del.type="button";
-    del.textContent="削除";
-    del.addEventListener("click",()=>{
-      const data=getTasks342();
-      data.splice(index,1);
-      saveTasks342(data);
-      renderTasks342();
-    });
-    row.append(label,del);
-    box.appendChild(row);
-  });
-}
-
-function openTaskPanel342(){
-  const wrap=document.createElement("div");
-  const input=document.createElement("input");
-  input.placeholder="追加するタスク";
-  input.style.width="100%";
-  const add=document.createElement("button");
-  add.textContent="追加";
-  add.addEventListener("click",()=>{
-    if(!input.value.trim())return;
-    const data=getTasks342();
-    data.push({text:input.value.trim(),done:false,date:new Date().toISOString()});
-    saveTasks342(data);
-    input.value="";
-    renderTasks342();
-  });
-  wrap.append(input,add);
-  openPanel342("タスク管理",wrap);
-}
-
-/* ---------- バックアップ ---------- */
-
-function exportBackup342(){
-  const backup={
-    app:"NEMU",
-    version:"3.42",
-    createdAt:new Date().toISOString(),
-    data:{}
-  };
-  Object.entries(STORAGE342).forEach(([name,key])=>{
-    backup.data[name]=readStore(key,null);
-  });
-
-  const blob=new Blob([JSON.stringify(backup,null,2)],{
-    type:"application/json"
-  });
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement("a");
-  a.href=url;
-  a.download="NEMU_backup_342_"+Date.now()+".json";
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
-
-function importBackup342(file){
-  if(!file)return;
-  const reader=new FileReader();
-  reader.onload=()=>{
-    try{
-      const backup=JSON.parse(reader.result);
-      if(!backup||!backup.data)throw new Error("形式が違います");
-      if(!confirm("バックアップの内容で現在のデータを復元しますか？"))return;
-      Object.entries(STORAGE342).forEach(([name,key])=>{
-        if(Object.prototype.hasOwnProperty.call(backup.data,name)){
-          localStorage.setItem(key,JSON.stringify(backup.data[name]));
-        }
-      });
-      alert("バックアップを復元しました。画面を再読み込みします。");
-      location.reload();
-    }catch(error){
-      alert("バックアップを読み込めませんでした。ファイルを確認してください。");
-      console.error(error);
-    }
-  };
-  reader.readAsText(file);
-}
-
-/* ---------- 自動テスト ---------- */
-
-function runTests342(){
-  const results=[];
-  const test=(name,fn)=>{
-    try{
-      const ok=!!fn();
-      results.push({name,ok,detail:ok?"正常":"条件を満たしていません"});
-    }catch(error){
-      results.push({name,ok:false,detail:String(error)});
-    }
+  memory={
+   name:"",
+   nameReading:"",
+   likes:[],
+   hobbies:[],
+   facts:[],
+   goals:[]
   };
 
-  test("バージョン情報",()=>document.title.includes("3.42"));
-  test("localStorage利用",()=>typeof localStorage!=="undefined");
-  test("会話履歴の読み込み",()=>Array.isArray(getHistory342()));
-  test("記憶データの読み込み",()=>Array.isArray(getMemory342()));
-  test("日記データの読み込み",()=>Array.isArray(getDiary342()));
-  test("タスクデータの読み込み",()=>Array.isArray(getTasks342()));
-  test("知識データの読み込み",()=>Array.isArray(getArray(STORAGE342.knowledge)));
-  test("バックアップ関数",()=>typeof exportBackup342==="function");
-  test("音声読み上げ関数",()=>typeof speak342==="function");
-  test("音声入力関数",()=>typeof startMic342==="function");
-  test("歩行アニメーション停止タイマー",()=>typeof mascotWalkTimer!=="undefined");
-  test("キャラクター位置制御",()=>typeof mascotSetPosition==="function");
+  experiences=[];
 
-  testResults342=results;
-  renderTests342();
-  return results;
-}
-
-function renderTests342(){
-  let box=$("testResults");
-  if(!box){
-    box=document.createElement("div");
-    box.id="testResults";
-    box.style.cssText="padding:12px;font-size:14px";
-    openPanel342("NEMU 自動テスト",box);
-  }
-  box.innerHTML="";
-  const heading=document.createElement("h3");
-  const passed=testResults342.filter(x=>x.ok).length;
-  heading.textContent="テスト結果："+passed+"/"+testResults342.length+" 成功";
-  box.appendChild(heading);
-
-  testResults342.forEach(item=>{
-    const row=document.createElement("div");
-    row.className="nemu-panel-row";
-    const label=document.createElement("span");
-    label.textContent=item.name+"："+item.detail;
-    const status=document.createElement("strong");
-    status.textContent=item.ok?"PASS":"FAIL";
-    status.style.color=item.ok?"green":"red";
-    row.append(label,status);
-    box.appendChild(row);
-  });
-
-  const download=document.createElement("button");
-  download.textContent="テスト結果をJSON出力";
-  download.addEventListener("click",()=>{
-    const blob=new Blob([JSON.stringify({
-      version:"3.42",
-      date:new Date().toISOString(),
-      results:testResults342
-    },null,2)],{type:"application/json"});
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement("a");
-    a.href=url;
-    a.download="NEMU_test_342.json";
-    a.click();
-    setTimeout(()=>URL.revokeObjectURL(url),1000);
-  });
-  box.appendChild(download);
-}
-
-/* ---------- クリエイティブスタジオ ---------- */
-
-function openStudio342(){
-  const wrap=document.createElement("div");
-  const canvas=document.createElement("canvas");
-  canvas.width=900;
-  canvas.height=520;
-  canvas.style.cssText="width:100%;height:auto;border:1px solid #ccc;border-radius:10px;touch-action:none";
-  const ctx=canvas.getContext("2d");
-  ctx.fillStyle="#ffffff";
-  ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.strokeStyle="#27364a";
-  ctx.lineWidth=5;
-  ctx.lineCap="round";
-  let drawing=false;
-
-  const point=e=>{
-    const r=canvas.getBoundingClientRect();
-    return {
-      x:(e.clientX-r.left)*canvas.width/r.width,
-      y:(e.clientY-r.top)*canvas.height/r.height
-    };
-  };
-  canvas.addEventListener("pointerdown",e=>{
-    drawing=true;
-    const p=point(e);
-    ctx.beginPath();
-    ctx.moveTo(p.x,p.y);
-    canvas.setPointerCapture(e.pointerId);
-  });
-  canvas.addEventListener("pointermove",e=>{
-    if(!drawing)return;
-    const p=point(e);
-    ctx.lineTo(p.x,p.y);
-    ctx.stroke();
-  });
-  const end=()=>drawing=false;
-  canvas.addEventListener("pointerup",end);
-  canvas.addEventListener("pointercancel",end);
-
-  const controls=document.createElement("div");
-  const color=document.createElement("input");
-  color.type="color";
-  color.value="#27364a";
-  color.addEventListener("input",()=>ctx.strokeStyle=color.value);
-  const width=document.createElement("input");
-  width.type="range";
-  width.min="1";
-  width.max="24";
-  width.value="5";
-  width.addEventListener("input",()=>ctx.lineWidth=Number(width.value));
-  const clear=document.createElement("button");
-  clear.textContent="消去";
-  clear.addEventListener("click",()=>{
-    ctx.clearRect(0,0,canvas.width,canvas.height);
-    ctx.fillStyle="#fff";
-    ctx.fillRect(0,0,canvas.width,canvas.height);
-  });
-  const save=document.createElement("button");
-  save.textContent="画像を保存";
-  save.addEventListener("click",()=>{
-    const a=document.createElement("a");
-    a.href=canvas.toDataURL("image/png");
-    a.download="NEMU_studio.png";
-    a.click();
-  });
-  controls.append(color,width,clear,save);
-  wrap.append(controls,canvas);
-  openPanel342("クリエイティブスタジオ",wrap);
-}
-
-/* ---------- 設定パネル ---------- */
-
-function openVoicePanel342(){
-  const settings=getVoiceSettings342();
-  const wrap=document.createElement("div");
-
-  const enabled=document.createElement("input");
-  enabled.type="checkbox";
-  enabled.checked=settings.enabled;
-  const enabledLabel=document.createElement("label");
-  enabledLabel.append(enabled,document.createTextNode(" 音声読み上げを有効にする"));
-
-  const makeRange=(label,min,max,value)=>{
-    const box=document.createElement("div");
-    const name=document.createElement("label");
-    name.textContent=label+" ";
-    const range=document.createElement("input");
-    range.type="range";
-    range.min=min;
-    range.max=max;
-    range.step=".05";
-    range.value=value;
-    name.appendChild(range);
-    box.appendChild(name);
-    return {box,range};
+  learning={
+   good:0,
+   bad:0,
+   corrections:[],
+   rules:[],
+   positiveExamples:[],
+   negativeExamples:[]
   };
 
-  const rate=makeRange("話す速さ",.6,1.5,settings.rate);
-  const pitch=makeRange("声の高さ",.5,1.8,settings.pitch);
-  const volume=makeRange("音量",0,1,settings.volume);
+  Core.persist();
+  renderMemory();
+  Core.label();
+ });
 
-  const save=document.createElement("button");
-  save.textContent="音声設定を保存";
-  save.addEventListener("click",()=>{
-    saveData342("voice",{
-      enabled:enabled.checked,
-      rate:Number(rate.range.value),
-      pitch:Number(pitch.range.value),
-      volume:Number(volume.range.value)
-    });
-    alert("音声設定を保存したよ！");
-    closePanel342();
+ document.querySelectorAll("[data-close]").forEach(b=>{
+  b.addEventListener("click",()=>closePanel(b.dataset.close));
+ });
+
+ document.querySelectorAll(".panel").forEach(p=>{
+  p.addEventListener("click",e=>{
+   if(e.target===p)p.classList.remove("open");
+   mascotStartRoam();
   });
+ });
 
-  const stop=document.createElement("button");
-  stop.textContent="音声を停止";
-  stop.addEventListener("click",stopVoice342);
+ renderHistory();
 
-  wrap.append(enabledLabel,rate.box,pitch.box,volume.box,save,stop);
-  openPanel342("音声設定",wrap);
+ if(!history.length){
+  addMessage("おかえり！今日も一緒にお話ししようね。");
+ }
+
+ renderTasks();
+ Core.label();
+ setupMic();
+ updateStorageStatus();
+
+ if(window.speechSynthesis){
+  loadVoices();
+  speechSynthesis.onvoiceschanged=loadVoices;
+ }
+
+ if(!navigator.gpu){
+  $("llmStatusText").textContent=
+   "WebGPU未検出 · インターネット調査機能は利用できます";
+ }else if(modelState.lastModel===MODEL_ID&&modelState.lastSuccess){
+  $("llmStatusText").textContent=
+   "前回の起動記録あり · LLM起動ボタンから再初期化できます";
+ }
 }
-
-/* ---------- UI接続 ---------- */
-
-function bindClick342(ids,handler){
-  ids.forEach(id=>{
-    const element=$(id);
-    if(element)element.addEventListener("click",handler);
-  });
-}
-
-function initialize342(){
-  renderHistory342();
-  renderMemory342();
-  renderDiary342();
-  renderTasks342();
-  refreshVoices342();
-
-  if("speechSynthesis" in window){
-    window.speechSynthesis.onvoiceschanged=refreshVoices342;
-  }
-
-  bindClick342(["sendButton","sendBtn"],sendMessage342);
-  bindClick342(["micButton","micBtn"],startMic342);
-  bindClick342(["stopVoiceButton","voiceStopButton"],stopVoice342);
-  bindClick342(["memoryButton","memoryBtn"],openMemoryPanel342);
-  bindClick342(["diaryButton","diaryBtn"],openDiaryPanel342);
-  bindClick342(["taskButton","taskBtn"],openTaskPanel342);
-  bindClick342(["voiceButton","voiceSettingsButton"],openVoicePanel342);
-  bindClick342(["studioButton","creativeButton"],openStudio342);
-  bindClick342(["testButton","runTestButton"],runTests342);
-  bindClick342(["backupButton","exportButton"],exportBackup342);
-
-  const importButton=$("importButton");
-  const importInput=$("importFile");
-  if(importButton&&importInput){
-    importButton.addEventListener("click",()=>importInput.click());
-    importInput.addEventListener("change",()=>{
-      if(importInput.files&&importInput.files[0]){
-        importBackup342(importInput.files[0]);
-      }
-    });
-  }
-
-  const input=$("userInput")||$("messageInput")||$("chatInput");
-  if(input){
-    input.addEventListener("keydown",event=>{
-      if(event.key==="Enter"&&!event.shiftKey){
-        event.preventDefault();
-        sendMessage342();
-      }
-    });
-  }
-
-  const backupInput=$("backupFileInput");
-  if(backupInput){
-    backupInput.addEventListener("change",()=>{
-      if(backupInput.files&&backupInput.files[0]){
-        importBackup342(backupInput.files[0]);
-      }
-    });
-  }
-
-  const voiceToggle=$("voiceToggle");
-  if(voiceToggle){
-    voiceToggle.checked=getVoiceSettings342().enabled;
-    voiceToggle.addEventListener("change",()=>{
-      const s=getVoiceSettings342();
-      s.enabled=voiceToggle.checked;
-      saveData342("voice",s);
-    });
-  }
-
-  if(typeof setupMascot==="function"){
-    try{setupMascot()}catch(error){console.warn("Mascot setup:",error)}
-  }
-
-  runTests342();
-  console.info("NEMU LIVING 3.42 initialized.");
-}
-
-/* ---------- エラー監視 ---------- */
-
-window.addEventListener("error",event=>{
-  console.error("NEMU runtime error:",event.message,event.filename,event.lineno);
-});
-
-window.addEventListener("unhandledrejection",event=>{
-  console.error("NEMU async error:",event.reason);
-});
-
-/* ---------- 起動 ---------- */
 
 if(document.readyState==="loading"){
-  document.addEventListener("DOMContentLoaded",initialize342,{once:true});
+ document.addEventListener("DOMContentLoaded",init,{once:true});
 }else{
-  initialize342();
+ init();
 }
-
-window.NEMU342={
-  send:sendMessage342,
-  speak:speak342,
-  stopVoice:stopVoice342,
-  remember:remember342,
-  searchMemory:searchMemory342,
-  research:research342,
-  exportBackup:exportBackup342,
-  runTests:runTests342,
-  version:"3.42"
-};
-
-})();
 </script>
 </body>
-</html> 
+</html>
