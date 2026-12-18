@@ -1552,13 +1552,15 @@ async function sendMessage(){
  const text=input.value.trim();
  if(!text)return;
 
- /* ボタンとEnterの連続発火による同一文の二重送信を防止 */
+ /* 同一文の連続タップ・Enter連続発火を抑止 */
  const now=Date.now();
  if(text===lastSubmittedText&&now-lastSubmittedAt<1800)return;
 
  sending=true;
  lastSubmittedText=text;
  lastSubmittedAt=now;
+
+ let assistantCommitted=false;
 
  try{
   input.value="";
@@ -1584,25 +1586,25 @@ async function sendMessage(){
 
   if(!sources.length){
    const local=findKnowledge(text);
-   if(local.length>=1&&local[0].score>=30)sources=local.slice(0,3);
+   if(local.length&&local[0].score>=30)sources=local.slice(0,3);
   }
 
   if(llmReady)reply=await LLM.reply(text,sources);
 
   if(!reply||isBadReply(reply)||containsForeignOutput(reply)){
-   if(sources.length){
-    reply="調べた情報をもとに説明するね。\\n\\n"+answerWithSources(sources);
-   }else{
-    reply=localReply(text)||"なるほど。もう少し詳しく聞かせてくれる？";
-   }
+   reply=sources.length
+    ?"調べた情報をもとに説明するね。\\n\\n"+answerWithSources(sources)
+    :(localReply(text)||"なるほど。もう少し詳しく聞かせてくれる？");
   }
   if(isBadReply(reply))reply="ごめんね、うまく答えを作れなかったみたい。";
 
+  /* 返信を確定した時点でフラグを立て、後続処理の失敗で二重返信しない */
   addMessage(reply,"bot",sources);
   history.push({role:"bot",text:reply,date:date()});
   history=history.slice(-240);
-  remember(text,reply);
+  assistantCommitted=true;
 
+  remember(text,reply);
   if(!/^(こんにちは|おはよう|こんばんは|ありがとう|どうも|はい|うん)$/.test(text)){
    diary.unshift({id:uid(),text:`会話：${text.slice(0,160)}`,date:date()});
    diary=diary.slice(0,150);
@@ -1618,19 +1620,25 @@ async function sendMessage(){
 
  }catch(e){
   console.error("Conversation error",e);
-  const reply=localReply(text)||"ごめんね、少し調子が悪いみたい。もう一度話しかけてくれる？";
-  addMessage(reply,"bot");
-  history.push({role:"bot",text:reply,date:date()});
-  Core.persist();
+
+  /* 返信をすでに表示済みなら、エラー用の返信を追加しない */
+  if(!assistantCommitted){
+   const fallback=localReply(text)||"ごめんね、少し調子が悪いみたい。もう一度話しかけてくれる？";
+   addMessage(fallback,"bot");
+   history.push({role:"bot",text:fallback,date:date()});
+   history=history.slice(-240);
+   try{Core.persist()}catch(storageError){console.error("History save error",storageError)}
+  }
 
  }finally{
+  /* 初期処理・通信・保存のどこで失敗しても必ず解除 */
   sending=false;
-  setThinking(false);
-  finishMood();
+  try{setThinking(false)}catch(e){console.error(e)}
+  try{finishMood()}catch(e){console.error(e)}
   selfLearningLastInteraction=Date.now();
-  scheduleSelfLearning();
-  /* iOS Safariでは非同期処理後の強制focusが入力を妨げる場合があるため行わない */
-  mascotStartRoam();
+  try{scheduleSelfLearning()}catch(e){console.error(e)}
+  /* iOS Safariで入力欄を奪わない */
+  try{mascotStartRoam()}catch(e){console.error(e)}
  }
 }
 
