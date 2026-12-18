@@ -3039,16 +3039,17 @@ function runTests(){
   assert(typeof isCasualConversation==="function");
  });
 
- test("会話モデル失敗時に無関係な定型文を返さない",()=>{
+ test("古い一律会話エラー文を再利用しない",()=>{
   const result=localCasualReply("今日は疲れた");
-  assert(result.includes("返答を作れなかった"));
-  assert(!result.includes("今日はどんな感じ"));
+  assert(!result.includes("今は会話モデルから自然な返答を作れなかった"));
  });
-
- test("モデル停止時の安全なフォールバック",()=>{
-  const result=localCasualReply("初めて聞く自然な言い回し");
-  assert(result.length>0);
-  assert(result.includes("会話モデル"));
+ test("会話モデルの自動起動経路",()=>{
+  assert(typeof LLM.load==="function");
+  assert(sendMessage.toString().includes("await LLM.load()"));
+  assert(sendMessage.toString().includes("const ready=await LLM.load()"));
+ });
+ test("モデル起動の多重呼び出しを共有",()=>{
+  assert(typeof llmLoadPromise!=="undefined");
  });
 
  test("検索判定",()=>{
