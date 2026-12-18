@@ -1325,7 +1325,7 @@ function classifyIntent(text){
  if(!t)return {type:"empty",research:false,followup:false,emotional:false};
  const followup=t.length<=42&&/(それ|それで|その後|その人|あれ|さっき|前の|続き|もっと|詳しく|他には|どっち|どれ|なぜ|どうして|つまり|具体的に|もう少し)/.test(t);
  const greeting=/^(おはよう|こんにちは|こんばんは|やあ|どうも|お疲れ|おつかれ)(ございます|さま|ー)?[！!。〜～ ]*$/.test(t);
- const farewell=/(おやすみ|また明日|またね|じゃあね|ばいばい|さようなら|失礼します|寝るね|寝ます|休むね)/.test(t)&&t.length<=42;
+ const farewell=/(おやすみ(?:なさい)?[！!。〜～ ]*$|また明日[！!。〜～ ]*$|またね[！!。〜～ ]*$|じゃあね[！!。〜～ ]*$|ばいばい[！!。〜～ ]*$|さようなら[！!。〜～ ]*$|失礼します[！!。〜～ ]*$|寝る(?:ね|よ|わ)?[！!。〜～ ]*$|寝ます[！!。〜～ ]*$|休む(?:ね|ことにするね|ことにした)[！!。〜～ ]*$)/.test(t)&&t.length<=52;
  const gratitude=/(ありがとう|ありがと|感謝してる|助かった|助かりました)/.test(t)&&t.length<=48;
  const acknowledgement=/^(はい|うん|そう|そうだね|なるほど|了解|わかった|わかりました|OK|オッケー)[！!。 ]*$/.test(t);
  const emotional=/(疲れた|しんどい|つらい|悲しい|寂しい|さみしい|不安|怖い|腹が立つ|むかつく|嬉しい|うれしい|楽しかった|落ち込|泣きたい|悔しい|心配|緊張|焦る|苦しい)/.test(t);
@@ -3024,6 +3024,8 @@ function runTests(){
  });
  test("未知の別れ表現にも意図契約を適用",()=>{
   assert(classifyIntent("今日はここまでにして休むことにするね").type==="farewell");
+  assert(classifyIntent("おやすみってどういう意味？").type!=="farewell");
+  assert(classifyIntent("今日はおやすみ").type!=="farewell");
  });
  test("挨拶でない発言に汎用挨拶を返すのを検出",()=>{
   assert(!responseAlignment("今日はここまでにして休むね","やっほー！今日はどんな感じ？").ok);
