@@ -1894,7 +1894,9 @@ async function sendMessage(){
 
   /* 返信をすでに表示済みなら、エラー用の返信を追加しない */
   if(!assistantCommitted){
-   const fallback=casualConversation?localCasualReply(text):(localReply(text)||"ごめんね、少し調子が悪いみたい。もう一度話しかけてくれる？");
+   const fallback=casualConversation
+    ?localCasualReply(text)
+    :"ごめんね。調査中に問題が起きて、根拠を確認できなかったよ。少し時間をおいてもう一度試してね。";
    addMessage(fallback,"bot");
    history.push({role:"bot",text:fallback,date:date()});
    history=history.slice(-240);
@@ -2930,6 +2932,11 @@ function runTests(){
  test("会話の続きは文脈参照に分類",()=>{
   assert(classifyIntent("それはどうして？").followup);
   assert(typeof buildConversationContext("それは？").focus==="string");
+  const previous=lastResearchTopic;
+  lastResearchTopic="テスト対象";
+  const inherited=classifyIntent("それはどうして？").research;
+  lastResearchTopic=previous;
+  assert(inherited,"調査済み話題の追加質問を再調査しません");
  });
 
  test("経験検索は関連度を数値化",()=>{
