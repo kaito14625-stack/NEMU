@@ -850,33 +850,8 @@ function feedback(good,text){
 function directConversationReply(text){return null;}
 
 function localCasualReply(text){
- const t=String(text||"").trim();
-
- if(/^(こんにちは|おはよう|こんばんは|やあ|お疲れ|おつかれ|おやすみ)/.test(t))
-  return "やっほー！今日も話しかけてくれてうれしいよ。今日はどんな感じ？";
- if(/ありがとう|感謝/.test(t))
-  return "えへへ、どういたしまして！またいつでも話してね。";
- if(/疲れた|つかれた|しんどい|大変だった/.test(t))
-  return "それはお疲れさま。今日は少しでもゆっくりできるといいね。何かあったなら、ちゃんと聞くよ。";
- if(/悲しい|寂しい|さみしい|つらい|落ち込/.test(t))
-  return "そっか……それはしんどいね。無理に元気を出さなくて大丈夫だよ。ここではゆっくり話してね。";
- if(/嬉しい|うれしい|楽しかった|最高/.test(t))
-  return "それはいいね！そういう話を聞くと、こっちまで明るい気持ちになるよ。";
- if(/眠い|ねむい|寝たい/.test(t))
-  return "眠いときは無理しないでね。今日はゆっくり休めそう？";
- if(/お腹が空|腹減|おなかすい/.test(t))
-  return "お腹が空いたんだね。今はがっつり食べたい気分？それとも軽めかな？";
- if(/何してる|なにしてる|暇|ひま/.test(t))
-  return "今はここで君と話す準備万端だよ。雑談でも相談でも、気軽に話しかけてね。";
- if(/好きなもの|何が好き|趣味/.test(t))
-  return "ぼくは新しいことを知ったり、君と一緒に考えたりするのが好きだよ。君は最近何かハマってる？";
- if(/名前/.test(t)&&/覚えて|記憶/.test(t))
-  return memory.name?`もちろん！君の名前は${memory.name}だよ。`:"まだ名前を教えてもらっていないみたい。";
- if(/どう思う|どう感じる/.test(t))
-  return "ちゃんと考えてみたいな。どの部分についての感想を聞きたい？";
- if(/[？?]$/.test(t))
-  return "いい質問だね。今のぼくの知識だけでは決めつけずに話したいから、もう少し状況を聞いてもいい？";
- return "なるほど、そういうことがあったんだね。もう少し聞いてみたいな。どんなところが一番気になってる？";
+ /* 生成モデルが使えない場合に、内容を理解したふりをして誤返答しない */
+ return "ごめんね。今は会話モデルから自然な返答を作れなかったよ。話の内容を取り違えないよう、モデルの状態を確認してからもう一度試してね。";
 }
 
 function localReply(text){
@@ -3051,16 +3026,16 @@ function runTests(){
   assert(typeof isCasualConversation==="function");
  });
 
- test("日常会話の失敗時に根拠不足メッセージを返さない",()=>{
+ test("会話モデル失敗時に無関係な定型文を返さない",()=>{
   const result=localCasualReply("今日は疲れた");
-  assert(result.includes("お疲れさま"));
-  assert(!result.includes("根拠が足りない"));
+  assert(result.includes("返答を作れなかった"));
+  assert(!result.includes("今日はどんな感じ"));
  });
 
- test("日常会話の汎用フォールバック",()=>{
-  const result=localCasualReply("最近こんなことがあってね");
+ test("モデル停止時の安全なフォールバック",()=>{
+  const result=localCasualReply("初めて聞く自然な言い回し");
   assert(result.length>0);
-  assert(!/正確に答えられる根拠/.test(result));
+  assert(result.includes("会話モデル"));
  });
 
  test("検索判定",()=>{
