@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEMU">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU LIVING 3.49</title>
+<title>NEMU LIVING 3.50</title>
 
 <style>
 *{box-sizing:border-box}
@@ -2910,6 +2910,33 @@ function runTests(){
   assert(isCasualConversation("最近ハマってることある？",[]));
   assert(!isCasualConversation("織田信長ってどんな人？",[]));
   assert(!isCasualConversation("今日は疲れた",[{title:"資料"}]));
+ });
+
+ test("会話意図分類：感情・相談・創作",()=>{
+  assert(classifyIntent("今日は疲れた").type==="emotional");
+  assert(classifyIntent("どうしたらいいか相談したい").type==="advice");
+  assert(classifyIntent("新しいアイデアを考えて").type==="creative");
+ });
+
+ test("最近どう？を時事検索に誤分類しない",()=>{
+  assert(!mustResearch("最近どう？"));
+  assert(!mustResearch("最近ハマっていることある？"));
+ });
+
+ test("明確な最新情報は検索する",()=>{
+  assert(mustResearch("最新の株価を教えて"));
+  assert(mustResearch("今日の天気を教えて"));
+ });
+
+ test("会話の続きは文脈参照に分類",()=>{
+  assert(classifyIntent("それはどうして？").followup);
+  assert(typeof buildConversationContext("それは？").focus==="string");
+ });
+
+ test("経験検索は関連度を数値化",()=>{
+  const found=findExperiences("テスト会話");
+  assert(Array.isArray(found));
+  assert(found.every(x=>typeof x.score==="number"));
  });
 
  test("日常会話エンジンの指示を定義",()=>{
