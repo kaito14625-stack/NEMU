@@ -704,6 +704,8 @@ let engine=null;
 let llmReady=false;
 let llmLoading=false;
 let sending=false;
+let lastSubmittedText="";
+let lastSubmittedAt=0;
 let voices=[];
 let recognition=null;
 let voiceOn=false;
@@ -1544,96 +1546,79 @@ async function manualSelfLearning(){
 ========================================= */
 
 async function sendMessage(){
- if(sending)return;
-
  const input=$("input");
+ if(!input||sending)return;
+
  const text=input.value.trim();
  if(!text)return;
 
+ /* ボタンとEnterの連続発火による同一文の二重送信を防止 */
+ const now=Date.now();
+ if(text===lastSubmittedText&&now-lastSubmittedAt<1800)return;
+
  sending=true;
- input.value="";
-
- pauseSelfLearning();
-
- addMessage(text,"user");
- history.push({role:"user",text,date:date()});
- history=history.slice(-240);
-
- remember(text,"");
- Core.persist();
-
- setThinking(true);
+ lastSubmittedText=text;
+ lastSubmittedAt=now;
 
  try{
+  input.value="";
+  pauseSelfLearning();
+
+  addMessage(text,"user");
+  history.push({role:"user",text,date:date()});
+  history=history.slice(-240);
+  remember(text,"");
+  Core.persist();
+  setThinking(true);
+
   let reply="";
   let sources=[];
-
   const decision=decideResearch(text);
 
   if(decision.research){
    sources=await research(resolveFollowup(text));
   }else{
    const local=findKnowledge(text);
-   if(local.length&&local[0].score>=55){
-    sources=local.slice(0,3);
-   }
+   if(local.length&&local[0].score>=55)sources=local.slice(0,3);
   }
 
   if(!sources.length){
    const local=findKnowledge(text);
-   if(local.length>=1&&local[0].score>=30){
-    sources=local.slice(0,3);
-   }
+   if(local.length>=1&&local[0].score>=30)sources=local.slice(0,3);
   }
 
-  if(llmReady){
-   reply=await LLM.reply(text,sources);
-  }
+  if(llmReady)reply=await LLM.reply(text,sources);
 
   if(!reply||isBadReply(reply)||containsForeignOutput(reply)){
    if(sources.length){
-    reply=
-     "調べた情報をもとに説明するね。\n\n"+
-     answerWithSources(sources);
+    reply="調べた情報をもとに説明するね。\\n\\n"+answerWithSources(sources);
    }else{
     reply=localReply(text)||"なるほど。もう少し詳しく聞かせてくれる？";
    }
   }
-
   if(isBadReply(reply))reply="ごめんね、うまく答えを作れなかったみたい。";
 
   addMessage(reply,"bot",sources);
-
   history.push({role:"bot",text:reply,date:date()});
   history=history.slice(-240);
-
   remember(text,reply);
 
   if(!/^(こんにちは|おはよう|こんばんは|ありがとう|どうも|はい|うん)$/.test(text)){
-   diary.unshift({
-    id:uid(),
-    text:`会話：${text.slice(0,160)}`,
-    date:date()
-   });
+   diary.unshift({id:uid(),text:`会話：${text.slice(0,160)}`,date:date()});
    diary=diary.slice(0,150);
   }
 
   feedback(true,reply);
   extractLearningCandidates(text);
-
   Core.persist();
   renderHistory();
   Core.label();
   updateStorageStatus();
-
   if(voiceOn)speak(reply);
 
  }catch(e){
   console.error("Conversation error",e);
-
-  const reply=localReply(text)||
-   "ごめんね、少し調子が悪いみたい。もう一度話しかけてくれる？";
-
+  const reply=localReply(text)||"ごめんね、少し調子が悪いみたい。もう一度話しかけてくれる？";
   addMessage(reply,"bot");
   history.push({role:"bot",text:reply,date:date()});
   Core.persist();
@@ -1644,7 +1629,7 @@ async function sendMessage(){
   finishMood();
   selfLearningLastInteraction=Date.now();
   scheduleSelfLearning();
-  input.focus();
+  /* iOS Safariでは非同期処理後の強制focusが入力を妨げる場合があるため行わない */
   mascotStartRoam();
  }
 }
