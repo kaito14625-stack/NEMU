@@ -968,7 +968,7 @@ function findExperiences(query){
  /* 短い指示語は過去経験検索に使わない。直近の会話履歴で解釈する */
  if(q.length<4||/^(それ|これ|あれ|その|どれ|なぜ|どうして|もっと|詳しく|うん|はい|そう)$/.test(q))return [];
  const grams=textGrams(q);
- const terms=normalizeText(q).split(/[\\s、。！？!?]+/).filter(x=>x.length>=2);
+ const terms=normalizeText(q).split(/[\s、。！？!?]+/).filter(x=>x.length>=2);
  return experiences.map(item=>{
   const source=normalizeText(String(item.text||"")+" "+String(item.reply||""));
   const sourceGrams=textGrams(source);
