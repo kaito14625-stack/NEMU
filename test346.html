@@ -460,7 +460,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU LIVING 3.53 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
+<footer>NEMU LIVING 3.54 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -588,7 +588,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.53";
+const VERSION="3.54";
 const MODEL_ID="Qwen3-0.6B-q4f16_1-MLC";
 const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -750,7 +750,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.53 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.54 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -1235,7 +1235,7 @@ ${experienceContext?`【関連する過去の会話】\n${experienceContext}`:""
 ${sourceContext?`【今回の調査資料】\n${sourceContext}`:""}
 保存知識・過去の会話・調査資料は参考情報です。根拠がない内容を資料に書かれているかのように説明しないでください。`;
 
-  const alignedSystem=system+"\n\n"+responseContract;
+  const alignedSystem=system;
   /* sendMessageは先に現在のuser発言をhistoryへ保存するため、最後の1件を除外してから現在文を一度だけ追加 */
   const recent=history.slice(0,-1).slice(-8).map(x=>({
    role:x.role==="user"?"user":"assistant",
@@ -2602,7 +2602,7 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.53-backup.json");
+ },"NEMU-3.54-backup.json");
 }
 
 function validateBackupData(data){
@@ -2794,8 +2794,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.53",()=>{
-  assert(VERSION==="3.53");
+ test("バージョン3.54",()=>{
+  assert(VERSION==="3.54");
  });
 
  test("学習候補配列",()=>{
@@ -2997,6 +2997,21 @@ function runTests(){
   assert(inherited,"調査済み話題の追加質問を再調査しません");
  });
 
+ test("無関係な新しい経験を現在の話題に混ぜない",()=>{
+  const before=experiences;
+  const beforeHistory=history;
+  const beforeQuery="量子コンピューターの誤り訂正について";
+  experiences=[{text:"昨日はラーメンを食べた",reply:"おいしそうだね",date:date()}];
+  history=[];
+  const found=findExperiences(beforeQuery);
+  experiences=before;
+  history=beforeHistory;
+  assert(found.length===0,"無関係な経験が関連記憶として選ばれました");
+ });
+ test("短い指示語は経験検索ではなく直近文脈で処理",()=>{
+  assert(findExperiences("それは？").length===0);
+  assert(findExperiences("なぜ？").length===0);
+ });
  test("経験検索は関連度を数値化",()=>{
   const found=findExperiences("テスト会話");
   assert(Array.isArray(found));
