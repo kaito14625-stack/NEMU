@@ -1278,9 +1278,7 @@ ${sourceContext?`【今回の調査資料】\n${sourceContext}`:""}
 function classifyIntent(text){
  const t=String(text||"").trim();
  if(!t)return {type:"empty",research:false,followup:false,emotional:false};
- const recent=history.slice(0,-1).filter(x=>x&&x.role==="user").slice(-3);
- const hasContext=recent.length>0||!!lastResearchTopic;
- const followup=hasContext&&t.length<=28&&/(それ|それで|その後|その人|あれ|さっき|前の|続き|もっと|詳しく|他には|どっち|どれ|なぜ|どうして)/.test(t);
+ const followup=t.length<=28&&/(それ|それで|その後|その人|あれ|さっき|前の|続き|もっと|詳しく|他には|どっち|どれ|なぜ|どうして)/.test(t);
  const emotional=/(疲れた|しんどい|つらい|悲しい|寂しい|さみしい|不安|怖い|腹が立つ|むかつく|嬉しい|うれしい|楽しかった|落ち込|泣きたい)/.test(t);
  const advice=/(どうしたらいい|どうすればいい|相談したい|アドバイス|意見を聞きたい|どう思う|迷っている|悩んでいる|決められない)/.test(t);
  const task=/(予定を|リマインド|覚えておいて|記録して|タスク|やること|TODO)/.test(t);
