@@ -1504,14 +1504,25 @@ function answerWithSources(items){
 
 function resolveFollowup(text){
  const t=String(text||"").trim();
+ const intent=classifyIntent(t);
+ if(!intent.followup)return t;
+ const previous=history.slice(0,-1).filter(x=>x&&x.role==="user").slice(-2).map(x=>String(x.text||"")).filter(Boolean);
+ const topic=lastResearchTopic||previous[previous.length-1]||"";
+ return topic?(cleanResearchQuery(topic)+" "+t).slice(0,140):t;
+}
 
- if(!lastResearchTopic)return t;
-
- if(/それ|それは|その人|その後|詳しく|もっと|続き|なぜ|どうして/.test(t)){
-  return lastResearchTopic+" "+t;
- }
-
- return t;
+function buildConversationContext(text){
+ const intent=classifyIntent(text);
+ const recent=history.slice(0,-1).slice(-8).map(x=>(x.role==="user"?"ユーザー：":"NEMU：")+String(x.text||"").slice(0,260));
+ const recalled=findExperiences(text).slice(0,3).map(x=>"過去："+String(x.text||"").slice(0,180)+" / 返答："+String(x.reply||"").slice(0,180));
+ let focus="自然な会話として扱い、話題を不用意に変えない。";
+ if(intent.followup)focus="直前の話題を引き継ぎ、指示語や省略された主語を会話履歴から判断する。";
+ else if(intent.emotional)focus="感情を受け止め、頼まれていない解決策を急いで押し付けない。";
+ else if(intent.advice)focus="相談として扱い、前提・選択肢・利点と懸念を整理して提案する。";
+ else if(intent.creative)focus="創作・発想支援として具体案を出し、相手の意図に合わせて広げる。";
+ else if(intent.task)focus="実行可能な依頼として扱い、実際に保存・実行できる機能と提案を区別する。";
+ else if(intent.research)focus="事実質問として扱い、資料にあることと推測を分ける。";
+ return {intent,focus,recent:recent.join("\\n"),recalled:recalled.join("\\n")};
 }
 
 /* =========================================
