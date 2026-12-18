@@ -1439,7 +1439,7 @@ async function research(query){
    const key=normalizeText(item.title);
    if(!key||seen.has(key)||!item.summary)continue;
    seen.add(key);
-   uniqueResults.push(item);
+   uniqueResults.push({...item,verification:"single_source"});
   }
 
   /* 関連性を通過した記事だけ保存。Wikidataの短い説明は事実根拠に混ぜない */
