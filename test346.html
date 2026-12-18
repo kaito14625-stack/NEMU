@@ -1456,6 +1456,7 @@ function isSafeLearningTopic(topic){
  const t=String(topic||"").trim();
  if(t.length<2||t.length>80)return false;
  if(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/.test(t))return false;
+ if(/(?:\+?\d[\d -]{7,}\d)/.test(t))return false;
  if(/(?:私の|僕の|ぼくの|自分の|住所|電話番号|メールアドレス|パスワード|口座|クレジットカード|病歴|診断|服薬|勤務先|自宅|家族構成|生年月日|マイナンバー|個人情報)/i.test(t))return false;
  if(/(?:覚えて|記憶して|私について|プロフィール|今日の私|私が|僕が|ぼくが)/.test(t))return false;
  return true;
@@ -1689,6 +1690,7 @@ async function manualSelfLearning(){
   selfLearning.enabled=true;
   $("learningToggleButton").textContent="自律学習を OFF にする";
  }
+ resumeSelfLearning();
 
  if(!selfLearning.queue.length)updateLearningCandidates();
 
