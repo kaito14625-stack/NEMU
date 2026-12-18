@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEMU">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU LIVING 3.43</title>
+<title>NEMU LIVING 3.44</title>
 
 <style>
 *{box-sizing:border-box}
@@ -363,7 +363,7 @@ footer{
 <body>
 <header>
  <h1>NEMU</h1>
- <p>YOUR LITTLE AI FRIEND · LIVING 3.43</p>
+ <p>YOUR LITTLE AI FRIEND · LIVING 3.44</p>
 </header>
 
 <section class="character-stage">
@@ -420,7 +420,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU 3.43 · AUTONOMOUS LEARNING</div>
+ <div class="memory-label" id="memoryLabel">NEMU 3.44 · AUTONOMOUS LEARNING</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -460,7 +460,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU LIVING 3.43 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
+<footer>NEMU LIVING 3.44 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -588,7 +588,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.43";
+const VERSION="3.44";
 const MODEL_ID="Qwen3-0.6B-q4f16_1-MLC";
 const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -648,7 +648,7 @@ let modelState=safeRead(KEY.model,{
 
 /* 自律学習専用の状態。既存のプロフィール記憶とは分離 */
 let selfLearning=safeRead(KEY.selfLearning,{
- enabled:true,
+ enabled:false,
  queue:[],
  logs:[],
  completed:{},
@@ -682,7 +682,7 @@ learning={
 });
 
 selfLearning={
- enabled:true,
+ enabled:false,
  queue:[],
  logs:[],
  completed:{},
@@ -746,7 +746,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.43 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.44 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -2278,7 +2278,36 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.43-backup.json");
+ },"NEMU-3.44-backup.json");
+}
+
+function validateBackupData(data){
+ if(!data||typeof data!=="object"||Array.isArray(data)){
+  throw Error("バックアップの形式が正しくありません");
+ }
+ if(data.app!=="NEMU"){
+  throw Error("NEMUのバックアップではありません");
+ }
+ const arrayKeys=["history","diary","tasks","experiences","knowledge"];
+ for(const key of arrayKeys){
+  if(data[key]!==undefined&&!Array.isArray(data[key])){
+   throw Error("バックアップの"+key+"が正しい配列ではありません");
+  }
+ }
+ const objectKeys=["memory","voice","learning","persona","modelState","selfLearning"];
+ for(const key of objectKeys){
+  if(data[key]!==undefined&&(!data[key]||typeof data[key]!=="object"||Array.isArray(data[key]))){
+   throw Error("バックアップの"+key+"が正しいデータ形式ではありません");
+  }
+ }
+ if(data.memory){
+  for(const key of ["likes","hobbies","facts","goals"]){
+   if(data.memory[key]!==undefined&&!Array.isArray(data.memory[key])){
+    throw Error("記憶データの"+key+"が正しい配列ではありません");
+   }
+  }
+ }
+ return true;
 }
 
 async function restore(e){
@@ -2286,11 +2315,11 @@ async function restore(e){
  if(!file)return;
 
  try{
-  const data=JSON.parse(await file.text());
-
-  if(data.app!=="NEMU"){
-   throw Error("NEMUのバックアップではありません");
+  if(file.size>8*1024*1024){
+   throw Error("バックアップファイルが大きすぎます（上限8MB）");
   }
+  const data=JSON.parse(await file.text());
+  validateBackupData(data);
 
   if(!confirm(
    "バックアップデータを現在のNEMUに統合しますか？"
@@ -2441,8 +2470,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.43",()=>{
-  assert(VERSION==="3.43");
+ test("バージョン3.44",()=>{
+  assert(VERSION==="3.44");
  });
 
  test("学習候補配列",()=>{
@@ -2931,7 +2960,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-3.43-tests.json");
+  download(lastReport,"NEMU-3.44-tests.json");
  });
 
  /* パネル閉じる */
