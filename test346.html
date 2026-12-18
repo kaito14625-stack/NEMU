@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEMU">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU LIVING 3.53</title>
+<title>NEMU LIVING 3.54</title>
 
 <style>
 *{box-sizing:border-box}
@@ -363,7 +363,7 @@ footer{
 <body>
 <header>
  <h1>NEMU</h1>
- <p>YOUR LITTLE AI FRIEND · LIVING 3.53</p>
+ <p>YOUR LITTLE AI FRIEND · LIVING 3.54</p>
 </header>
 
 <section class="character-stage">
@@ -420,7 +420,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU 3.53 · AUTONOMOUS LEARNING</div>
+ <div class="memory-label" id="memoryLabel">NEMU 3.54 · AUTONOMOUS LEARNING</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -965,20 +965,23 @@ function textGrams(value){
 
 function findExperiences(query){
  const q=String(query||"").trim();
- if(q.length<2)return [];
- const grams=textGrams(q),now=Date.now();
+ /* 短い指示語は過去経験検索に使わない。直近の会話履歴で解釈する */
+ if(q.length<4||/^(それ|これ|あれ|その|どれ|なぜ|どうして|もっと|詳しく|うん|はい|そう)$/.test(q))return [];
+ const grams=textGrams(q);
+ const terms=normalizeText(q).split(/[\\s、。！？!?]+/).filter(x=>x.length>=2);
  return experiences.map(item=>{
   const source=normalizeText(String(item.text||"")+" "+String(item.reply||""));
   const sourceGrams=textGrams(source);
   let overlap=0;
   for(const gram of grams)if(sourceGrams.has(gram))overlap++;
   const gramScore=overlap/Math.max(1,grams.size);
-  const terms=normalizeText(q).split(/[\\s、。]+/).filter(x=>x.length>=2);
   const termScore=terms.length?terms.filter(x=>source.includes(x)).length/terms.length:0;
-  const age=Math.max(0,now-new Date(item.date||0).getTime());
-  const recency=Number.isFinite(age)?Math.max(0,1-age/(1000*60*60*24*180)):0;
-  return {...item,score:gramScore*.58+termScore*.32+recency*.10};
- }).filter(item=>item.score>=0.10).sort((x,y)=>y.score-x.score).slice(0,4);
+  /* 新しさだけで無関係な経験を選ばない。関連度を満たしたものだけ採用 */
+  const score=gramScore*.72+termScore*.28;
+  return {...item,score};
+ }).filter(item=>item.score>=0.22)
+   .sort((a,b)=>b.score-a.score)
+   .slice(0,2);
 }
 
 function saveKnowledge(item){
@@ -1234,9 +1237,9 @@ ${sourceContext?`【今回の調査資料】\n${sourceContext}`:""}
 
   const alignedSystem=system+"\n\n"+responseContract;
   /* sendMessageは先に現在のuser発言をhistoryへ保存するため、最後の1件を除外してから現在文を一度だけ追加 */
-  const recent=history.slice(0,-1).slice(-10).map(x=>({
+  const recent=history.slice(0,-1).slice(-8).map(x=>({
    role:x.role==="user"?"user":"assistant",
-   content:String(x.text||"").slice(0,450)
+   content:String(x.text||"").slice(0,320)
   }));
 
   try{
@@ -1542,8 +1545,9 @@ function resolveFollowup(text){
 
 function buildConversationContext(text){
  const intent=classifyIntent(text);
- const recent=history.slice(0,-1).slice(-8).map(x=>(x.role==="user"?"ユーザー：":"NEMU：")+String(x.text||"").slice(0,180));
- const recalled=findExperiences(text).slice(0,2).map(x=>"過去："+String(x.text||"").slice(0,140)+" / 返答："+String(x.reply||"").slice(0,140));
+ /* 直近の会話を最優先。過去の別話題を直近文脈へ混ぜない */
+ const recent=history.slice(0,-1).slice(-8).map(x=>(x.role==="user"?"ユーザー：":"NEMU：")+String(x.text||"").slice(0,220));
+ const recalled=findExperiences(text).map(x=>"関連する過去："+String(x.text||"").slice(0,120)+" / 返答："+String(x.reply||"").slice(0,120));
  const focusByType={
   greeting:"挨拶には自然に挨拶を返す。会話を無理に質問で引き延ばさない。",
   farewell:"別れ・就寝の意思を受け止め、自然に見送る。雑談や別話題に切り替えない。",
@@ -3168,7 +3172,7 @@ function closePanel(id){
 ========================================= */
 
 function init(){
- if(window.__NEMU353_INIT__)return;
+ if(window.__NEMU354_INIT__)return;
  window.__NEMU353_INIT__=true;
 
  setupMascot();
@@ -3430,7 +3434,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-3.53-tests.json");
+  download(lastReport,"NEMU-3.54-tests.json");
  });
 
  /* パネル閉じる */
