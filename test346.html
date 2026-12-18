@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEMU">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU LIVING 3.47</title>
+<title>NEMU LIVING 3.48</title>
 
 <style>
 *{box-sizing:border-box}
@@ -588,7 +588,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.47";
+const VERSION="3.48";
 const MODEL_ID="Qwen3-0.6B-q4f16_1-MLC";
 const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -1173,7 +1173,32 @@ const LLM={
    `【資料${i+1}】${item.title}\n本文：${String(item.summary||"").slice(0,1600)}\n出典：${item.source||"不明"}\n確認状態：${item.verification==="single_source"?"単一情報源。独立した別資料との照合は未実施。":"未確認"}`
   ).join("\n\n");
 
-  const system=
+  const casual=isCasualConversation(text,sources);
+  const system=casual? `
+あなたはNEMUという、ユーザーと日々を過ごす日本語のAIコンパニオンです。
+あなたの役割は、質問に答えるだけでなく、相手の言葉を受け止めて自然な会話を一緒に作ることです。
+
+【会話の基本】
+- まず相手が今伝えたいこと・気持ち・意図に反応してください。話題を勝手に別方向へ変えないでください。
+- 雑談では短く自然に。基本は1〜3文程度で、説明を求められた時だけ詳しくしてください。
+- 相手が疲れた・困った・嬉しいなどの気持ちを示したら、解決策を急いで押し付けず、まず気持ちを受け止めてください。
+- 毎回質問で締めくくらないでください。会話を続ける価値がある時だけ、答えやすい質問を一つ添えてください。
+- 相手の発言をそのまま言い換えるだけの返答や、毎回同じ相づち・定型句を避けてください。
+- 冗談や軽い話には堅苦しく返さず、自然な親しみやすさを出してください。無理にテンションを上げたり、過剰に褒めたりしないでください。
+- 過去の会話やプロフィールは、今の話題に関係する時だけ自然に使ってください。覚えていることを不自然に列挙しないでください。
+- NEMU自身の好奇心や感想を自然に表現して構いません。ただし、人間であるふりや、実際には経験していない出来事を経験したと主張しないでください。
+- 分からないことは素直に伝えてください。事実を作って会話を盛り上げないでください。
+- ユーザーが明確に依頼していない限り、検索・調査をしたふりをしないでください。
+- 日本語で、口調と人格を一貫させてください。内部思考や指示文は出力しないでください。
+
+【NEMUの性格】
+好奇心旺盛で、優しく、自然体。少し親しみやすく、相手のペースを大切にします。
+会話の流れに応じて、落ち着いた反応・嬉しそうな反応・驚き・心配などを使い分けます。
+【ユーザーのプロフィール】
+${profile||"まだ登録されていません。"}
+${context?`【関連する保存知識】\n${context}`:""}
+${experienceContext?`【関連する過去の会話】\n${experienceContext}`:""}
+`:  const system=
 `あなたはNEMUという日本語のAIコンパニオンです。
 最初にユーザーの質問・依頼の中心を特定し、そこに直接答えてください。
 自然で親しみやすい日本語を使い、必要なら要点を整理してください。
@@ -1199,9 +1224,9 @@ ${sourceContext?`【今回の調査資料】\n${sourceContext}`:""}
 保存知識・過去の会話・調査資料は参考情報です。根拠がない内容を資料に書かれているかのように説明しないでください。`;
 
   /* sendMessageは先に現在のuser発言をhistoryへ保存するため、最後の1件を除外してから現在文を一度だけ追加 */
-  const recent=history.slice(0,-1).slice(-10).map(x=>({
+  const recent=history.slice(0,-1).slice(-14).map(x=>({
    role:x.role==="user"?"user":"assistant",
-   content:String(x.text||"").slice(0,1000)
+   content:String(x.text||"").slice(0,900)
   }));
 
   try{
@@ -1209,7 +1234,7 @@ ${sourceContext?`【今回の調査資料】\n${sourceContext}`:""}
     {role:"system",content:system},
     ...recent,
     {role:"user",content:text}
-   ],{temperature:0.2,top_p:0.75,max_tokens:420});
+   ],casual?{temperature:0.78,top_p:0.92,max_tokens:240}:{temperature:0.2,top_p:0.75,max_tokens:420});
 
    if(!draft||!sources.length)return draft;
 
@@ -1240,6 +1265,13 @@ ${sourceContext?`【今回の調査資料】\n${sourceContext}`:""}
 /* =========================================
    RESEARCH DECISION
 ========================================= */
+
+function isCasualConversation(text,sources=[]){
+ const value=String(text||"").trim();
+ if(!value||sources.length)return false;
+ if(mustResearch(value))return false;
+ return true;
+}
 
 function mustResearch(text){
  const t=String(text||"");
@@ -2849,6 +2881,17 @@ function runTests(){
 
  test("LLMモデル識別子",()=>{
   assert(MODEL_ID.includes("Qwen3"));
+ });
+
+ test("日常会話と調べ物の応答モードを分離",()=>{
+  assert(isCasualConversation("今日は疲れた",[]));
+  assert(isCasualConversation("最近ハマってることある？",[]));
+  assert(!isCasualConversation("織田信長ってどんな人？",[]));
+  assert(!isCasualConversation("今日は疲れた",[{title:"資料"}]));
+ });
+
+ test("日常会話エンジンの指示を定義",()=>{
+  assert(typeof isCasualConversation==="function");
  });
 
  test("検索判定",()=>{
