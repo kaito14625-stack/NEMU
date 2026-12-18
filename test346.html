@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEMU">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU LIVING 3.48</title>
+<title>NEMU LIVING 3.49</title>
 
 <style>
 *{box-sizing:border-box}
@@ -845,40 +845,38 @@ function feedback(good,text){
  Core.persist();
 }
 
-function localReply(text){
+function localCasualReply(text){
  const t=String(text||"").trim();
 
- if(/^(こんにちは|おはよう|こんばんは|やあ|お疲れ|おつかれ)/.test(t)){
-  return "こんにちは！今日も会えてうれしいよ。何か話したいことはある？";
- }
+ if(/^(こんにちは|おはよう|こんばんは|やあ|お疲れ|おつかれ|おやすみ)/.test(t))
+  return "やっほー！今日も話しかけてくれてうれしいよ。今日はどんな感じ？";
+ if(/ありがとう|感謝/.test(t))
+  return "えへへ、どういたしまして！またいつでも話してね。";
+ if(/疲れた|つかれた|しんどい|大変だった/.test(t))
+  return "それはお疲れさま。今日は少しでもゆっくりできるといいね。何かあったなら、ちゃんと聞くよ。";
+ if(/悲しい|寂しい|さみしい|つらい|落ち込/.test(t))
+  return "そっか……それはしんどいね。無理に元気を出さなくて大丈夫だよ。ここではゆっくり話してね。";
+ if(/嬉しい|うれしい|楽しかった|最高/.test(t))
+  return "それはいいね！そういう話を聞くと、こっちまで明るい気持ちになるよ。";
+ if(/眠い|ねむい|寝たい/.test(t))
+  return "眠いときは無理しないでね。今日はゆっくり休めそう？";
+ if(/お腹が空|腹減|おなかすい/.test(t))
+  return "お腹が空いたんだね。今はがっつり食べたい気分？それとも軽めかな？";
+ if(/何してる|なにしてる|暇|ひま/.test(t))
+  return "今はここで君と話す準備万端だよ。雑談でも相談でも、気軽に話しかけてね。";
+ if(/好きなもの|何が好き|趣味/.test(t))
+  return "ぼくは新しいことを知ったり、君と一緒に考えたりするのが好きだよ。君は最近何かハマってる？";
+ if(/名前/.test(t)&&/覚えて|記憶/.test(t))
+  return memory.name?`もちろん！君の名前は${memory.name}だよ。`:"まだ名前を教えてもらっていないみたい。";
+ if(/どう思う|どう感じる/.test(t))
+  return "ちゃんと考えてみたいな。どの部分についての感想を聞きたい？";
+ if(/[？?]$/.test(t))
+  return "いい質問だね。今のぼくの知識だけでは決めつけずに話したいから、もう少し状況を聞いてもいい？";
+ return "なるほど、そういうことがあったんだね。もう少し聞いてみたいな。どんなところが一番気になってる？";
+}
 
- if(/お腹が空|腹減|おなかすい/.test(t)){
-  return "お腹が空いたんだね。しっかり食べて元気を補給しよう！";
- }
-
- if(/疲れた|つかれた|しんどい/.test(t)){
-  return "今日もお疲れさま。少し休んで、無理せず過ごしてね。";
- }
-
- if(/眠い|ねむい|寝たい/.test(t)){
-  return "眠いんだね。今日はゆっくり休めるといいね。";
- }
-
- if(/ありがとう|感謝/.test(t)){
-  return "どういたしまして！役に立ててうれしいよ。";
- }
-
- if(/好きなもの|何が好き|趣味/.test(t)){
-  return "ぼくは新しいことを知ったり、一緒に考えたりするのが好きだよ！";
- }
-
- if(/名前/.test(t)&&/覚えて|記憶/.test(t)){
-  return memory.name
-   ?`もちろん！君の名前は${memory.name}だよ。`
-   :"まだ名前を教えてもらっていないみたい。";
- }
-
- return null;
+function localReply(text){
+ return localCasualReply(text);
 }
 
 function isSimpleChat(text){
@@ -1813,6 +1811,7 @@ async function sendMessage(){
  lastSubmittedAt=now;
 
  let assistantCommitted=false;
+ let casualConversation=false;
 
  try{
   input.value="";
@@ -1840,12 +1839,18 @@ async function sendMessage(){
    if(local.length&&local[0].score>=30)sources=local.slice(0,3);
   }
 
+  casualConversation=isCasualConversation(text,sources);
+
   if(llmReady)reply=await LLM.reply(text,sources);
 
   if(!reply||isBadReply(reply)||containsForeignOutput(reply)){
-   reply=sources.length
-    ?"関連する資料は見つかったけれど、正確な説明を組み立てられなかったよ。資料を直接確認してね。"
-    :(localReply(text)||"ごめんね。今の質問は正確に答えられる根拠が足りないみたい。もう少し条件を教えてもらえる？");
+   if(casualConversation){
+    reply=localCasualReply(text);
+   }else{
+    reply=sources.length
+     ?"関連する資料は見つかったけれど、正確な説明を組み立てられなかったよ。資料を直接確認してね。"
+     :"今の質問には、まだ十分な情報を確認できていないよ。条件を少し補足してもらえる？";
+   }
   }
   if(isBadReply(reply))reply="ごめんね、うまく答えを作れなかったみたい。";
 
@@ -1873,7 +1878,7 @@ async function sendMessage(){
 
   /* 返信をすでに表示済みなら、エラー用の返信を追加しない */
   if(!assistantCommitted){
-   const fallback=localReply(text)||"ごめんね、少し調子が悪いみたい。もう一度話しかけてくれる？";
+   const fallback=casualConversation?localCasualReply(text):(localReply(text)||"ごめんね、少し調子が悪いみたい。もう一度話しかけてくれる？");
    addMessage(fallback,"bot");
    history.push({role:"bot",text:fallback,date:date()});
    history=history.slice(-240);
@@ -2892,6 +2897,18 @@ function runTests(){
 
  test("日常会話エンジンの指示を定義",()=>{
   assert(typeof isCasualConversation==="function");
+ });
+
+ test("日常会話の失敗時に根拠不足メッセージを返さない",()=>{
+  const result=localCasualReply("今日は疲れた");
+  assert(result.includes("お疲れさま"));
+  assert(!result.includes("根拠が足りない"));
+ });
+
+ test("日常会話の汎用フォールバック",()=>{
+  const result=localCasualReply("最近こんなことがあってね");
+  assert(result.length>0);
+  assert(!/正確に答えられる根拠/.test(result));
  });
 
  test("検索判定",()=>{
