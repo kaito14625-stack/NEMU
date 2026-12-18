@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEMU">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU LIVING 3.51</title>
+<title>NEMU LIVING 3.52</title>
 
 <style>
 *{box-sizing:border-box}
@@ -363,7 +363,7 @@ footer{
 <body>
 <header>
  <h1>NEMU</h1>
- <p>YOUR LITTLE AI FRIEND · LIVING 3.51</p>
+ <p>YOUR LITTLE AI FRIEND · LIVING 3.52</p>
 </header>
 
 <section class="character-stage">
@@ -420,7 +420,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU 3.51 · AUTONOMOUS LEARNING</div>
+ <div class="memory-label" id="memoryLabel">NEMU 3.52 · AUTONOMOUS LEARNING</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -460,7 +460,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU LIVING 3.51 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
+<footer>NEMU LIVING 3.52 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -588,7 +588,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.51";
+const VERSION="3.52";
 const MODEL_ID="Qwen3-0.6B-q4f16_1-MLC";
 const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -748,7 +748,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.51 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.52 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -846,46 +846,8 @@ function feedback(good,text){
 }
 
 /* 短い定型発話はLLMに任せず、発話意図に対応した返答を返す */
-function directConversationReply(text){
- const t=String(text||"").trim()
-  .replace(/[\s　。、！!？?〜～…・ー💤🌙]/g,"")
-  .toLowerCase();
- if(!t)return null;
- const replies={
-  "おやすみ":"おやすみ！今日も一日お疲れさま。あたたかくして、ゆっくり休んでね。また明日。",
-  "おやすみなさい":"おやすみ！今日も一日お疲れさま。あたたかくして、ゆっくり休んでね。また明日。",
-  "もう寝るね":"うん、ゆっくり休んでね。おやすみ！",
-  "そろそろ寝る":"そろそろ休むんだね。今日もお疲れさま。おやすみ、また明日ね。",
-  "そろそろ寝るね":"そろそろ休むんだね。今日もお疲れさま。おやすみ、また明日ね。",
-  "今日はもう寝る":"今日も一日お疲れさま。ゆっくり休んでね。おやすみ！",
-  "もう寝ます":"うん、ゆっくり休んでね。おやすみなさい！",
-  "寝ます":"ゆっくり休んでね。おやすみ！",
-  "寝る":"ゆっくり休んでね。おやすみ！",
-  "寝るね":"うん、ゆっくり休んでね。おやすみ！",
-  "また明日":"うん、また明日ね！今日はゆっくり休んでね。",
-  "またね":"またね！話しかけてくれてありがとう。",
-  "じゃあね":"うん、またね！気をつけてね。",
-  "ばいばい":"ばいばい！またいつでも話そうね。",
-  "さようなら":"また話せるのを待ってるね。元気でね。",
-  "おはよう":"おはよう！よく眠れた？今日も無理せずいこうね。",
-  "こんにちは":"こんにちは！来てくれてうれしいよ。今日はどんな感じ？",
-  "こんばんは":"こんばんは！今日も一日お疲れさま。ゆっくりしていってね。",
-  "やあ":"やあ！来てくれてうれしいよ。",
-  "ありがとう":"どういたしまして！役に立ててよかった。",
-  "どうも":"どうも！今日も話せてうれしいよ。",
-  "お疲れ":"お疲れさま！今日もよく頑張ったね。",
-  "おつかれ":"お疲れさま！今日もよく頑張ったね。",
-  "お疲れさま":"お疲れさま！少しゆっくりできるといいね。",
-  "おつかれさま":"お疲れさま！少しゆっくりできるといいね。",
-  "はい":"うん、了解だよ。",
-  "うん":"うん！ちゃんと聞いてるよ。",
-  "そうだね":"うん、そうだね。",
-  "なるほど":"なるほど、そういうことだね。",
-  "了解":"了解だよ！",
-  "わかった":"うん、わかったよ。"
- };
- return Object.prototype.hasOwnProperty.call(replies,t)?replies[t]:null;
-}
+/* 個別フレーズの辞書応答は廃止。未知の表現もLLMが文脈から解釈する。 */
+function directConversationReply(text){return null;}
 
 function localCasualReply(text){
  const t=String(text||"").trim();
@@ -922,7 +884,23 @@ function localReply(text){
 }
 
 function isSimpleChat(text){
- return /^(こんにちは|おはよう|こんばんは|やあ|ありがとう|どうも|お疲れ|おつかれ|おやすみ|はい|うん|そうだね|なるほど|了解|わかった|ありがとう！)[！!。 ]*$/.test(String(text||"").trim());
+ const intent=classifyIntent(text);
+ return !!(intent.greeting||intent.farewell||intent.gratitude||intent.acknowledgement);
+}
+
+function responseAlignment(text,reply){
+ const user=String(text||"").trim(),answer=String(reply||"").trim();
+ const intent=classifyIntent(user);
+ if(!answer)return {ok:false,reason:"empty"};
+ const generic=/やっほー！今日も話しかけてくれてうれしいよ|今日はどんな感じ？|今日はどんな感じですか/.test(answer);
+ if(generic&&!intent.greeting)return {ok:false,reason:"generic_greeting_for_non_greeting"};
+ if(intent.farewell&&!/(おやすみ|またね|また明日|気をつけて|ゆっくり休|お疲れ|お元気で|話せて|いつでも)/.test(answer))return {ok:false,reason:"farewell_not_acknowledged"};
+ if(intent.gratitude&&!/(どういたしまして|よかった|役に立|こちらこそ|うれしい)/.test(answer))return {ok:false,reason:"gratitude_not_acknowledged"};
+ if(intent.greeting&&!/(おはよう|こんにちは|こんばんは|やあ|どうも|お疲れ|来てくれて|話せて)/.test(answer))return {ok:false,reason:"greeting_not_acknowledged"};
+ if(intent.emotional&&!/(そっか|それは|大変|つら|悲し|不安|心配|嬉し|悔し|お疲れ|無理しない|話して|聞く|わかる)/.test(answer))return {ok:false,reason:"emotion_not_acknowledged"};
+ if((intent.question||intent.task||intent.advice||intent.creative)&&generic)return {ok:false,reason:"request_not_addressed"};
+ if(user.length>=8&&answer.length<5)return {ok:false,reason:"too_short"};
+ return {ok:true,reason:"aligned"};
 }
 
 function isBadReply(s){
@@ -1220,6 +1198,18 @@ const LLM={
   const conversation=buildConversationContext(text);
   const intent=conversation.intent;
   const casual=isCasualConversation(text,sources);
+  const responseContract=[
+   "【今回の発言への応答契約】",
+   "最新のユーザー発言が何を意図する発話かを文全体・語尾・直前の会話から判断する。",
+   "辞書にない表現でも挨拶や一般的な相づちへ逃げず、意味を解釈する。",
+   "挨拶、別れ、感謝、相づち、感情共有、質問、依頼、相談、冗談、報告を混同しない。",
+   "今回の発言に直接つながる返答にし、無関係な話題・決まり文句・唐突な質問を追加しない。",
+   "直前の会話がある場合は流れを優先し、話題を勝手にリセットしない。",
+   "返答前に今の発言への自然な返事か確認し、違うなら作り直す。",
+   "短い発話には短く自然に返し、毎回質問で終えない。",
+   "今回の意図："+intent.type,
+   "今回の応答方針："+conversation.focus
+  ].join("\n");
   const system=casual? `
 あなたはNEMUという、ユーザーと日々を過ごす日本語のAIコンパニオンです。
 あなたの役割は、質問に答えるだけでなく、相手の言葉を受け止めて自然な会話を一緒に作ることです。
@@ -1273,6 +1263,7 @@ ${experienceContext?`【関連する過去の会話】\n${experienceContext}`:""
 ${sourceContext?`【今回の調査資料】\n${sourceContext}`:""}
 保存知識・過去の会話・調査資料は参考情報です。根拠がない内容を資料に書かれているかのように説明しないでください。`;
 
+  const alignedSystem=system+"\n\n"+responseContract;
   /* sendMessageは先に現在のuser発言をhistoryへ保存するため、最後の1件を除外してから現在文を一度だけ追加 */
   const recent=history.slice(0,-1).slice(-10).map(x=>({
    role:x.role==="user"?"user":"assistant",
@@ -1281,12 +1272,24 @@ ${sourceContext?`【今回の調査資料】\n${sourceContext}`:""}
 
   try{
    const draft=await this.generate([
-    {role:"system",content:system+"\n\n【関連する過去の経験】\n"+conversation.recalled},
+    {role:"system",content:alignedSystem+"\n\n【関連する過去の経験】\n"+conversation.recalled},
     ...recent,
     {role:"user",content:text}
    ],casual?{temperature:0.78,top_p:0.92,max_tokens:240}:{temperature:0.2,top_p:0.75,max_tokens:420});
 
-   if(!draft||!sources.length)return draft;
+   if(!draft)return draft;
+   const alignment=responseAlignment(text,draft);
+   if(!alignment.ok){
+    const retrySystem=alignedSystem+"\n\n【修正指示】先ほどの回答は今回の発言意図と一致していません。理由："+alignment.reason+"。最新の発言に直接対応する返答を一度だけ作り直してください。";
+    const retry=await this.generate([
+     {role:"system",content:retrySystem+"\n\n【関連する過去の経験】\n"+conversation.recalled},
+     ...recent,
+     {role:"user",content:text}
+    ],casual?{temperature:0.62,top_p:0.85,max_tokens:240}:{temperature:0.15,top_p:0.7,max_tokens:420});
+    if(retry&&responseAlignment(text,retry).ok)return retry;
+    if(retry&&retry.trim().length>draft.trim().length&&responseAlignment(text,retry).reason!=="generic_greeting_for_non_greeting")return retry;
+   }
+   if(!sources.length)return draft;
 
    /* 2段階目は文章の事実監査。根拠のない断定を削り、回答の確信度を調整する */
    const auditSystem=
@@ -1320,22 +1323,32 @@ ${sourceContext?`【今回の調査資料】\n${sourceContext}`:""}
 function classifyIntent(text){
  const t=String(text||"").trim();
  if(!t)return {type:"empty",research:false,followup:false,emotional:false};
- const followup=t.length<=28&&/(それ|それで|その後|その人|あれ|さっき|前の|続き|もっと|詳しく|他には|どっち|どれ|なぜ|どうして)/.test(t);
- const emotional=/(疲れた|しんどい|つらい|悲しい|寂しい|さみしい|不安|怖い|腹が立つ|むかつく|嬉しい|うれしい|楽しかった|落ち込|泣きたい)/.test(t);
- const advice=/(どうしたらいい|どうすればいい|相談したい|アドバイス|意見を聞きたい|どう思う|迷っている|悩んでいる|決められない)/.test(t);
- const task=/(予定を|リマインド|覚えておいて|記録して|タスク|やること|TODO)/.test(t);
- const creative=/(考えて|アイデア|案を出して|物語|文章を作って|ネーミング|創作|デザイン案)/.test(t);
+ const followup=t.length<=42&&/(それ|それで|その後|その人|あれ|さっき|前の|続き|もっと|詳しく|他には|どっち|どれ|なぜ|どうして|つまり|具体的に|もう少し)/.test(t);
+ const greeting=/^(おはよう|こんにちは|こんばんは|やあ|どうも|お疲れ|おつかれ)(ございます|さま|ー)?[！!。〜～ ]*$/.test(t);
+ const farewell=/(おやすみ|また明日|またね|じゃあね|ばいばい|さようなら|失礼します|寝るね|寝ます|休むね)/.test(t)&&t.length<=42;
+ const gratitude=/(ありがとう|ありがと|感謝してる|助かった|助かりました)/.test(t)&&t.length<=48;
+ const acknowledgement=/^(はい|うん|そう|そうだね|なるほど|了解|わかった|わかりました|OK|オッケー)[！!。 ]*$/.test(t);
+ const emotional=/(疲れた|しんどい|つらい|悲しい|寂しい|さみしい|不安|怖い|腹が立つ|むかつく|嬉しい|うれしい|楽しかった|落ち込|泣きたい|悔しい|心配|緊張|焦る|苦しい)/.test(t);
+ const advice=/(どうしたら|どうすれば|相談|アドバイス|意見を聞きたい|どう思う|迷っている|悩んでいる|決められない|おすすめして|選んでほしい)/.test(t);
+ const task=/(してほしい|してください|してくれる|作って|直して|修正して|まとめて|説明して|教えて|比較して|考えて|調べて|覚えておいて|記録して|予定|リマインド|タスク|やること|TODO)/.test(t);
+ const creative=/(アイデア|案を出して|物語|文章を作って|ネーミング|創作|デザイン案|想像して)/.test(t);
  const freshness=/(最新情報|最新の|現在の|今日の天気|今日のニュース|今週のニュース|速報|株価|為替|相場|現在価格|営業時間|運行状況)/.test(t);
- const factual=freshness||/(について教えて|について知りたい|とは何|とは？|とは|って何|って誰|ってどんな|誰ですか|何ですか|何者|どんな人|どんなもの|どういう仕組み|なぜ起き|どうして起き|いつ生まれ|いつ起き|何年に|何世紀|何歳|何人|いくら|何円|何キロ|何kg|何メートル|どこの国|どこにある|歴史を教えて|仕組みを教えて|説明して|調べて|調査して|根拠|出典)/.test(t);
+ const factual=freshness||/(について教えて|について知りたい|とは何|とは？|とは|って何|って誰|ってどんな|誰ですか|何ですか|何者|どんな人|どんなもの|どういう仕組み|なぜ起き|どうして起き|いつ生まれ|いつ起き|何年に|何世紀|何歳|何人|いくら|何円|何キロ|何kg|何メートル|どこの国|どこにある|歴史を教えて|仕組みを教えて|根拠|出典)/.test(t);
+ const question=/[？?]$/.test(t)||/(教えて|知りたい|どう思う|なぜ|どうして|いつ|どこ|誰|何が|何を|どれ|どっち)/.test(t);
  const inheritedResearch=followup&&!!lastResearchTopic&&/(なぜ|どうして|詳しく|もっと|その後|いつ|どこ|誰|何)/.test(t);
  let type="conversation";
- if(emotional)type="emotional";
+ if(greeting)type="greeting";
+ else if(farewell)type="farewell";
+ else if(gratitude)type="gratitude";
+ else if(acknowledgement)type="acknowledgement";
+ else if(emotional)type="emotional";
  else if(followup)type="followup";
  else if(advice)type="advice";
  else if(task)type="task";
  else if(creative)type="creative";
  else if(factual)type="factual";
- return {type,research:(factual||inheritedResearch)&&!emotional,followup,emotional,advice,task,creative};
+ else if(question)type="question";
+ return {type,research:(factual||inheritedResearch)&&!emotional,followup,emotional,advice,task,creative,greeting,farewell,gratitude,acknowledgement,question};
 }
 
 function isCasualConversation(text,sources=[]){
@@ -1560,19 +1573,27 @@ function resolveFollowup(text){
 
 function buildConversationContext(text){
  const intent=classifyIntent(text);
- const recent=history.slice(0,-1).slice(-6).map(x=>(x.role==="user"?"ユーザー：":"NEMU：")+String(x.text||"").slice(0,180));
+ const recent=history.slice(0,-1).slice(-8).map(x=>(x.role==="user"?"ユーザー：":"NEMU：")+String(x.text||"").slice(0,180));
  const recalled=findExperiences(text).slice(0,2).map(x=>"過去："+String(x.text||"").slice(0,140)+" / 返答："+String(x.reply||"").slice(0,140));
- let focus="自然な会話として扱い、話題を不用意に変えない。";
- if(intent.followup)focus="直前の話題を引き継ぎ、指示語や省略された主語を会話履歴から判断する。";
- else if(intent.emotional)focus="感情を受け止め、頼まれていない解決策を急いで押し付けない。";
- else if(intent.advice)focus="相談として扱い、前提・選択肢・利点と懸念を整理して提案する。";
- else if(intent.creative)focus="創作・発想支援として具体案を出し、相手の意図に合わせて広げる。";
- else if(intent.task)focus="実行可能な依頼として扱い、実際に保存・実行できる機能と提案を区別する。";
- else if(intent.research)focus="事実質問として扱い、資料にあることと推測を分ける。";
- return {intent,focus,recent:recent.join("\\n"),recalled:recalled.join("\\n")};
+ const focusByType={
+  greeting:"挨拶には自然に挨拶を返す。会話を無理に質問で引き延ばさない。",
+  farewell:"別れ・就寝の意思を受け止め、自然に見送る。雑談や別話題に切り替えない。",
+  gratitude:"感謝に対して自然に受け止める。新しい話題を勝手に始めない。",
+  acknowledgement:"相づちや同意として受け取り、直前の話題の流れを保つ。",
+  emotional:"感情を受け止め、頼まれていない解決策を急いで押し付けない。",
+  advice:"相談として扱い、前提・選択肢・利点と懸念を整理して提案する。",
+  creative:"創作・発想支援として具体案を出し、相手の意図に合わせて広げる。",
+  task:"依頼の成果物・操作対象を特定し、実際にできることとできないことを区別する。",
+  factual:"事実質問として扱い、資料にあることと推測を分ける。",
+  question:"質問の疑問点に直接答える。質問の言い換えだけで終わらない。",
+  followup:"直前の話題を引き継ぎ、指示語や省略された主語を会話履歴から判断する。",
+  conversation:"発言の意味と会話の流れを読み取り、相手が今伝えたいことに直接反応する。"
+ };
+ return {intent,focus:focusByType[intent.type]||focusByType.conversation,recent:recent.join("\n"),recalled:recalled.join("\n")};
 }
 
 /* =========================================
+   AUTONOMOUS KNOWLEDGE COLLECTION/* =========================================
    AUTONOMOUS KNOWLEDGE COLLECTION
    ※モデルの重みを再学習するのではなく、公開情報を知識DBへ保存する
 ========================================= */
@@ -2589,7 +2610,7 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.51-backup.json");
+ },"NEMU-3.52-backup.json");
 }
 
 function validateBackupData(data){
@@ -2781,8 +2802,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.51",()=>{
-  assert(VERSION==="3.51");
+ test("バージョン3.52",()=>{
+  assert(VERSION==="3.52");
  });
 
  test("学習候補配列",()=>{
@@ -2990,31 +3011,40 @@ function runTests(){
   assert(found.every(x=>typeof x.score==="number"));
  });
 
- test("おやすみは就寝の返答になる",()=>{
-  const reply=directConversationReply("おやすみ");
-  assert(reply&&reply.includes("ゆっくり休んで"));
-  assert(!reply.includes("今日はどんな感じ"));
+ test("個別フレーズ辞書に依存しない",()=>{
+  assert(directConversationReply("おやすみ")===null);
+  assert(directConversationReply("初めて聞く言い回しで今日は休むね")===null);
  });
- test("就寝の言い換えも正しく返す",()=>{
-  assert(directConversationReply("もう寝るね").includes("おやすみ"));
-  assert(directConversationReply("そろそろ寝る").includes("休む"));
-  assert(directConversationReply("おやすみなさい").includes("おやすみ"));
-  assert(directConversationReply("おやすみー").includes("ゆっくり休んで"));
-  assert(directConversationReply("今日はもう寝る").includes("おやすみ"));
+ test("発話意図を複数カテゴリに分類",()=>{
+  assert(classifyIntent("おやすみ").type==="farewell");
+  assert(classifyIntent("今日は本当に疲れた").type==="emotional");
+  assert(classifyIntent("この仕組みはどう動くの？").type==="question");
+  assert(classifyIntent("これを直してほしい").type==="task");
+  assert(classifyIntent("ありがとう！").type==="gratitude");
  });
- test("別れの挨拶と通常の挨拶を区別",()=>{
-  assert(directConversationReply("また明日").includes("また明日"));
-  assert(directConversationReply("おはよう").includes("おはよう"));
-  assert(directConversationReply("こんにちは").includes("こんにちは"));
+ test("未知の別れ表現にも意図契約を適用",()=>{
+  assert(classifyIntent("今日はここまでにして休むことにするね").type==="farewell");
  });
- test("文章中の挨拶語には定型返答を誤適用しない",()=>{
-  assert(directConversationReply("おやすみってどういう意味？")===null);
-  assert(directConversationReply("今日はおやすみ")===null);
+ test("挨拶でない発言に汎用挨拶を返すのを検出",()=>{
+  assert(!responseAlignment("今日はここまでにして休むね","やっほー！今日はどんな感じ？").ok);
  });
- test("短い定型会話はLLMを経由しない",()=>{
-  assert(typeof directConversationReply==="function");
-  assert(directConversationReply("おやすみ")!==null);
+ test("別れの発言には見送りが必要",()=>{
+  assert(!responseAlignment("もう休むね","最近のニュースについて話そう！").ok);
+  assert(responseAlignment("もう休むね","うん、ゆっくり休んでね。またね。").ok);
  });
+ test("感情表現を受け止める返答を検査",()=>{
+  assert(!responseAlignment("今日は悲しかった","こんにちは！何を話そうか？").ok);
+  assert(responseAlignment("今日は悲しかった","そっか、それは悲しかったね。話を聞くよ。").ok);
+ });
+ test("質問・依頼に無関係な定型返答を返さない",()=>{
+  assert(!responseAlignment("この機械の仕組みを教えて","やっほー！今日はどんな感じ？").ok);
+ });
+ test("会話意図に応じた応答方針を構築",()=>{
+  assert(buildConversationContext("おやすみ").focus.includes("見送る"));
+  assert(buildConversationContext("これを直してほしい").focus.includes("依頼"));
+ });
+ test("応答整合性チェッカー",()=>{assert(typeof responseAlignment==="function");});
+ test("LLM応答の不整合時に一度だけ再生成する",()=>{assert(LLM.reply.toString().includes("const retry=await this.generate"));});
  test("日常会話エンジンの指示を定義",()=>{
   assert(typeof isCasualConversation==="function");
  });
@@ -3147,8 +3177,8 @@ function closePanel(id){
 ========================================= */
 
 function init(){
- if(window.__NEMU350_INIT__)return;
- window.__NEMU350_INIT__=true;
+ if(window.__NEMU352_INIT__)return;
+ window.__NEMU352_INIT__=true;
 
  setupMascot();
 
@@ -3409,7 +3439,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-3.51-tests.json");
+  download(lastReport,"NEMU-3.52-tests.json");
  });
 
  /* パネル閉じる */
