@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEMU">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU LIVING 3.52</title>
+<title>NEMU LIVING 3.53</title>
 
 <style>
 *{box-sizing:border-box}
@@ -363,7 +363,7 @@ footer{
 <body>
 <header>
  <h1>NEMU</h1>
- <p>YOUR LITTLE AI FRIEND · LIVING 3.52</p>
+ <p>YOUR LITTLE AI FRIEND · LIVING 3.53</p>
 </header>
 
 <section class="character-stage">
@@ -420,7 +420,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU 3.52 · AUTONOMOUS LEARNING</div>
+ <div class="memory-label" id="memoryLabel">NEMU 3.53 · AUTONOMOUS LEARNING</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -460,7 +460,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU LIVING 3.52 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
+<footer>NEMU LIVING 3.53 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -588,7 +588,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.52";
+const VERSION="3.53";
 const MODEL_ID="Qwen3-0.6B-q4f16_1-MLC";
 const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -703,6 +703,8 @@ selfLearning.completed=selfLearning.completed&&typeof selfLearning.completed==="
 let engine=null;
 let llmReady=false;
 let llmLoading=false;
+let llmLoadPromise=null;
+let lastLLMError="";
 let sending=false;
 let lastSubmittedText="";
 let lastSubmittedAt=0;
@@ -748,7 +750,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.52 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.53 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -849,10 +851,7 @@ function feedback(good,text){
 /* 個別フレーズの辞書応答は廃止。未知の表現もLLMが文脈から解釈する。 */
 function directConversationReply(text){return null;}
 
-function localCasualReply(text){
- /* 生成モデルが使えない場合に、内容を理解したふりをして誤返答しない */
- return "ごめんね。今は会話モデルから自然な返答を作れなかったよ。話の内容を取り違えないよう、モデルの状態を確認してからもう一度試してね。";
-}
+function localCasualReply(text){return ""; }
 
 function localReply(text){
  return localCasualReply(text);
@@ -1061,57 +1060,52 @@ function renderKnowledge(){
 
 const LLM={
  async load(){
-  if(llmReady||llmLoading)return;
+  if(llmReady)return true;
+  if(llmLoadPromise)return llmLoadPromise;
   if(!navigator.gpu){
-   $("llmStatusText").textContent=
-    "この端末・ブラウザではWebGPUが利用できません。";
-   return;
+   lastLLMError="この端末・ブラウザではWebGPUが利用できません。";
+   $("llmStatusText").textContent=lastLLMError;
+   $("brainStatus").textContent="WebGPU利用不可";
+   return false;
   }
-
   llmLoading=true;
-  modelState.attempts=(modelState.attempts||0)+1;
-  safeWrite(KEY.model,modelState);
-
-  $("llmStatusText").textContent="LLMライブラリを読み込んでいます…";
-  $("llmProgress").style.width="5%";
-
-  try{
-   const mod=await import(
-    "https://esm.run/@mlc-ai/web-llm"
-   );
-
-   const create=mod.CreateMLCEngine;
-   if(typeof create!=="function"){
-    throw Error("LLMエンジンを読み込めませんでした");
-   }
-
-   engine=await create(MODEL_ID,{
-    initProgressCallback:p=>{
-     const progress=Math.round((p.progress||0)*100);
-     $("llmProgress").style.width=
-      Math.max(5,Math.min(100,progress))+"%";
-
-     $("llmStatusText").textContent=
-      p.text||"モデルを準備しています…";
-    }
-   });
-
-   llmReady=true;
-   modelState.lastSuccess=date();
-   modelState.lastModel=MODEL_ID;
+  llmLoadPromise=(async()=>{
+   modelState.attempts=(modelState.attempts||0)+1;
    safeWrite(KEY.model,modelState);
-
-   $("llmProgress").style.width="100%";
-   $("llmStatusText").textContent="LLM起動完了 · 会話できます";
-   $("brainStatus").textContent="LLM起動済み";
-  }catch(e){
-   console.error("LLM load error",e);
-   $("llmStatusText").textContent=
-    "LLM起動失敗："+(e.message||"不明なエラー");
-   $("brainStatus").textContent="LLM起動失敗";
-  }finally{
-   llmLoading=false;
-  }
+   $("llmStatusText").textContent="会話モデルを準備しています…";
+   $("llmProgress").style.width="5%";
+   try{
+    const mod=await import("https://esm.run/@mlc-ai/web-llm");
+    const create=mod.CreateMLCEngine;
+    if(typeof create!=="function")throw Error("LLMエンジンを読み込めませんでした");
+    engine=await create(MODEL_ID,{
+     initProgressCallback:p=>{
+      const progress=Math.round((p.progress||0)*100);
+      $("llmProgress").style.width=Math.max(5,Math.min(100,progress))+"%";
+      $("llmStatusText").textContent=p.text||"モデルを準備しています…";
+     }
+    });
+    llmReady=true;
+    lastLLMError="";
+    modelState.lastSuccess=date();
+    modelState.lastModel=MODEL_ID;
+    safeWrite(KEY.model,modelState);
+    $("llmProgress").style.width="100%";
+    $("llmStatusText").textContent="LLM起動完了 · 会話できます";
+    $("brainStatus").textContent="LLM起動済み";
+    return true;
+   }catch(e){
+    console.error("LLM load error",e);
+    lastLLMError=String(e?.message||e||"不明なエラー");
+    $("llmStatusText").textContent="LLM起動失敗："+lastLLMError;
+    $("brainStatus").textContent="LLM起動失敗";
+    return false;
+   }finally{
+    llmLoading=false;
+    llmLoadPromise=null;
+   }
+  })();
+  return llmLoadPromise;
  },
 
  async generate(messages,options={}){
@@ -1877,6 +1871,13 @@ async function sendMessage(){
   Core.persist();
   setThinking(true);
 
+  /* 初回送信時もモデルを自動起動。起動前に日常会話を失敗扱いしない */
+  if(!llmReady){
+   $("searchStatus").textContent="会話モデルを準備しています。初回は少し時間がかかります…";
+   const ready=await LLM.load();
+   if(!ready)throw Error("会話モデルを起動できませんでした："+(lastLLMError||"原因不明"));
+  }
+
   let reply="";
   let sources=[];
   const decision=decideResearch(text);
@@ -1900,9 +1901,21 @@ async function sendMessage(){
 
   if(!reply&&llmReady)reply=await LLM.reply(text,sources);
 
+  /* 複雑なプロンプトで空応答になった場合、短い会話用プロンプトで一度だけ再試行 */
+  if(!reply&&llmReady){
+   try{
+    const recent=history.slice(0,-1).slice(-6).map(x=>({role:x.role==="user"?"user":"assistant",content:String(x.text||"").slice(0,300)}));
+    reply=await LLM.generate([
+     {role:"system",content:"あなたはNEMU。日本語で自然な日常会話をするAIコンパニオンです。ユーザーの最新発言の意味と直前の文脈を理解し、直接つながる自然な返答を1〜3文で返してください。無関係な挨拶や話題転換はしないでください。"},
+     ...recent,
+     {role:"user",content:text}
+    ],{temperature:0.75,top_p:0.9,max_tokens:220});
+   }catch(retryError){console.error("Compact conversation retry failed",retryError);}
+  }
+
   if(!reply||isBadReply(reply)||containsForeignOutput(reply)){
    if(casualConversation){
-    reply=localCasualReply(text);
+    reply="ごめんね、返答の生成に失敗したみたい。会話モデルの状態を確認して、もう一度送ってね。";
    }else{
     reply=sources.length
      ?"関連する資料は見つかったけれど、正確な説明を組み立てられなかったよ。資料を直接確認してね。"
@@ -1936,7 +1949,7 @@ async function sendMessage(){
   /* 返信をすでに表示済みなら、エラー用の返信を追加しない */
   if(!assistantCommitted){
    const fallback=directConversationReply(text)||(casualConversation
-    ?localCasualReply(text)
+    ?"ごめんね、返答の生成に失敗したみたい。会話モデルの状態を確認して、もう一度送ってね。"
     :"ごめんね。調査中に問題が起きて、根拠を確認できなかったよ。少し時間をおいてもう一度試してね。");
    addMessage(fallback,"bot");
    history.push({role:"bot",text:fallback,date:date()});
@@ -2585,7 +2598,7 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.52-backup.json");
+ },"NEMU-3.53-backup.json");
 }
 
 function validateBackupData(data){
@@ -2777,8 +2790,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.52",()=>{
-  assert(VERSION==="3.52");
+ test("バージョン3.53",()=>{
+  assert(VERSION==="3.53");
  });
 
  test("学習候補配列",()=>{
@@ -3154,8 +3167,8 @@ function closePanel(id){
 ========================================= */
 
 function init(){
- if(window.__NEMU352_INIT__)return;
- window.__NEMU352_INIT__=true;
+ if(window.__NEMU353_INIT__)return;
+ window.__NEMU353_INIT__=true;
 
  setupMascot();
 
@@ -3416,7 +3429,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-3.52-tests.json");
+  download(lastReport,"NEMU-3.53-tests.json");
  });
 
  /* パネル閉じる */
