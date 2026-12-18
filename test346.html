@@ -1152,15 +1152,15 @@ const LLM={
  async reply(text,sources=[]){
   if(!llmReady)return null;
 
-  const saved=findKnowledge(text).filter(x=>x.score>=12).slice(0,3);
-  const recalled=findExperiences(text);
+  const saved=findKnowledge(text).filter(x=>x.score>=12).slice(0,2);
+  const recalled=findExperiences(text).slice(0,2);
 
   const context=saved.map(x=>
    `【端末内の保存知識】${x.title}\n${x.summary}\n出典：${x.source||"不明"}`
   ).join("\n\n");
 
   const experienceContext=recalled.map(x=>
-   `【過去の会話】ユーザー：${String(x.text||"").slice(0,220)}\nNEMU：${String(x.reply||"").slice(0,220)}`
+   `【過去の会話】ユーザー：${String(x.text||"").slice(0,180)}\nNEMU：${String(x.reply||"").slice(0,180)}`
   ).join("\n\n");
 
   const profile=[
@@ -1171,8 +1171,8 @@ const LLM={
    memory.goals.length?`目標：${memory.goals.join("、")}`:""
   ].filter(Boolean).join("\n");
 
-  const sourceContext=sources.slice(0,4).map((item,i)=>
-   `【資料${i+1}】${item.title}\n本文：${String(item.summary||"").slice(0,1600)}\n出典：${item.source||"不明"}\n確認状態：${item.verification==="single_source"?"単一情報源。独立した別資料との照合は未実施。":"未確認"}`
+  const sourceContext=sources.slice(0,3).map((item,i)=>
+   `【資料${i+1}】${item.title}\n本文：${String(item.summary||"").slice(0,1100)}\n出典：${item.source||"不明"}\n確認状態：${item.verification==="single_source"?"単一情報源。独立した別資料との照合は未実施。":"未確認"}`
   ).join("\n\n");
 
   const conversation=buildConversationContext(text);
@@ -1232,9 +1232,9 @@ ${sourceContext?`【今回の調査資料】\n${sourceContext}`:""}
 保存知識・過去の会話・調査資料は参考情報です。根拠がない内容を資料に書かれているかのように説明しないでください。`;
 
   /* sendMessageは先に現在のuser発言をhistoryへ保存するため、最後の1件を除外してから現在文を一度だけ追加 */
-  const recent=history.slice(0,-1).slice(-18).map(x=>({
+  const recent=history.slice(0,-1).slice(-12).map(x=>({
    role:x.role==="user"?"user":"assistant",
-   content:String(x.text||"").slice(0,700)
+   content:String(x.text||"").slice(0,500)
   }));
 
   try{
@@ -1518,8 +1518,8 @@ function resolveFollowup(text){
 
 function buildConversationContext(text){
  const intent=classifyIntent(text);
- const recent=history.slice(0,-1).slice(-8).map(x=>(x.role==="user"?"ユーザー：":"NEMU：")+String(x.text||"").slice(0,260));
- const recalled=findExperiences(text).slice(0,3).map(x=>"過去："+String(x.text||"").slice(0,180)+" / 返答："+String(x.reply||"").slice(0,180));
+ const recent=history.slice(0,-1).slice(-6).map(x=>(x.role==="user"?"ユーザー：":"NEMU：")+String(x.text||"").slice(0,180));
+ const recalled=findExperiences(text).slice(0,2).map(x=>"過去："+String(x.text||"").slice(0,140)+" / 返答："+String(x.reply||"").slice(0,140));
  let focus="自然な会話として扱い、話題を不用意に変えない。";
  if(intent.followup)focus="直前の話題を引き継ぎ、指示語や省略された主語を会話履歴から判断する。";
  else if(intent.emotional)focus="感情を受け止め、頼まれていない解決策を急いで押し付けない。";
