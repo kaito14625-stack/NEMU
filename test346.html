@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEMU">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU LIVING 3.50</title>
+<title>NEMU LIVING 3.51</title>
 
 <style>
 *{box-sizing:border-box}
@@ -363,7 +363,7 @@ footer{
 <body>
 <header>
  <h1>NEMU</h1>
- <p>YOUR LITTLE AI FRIEND · LIVING 3.50</p>
+ <p>YOUR LITTLE AI FRIEND · LIVING 3.51</p>
 </header>
 
 <section class="character-stage">
@@ -420,7 +420,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU 3.50 · AUTONOMOUS LEARNING</div>
+ <div class="memory-label" id="memoryLabel">NEMU 3.51 · AUTONOMOUS LEARNING</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -460,7 +460,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU LIVING 3.50 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
+<footer>NEMU LIVING 3.51 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -588,7 +588,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.50";
+const VERSION="3.51";
 const MODEL_ID="Qwen3-0.6B-q4f16_1-MLC";
 const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -748,7 +748,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.50 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.51 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -843,6 +843,43 @@ function feedback(good,text){
  }
 
  Core.persist();
+}
+
+/* 短い定型発話はLLMに任せず、発話意図に対応した返答を返す */
+function directConversationReply(text){
+ const t=String(text||"").trim()
+  .replace(/[\s　。、！!？?〜～…・]/g,"")
+  .toLowerCase();
+ if(!t)return null;
+ const replies={
+  "おやすみ":"おやすみ！今日も一日お疲れさま。あたたかくして、ゆっくり休んでね。また明日。",
+  "おやすみなさい":"おやすみ！今日も一日お疲れさま。あたたかくして、ゆっくり休んでね。また明日。",
+  "もう寝るね":"うん、ゆっくり休んでね。おやすみ！",
+  "そろそろ寝る":"そろそろ休むんだね。今日もお疲れさま。おやすみ、また明日ね。",
+  "寝るね":"うん、ゆっくり休んでね。おやすみ！",
+  "また明日":"うん、また明日ね！今日はゆっくり休んでね。",
+  "またね":"またね！話しかけてくれてありがとう。",
+  "じゃあね":"うん、またね！気をつけてね。",
+  "ばいばい":"ばいばい！またいつでも話そうね。",
+  "さようなら":"また話せるのを待ってるね。元気でね。",
+  "おはよう":"おはよう！よく眠れた？今日も無理せずいこうね。",
+  "こんにちは":"こんにちは！来てくれてうれしいよ。今日はどんな感じ？",
+  "こんばんは":"こんばんは！今日も一日お疲れさま。ゆっくりしていってね。",
+  "やあ":"やあ！来てくれてうれしいよ。",
+  "ありがとう":"どういたしまして！役に立ててよかった。",
+  "どうも":"どうも！今日も話せてうれしいよ。",
+  "お疲れ":"お疲れさま！今日もよく頑張ったね。",
+  "おつかれ":"お疲れさま！今日もよく頑張ったね。",
+  "お疲れさま":"お疲れさま！少しゆっくりできるといいね。",
+  "おつかれさま":"お疲れさま！少しゆっくりできるといいね。",
+  "はい":"うん、了解だよ。",
+  "うん":"うん！ちゃんと聞いてるよ。",
+  "そうだね":"うん、そうだね。",
+  "なるほど":"なるほど、そういうことだね。",
+  "了解":"了解だよ！",
+  "わかった":"うん、わかったよ。"
+ };
+ return Object.prototype.hasOwnProperty.call(replies,t)?replies[t]:null;
 }
 
 function localCasualReply(text){
@@ -1843,7 +1880,10 @@ async function sendMessage(){
   let sources=[];
   const decision=decideResearch(text);
 
-  if(decision.research){
+  const directReply=directConversationReply(text);
+  if(directReply){
+   reply=directReply;
+  }else if(decision.research){
    sources=await research(resolveFollowup(text));
   }else{
    const local=findKnowledge(text);
@@ -1855,9 +1895,9 @@ async function sendMessage(){
    if(local.length&&local[0].score>=30)sources=local.slice(0,3);
   }
 
-  casualConversation=isCasualConversation(text,sources);
+  casualConversation=!!directReply||isCasualConversation(text,sources);
 
-  if(llmReady)reply=await LLM.reply(text,sources);
+  if(!reply&&llmReady)reply=await LLM.reply(text,sources);
 
   if(!reply||isBadReply(reply)||containsForeignOutput(reply)){
    if(casualConversation){
@@ -1894,9 +1934,9 @@ async function sendMessage(){
 
   /* 返信をすでに表示済みなら、エラー用の返信を追加しない */
   if(!assistantCommitted){
-   const fallback=casualConversation
+   const fallback=directConversationReply(text)||(casualConversation
     ?localCasualReply(text)
-    :"ごめんね。調査中に問題が起きて、根拠を確認できなかったよ。少し時間をおいてもう一度試してね。";
+    :"ごめんね。調査中に問題が起きて、根拠を確認できなかったよ。少し時間をおいてもう一度試してね。");
    addMessage(fallback,"bot");
    history.push({role:"bot",text:fallback,date:date()});
    history=history.slice(-240);
@@ -2544,7 +2584,7 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.50-backup.json");
+ },"NEMU-3.51-backup.json");
 }
 
 function validateBackupData(data){
@@ -2736,8 +2776,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.50",()=>{
-  assert(VERSION==="3.50");
+ test("バージョン3.51",()=>{
+  assert(VERSION==="3.51");
  });
 
  test("学習候補配列",()=>{
@@ -2945,6 +2985,29 @@ function runTests(){
   assert(found.every(x=>typeof x.score==="number"));
  });
 
+ test("おやすみは就寝の返答になる",()=>{
+  const reply=directConversationReply("おやすみ");
+  assert(reply&&reply.includes("ゆっくり休んで"));
+  assert(!reply.includes("今日はどんな感じ"));
+ });
+ test("就寝の言い換えも正しく返す",()=>{
+  assert(directConversationReply("もう寝るね").includes("おやすみ"));
+  assert(directConversationReply("そろそろ寝る").includes("休む"));
+  assert(directConversationReply("おやすみなさい").includes("おやすみ"));
+ });
+ test("別れの挨拶と通常の挨拶を区別",()=>{
+  assert(directConversationReply("また明日").includes("また明日"));
+  assert(directConversationReply("おはよう").includes("おはよう"));
+  assert(directConversationReply("こんにちは").includes("こんにちは"));
+ });
+ test("文章中の挨拶語には定型返答を誤適用しない",()=>{
+  assert(directConversationReply("おやすみってどういう意味？")===null);
+  assert(directConversationReply("今日はおやすみ")===null);
+ });
+ test("短い定型会話はLLMを経由しない",()=>{
+  assert(typeof directConversationReply==="function");
+  assert(directConversationReply("おやすみ")!==null);
+ });
  test("日常会話エンジンの指示を定義",()=>{
   assert(typeof isCasualConversation==="function");
  });
@@ -3339,7 +3402,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-3.50-tests.json");
+  download(lastReport,"NEMU-3.51-tests.json");
  });
 
  /* パネル閉じる */
