@@ -848,7 +848,7 @@ function feedback(good,text){
 /* 短い定型発話はLLMに任せず、発話意図に対応した返答を返す */
 function directConversationReply(text){
  const t=String(text||"").trim()
-  .replace(/[\s　。、！!？?〜～…・]/g,"")
+  .replace(/[\s　。、！!？?〜～…・ー💤🌙]/g,"")
   .toLowerCase();
  if(!t)return null;
  const replies={
@@ -856,6 +856,11 @@ function directConversationReply(text){
   "おやすみなさい":"おやすみ！今日も一日お疲れさま。あたたかくして、ゆっくり休んでね。また明日。",
   "もう寝るね":"うん、ゆっくり休んでね。おやすみ！",
   "そろそろ寝る":"そろそろ休むんだね。今日もお疲れさま。おやすみ、また明日ね。",
+  "そろそろ寝るね":"そろそろ休むんだね。今日もお疲れさま。おやすみ、また明日ね。",
+  "今日はもう寝る":"今日も一日お疲れさま。ゆっくり休んでね。おやすみ！",
+  "もう寝ます":"うん、ゆっくり休んでね。おやすみなさい！",
+  "寝ます":"ゆっくり休んでね。おやすみ！",
+  "寝る":"ゆっくり休んでね。おやすみ！",
   "寝るね":"うん、ゆっくり休んでね。おやすみ！",
   "また明日":"うん、また明日ね！今日はゆっくり休んでね。",
   "またね":"またね！話しかけてくれてありがとう。",
@@ -1890,7 +1895,7 @@ async function sendMessage(){
    if(local.length&&local[0].score>=55)sources=local.slice(0,3);
   }
 
-  if(!sources.length){
+  if(!directReply&&!sources.length){
    const local=findKnowledge(text);
    if(local.length&&local[0].score>=30)sources=local.slice(0,3);
   }
@@ -2994,6 +2999,8 @@ function runTests(){
   assert(directConversationReply("もう寝るね").includes("おやすみ"));
   assert(directConversationReply("そろそろ寝る").includes("休む"));
   assert(directConversationReply("おやすみなさい").includes("おやすみ"));
+  assert(directConversationReply("おやすみー").includes("ゆっくり休んで"));
+  assert(directConversationReply("今日はもう寝る").includes("おやすみ"));
  });
  test("別れの挨拶と通常の挨拶を区別",()=>{
   assert(directConversationReply("また明日").includes("また明日"));
