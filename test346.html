@@ -1232,14 +1232,14 @@ ${sourceContext?`【今回の調査資料】\n${sourceContext}`:""}
 保存知識・過去の会話・調査資料は参考情報です。根拠がない内容を資料に書かれているかのように説明しないでください。`;
 
   /* sendMessageは先に現在のuser発言をhistoryへ保存するため、最後の1件を除外してから現在文を一度だけ追加 */
-  const recent=history.slice(0,-1).slice(-12).map(x=>({
+  const recent=history.slice(0,-1).slice(-10).map(x=>({
    role:x.role==="user"?"user":"assistant",
-   content:String(x.text||"").slice(0,500)
+   content:String(x.text||"").slice(0,450)
   }));
 
   try{
    const draft=await this.generate([
-    {role:"system",content:system+"\n\n【直近の会話】\n"+conversation.recent+"\n\n【関連する過去の経験】\n"+conversation.recalled},
+    {role:"system",content:system+"\n\n【関連する過去の経験】\n"+conversation.recalled},
     ...recent,
     {role:"user",content:text}
    ],casual?{temperature:0.78,top_p:0.92,max_tokens:240}:{temperature:0.2,top_p:0.75,max_tokens:420});
