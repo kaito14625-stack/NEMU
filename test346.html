@@ -363,7 +363,7 @@ footer{
 <body>
 <header>
  <h1>NEMU</h1>
- <p>YOUR LITTLE AI FRIEND · LIVING 3.47</p>
+ <p>YOUR LITTLE AI FRIEND · LIVING 3.50</p>
 </header>
 
 <section class="character-stage">
@@ -420,7 +420,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU 3.47 · AUTONOMOUS LEARNING</div>
+ <div class="memory-label" id="memoryLabel">NEMU 3.50 · AUTONOMOUS LEARNING</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -460,7 +460,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU LIVING 3.47 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
+<footer>NEMU LIVING 3.50 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -588,7 +588,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.49";
+const VERSION="3.50";
 const MODEL_ID="Qwen3-0.6B-q4f16_1-MLC";
 const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -748,7 +748,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.47 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.50 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -970,17 +970,21 @@ function textGrams(value){
 }
 
 function findExperiences(query){
- const q=textGrams(query);
- if(q.size<2)return [];
+ const q=String(query||"").trim();
+ if(q.length<2)return [];
+ const grams=textGrams(q),now=Date.now();
  return experiences.map(item=>{
-  const source=textGrams(String(item.text||"")+" "+String(item.reply||""));
+  const source=normalizeText(String(item.text||"")+" "+String(item.reply||""));
+  const sourceGrams=textGrams(source);
   let overlap=0;
-  for(const gram of q)if(source.has(gram))overlap++;
-  const score=overlap/Math.max(1,Math.min(q.size,source.size));
-  return {...item,score};
- }).filter(item=>item.score>=0.12)
-   .sort((a,b)=>b.score-a.score)
-   .slice(0,3);
+  for(const gram of grams)if(sourceGrams.has(gram))overlap++;
+  const gramScore=overlap/Math.max(1,grams.size);
+  const terms=normalizeText(q).split(/[\\s、。]+/).filter(x=>x.length>=2);
+  const termScore=terms.length?terms.filter(x=>source.includes(x)).length/terms.length:0;
+  const age=Math.max(0,now-new Date(item.date||0).getTime());
+  const recency=Number.isFinite(age)?Math.max(0,1-age/(1000*60*60*24*180)):0;
+  return {...item,score:gramScore*.58+termScore*.32+recency*.10};
+ }).filter(item=>item.score>=0.10).sort((x,y)=>y.score-x.score).slice(0,4);
 }
 
 function saveKnowledge(item){
@@ -2526,7 +2530,7 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.47-backup.json");
+ },"NEMU-3.50-backup.json");
 }
 
 function validateBackupData(data){
@@ -2718,8 +2722,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.47",()=>{
-  assert(VERSION==="3.47");
+ test("バージョン3.50",()=>{
+  assert(VERSION==="3.50");
  });
 
  test("学習候補配列",()=>{
@@ -3027,8 +3031,8 @@ function closePanel(id){
 ========================================= */
 
 function init(){
- if(window.__NEMU347_INIT__)return;
- window.__NEMU347_INIT__=true;
+ if(window.__NEMU350_INIT__)return;
+ window.__NEMU350_INIT__=true;
 
  setupMascot();
 
@@ -3289,7 +3293,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-3.47-tests.json");
+  download(lastReport,"NEMU-3.50-tests.json");
  });
 
  /* パネル閉じる */
