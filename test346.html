@@ -3369,7 +3369,7 @@ function init(){
 
  setupMascot();
  /* 画面表示中に実行ランタイムを先読み。巨大なモデル重みはまだ取得しない */
- if(navigator.gpu)warmWebLLMRuntime();
+ if(navigator.gpu)warmWebLLMRuntime().catch(()=>{});
 
  /* LLM */
  bind("loadLLMButton",()=>LLM.load());
