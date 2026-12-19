@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.84</title>
+<title>NEMU TEST · LIVING 3.85</title>
 
 <style>
 *{box-sizing:border-box}
@@ -135,129 +135,126 @@ header p{color:#d0e4ff;font-size:7px;margin:1px}
  width:8px;height:8px;border:2px solid #a34e79;border-radius:50%
 }
 .character.listening .body{box-shadow:0 0 30px #8ee8ff,0 0 65px #398de8}
-/* 思考モーション 3.84：手をあごに添える／視線／首かしげ／ひらめき */
+/* 思考モーション3.85：あごに手を添える形を明確化。視線・首かしげ・ひらめき */
 .character.thinking .arm.right{
- top:91px;left:91px;right:auto;
- width:39px;height:13px;border-radius:11px;
- transform-origin:100% 50%;
- background:linear-gradient(180deg,#fbfeff 0%,#d9f1ff 48%,#9bcff0 100%);
- box-shadow:0 1px 4px #6baed977;
- z-index:5;
- animation:thinkArm84 8s cubic-bezier(.4,0,.2,1) infinite
+ top:88px;left:72px;right:auto;width:45px;height:15px;
+ border-radius:12px;transform-origin:100% 50%;
+ background:linear-gradient(180deg,#ffffff 0%,#e8f7ff 48%,#a8d8f6 100%);
+ box-shadow:0 1px 5px #6baed988;
+ z-index:6;
+ animation:thinkArm85 8s cubic-bezier(.4,0,.2,1) infinite
 }
 .character.thinking .arm.right:before{
- content:"";position:absolute;right:-1px;top:-8px;
- width:13px;height:19px;border-radius:9px;
- background:linear-gradient(145deg,#fff,#b9e2fa);
- transform:rotate(-20deg);
+ content:"";position:absolute;left:-4px;top:-5px;
+ width:20px;height:20px;border-radius:48% 52% 55% 45%;
+ background:radial-gradient(circle at 35% 25%,#fff 0%,#f0faff 46%,#b6e1fa 100%);
+ box-shadow:0 1px 4px #78b9e766;
+ transform:rotate(-12deg)
 }
 .character.thinking .arm.right:after{
- content:"";position:absolute;left:-6px;top:-4px;
- width:16px;height:16px;border-radius:50%;
- background:radial-gradient(circle at 34% 25%,#fff 0%,#e8f8ff 48%,#a8d8f5 100%);
- box-shadow:0 0 6px #9bdfff88
+ content:"";position:absolute;left:8px;top:-7px;
+ width:12px;height:16px;border-radius:9px;
+ background:linear-gradient(145deg,#fff,#c2e7fb);
+ transform:rotate(-28deg)
 }
 .character.thinking .arm.left{
- top:83px;left:7px;width:15px;height:29px;
- transform:rotate(24deg);
- animation:thinkLeft84 8s ease-in-out infinite
+ top:91px;left:12px;width:23px;height:27px;
+ border-radius:48%;transform-origin:50% 12%;
+ background:linear-gradient(140deg,#f8fdff,#a5d7f7);
+ animation:thinkLeft85 8s ease-in-out infinite;
+ z-index:4
 }
 .character.thinking .body{
- animation:thinkHead84 8s ease-in-out infinite;
- transform-origin:50% 85%
+ animation:thinkHead85 8s ease-in-out infinite;
+ transform-origin:50% 84%
 }
 .character.thinking .face:before,.character.thinking .face:after{
- content:"";position:absolute;top:-7px;width:12px;height:4px;
- border-top:2px solid #52688f;border-radius:50%;opacity:1;
+ content:"";position:absolute;top:-7px;width:13px;height:4px;
+ border-top:2px solid #52688f;border-radius:50%;opacity:1
 }
 .character.thinking .face:before{
- left:calc(50% - 27px);
- animation:thinkBrowL84 8s ease-in-out infinite
+ left:calc(50% - 28px);animation:thinkBrowL85 8s ease-in-out infinite
 }
 .character.thinking .face:after{
- right:calc(50% - 27px);
- animation:thinkBrowR84 8s ease-in-out infinite
+ right:calc(50% - 28px);animation:thinkBrowR85 8s ease-in-out infinite
 }
-.character.thinking .eye{
- animation:thinkEyes84 8s ease-in-out infinite;
- transform-origin:50% 50%
-}
-.character.thinking .eye:first-child{animation-name:thinkEyeL84}
-.character.thinking .eye:last-child{animation-name:thinkEyeR84}
+.character.thinking .eye{transform-origin:50% 50%;animation:thinkEyeL85 8s ease-in-out infinite}
+.character.thinking .eye:last-child{animation-name:thinkEyeR85}
 .character.thinking .mouth{
- top:24px;width:10px;height:4px;
- border:0;border-bottom:2px solid #99466f;
- border-radius:0 0 55% 50%;background:transparent;
+ top:24px;width:9px;height:8px;border:2px solid #99466f;
+ border-radius:50%;background:#ed91b4;
  transform:translateX(-50%);
- animation:thinkMouth84 8s ease-in-out infinite
+ animation:thinkMouth85 8s ease-in-out infinite
 }
-.character.thinking .blush{animation:thinkBlush84 8s ease-in-out infinite}
-.character.thinking .halo{animation:thinkHalo84 8s ease-in-out infinite}
+.character.thinking .blush{animation:thinkBlush85 8s ease-in-out infinite}
+.character.thinking .halo{animation:thinkHalo85 8s ease-in-out infinite}
 .character.thinking:after{
- content:"";position:absolute;left:78px;top:9px;width:5px;height:5px;
- border-radius:50%;background:#e4f8ff;opacity:0;
- box-shadow:10px -8px 0 -1px #dff7ff,18px -15px 0 -2px #a4e4ff;
- animation:thinkIdea84 8s ease-in-out infinite
+ content:"？";position:absolute;left:112px;top:13px;
+ color:#c7f1ff;font-size:22px;font-weight:800;line-height:1;
+ text-shadow:0 0 5px #fff,0 0 13px #50cfff;
+ opacity:0;transform:translateY(5px) scale(.7);
+ animation:thinkQuestion85 8s ease-in-out infinite
 }
-@keyframes thinkArm84{
- 0%,8%{transform:rotate(-18deg) translateY(5px)}
- 18%,70%{transform:rotate(-37deg) translateY(0)}
- 78%,100%{transform:rotate(-37deg) translateY(0)}
+@keyframes thinkArm85{
+ 0%,8%{transform:rotate(-8deg) translateY(7px)}
+ 18%,72%{transform:rotate(-43deg) translateY(0)}
+ 80%,100%{transform:rotate(-43deg) translateY(0)}
 }
-@keyframes thinkLeft84{
- 0%,100%{transform:rotate(24deg)}
- 20%,75%{transform:rotate(14deg) translateY(-2px)}
+@keyframes thinkLeft85{
+ 0%,100%{transform:rotate(24deg) translateY(0)}
+ 20%,72%{transform:rotate(9deg) translateY(-3px)}
 }
-@keyframes thinkHead84{
+@keyframes thinkHead85{
  0%,12%{transform:rotate(0) translateY(0)}
- 25%,72%{transform:rotate(-4deg) translateY(1px)}
- 82%{transform:rotate(1deg) translateY(-2px)}
- 90%,100%{transform:rotate(0) translateY(-1px)}
+ 25%,68%{transform:rotate(-6deg) translateY(1px)}
+ 76%{transform:rotate(-3deg) translateY(-1px)}
+ 84%,100%{transform:rotate(0) translateY(-2px)}
 }
-@keyframes thinkEyeL84{
- 0%,15%{transform:translate(0,0) scale(1)}
- 28%,43%{transform:translate(-3px,-4px) scale(1,1.04)}
- 55%,70%{transform:translate(2px,-3px) scale(1,1.04)}
- 82%{transform:translate(0,-4px) scale(1.08,1.08)}
- 90%,100%{transform:translate(0,0) scale(1)}
+@keyframes thinkEyeL85{
+ 0%,14%{transform:translate(0,0) scale(1)}
+ 25%,42%{transform:translate(-3px,-5px) scale(1,1.08)}
+ 53%,68%{transform:translate(2px,-4px) scale(1,1.06)}
+ 78%{transform:translate(0,-5px) scale(1.12,1.12)}
+ 86%,100%{transform:translate(0,0) scale(1)}
 }
-@keyframes thinkEyeR84{
- 0%,15%{transform:translate(0,0) scale(1)}
- 28%,43%{transform:translate(-2px,-4px) scale(1,1.04)}
- 55%,70%{transform:translate(3px,-3px) scale(1,1.04)}
- 82%{transform:translate(0,-4px) scale(1.08,1.08)}
- 90%,100%{transform:translate(0,0) scale(1)}
+@keyframes thinkEyeR85{
+ 0%,14%{transform:translate(0,0) scale(1)}
+ 25%,42%{transform:translate(-2px,-5px) scale(1,1.08)}
+ 53%,68%{transform:translate(3px,-4px) scale(1,1.06)}
+ 78%{transform:translate(0,-5px) scale(1.12,1.12)}
+ 86%,100%{transform:translate(0,0) scale(1)}
 }
-@keyframes thinkBrowL84{
+@keyframes thinkBrowL85{
  0%,15%{transform:rotate(-10deg) translateY(0)}
- 28%,72%{transform:rotate(-20deg) translateY(-2px)}
- 82%{transform:rotate(-8deg) translateY(-3px)}
- 90%,100%{transform:rotate(-10deg)}
+ 28%,70%{transform:rotate(-23deg) translateY(-3px)}
+ 80%{transform:rotate(-9deg) translateY(-4px)}
+ 88%,100%{transform:rotate(-10deg)}
 }
-@keyframes thinkBrowR84{
+@keyframes thinkBrowR85{
  0%,15%{transform:rotate(7deg) translateY(0)}
- 28%,72%{transform:rotate(2deg) translateY(1px)}
- 82%{transform:rotate(12deg) translateY(-3px)}
- 90%,100%{transform:rotate(7deg)}
+ 28%,70%{transform:rotate(1deg) translateY(1px)}
+ 80%{transform:rotate(13deg) translateY(-4px)}
+ 88%,100%{transform:rotate(7deg)}
 }
-@keyframes thinkMouth84{
- 0%,72%{width:10px;height:4px;border:0;border-bottom:2px solid #99466f;border-radius:0 0 55% 50%}
- 82%,90%{width:12px;height:9px;border:2px solid #99466f;border-radius:50%;background:#ed91b4}
- 96%,100%{width:15px;height:7px;border:0;border-bottom:3px solid #99466f;border-radius:0 0 60% 60%;background:transparent}
+@keyframes thinkMouth85{
+ 0%,70%{width:9px;height:8px;border:2px solid #99466f;border-radius:50%;background:#ed91b4}
+ 80%,88%{width:13px;height:12px;border:2px solid #99466f;border-radius:50%;background:#ed91b4}
+ 94%,100%{width:17px;height:7px;border:0;border-bottom:3px solid #99466f;border-radius:0 0 60% 60%;background:transparent}
 }
-@keyframes thinkBlush84{
- 0%,72%{opacity:.75;transform:scale(.9)}
- 82%,100%{opacity:1;transform:scale(1.12)}
+@keyframes thinkBlush85{
+ 0%,70%{opacity:.72;transform:scale(.9)}
+ 80%,100%{opacity:1;transform:scale(1.14)}
 }
-@keyframes thinkHalo84{
+@keyframes thinkHalo85{
  0%,18%{transform:rotate(0) translateY(0)}
- 30%,72%{transform:rotate(-4deg) translateY(-2px)}
- 82%,100%{transform:rotate(2deg) translateY(-3px)}
+ 30%,70%{transform:rotate(-5deg) translateY(-3px)}
+ 80%,100%{transform:rotate(3deg) translateY(-4px)}
 }
-@keyframes thinkIdea84{
- 0%,68%{opacity:0;transform:translateY(5px) scale(.5)}
- 82%,92%{opacity:.9;transform:translateY(-2px) scale(1.15)}
- 100%{opacity:0;transform:translateY(-8px) scale(.7)}
+@keyframes thinkQuestion85{
+ 0%,22%{opacity:0;transform:translateY(5px) scale(.7)}
+ 32%,68%{opacity:1;transform:translateY(-2px) scale(1)}
+ 78%,88%{opacity:.3;transform:translateY(-7px) scale(.8)}
+ 100%{opacity:0;transform:translateY(-10px) scale(.6)}
 }
 
 .character.g-bounce{animation:gBounce .65s ease-in-out 2}
@@ -469,7 +466,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.84</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.85</p>
 </header>
 
 <section class="character-stage">
@@ -526,7 +523,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.84 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.85 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -566,7 +563,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.84 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.85 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -727,7 +724,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.84";
+const VERSION="3.85";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -947,7 +944,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.84 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.85 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -3169,7 +3166,7 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.84-backup.json");
+ },"NEMU-3.85-backup.json");
 }
 
 function validateBackupData(data){
@@ -3361,8 +3358,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.84",()=>{
-  assert(VERSION==="3.84");
+ test("バージョン3.85",()=>{
+  assert(VERSION==="3.85");
  });
  test("地域検索は日本国内の候補を複数取得",()=>{
   const source=fetchWeatherForPlace.toString();
@@ -4237,7 +4234,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-TEST-3.84-tests.json");
+  download(lastReport,"NEMU-TEST-3.85-tests.json");
  });
 
  /* パネル閉じる */
