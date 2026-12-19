@@ -2899,9 +2899,12 @@ function runTests(){
   assert(MODEL_ID==="Qwen3-1.7B-q4f16_1-MLC");
   assert(!MODEL_ID.includes(VERSION));
  });
- test("モデルキャッシュ状態の確認機能",()=>{
-  assert(LLM.load.toString().includes("hasModelInCache"));
-  assert(LLM.load.toString().includes("保存済み1.7Bモデルを再利用"));
+ test("起動前ランタイム先読みとWebLLMキャッシュ再利用",()=>{
+  assert(typeof warmWebLLMRuntime==="function");
+  assert(LLM.load.toString().includes("warmWebLLMRuntime"));
+  assert(LLM.load.toString().includes("Promise.all([runtimePromise,storagePromise])"));
+  assert(LLM.load.toString().includes('cacheBackend:"indexeddb"'));
+  assert(!LLM.load.toString().includes("hasModelInCache"));
  });
  test("モデル保存領域の永続化状態を確認",()=>{
   assert(LLM.load.toString().includes("navigator.storage.persisted"));
