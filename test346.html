@@ -426,7 +426,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.70 · AUTONOMOUS LEARNING</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.71 · GROQ REMOTE TEST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -466,7 +466,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.70 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
+<footer>NEMU TEST · LIVING 3.71 · GROQ REMOTE + LOCAL FALLBACK</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -529,6 +529,17 @@ footer{
   <button class="panel-close" data-close="brainPanel" type="button">閉じる ✕</button>
   <h2>🧠 NEMU Research Brain</h2>
   <div id="brainStats"></div>
+   <div class="card-item" style="margin:10px 0">
+    <strong>GroqサーバーAI（テスト）</strong>
+    <p class="panel-text">Cloudflare WorkerのURLを登録します。Groq APIキーはこの画面やGitHubには保存しません。送信するのは現在の質問文だけです。</p>
+    <input id="groqEndpointInput" type="url" inputmode="url" placeholder="https://your-worker.your-subdomain.workers.dev" autocomplete="off" style="width:100%;padding:10px;border-radius:10px;border:1px solid #789;background:#101a38;color:white;margin:6px 0">
+    <div class="panel-actions">
+     <button id="saveGroqEndpointButton" type="button">接続先を保存</button>
+     <button id="testGroqButton" type="button">接続テスト</button>
+     <button id="clearGroqEndpointButton" type="button">解除</button>
+    </div>
+    <div id="groqStatus" class="panel-text">未設定 · ローカル1.7Bを使用します</div>
+   </div>
   <p class="panel-text">
    LLMが質問を分析し、必要に応じてインターネット上の資料を取得します。
    自律学習エンジンは会話がない時間にも公開情報を調査します。
@@ -594,7 +605,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.70";
+const VERSION="3.71";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -605,6 +616,9 @@ const MAX_CONTEXT_TURNS=4;
 const MAX_CONTEXT_CHARS=140;
 /* アプリ更新でWebLLMの配布物が変わりキャッシュキーが揺れないよう、実行エンジンを固定 */
 const WEBLLM_RUNTIME_VERSION="0.2.89";
+const GROQ_MODEL_ID="openai/gpt-oss-120b";
+const GROQ_ENDPOINT_KEY="nemu_groq_worker_endpoint";
+let groqLastStatus="未設定";
 let modelCacheInfo={checked:false,weightsCached:false,persistent:false,usage:0,quota:0};
 let modelLoadStartedAt=0;
 let modelProgressSamples=[];
@@ -626,6 +640,31 @@ const safeWrite=(k,v)=>{
  }
 };
 const uniq=a=>[...new Set((a||[]).map(x=>String(x).trim()).filter(Boolean))];
+function normalizeGroqWorkerUrl(value){
+ try{const u=new URL(String(value||"").trim());if(u.protocol!=="https:"||!u.hostname.endsWith(".workers.dev")||u.username||u.password||u.search||u.hash)return "";return u.origin+u.pathname.replace(/\/$/,"");}
+ catch(e){return "";}
+}
+function getGroqWorkerUrl(){return normalizeGroqWorkerUrl(safeRead(GROQ_ENDPOINT_KEY,""));}
+function setGroqStatus(message){groqLastStatus=String(message||"");const el=$("groqStatus");if(el)el.textContent=groqLastStatus;}
+const GroqRemote={
+ async generate(userText){
+  const endpoint=getGroqWorkerUrl();if(!endpoint){setGroqStatus("未設定 · ローカル1.7Bを使用します");return null;}
+  const message=String(userText||"").trim().slice(0,2000);if(!message)return null;
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),45000);
+  try{
+   setGroqStatus("GroqサーバーAIに質問文のみを送信しています…");
+   const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message}),signal:controller.signal,cache:"no-store"});
+   let data={};try{data=await response.json();}catch(e){}
+   if(!response.ok){setGroqStatus("Groq利用不可："+String(data.error||"HTTP "+response.status)+" · ローカル1.7Bへ切り替え");return null;}
+   const reply=String(data.reply||"").trim();
+   if(!reply||reply.length>6000||!assessResponseQuality(message,reply).ok){setGroqStatus("Groq応答の品質チェック不合格 · ローカル1.7Bへ切り替え");return null;}
+   setGroqStatus("Groq接続成功 · "+String(data.model||GROQ_MODEL_ID));return reply;
+  }catch(error){setGroqStatus("Groq接続失敗："+String(error?.message||error)+" · ローカル1.7Bへ切り替え");return null;}
+  finally{clearTimeout(timer);}
+ }
+};
+async function testGroqConnection(){const reply=await GroqRemote.generate("日本語で「接続テスト成功」とだけ答えてください。");return !!reply;}
+
 
 const KEY={
  modelCrash:"nemu_model_work_marker",
@@ -2006,14 +2045,7 @@ async function sendMessage(){
   Core.persist();
   setThinking(true);
 
-  /* 初回送信時もモデルを自動起動。起動前に日常会話を失敗扱いしない */
-  if(!llmReady){
-   $("searchStatus").textContent="会話モデルを準備しています。初回は少し時間がかかります…";
-   const ready=await LLM.load();
-   if(!ready)throw Error("会話モデルを起動できませんでした："+(lastLLMError||"原因不明"));
-  }
-
-  let reply="";
+    let reply="";
   let sources=[];
   const decision=decideResearch(text);
 
@@ -2033,7 +2065,14 @@ async function sendMessage(){
   }
 
   casualConversation=!!directReply||isCasualConversation(text,sources);
-
+  /* 外部送信は最新の質問文のみ。履歴・個人記憶・知識資料は送信しない */
+  if(!reply&&getGroqWorkerUrl())reply=await GroqRemote.generate(text)||"";
+  /* Groq未設定・失敗・無料枠超過時は、既存の1.7BローカルLLMへ戻す */
+  if(!reply&&!llmReady){
+   $("searchStatus").textContent=getGroqWorkerUrl()?"サーバーAIを利用できないため、端末内1.7Bモデルへ切り替えています…":"端末内の1.7B会話モデルを準備しています…";
+   const ready=await LLM.load();
+   if(!ready)throw Error("会話モデルを起動できませんでした："+(lastLLMError||"原因不明"));
+  }
   if(!reply&&llmReady)reply=await LLM.reply(text,sources);
 
   /* 複雑なプロンプトで空応答になった場合、短い会話用プロンプトで一度だけ再試行 */
@@ -2927,8 +2966,24 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.70",()=>{
-  assert(VERSION==="3.70");
+ test("バージョン3.71",()=>{
+  assert(VERSION==="3.71");
+ });
+ test("Groq接続先はHTTPSのworkers.devだけ許可",()=>{
+  assert(normalizeGroqWorkerUrl("https://nemu.example.workers.dev")==="https://nemu.example.workers.dev");
+  assert(normalizeGroqWorkerUrl("http://nemu.example.workers.dev")==="");
+  assert(normalizeGroqWorkerUrl("https://evil.example")==="");
+ });
+ test("Groq外部送信は質問文のみ",()=>{
+  const source=GroqRemote.generate.toString();
+  assert(source.includes("JSON.stringify({message})"));
+  assert(!source.includes("history")&&!source.includes("memory")&&!source.includes("knowledge"));
+ });
+ test("Groq失敗時のローカル1.7Bフォールバック",()=>{
+  const source=sendMessage.toString();
+  assert(source.includes("GroqRemote.generate(text)||"));
+  assert(source.includes("const ready=await LLM.load()"));
+  assert(MODEL_ID==="Qwen3-1.7B-q4f16_1-MLC");
  });
  test("iPhone向けモデルコンテキスト上限",()=>{
   assert(MODEL_CHAT_OPTIONS.context_window_size===768);
@@ -3424,6 +3479,8 @@ function closePanel(id){
 ========================================= */
 
 function init(){
+ const endpointField=$("groqEndpointInput");if(endpointField)endpointField.value=getGroqWorkerUrl();
+ setGroqStatus(getGroqWorkerUrl()?"接続先登録済み · Groq優先 / 失敗時はローカル1.7B":"未設定 · ローカル1.7Bを使用します");
  if(window.__NEMU360_INIT__)return;
  window.__NEMU360_INIT__=true;
 
@@ -3433,6 +3490,22 @@ function init(){
 
  /* LLM */
  bind("loadLLMButton",()=>LLM.load());
+ bind("saveGroqEndpointButton",()=>{
+  const value=normalizeGroqWorkerUrl($("groqEndpointInput")?.value||"");
+  if(!value){setGroqStatus("有効な https://*.workers.dev URLを入力してください");return;}
+  safeWrite(GROQ_ENDPOINT_KEY,value);$("groqEndpointInput").value=value;
+  setGroqStatus("接続先を保存しました · 次の質問からGroqを優先します");
+ });
+ bind("testGroqButton",async()=>{
+  const value=normalizeGroqWorkerUrl($("groqEndpointInput")?.value||"");
+  if(!value){setGroqStatus("有効な https://*.workers.dev URLを入力してください");return;}
+  safeWrite(GROQ_ENDPOINT_KEY,value);await testGroqConnection();
+ });
+ bind("clearGroqEndpointButton",()=>{
+  try{localStorage.removeItem(GROQ_ENDPOINT_KEY)}catch(e){}
+  if($("groqEndpointInput"))$("groqEndpointInput").value="";
+  setGroqStatus("接続先を解除しました · ローカル1.7Bを使用します");
+ });
  bind("stopLLMButton",()=>LLM.stop());
 
  /* 会話 */
