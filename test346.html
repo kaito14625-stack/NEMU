@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEMU">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU LIVING 3.62</title>
+<title>NEMU LIVING 3.63</title>
 
 <style>
 *{box-sizing:border-box}
@@ -359,7 +359,7 @@ footer{
 <body>
 <header>
  <h1>NEMU</h1>
- <p>YOUR LITTLE AI FRIEND · LIVING 3.62</p>
+ <p>YOUR LITTLE AI FRIEND · LIVING 3.63</p>
 </header>
 
 <section class="character-stage">
@@ -416,7 +416,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU 3.62 · AUTONOMOUS LEARNING</div>
+ <div class="memory-label" id="memoryLabel">NEMU 3.63 · AUTONOMOUS LEARNING</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -456,7 +456,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU LIVING 3.62 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
+<footer>NEMU LIVING 3.63 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -584,7 +584,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.62";
+const VERSION="3.63";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -761,7 +761,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.62 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.63 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -1199,11 +1199,27 @@ const LLM={
   if(!llmReady)return null;
 
   const casual=isCasualConversation(text,sources);
-  const recent=history.slice(0,-1).slice(-4).map(x=>({
+  const conversationContext=buildConversationContext(text);
+  const recent=history.slice(0,-1).slice(-6).map(x=>({
    role:x.role==="user"?"user":"assistant",
-   content:String(x.text||"").slice(0,220)
+   content:String(x.text||"").slice(0,180)
   }));
-  const profile=memory.name?("ユーザーの呼び名："+memory.name):"";
+  /* プロフィール記憶をモデルへ渡す。未登録項目は送らず、端末内だけで利用 */
+  const profileParts=[];
+  if(memory.name)profileParts.push("呼び名："+memory.name);
+  if(memory.likes?.length)profileParts.push("好きなもの："+memory.likes.slice(-8).join("、"));
+  if(memory.hobbies?.length)profileParts.push("趣味："+memory.hobbies.slice(-6).join("、"));
+  if(memory.goals?.length)profileParts.push("目標："+memory.goals.slice(-5).join("、"));
+  if(memory.facts?.length)profileParts.push("本人が明示的に記憶を頼んだこと："+memory.facts.slice(-8).join("／"));
+  const recalled=findExperiences(text).slice(0,2).map((x,i)=>
+   "過去の会話"+(i+1)+"："+String(x.text||"").slice(0,130)
+  );
+  const memoryContext=[
+   profileParts.length?"【ユーザーの保存プロフィール】\\n"+profileParts.join("\\n"):"",
+   recalled.length?"【関連する過去の会話】\\n"+recalled.join("\\n"):"",
+   conversationContext.intent?.followup?"【文脈の扱い】直近の会話を優先し、指示語や省略をその流れで解釈する。":""
+  ].filter(Boolean).join("\\n");
+  const focusContext="【今回の発言意図】"+conversationContext.focus;
   const sourceContext=sources.slice(0,3).map((item,i)=>
    "【資料"+(i+1)+"】"+item.title+"\n"+String(item.summary||"").slice(0,1000)+"\n出典："+(item.source||"不明")
   ).join("\n\n");
@@ -1246,6 +1262,21 @@ const LLM={
     .replace(/^\s*<\|.*?\|>\s*/,"")
     .trim();
    if(!clean)return null;
+   /* 意図と大きくずれた返答だけ、同じ1.7Bモデルで一度だけ修正する */
+   const alignment=responseAlignment(text,clean);
+   if(!alignment.ok){
+    const repaired=await this.generate([
+     {role:"system",content:"あなたはNEMU。直前の返答がユーザーの発言意図に合っていません。発言と会話文脈に直接答える自然な日本語へ修正してください。余計な挨拶や話題転換はしないでください。"},
+     ...recent,
+     {role:"user",content:"【発言】"+text+"\\n【意図】"+conversationContext.focus+"\\n【不適切だった返答】"+clean+"\\n意図に合う返答だけを書いてください。"}
+    ],{temperature:0.25,top_p:0.7,max_tokens:150});
+    const candidate=String(repaired||"").trim();
+    if(candidate&&!isBadReply(candidate)&&responseAlignment(text,candidate).ok){
+     if(!sources.length)return candidate;
+     /* 資料付き回答は後段の出典監査へ進める */
+     clean=candidate;
+    }
+   }
    if(!sources.length)return clean;
 
    const auditSystem="あなたは回答の事実確認担当です。\n"+
@@ -2580,7 +2611,7 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.62-backup.json");
+ },"NEMU-3.63-backup.json");
 }
 
 function validateBackupData(data){
@@ -2772,8 +2803,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.62",()=>{
-  assert(VERSION==="3.62");
+ test("バージョン3.63",()=>{
+  assert(VERSION==="3.63");
  });
  test("iPhone向けモデルコンテキスト上限",()=>{
   assert(MODEL_CHAT_OPTIONS.context_window_size===2048);
@@ -3046,6 +3077,27 @@ function runTests(){
  test("会話意図に応じた応答方針を構築",()=>{
   assert(buildConversationContext("おやすみ").focus.includes("見送る"));
   assert(buildConversationContext("これを直してほしい").focus.includes("依頼"));
+ });
+ test("保存プロフィールを会話用コンテキストへ反映",()=>{
+  const old=memory;
+  memory={...memory,name:"テスト名",likes:["カレー"],hobbies:["テニス"],goals:["AI開発"]};
+  const result=LLM.reply.toString();
+  memory=old;
+  assert(result.includes("memory.likes")&&result.includes("memory.hobbies")&&result.includes("memory.goals"));
+ });
+ test("関連する過去会話を会話コンテキストへ追加",()=>{
+  const old=experiences;
+  experiences=[{text:"以前、カレーが好きだと話した",reply:"覚えているよ",date:date()}];
+  const found=findExperiences("カレーが好き");
+  experiences=old;
+  assert(found.length>0&&found[0].score>=0.22);
+ });
+ test("会話文脈は直近履歴を優先",()=>{
+  const old=history;
+  history=[{role:"user",text:"前の話題"},{role:"bot",text:"その続きだね"},{role:"user",text:"それは？"}];
+  const ctx=buildConversationContext("それは？");
+  history=old;
+  assert(ctx.intent.followup&&ctx.recent.includes("前の話題"));
  });
  test("応答整合性チェッカー",()=>{assert(typeof responseAlignment==="function");});
  test("日常会話は直近履歴を優先して処理",()=>{assert(LLM.reply.toString().includes("slice(-4)"));assert(!LLM.reply.toString().includes("const retry=await this.generate"));});
@@ -3448,7 +3500,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-3.62-tests.json");
+  download(lastReport,"NEMU-3.63-tests.json");
  });
 
  /* パネル閉じる */
