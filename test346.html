@@ -588,7 +588,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.58";
+const VERSION="3.59";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3531,7 +3531,7 @@ function init(){
  }else if(!navigator.gpu){
   $("llmStatusText").textContent="WebGPU未検出 · 公開情報の調査機能は利用できます";
  }else{
-  $("llmStatusText").textContent="LLM未起動 · 軽量モデル0.6Bを起動できます";
+  $("llmStatusText").textContent="LLM未起動 · 会話モデル1.7Bを起動できます";
  }
 
  $("learningToggleButton").textContent=
