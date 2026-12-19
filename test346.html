@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEMU">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU LIVING 3.63</title>
+<title>NEMU LIVING 3.64</title>
 
 <style>
 *{box-sizing:border-box}
@@ -359,7 +359,7 @@ footer{
 <body>
 <header>
  <h1>NEMU</h1>
- <p>YOUR LITTLE AI FRIEND · LIVING 3.63</p>
+ <p>YOUR LITTLE AI FRIEND · LIVING 3.64</p>
 </header>
 
 <section class="character-stage">
@@ -416,7 +416,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU 3.63 · AUTONOMOUS LEARNING</div>
+ <div class="memory-label" id="memoryLabel">NEMU 3.64 · AUTONOMOUS LEARNING</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -456,7 +456,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU LIVING 3.63 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
+<footer>NEMU LIVING 3.64 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -584,12 +584,15 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.63";
+const VERSION="3.64";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
 /* 1.7BのGPU負荷を抑えるため、コンテキストと生成量は小さく維持 */
 const MODEL_CHAT_OPTIONS={context_window_size:1024};
+/* アプリ更新でWebLLMの配布物が変わりキャッシュキーが揺れないよう、実行エンジンを固定 */
+const WEBLLM_RUNTIME_VERSION="0.2.89";
+let modelCacheInfo={checked:false,weightsCached:false,persistent:false,usage:0,quota:0};
 const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
 const date=()=>new Date().toISOString();
@@ -761,7 +764,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.63 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.64 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -1106,12 +1109,39 @@ const LLM={
       await navigator.storage.persist();
      }
     }catch(storageError){console.warn("Persistent storage request was unavailable",storageError);}
-    const mod=await import("https://esm.run/@mlc-ai/web-llm");
+    const mod=await import("https://esm.run/@mlc-ai/web-llm@0.2.89");
     const create=mod.CreateMLCEngine;
     if(typeof create!=="function")throw Error("LLMエンジンを読み込めませんでした");
     const appConfig=mod.prebuiltAppConfig
      ?{...mod.prebuiltAppConfig,cacheBackend:"indexeddb"}
      :undefined;
+    /* iOS側が許可する場合は保存領域を永続化し、容量状況も記録 */
+    try{
+     if(navigator.storage&&typeof navigator.storage.persist==="function"){
+      await navigator.storage.persist();
+     }
+     if(navigator.storage&&typeof navigator.storage.persisted==="function"){
+      modelCacheInfo.persistent=await navigator.storage.persisted();
+     }
+     if(navigator.storage&&typeof navigator.storage.estimate==="function"){
+      const estimate=await navigator.storage.estimate();
+      modelCacheInfo.usage=Number(estimate.usage)||0;
+      modelCacheInfo.quota=Number(estimate.quota)||0;
+     }
+    }catch(storageInfoError){console.warn("Model storage status unavailable",storageInfoError);}
+    /* WebLLM自身のキャッシュ照会で1.7Bの重みが端末に残っているか確認 */
+    try{
+     modelCacheInfo.weightsCached=typeof mod.hasModelInCache==="function"
+      ?await mod.hasModelInCache(MODEL_ID,appConfig)
+      :false;
+     modelCacheInfo.checked=true;
+    }catch(cacheCheckError){
+     modelCacheInfo.checked=false;
+     console.warn("Model cache check unavailable",cacheCheckError);
+    }
+    $("llmStatusText").textContent=modelCacheInfo.weightsCached
+     ?"保存済み1.7Bモデルを再利用して起動しています…"
+     :"端末内に1.7Bモデルがないため、初回ダウンロードを行います…";
     const initOptions={...(appConfig?{appConfig}:{}),initProgressCallback:setLoadProgress};
     const candidate=await create(MODEL_ID,initOptions,MODEL_CHAT_OPTIONS);
     engine=candidate;
@@ -1123,7 +1153,7 @@ const LLM={
     modelState.lastError="";
     safeWrite(KEY.model,modelState);
     $("llmProgress").style.width="100%";
-    $("llmStatusText").textContent="会話モデル 1.7B 起動完了 · 端末内キャッシュを利用 · 会話できます";
+    $("llmStatusText").textContent="会話モデル 1.7B 起動完了 · "+(modelCacheInfo.weightsCached?"保存済みモデル再利用":"モデル保存完了")+(modelCacheInfo.persistent?" · 永続保存許可あり":" · ブラウザの保存領域設定に依存");
     $("brainStatus").textContent="LLM 1.7B 起動済み";
     return true;
    }catch(e){
@@ -1257,7 +1287,7 @@ const LLM={
     :{temperature:0.2,top_p:0.75,max_tokens:260}
    );
    if(!draft)return null;
-   const clean=String(draft)
+   let clean=String(draft)
     .replace(/<think>[\s\S]*?<\/think>/gi,"")
     .replace(/^\s*<\|.*?\|>\s*/,"")
     .trim();
@@ -2611,7 +2641,7 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.63-backup.json");
+ },"NEMU-3.64-backup.json");
 }
 
 function validateBackupData(data){
@@ -2803,11 +2833,27 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.63",()=>{
-  assert(VERSION==="3.63");
+ test("バージョン3.64",()=>{
+  assert(VERSION==="3.64");
  });
  test("iPhone向けモデルコンテキスト上限",()=>{
-  assert(MODEL_CHAT_OPTIONS.context_window_size===2048);
+  assert(MODEL_CHAT_OPTIONS.context_window_size===1024);
+ });
+ test("WebLLM実行エンジンのバージョン固定",()=>{
+  assert(WEBLLM_RUNTIME_VERSION==="0.2.89");
+  assert(LLM.load.toString().includes("@0.2.89"));
+ });
+ test("アプリ更新とモデルIDを独立管理",()=>{
+  assert(MODEL_ID==="Qwen3-1.7B-q4f16_1-MLC");
+  assert(!MODEL_ID.includes(VERSION));
+ });
+ test("モデルキャッシュ状態の確認機能",()=>{
+  assert(LLM.load.toString().includes("hasModelInCache"));
+  assert(LLM.load.toString().includes("保存済み1.7Bモデルを再利用"));
+ });
+ test("モデル保存領域の永続化状態を確認",()=>{
+  assert(LLM.load.toString().includes("navigator.storage.persisted"));
+  assert(LLM.load.toString().includes("navigator.storage.estimate"));
  });
  test("モデルファイルのIndexedDBキャッシュ",()=>{
   assert(LLM.load.toString().includes('cacheBackend:"indexeddb"'));
@@ -3500,7 +3546,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-3.63-tests.json");
+  download(lastReport,"NEMU-3.64-tests.json");
  });
 
  /* パネル閉じる */
