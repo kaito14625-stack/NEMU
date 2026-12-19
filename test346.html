@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.69</title>
+<title>NEMU TEST · LIVING 3.70</title>
 
 <style>
 *{box-sizing:border-box}
@@ -369,7 +369,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.69</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.70</p>
 </header>
 
 <section class="character-stage">
@@ -426,7 +426,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.69 · AUTONOMOUS LEARNING</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.70 · AUTONOMOUS LEARNING</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -466,7 +466,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.69 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
+<footer>NEMU TEST · LIVING 3.70 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -594,7 +594,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.69";
+const VERSION="3.70";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -606,6 +606,8 @@ const MAX_CONTEXT_CHARS=140;
 /* アプリ更新でWebLLMの配布物が変わりキャッシュキーが揺れないよう、実行エンジンを固定 */
 const WEBLLM_RUNTIME_VERSION="0.2.89";
 let modelCacheInfo={checked:false,weightsCached:false,persistent:false,usage:0,quota:0};
+let modelLoadStartedAt=0;
+let modelProgressSamples=[];
 const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
 const date=()=>new Date().toISOString();
@@ -778,7 +780,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.69 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.70 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -952,6 +954,46 @@ function updateStorageStatus(){
   :"保存領域の状態はLLM起動時に確認";
  $("storageStatus").textContent=
   `${storage} · 会話 ${history.length}件 · 経験 ${experiences.length}件 · 知識 ${used}件`;
+}
+
+/* モデル読込後にも保存領域を再計測し、今回取得したデータを含む実測値を表示 */
+async function refreshModelStorageStatus(){
+ try{
+  if(navigator.storage&&typeof navigator.storage.persisted==="function"){
+   modelCacheInfo.persistent=await navigator.storage.persisted();
+  }
+  if(navigator.storage&&typeof navigator.storage.estimate==="function"){
+   const estimate=await navigator.storage.estimate();
+   modelCacheInfo.usage=Number(estimate.usage)||0;
+   modelCacheInfo.quota=Number(estimate.quota)||0;
+  }
+  modelCacheInfo.checked=true;
+ }catch(error){
+  console.warn("Model storage refresh unavailable",error);
+ }
+ updateStorageStatus();
+}
+
+function formatLoadEta(seconds){
+ if(!Number.isFinite(seconds)||seconds<0)return "";
+ const total=Math.ceil(seconds);
+ if(total<60)return ` · 残り目安 ${total}秒`;
+ return ` · 残り目安 ${Math.floor(total/60)}分${total%60}秒`;
+}
+
+function getLoadProgressEta(progress,now=Date.now()){
+ const p=Math.max(0,Math.min(1,Number(progress)||0));
+ if(!modelLoadStartedAt||p<=0||p>=1)return "";
+ modelProgressSamples.push({time:now,progress:p});
+ if(modelProgressSamples.length>8)modelProgressSamples.shift();
+ if(modelProgressSamples.length<2)return "";
+ const first=modelProgressSamples[0];
+ const last=modelProgressSamples[modelProgressSamples.length-1];
+ const elapsed=(last.time-first.time)/1000;
+ const advanced=last.progress-first.progress;
+ if(elapsed<8||advanced<=0.005)return "";
+ const rate=advanced/elapsed;
+ return formatLoadEta((1-p)/rate);
 }
 
 function setThinking(on){
@@ -1148,13 +1190,17 @@ const LLM={
    safeWrite(KEY.model,modelState);
    $("llmStatusText").textContent="会話モデルを準備しています…";
    $("llmProgress").style.width="2%";
+   modelLoadStartedAt=Date.now();
+   modelProgressSamples=[];
    let lastProgress=0;
    const setLoadProgress=p=>{
     const raw=Math.max(0,Math.min(1,Number(p?.progress)||0));
     const mapped=raw*100;
-    lastProgress=Math.max(lastProgress,mapped);
-    $("llmProgress").style.width=Math.max(2,Math.min(100,lastProgress))+"%";
-    $("llmStatusText").textContent="1.7B会話モデルを起動中："+(p?.text||"保存済みデータ確認・初期化中");
+    lastProgress=Math.max(0,Math.min(100,Math.max(lastProgress,mapped)));
+    $("llmProgress").style.width=Math.max(2,lastProgress)+"%";
+    const stage=String(p?.text||"保存済みデータ確認・初期化中");
+    const eta=getLoadProgressEta(raw);
+    $("llmStatusText").textContent="1.7B会話モデル："+stage+" · "+Math.floor(lastProgress)+"%"+eta;
    };
    try{
     /* ランタイム取得とストレージ保護を並行実行し、直列待ちを削減 */
@@ -1196,6 +1242,7 @@ const LLM={
     $("llmProgress").style.width="100%";
     $("llmStatusText").textContent="会話モデル 1.7B 起動完了 · 次回起動では保存済みデータを再利用します"+(modelCacheInfo.persistent?" · 永続保存許可あり":" · ブラウザの保存領域設定に依存");
     $("brainStatus").textContent="LLM 1.7B 起動済み";
+    await refreshModelStorageStatus();
     return true;
    }catch(e){
     console.error("LLM load error",e);
@@ -1205,13 +1252,14 @@ const LLM={
     lastLLMError=String(e?.message||e||"不明なエラー");
     modelState.lastError=lastLLMError.slice(0,300);
     safeWrite(KEY.model,modelState);
-    $("llmStatusText").textContent="読み込みが中断されました。保存済みファイルは残し、再試行時はキャッシュを再利用します。";
+    $("llmStatusText").textContent="読み込みが中断されました。保存済みデータは消去せず、再試行時にWebLLMへ再利用を任せます。";
     $("brainStatus").textContent="LLM読み込み中断";
+    await refreshModelStorageStatus();
     return false;
    }finally{
     llmLoading=false;
     llmLoadPromise=null;
-    if(loadButton)loadButton.disabled=false;
+    if(loadButton){loadButton.disabled=false;loadButton.textContent=llmReady?"🧠 LLM起動済み":"↻ 再試行";}
     if(!wasPaused)resumeSelfLearning();
    }
   })();
@@ -2687,7 +2735,7 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.69-backup.json");
+ },"NEMU-3.70-backup.json");
 }
 
 function validateBackupData(data){
@@ -2879,8 +2927,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.69",()=>{
-  assert(VERSION==="3.69");
+ test("バージョン3.70",()=>{
+  assert(VERSION==="3.70");
  });
  test("iPhone向けモデルコンテキスト上限",()=>{
   assert(MODEL_CHAT_OPTIONS.context_window_size===768);
@@ -2909,6 +2957,18 @@ function runTests(){
  test("モデル保存領域の永続化状態を確認",()=>{
   assert(LLM.load.toString().includes("navigator.storage.persisted"));
   assert(LLM.load.toString().includes("navigator.storage.estimate"));
+ });
+ test("モデル起動後に保存領域を再計測",()=>{
+  assert(typeof refreshModelStorageStatus==="function");
+  assert(LLM.load.toString().includes("await refreshModelStorageStatus()"));
+ });
+ test("モデル取得進捗の残り時間目安",()=>{
+  assert(typeof getLoadProgressEta==="function");
+  assert(typeof formatLoadEta==="function");
+  assert(getLoadProgressEta(0.5,10000)==="");
+ });
+ test("中断後の再試行表示",()=>{
+  assert(LLM.load.toString().includes('loadButton.textContent="↻ 再試行"'));
  });
  test("モデルファイルのIndexedDBキャッシュ",()=>{
   assert(LLM.load.toString().includes('cacheBackend:"indexeddb"'));
@@ -3630,7 +3690,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-TEST-3.69-tests.json");
+  download(lastReport,"NEMU-TEST-3.70-tests.json");
  });
 
  /* パネル閉じる */
