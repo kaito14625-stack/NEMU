@@ -3845,7 +3845,7 @@ function init(){
  bind("weatherFetchButton",fetchWeather);
  const savedWeatherLocation=safeRead(WEATHER_LOCATION_KEY,"");
  if($("weatherLocation"))$("weatherLocation").value=savedWeatherLocation||"";
- if($("alarmDate"))$("alarmDate").value=new Date().toLocaleDateString("en-CA");
+ if($("alarmDate")){const now=new Date();$("alarmDate").value=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");}
  if($("weatherLocation"))$("weatherLocation").addEventListener("keydown",e=>{if(e.key==="Enter")fetchWeather();});
  startAlarmMonitor();
  renderAlarms();
@@ -4051,7 +4051,7 @@ function init(){
  if(previousModelCrash){
   $("llmStatusText").textContent="前回、会話中にLLMが強制終了した可能性を検知しました。会話モデル1.7Bで再起動できます。";
  }else if(getGroqWorkerUrl()){
-  $("llmStatusText").textContent="GroqサーバーAI優先 · 端末内1.7Bは予備";
+  $("llmStatusText").textContent="端末内Qwen3 1.7Bを使用 · Groqは接続テスト専用";
  }else if(!navigator.gpu){
   $("llmStatusText").textContent="WebGPU未検出 · 公開情報の調査機能は利用できます";
  }else{
