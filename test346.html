@@ -2796,12 +2796,14 @@ async function handleLifeCommand(message){
   return "「"+target.title+"」のアラームを削除したよ。";
  }
  let hour=null,minute=0;
- const hm=text.match(/(?:^|[^0-9])(\d{1,2})\s*[:：時]\s*(\d{1,2})?\s*(?:分)?/);
- if(hm){hour=Number(hm[1]);minute=hm[2]?Number(hm[2]):0;if(/時半/.test(text)&&!hm[2])minute=30;}
- else{
-  const jp=text.match(/(午前|午後)?\s*(\d{1,2})時(半)?/);
-  if(jp){hour=Number(jp[2]);minute=jp[3]?30:0;if(jp[1]==="午後"&&hour<12)hour+=12;if(jp[1]==="午前"&&hour===12)hour=0;}
- }
+ const clock=text.match(/(?:^|[^0-9])(\d{1,2})\s*[:：]\s*(\d{1,2})/);
+ const jp=text.match(/(午前|午後)?\s*(\d{1,2})時(半|\s*(\d{1,2})分)?/);
+ if(jp){
+  hour=Number(jp[2]);
+  minute=jp[3]==="半"?30:(jp[4]?Number(jp[4]):0);
+  if(jp[1]==="午後"&&hour<12)hour+=12;
+  if(jp[1]==="午前"&&hour===12)hour=0;
+ }else if(clock){hour=Number(clock[1]);minute=Number(clock[2]);}
  if(hour===null||hour>23||minute>59)return "アラームを設定する時刻を教えてね。「明日の7時に起こして」のように話しかけてね。";
  const now=new Date(),target=new Date(now);
  if(/明後日|あさって/.test(text))target.setDate(target.getDate()+2);
@@ -2809,6 +2811,7 @@ async function handleLifeCommand(message){
  else if(/今日/.test(text)){}
  else if(/(来週|月曜日|火曜日|水曜日|木曜日|金曜日|土曜日|日曜日)/.test(text))return "曜日指定のアラームはまだ対応していないよ。日付か「明日」のように指定してね。";
  target.setHours(hour,minute,0,0);
+ if(target.getTime()<=now.getTime()&&/今日/.test(text))return "今日のその時刻は過ぎているよ。別の時刻を指定してね。";
  if(target.getTime()<=now.getTime()&&!/明日|明後日|あさって/.test(text))target.setDate(target.getDate()+1);
  const date=localDateString(target),time=String(hour).padStart(2,"0")+":"+String(minute).padStart(2,"0");
  if(!validAlarmDateTime(date,time))return "日時を読み取れなかったよ。もう一度「明日の7時に起こして」のように伝えてね。";
