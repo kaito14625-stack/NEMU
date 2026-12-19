@@ -4,13 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111b43">
+<link rel="preconnect" href="https://esm.run" crossorigin>
+<link rel="preconnect" href="https://huggingface.co" crossorigin>
+<link rel="preconnect" href="https://cdn-lfs.huggingface.co" crossorigin>
+<link rel="preconnect" href="https://cas-bridge.xethub.hf.co" crossorigin>
+<link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+<link rel="dns-prefetch" href="//esm.run">
+<link rel="dns-prefetch" href="//huggingface.co">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEMU TEST">
 <link rel="icon" type="image/png" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.68</title>
+<title>NEMU TEST · LIVING 3.69</title>
 
 <style>
 *{box-sizing:border-box}
@@ -362,7 +369,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.68</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.69</p>
 </header>
 
 <section class="character-stage">
@@ -419,7 +426,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.68 · AUTONOMOUS LEARNING</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.69 · AUTONOMOUS LEARNING</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -459,7 +466,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.68 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
+<footer>NEMU TEST · LIVING 3.69 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -587,7 +594,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.68";
+const VERSION="3.69";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -771,7 +778,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.68 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.69 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -1109,6 +1116,18 @@ function renderKnowledge(){
    LLM ENGINE
 ========================================= */
 
+/* モデル本体のダウンロード開始前に、小さなWebLLM実行コードだけ先行取得する。
+   重い1.7Bモデル本体はユーザーが起動操作をした時だけ取得する。 */
+let webllmModulePromise=null;
+function warmWebLLMRuntime(){
+ if(!navigator.gpu)return null;
+ if(!webllmModulePromise){
+  webllmModulePromise=import("https://esm.run/@mlc-ai/web-llm@0.2.89")
+   .catch(error=>{webllmModulePromise=null;console.warn("WebLLM runtime preload failed",error);throw error;});
+ }
+ return webllmModulePromise;
+}
+
 const LLM={
  async load(){
   if(llmReady&&engine)return true;
@@ -1138,45 +1157,32 @@ const LLM={
     $("llmStatusText").textContent="1.7B会話モデルを起動中："+(p?.text||"保存済みデータ確認・初期化中");
    };
    try{
-    try{
-     if(navigator.storage&&typeof navigator.storage.persist==="function"){
-      await navigator.storage.persist();
-     }
-    }catch(storageError){console.warn("Persistent storage request was unavailable",storageError);}
-    const mod=await import("https://esm.run/@mlc-ai/web-llm@0.2.89");
+    /* ランタイム取得とストレージ保護を並行実行し、直列待ちを削減 */
+    const runtimePromise=warmWebLLMRuntime();
+    const storagePromise=(async()=>{
+     try{
+      if(navigator.storage&&typeof navigator.storage.persist==="function"){
+       modelCacheInfo.persistent=await navigator.storage.persist();
+      }
+      if(navigator.storage&&typeof navigator.storage.persisted==="function"){
+       modelCacheInfo.persistent=await navigator.storage.persisted();
+      }
+      if(navigator.storage&&typeof navigator.storage.estimate==="function"){
+       const estimate=await navigator.storage.estimate();
+       modelCacheInfo.usage=Number(estimate.usage)||0;
+       modelCacheInfo.quota=Number(estimate.quota)||0;
+      }
+      modelCacheInfo.checked=true;
+     }catch(storageInfoError){console.warn("Model storage status unavailable",storageInfoError);}
+    })();
+    const [mod]=await Promise.all([runtimePromise,storagePromise]);
     const create=mod.CreateMLCEngine;
     if(typeof create!=="function")throw Error("LLMエンジンを読み込めませんでした");
     const appConfig=mod.prebuiltAppConfig
      ?{...mod.prebuiltAppConfig,cacheBackend:"indexeddb"}
      :undefined;
-    /* iOS側が許可する場合は保存領域を永続化し、容量状況も記録 */
-    try{
-     if(navigator.storage&&typeof navigator.storage.persist==="function"){
-      await navigator.storage.persist();
-     }
-     if(navigator.storage&&typeof navigator.storage.persisted==="function"){
-      modelCacheInfo.persistent=await navigator.storage.persisted();
-     }
-     if(navigator.storage&&typeof navigator.storage.estimate==="function"){
-      const estimate=await navigator.storage.estimate();
-      modelCacheInfo.usage=Number(estimate.usage)||0;
-      modelCacheInfo.quota=Number(estimate.quota)||0;
-     }
-    }catch(storageInfoError){console.warn("Model storage status unavailable",storageInfoError);}
-    /* WebLLM自身のキャッシュ照会で1.7Bの重みが端末に残っているか確認 */
-    try{
-     modelCacheInfo.weightsCached=typeof mod.hasModelInCache==="function"
-      ?await mod.hasModelInCache(MODEL_ID,appConfig)
-      :false;
-     modelCacheInfo.checked=true;
-    }catch(cacheCheckError){
-     modelCacheInfo.checked=false;
-     console.warn("Model cache check unavailable",cacheCheckError);
-    }
     updateStorageStatus();
-    $("llmStatusText").textContent=modelCacheInfo.weightsCached
-     ?"保存済み1.7Bモデルを再利用して起動しています…"
-     :"端末内に1.7Bモデルがないため、初回ダウンロードを行います…";
+    $("llmStatusText").textContent="1.7Bモデルを準備中。保存済みデータはWebLLMが自動確認して再利用します…";
     const initOptions={...(appConfig?{appConfig}:{}),initProgressCallback:setLoadProgress};
     const candidate=await create(MODEL_ID,initOptions,MODEL_CHAT_OPTIONS);
     engine=candidate;
@@ -1188,7 +1194,7 @@ const LLM={
     modelState.lastError="";
     safeWrite(KEY.model,modelState);
     $("llmProgress").style.width="100%";
-    $("llmStatusText").textContent="会話モデル 1.7B 起動完了 · "+(modelCacheInfo.weightsCached?"保存済みモデル再利用":"モデル保存完了")+(modelCacheInfo.persistent?" · 永続保存許可あり":" · ブラウザの保存領域設定に依存");
+    $("llmStatusText").textContent="会話モデル 1.7B 起動完了 · 次回起動では保存済みデータを再利用します"+(modelCacheInfo.persistent?" · 永続保存許可あり":" · ブラウザの保存領域設定に依存");
     $("brainStatus").textContent="LLM 1.7B 起動済み";
     return true;
    }catch(e){
@@ -2681,7 +2687,7 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.68-backup.json");
+ },"NEMU-3.69-backup.json");
 }
 
 function validateBackupData(data){
@@ -2873,8 +2879,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.68",()=>{
-  assert(VERSION==="3.68");
+ test("バージョン3.69",()=>{
+  assert(VERSION==="3.69");
  });
  test("iPhone向けモデルコンテキスト上限",()=>{
   assert(MODEL_CHAT_OPTIONS.context_window_size===768);
@@ -3359,6 +3365,8 @@ function init(){
  window.__NEMU360_INIT__=true;
 
  setupMascot();
+ /* 画面表示中に実行ランタイムを先読み。巨大なモデル重みはまだ取得しない */
+ if(navigator.gpu)warmWebLLMRuntime();
 
  /* LLM */
  bind("loadLLMButton",()=>LLM.load());
@@ -3619,7 +3627,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-TEST-3.68-tests.json");
+  download(lastReport,"NEMU-TEST-3.69-tests.json");
  });
 
  /* パネル閉じる */
