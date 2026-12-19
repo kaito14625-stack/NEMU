@@ -3495,6 +3495,7 @@ function init(){
   if(!value){setGroqStatus("有効な https://*.workers.dev URLを入力してください");return;}
   safeWrite(GROQ_ENDPOINT_KEY,value);$("groqEndpointInput").value=value;
   setGroqStatus("接続先を保存しました · 次の質問からGroqを優先します");
+  if($("llmStatusText"))$("llmStatusText").textContent="GroqサーバーAI優先 · 端末内1.7Bは予備";
  });
  bind("testGroqButton",async()=>{
   const value=normalizeGroqWorkerUrl($("groqEndpointInput")?.value||"");
@@ -3505,6 +3506,7 @@ function init(){
   try{localStorage.removeItem(GROQ_ENDPOINT_KEY)}catch(e){}
   if($("groqEndpointInput"))$("groqEndpointInput").value="";
   setGroqStatus("接続先を解除しました · ローカル1.7Bを使用します");
+  if($("llmStatusText"))$("llmStatusText").textContent=llmReady?"会話モデル 1.7B 起動済み":"LLM未起動 · 会話モデル1.7Bを起動できます";
  });
  bind("stopLLMButton",()=>LLM.stop());
 
@@ -3839,6 +3841,8 @@ function init(){
 
  if(previousModelCrash){
   $("llmStatusText").textContent="前回、会話中にLLMが強制終了した可能性を検知しました。会話モデル1.7Bで再起動できます。";
+ }else if(getGroqWorkerUrl()){
+  $("llmStatusText").textContent="GroqサーバーAI優先 · 端末内1.7Bは予備";
  }else if(!navigator.gpu){
   $("llmStatusText").textContent="WebGPU未検出 · 公開情報の調査機能は利用できます";
  }else{
