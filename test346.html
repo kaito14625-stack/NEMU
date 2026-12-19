@@ -1169,6 +1169,7 @@ const LLM={
      modelCacheInfo.checked=false;
      console.warn("Model cache check unavailable",cacheCheckError);
     }
+    updateStorageStatus();
     $("llmStatusText").textContent=modelCacheInfo.weightsCached
      ?"保存済み1.7Bモデルを再利用して起動しています…"
      :"端末内に1.7Bモデルがないため、初回ダウンロードを行います…";
@@ -1216,7 +1217,7 @@ const LLM={
     messages,
     temperature:options.temperature??0.7,
     top_p:options.top_p??0.8,
-    max_tokens:options.max_tokens??500,
+    max_tokens:Math.min(Number(options.max_tokens)||192,192),
     stream:false,
     extra_body:{enable_thinking:false}
    });
@@ -1339,7 +1340,7 @@ const LLM={
      clean=candidate;
     }
    }
-   if(!sources.length)return clean;
+   if(!sources.length)return assessResponseQuality(text,clean).ok?clean:null;
 
    const auditSystem="あなたは回答の事実確認担当です。\n"+
     "回答案を提示資料と照合し、資料にない数値・固有名詞・因果関係を削除してください。\n"+
@@ -3211,6 +3212,7 @@ function runTests(){
  });
  test("第一段階の返答品質ゲートを維持",()=>{
   assert(typeof assessResponseQuality==="function");
+  assert(LLM.reply.toString().includes("assessResponseQuality(text,clean).ok?clean:null"));
   assert(!assessResponseQuality("おやすみ","やっほー！今日は何を話そう？").ok);
   assert(assessResponseQuality("今日は疲れた","そっか、今日は大変だったね。無理せず休んでね。").ok);
  });
