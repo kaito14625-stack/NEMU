@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEMU">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU LIVING 3.56</title>
+<title>NEMU LIVING 3.57</title>
 
 <style>
 *{box-sizing:border-box}
@@ -363,7 +363,7 @@ footer{
 <body>
 <header>
  <h1>NEMU</h1>
- <p>YOUR LITTLE AI FRIEND · LIVING 3.56</p>
+ <p>YOUR LITTLE AI FRIEND · LIVING 3.57</p>
 </header>
 
 <section class="character-stage">
@@ -420,7 +420,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU 3.56 · AUTONOMOUS LEARNING</div>
+ <div class="memory-label" id="memoryLabel">NEMU 3.57 · AUTONOMOUS LEARNING</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -460,7 +460,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU LIVING 3.56 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
+<footer>NEMU LIVING 3.57 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -588,11 +588,12 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.56";
-const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
-const FALLBACK_MODEL_ID="Qwen3-0.6B-q4f16_1-MLC";
-/* iPhone向けにKVキャッシュを抑え、長い初期コンテキストによるGPU圧迫を防ぐ */
-const MODEL_CHAT_OPTIONS={context_window_size:2048};
+const VERSION="3.57";
+/* iPhone Safariの連続会話安定性を優先し、軽量モデルを標準採用 */
+const MODEL_ID="Qwen3-0.6B-q4f16_1-MLC";
+const FALLBACK_MODEL_ID=MODEL_ID;
+/* KVキャッシュと一度の生成量を抑え、連続会話時のGPU負荷を低減 */
+const MODEL_CHAT_OPTIONS={context_window_size:1024};
 const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
 const date=()=>new Date().toISOString();
@@ -613,6 +614,7 @@ const safeWrite=(k,v)=>{
 const uniq=a=>[...new Set((a||[]).map(x=>String(x).trim()).filter(Boolean))];
 
 const KEY={
+ modelCrash:"nemu_model_work_marker",
  history:"nemu_history",
  memory:"nemu_memory",
  diary:"nemu_diary",
@@ -646,8 +648,17 @@ let persona=safeRead(KEY.persona,{
 });
 let knowledge=safeRead(KEY.knowledge,[]);
 let modelState=safeRead(KEY.model,{
- lastSuccess:"",lastModel:"",attempts:0
+ lastSuccess:"",lastModel:"",attempts:0,crashCount:0,gpuLossCount:0
 });
+/* 前回の推論中にページが強制終了した形跡。会話データには触れず記録だけ残す */
+const previousModelCrash=safeRead(KEY.modelCrash,null);
+if(previousModelCrash){
+ modelState.crashCount=(modelState.crashCount||0)+1;
+ modelState.lastCrashAt=previousModelCrash.startedAt||date();
+ modelState.lastCrashModel=previousModelCrash.model||"unknown";
+ safeWrite(KEY.model,modelState);
+ try{localStorage.removeItem(KEY.modelCrash)}catch(e){}
+}
 
 /* 自律学習専用の状態。既存のプロフィール記憶とは分離 */
 let selfLearning=safeRead(KEY.selfLearning,{
@@ -754,7 +765,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.56 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.57 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -1085,14 +1096,13 @@ const LLM={
    safeWrite(KEY.model,modelState);
    $("llmStatusText").textContent="会話モデルを準備しています…";
    $("llmProgress").style.width="2%";
-   let phase="primary";
    let lastProgress=0;
    const setLoadProgress=p=>{
     const raw=Math.max(0,Math.min(1,Number(p?.progress)||0));
-    const mapped=phase==="fallback"?90+raw*10:raw*90;
+    const mapped=raw*100;
     lastProgress=Math.max(lastProgress,mapped);
     $("llmProgress").style.width=Math.max(2,Math.min(100,lastProgress))+"%";
-    $("llmStatusText").textContent=(phase==="fallback"?"互換モデルを準備中：":"1.7Bモデルを準備中：")+(p?.text||"ダウンロード・初期化中");
+    $("llmStatusText").textContent="軽量モデルを起動中："+(p?.text||"保存済みデータ確認・初期化中");
    };
    try{
     try{
@@ -1107,22 +1117,9 @@ const LLM={
      ?{...mod.prebuiltAppConfig,cacheBackend:"indexeddb"}
      :undefined;
     const initOptions={...(appConfig?{appConfig}:{}),initProgressCallback:setLoadProgress};
-    try{
-     const candidate=await create(MODEL_ID,initOptions,MODEL_CHAT_OPTIONS);
-     engine=candidate;
-     activeModelId=MODEL_ID;
-    }catch(primaryError){
-     engine=null;
-     const reason=String(primaryError?.message||primaryError||"");
-     console.warn("Primary model load failed",primaryError);
-     const modelUnavailable=/specifiedmodelnotfound|model record.*not found|unknown model|model.*not found/i.test(reason);
-     if(!modelUnavailable)throw primaryError;
-     phase="fallback";
-     $("llmStatusText").textContent="1.7Bモデルが利用できないため、互換モデルを確認しています…";
-     const candidate=await create(FALLBACK_MODEL_ID,initOptions,MODEL_CHAT_OPTIONS);
-     engine=candidate;
-     activeModelId=FALLBACK_MODEL_ID;
-    }
+    const candidate=await create(MODEL_ID,initOptions,MODEL_CHAT_OPTIONS);
+    engine=candidate;
+    activeModelId=MODEL_ID;
     llmReady=true;
     lastLLMError="";
     modelState.lastSuccess=date();
@@ -1130,10 +1127,8 @@ const LLM={
     modelState.lastError="";
     safeWrite(KEY.model,modelState);
     $("llmProgress").style.width="100%";
-    $("llmStatusText").textContent=activeModelId===MODEL_ID
-     ?"会話モデル 1.7B 起動完了 · 端末内キャッシュ保存 · 会話できます"
-     :"軽量モデル 0.6B で起動 · 互換モード";
-    $("brainStatus").textContent=activeModelId===MODEL_ID?"LLM 1.7B起動済み":"LLM 0.6B互換モード";
+    $("llmStatusText").textContent="軽量モデル 0.6B 起動完了 · 端末内キャッシュを利用 · 会話できます";
+    $("brainStatus").textContent="LLM 0.6B 起動済み";
     return true;
    }catch(e){
     console.error("LLM load error",e);
@@ -1157,6 +1152,8 @@ const LLM={
  },
  async generate(messages,options={}){
   if(!llmReady||!engine)return null;
+  const workMarker={startedAt:date(),model:activeModelId,kind:"generation"};
+  safeWrite(KEY.modelCrash,workMarker);
   try{
    const result=await engine.chat.completions.create({
     messages,
@@ -1175,10 +1172,15 @@ const LLM={
     llmReady=false;
     activeModelId="";
     lastLLMError=reason;
-    $("llmStatusText").textContent="GPUメモリまたはデバイスが不安定になりました。ページを再読み込みしてから再起動してください。";
-    $("brainStatus").textContent="GPU再起動が必要";
+    modelState.gpuLossCount=(modelState.gpuLossCount||0)+1;
+    modelState.lastError=reason.slice(0,300);
+    safeWrite(KEY.model,modelState);
+    $("llmStatusText").textContent="GPUが一時停止しました。会話と記憶は保存済みです。次の送信時に軽量モデルをキャッシュから再起動します。";
+    $("brainStatus").textContent="GPU復旧待ち";
    }
    throw e;
+  }finally{
+   try{localStorage.removeItem(KEY.modelCrash)}catch(storageError){}
   }
  },
  stop(){
@@ -1201,9 +1203,9 @@ const LLM={
   if(!llmReady)return null;
 
   const casual=isCasualConversation(text,sources);
-  const recent=history.slice(0,-1).slice(-6).map(x=>({
+  const recent=history.slice(0,-1).slice(-4).map(x=>({
    role:x.role==="user"?"user":"assistant",
-   content:String(x.text||"").slice(0,260)
+   content:String(x.text||"").slice(0,220)
   }));
   const profile=memory.name?("ユーザーの呼び名："+memory.name):"";
   const sourceContext=sources.slice(0,3).map((item,i)=>
@@ -1239,8 +1241,8 @@ const LLM={
 
   try{
    const draft=await this.generate(messages,casual
-    ?{temperature:0.7,top_p:0.8,max_tokens:220}
-    :{temperature:0.2,top_p:0.75,max_tokens:420}
+    ?{temperature:0.7,top_p:0.8,max_tokens:160}
+    :{temperature:0.2,top_p:0.75,max_tokens:260}
    );
    if(!draft)return null;
    const clean=String(draft)
@@ -1258,7 +1260,7 @@ const LLM={
    const audited=await this.generate([
     {role:"system",content:auditSystem},
     {role:"user",content:auditInput}
-   ],{temperature:0.1,top_p:0.65,max_tokens:420});
+   ],{temperature:0.1,top_p:0.65,max_tokens:220});
    return audited&&audited.trim()?audited.trim():clean;
   }catch(e){
    console.error("LLM generation error",e);
@@ -1697,7 +1699,7 @@ function scheduleSelfLearning(){
   if(
    idleFor>=IDLE_REQUIRED&&
    document.visibilityState==="visible"&&
-   !sending&&!thinking&&!speaking&&!listening&&!llmLoading&&
+   !sending&&!thinking&&!speaking&&!listening&&!llmLoading&&!llmReady&&
    !selfLearningBusy
   ){
    await performSelfLearning();
@@ -2582,7 +2584,7 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.56-backup.json");
+ },"NEMU-3.57-backup.json");
 }
 
 function validateBackupData(data){
@@ -2774,8 +2776,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.56",()=>{
-  assert(VERSION==="3.56");
+ test("バージョン3.57",()=>{
+  assert(VERSION==="3.57");
  });
  test("iPhone向けモデルコンテキスト上限",()=>{
   assert(MODEL_CHAT_OPTIONS.context_window_size===2048);
@@ -2956,8 +2958,9 @@ function runTests(){
   assert(KEY.selfLearning!==KEY.memory);
  });
 
- test("LLMモデル識別子",()=>{
-  assert(MODEL_ID.includes("Qwen3"));
+ test("iPhone標準モデルは軽量0.6B",()=>{
+  assert(MODEL_ID.includes("0.6B"));
+  assert(MODEL_CHAT_OPTIONS.context_window_size===1024);
  });
 
  test("日常会話と調べ物の応答モードを分離",()=>{
@@ -3049,9 +3052,9 @@ function runTests(){
   assert(buildConversationContext("これを直してほしい").focus.includes("依頼"));
  });
  test("応答整合性チェッカー",()=>{assert(typeof responseAlignment==="function");});
- test("日常会話は直近履歴を優先して処理",()=>{assert(LLM.reply.toString().includes("slice(-6)"));assert(!LLM.reply.toString().includes("const retry=await this.generate"));});
+ test("日常会話は直近履歴を優先して処理",()=>{assert(LLM.reply.toString().includes("slice(-4)"));assert(!LLM.reply.toString().includes("const retry=await this.generate"));});
  test("Qwen3の思考モードを無効化",()=>{assert(LLM.generate.toString().includes("enable_thinking:false"));});
- test("会話用モデルは1.7Bを優先し軽量モデルへ退避",()=>{assert(MODEL_ID.includes("1.7B"));assert(FALLBACK_MODEL_ID.includes("0.6B"));});
+ test("iPhone安定化設定：0.6B・1024トークン",()=>{assert(MODEL_ID.includes("0.6B"));assert(MODEL_CHAT_OPTIONS.context_window_size===1024);});
  test("日常会話エンジンの指示を定義",()=>{
   assert(typeof isCasualConversation==="function");
  });
@@ -3185,8 +3188,8 @@ function closePanel(id){
 ========================================= */
 
 function init(){
- if(window.__NEMU356_INIT__)return;
- window.__NEMU356_INIT__=true;
+ if(window.__NEMU357_INIT__)return;
+ window.__NEMU357_INIT__=true;
 
  setupMascot();
 
@@ -3337,6 +3340,8 @@ function init(){
 
   const stats=[
    ["バージョン",VERSION],
+   ["強制終了検知回数",modelState.crashCount||0],
+   ["GPU喪失回数",modelState.gpuLossCount||0],
    ["LLMモデル",MODEL_ID],
    ["LLM状態",llmReady?"起動済み":"未起動"],
    ["会話経験",experiences.length],
@@ -3447,7 +3452,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-3.56-tests.json");
+  download(lastReport,"NEMU-3.57-tests.json");
  });
 
  /* パネル閉じる */
@@ -3521,12 +3526,12 @@ function init(){
   scheduleSelfLearning();
  }
 
- if(!navigator.gpu){
-  $("llmStatusText").textContent=
-   "WebGPU未検出 · 公開情報の調査機能は利用できます";
+ if(previousModelCrash){
+  $("llmStatusText").textContent="前回、会話中にLLMが強制終了した可能性を検知しました。軽量モデルで安定性を優先します。";
+ }else if(!navigator.gpu){
+  $("llmStatusText").textContent="WebGPU未検出 · 公開情報の調査機能は利用できます";
  }else{
-  $("llmStatusText").textContent=
-   "LLM未起動 · LLM起動ボタンから読み込めます";
+  $("llmStatusText").textContent="LLM未起動 · 軽量モデル0.6Bを起動できます";
  }
 
  $("learningToggleButton").textContent=
