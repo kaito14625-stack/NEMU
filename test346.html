@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEMU">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU LIVING 3.60</title>
+<title>NEMU LIVING 3.61</title>
 
 <style>
 *{box-sizing:border-box}
@@ -68,12 +68,7 @@ header p{color:#d0e4ff;font-size:7px;margin:1px}
  background:radial-gradient(circle at 34% 22%,#fff,#f4faff 35%,#cceeff 68%,#82c6f5);
  box-shadow:0 0 20px #a4e4ff,0 0 42px #62b8ff88,inset -8px -8px 18px #65a8f766
 }
-.body:before,.body:after{
- content:"";position:absolute;width:30px;height:23px;bottom:-4px;
- background:linear-gradient(145deg,#e8faff,#83c5f3);border-radius:50%
-}
-.body:before{left:14px}
-.body:after{right:14px}
+/* 胴体下部の余分な突起を削除。足は .leg の左右2本のみ */
 
 .arm{
  position:absolute;width:17px;height:34px;top:83px;z-index:2;
@@ -363,7 +358,7 @@ footer{
 <body>
 <header>
  <h1>NEMU</h1>
- <p>YOUR LITTLE AI FRIEND · LIVING 3.60</p>
+ <p>YOUR LITTLE AI FRIEND · LIVING 3.61</p>
 </header>
 
 <section class="character-stage">
@@ -420,7 +415,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU 3.60 · AUTONOMOUS LEARNING</div>
+ <div class="memory-label" id="memoryLabel">NEMU 3.61 · AUTONOMOUS LEARNING</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -460,7 +455,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU LIVING 3.60 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
+<footer>NEMU LIVING 3.61 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -588,7 +583,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.60";
+const VERSION="3.61";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -765,7 +760,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.60 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.61 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -1175,7 +1170,7 @@ const LLM={
     modelState.gpuLossCount=(modelState.gpuLossCount||0)+1;
     modelState.lastError=reason.slice(0,300);
     safeWrite(KEY.model,modelState);
-    $("llmStatusText").textContent="GPUが一時停止しました。会話と記憶は保存済みです。次の送信時に軽量モデルをキャッシュから再起動します。";
+    $("llmStatusText").textContent="GPUが一時停止しました。会話と記憶は保存済みです。次の送信時に会話モデル1.7Bの再起動を試みます。";
     $("brainStatus").textContent="GPU復旧待ち";
    }
    throw e;
@@ -2584,7 +2579,7 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.60-backup.json");
+ },"NEMU-3.61-backup.json");
 }
 
 function validateBackupData(data){
@@ -2776,8 +2771,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.60",()=>{
-  assert(VERSION==="3.60");
+ test("バージョン3.61",()=>{
+  assert(VERSION==="3.61");
  });
  test("iPhone向けモデルコンテキスト上限",()=>{
   assert(MODEL_CHAT_OPTIONS.context_window_size===2048);
@@ -3452,7 +3447,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-3.60-tests.json");
+  download(lastReport,"NEMU-3.61-tests.json");
  });
 
  /* パネル閉じる */
@@ -3527,7 +3522,7 @@ function init(){
  }
 
  if(previousModelCrash){
-  $("llmStatusText").textContent="前回、会話中にLLMが強制終了した可能性を検知しました。軽量モデルで安定性を優先します。";
+  $("llmStatusText").textContent="前回、会話中にLLMが強制終了した可能性を検知しました。会話モデル1.7Bで再起動できます。";
  }else if(!navigator.gpu){
   $("llmStatusText").textContent="WebGPU未検出 · 公開情報の調査機能は利用できます";
  }else{
