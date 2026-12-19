@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.67</title>
+<title>NEMU TEST · LIVING 3.68</title>
 
 <style>
 *{box-sizing:border-box}
@@ -362,7 +362,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.67</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.68</p>
 </header>
 
 <section class="character-stage">
@@ -419,7 +419,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.67 · AUTONOMOUS LEARNING</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.68 · AUTONOMOUS LEARNING</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -459,7 +459,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.67 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
+<footer>NEMU TEST · LIVING 3.68 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -771,7 +771,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.67 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.68 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -2681,7 +2681,7 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.67-backup.json");
+ },"NEMU-3.68-backup.json");
 }
 
 function validateBackupData(data){
@@ -3619,7 +3619,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-TEST-3.67-tests.json");
+  download(lastReport,"NEMU-TEST-3.68-tests.json");
  });
 
  /* パネル閉じる */
