@@ -588,11 +588,11 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.57";
-/* iPhone Safariの連続会話安定性を優先し、軽量モデルを標準採用 */
-const MODEL_ID="Qwen3-0.6B-q4f16_1-MLC";
+const VERSION="3.58";
+/* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
+const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
-/* KVキャッシュと一度の生成量を抑え、連続会話時のGPU負荷を低減 */
+/* 1.7BのGPU負荷を抑えるため、コンテキストと生成量は小さく維持 */
 const MODEL_CHAT_OPTIONS={context_window_size:1024};
 const $=id=>document.getElementById(id);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -1102,7 +1102,7 @@ const LLM={
     const mapped=raw*100;
     lastProgress=Math.max(lastProgress,mapped);
     $("llmProgress").style.width=Math.max(2,Math.min(100,lastProgress))+"%";
-    $("llmStatusText").textContent="軽量モデルを起動中："+(p?.text||"保存済みデータ確認・初期化中");
+    $("llmStatusText").textContent="1.7B会話モデルを起動中："+(p?.text||"保存済みデータ確認・初期化中");
    };
    try{
     try{
@@ -1127,8 +1127,8 @@ const LLM={
     modelState.lastError="";
     safeWrite(KEY.model,modelState);
     $("llmProgress").style.width="100%";
-    $("llmStatusText").textContent="軽量モデル 0.6B 起動完了 · 端末内キャッシュを利用 · 会話できます";
-    $("brainStatus").textContent="LLM 0.6B 起動済み";
+    $("llmStatusText").textContent="会話モデル 1.7B 起動完了 · 端末内キャッシュを利用 · 会話できます";
+    $("brainStatus").textContent="LLM 1.7B 起動済み";
     return true;
    }catch(e){
     console.error("LLM load error",e);
@@ -2958,8 +2958,8 @@ function runTests(){
   assert(KEY.selfLearning!==KEY.memory);
  });
 
- test("iPhone標準モデルは軽量0.6B",()=>{
-  assert(MODEL_ID.includes("0.6B"));
+ test("標準会話モデルは1.7B・コンテキスト1024",()=>{
+  assert(MODEL_ID.includes("1.7B"));
   assert(MODEL_CHAT_OPTIONS.context_window_size===1024);
  });
 
@@ -3054,7 +3054,7 @@ function runTests(){
  test("応答整合性チェッカー",()=>{assert(typeof responseAlignment==="function");});
  test("日常会話は直近履歴を優先して処理",()=>{assert(LLM.reply.toString().includes("slice(-4)"));assert(!LLM.reply.toString().includes("const retry=await this.generate"));});
  test("Qwen3の思考モードを無効化",()=>{assert(LLM.generate.toString().includes("enable_thinking:false"));});
- test("iPhone安定化設定：0.6B・1024トークン",()=>{assert(MODEL_ID.includes("0.6B"));assert(MODEL_CHAT_OPTIONS.context_window_size===1024);});
+ test("iPhone安定化設定：1.7B・1024トークン",()=>{assert(MODEL_ID.includes("1.7B"));assert(MODEL_CHAT_OPTIONS.context_window_size===1024);});
  test("日常会話エンジンの指示を定義",()=>{
   assert(typeof isCasualConversation==="function");
  });
