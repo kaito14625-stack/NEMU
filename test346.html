@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.81</title>
+<title>NEMU TEST · LIVING 3.82</title>
 
 <style>
 *{box-sizing:border-box}
@@ -135,42 +135,47 @@ header p{color:#d0e4ff;font-size:7px;margin:1px}
  width:8px;height:8px;border:2px solid #a34e79;border-radius:50%
 }
 .character.listening .body{box-shadow:0 0 30px #8ee8ff,0 0 65px #398de8}
-/* 思考中：腕の回転ではなく、体の前に腕を置く「あごに手」ポーズ */
+/* 思考中：右ひじを外側に残し、手を口より下のあご位置へ */
 .character.thinking .arm.right{
- top:88px;left:82px;right:auto;
- width:39px;height:13px;
+ top:108px;left:82px;right:auto;
+ width:43px;height:12px;
  border-radius:12px;
  transform-origin:100% 50%;
+ transform:rotate(25deg);
  background:linear-gradient(180deg,#f8fdff 0%,#b9e2fa 100%);
  box-shadow:0 1px 3px #6baed966;
- animation:thinkArmPose 6s cubic-bezier(.4,0,.2,1) infinite;
- z-index:6
+ animation:thinkArmPose 5.8s cubic-bezier(.4,0,.2,1) infinite;
+ z-index:5
+}
+.character.thinking .arm.right:before{
+ content:"";position:absolute;right:-1px;top:-13px;
+ width:14px;height:24px;border-radius:10px;
+ background:linear-gradient(145deg,#f8fdff,#a5d7f7);
+ transform:rotate(-18deg);
 }
 .character.thinking .arm.right:after{
- content:"";position:absolute;left:-5px;top:-4px;
+ content:"";position:absolute;left:-5px;top:-3px;
  width:16px;height:16px;border-radius:50%;
  background:radial-gradient(circle at 35% 25%,#fff,#d9f1ff 55%,#9bcff0);
  box-shadow:0 0 5px #9bdfff88
 }
-.character.thinking .arm.left{
- animation:thinkLeft 6s ease-in-out infinite
-}
-.character.thinking .body{animation:thinkBody 6s ease-in-out infinite}
+.character.thinking .arm.left{animation:thinkLeft 5.8s ease-in-out infinite}
+.character.thinking .body{animation:thinkBody 5.8s ease-in-out infinite}
 .character.thinking .eye{animation:none}
-.character.thinking .eye:first-child{animation:thinkEyeLeft 6s ease-in-out infinite}
-.character.thinking .eye:last-child{animation:thinkEyeRight 6s ease-in-out infinite}
-.character.thinking .halo{animation:thinkHalo 6s ease-in-out infinite}
+.character.thinking .eye:first-child{animation:thinkEyeLeft 5.8s ease-in-out infinite}
+.character.thinking .eye:last-child{animation:thinkEyeRight 5.8s ease-in-out infinite}
+.character.thinking .halo{animation:thinkHalo 5.8s ease-in-out infinite}
 .character.thinking .face:before,.character.thinking .face:after{
  content:"";position:absolute;top:-6px;width:12px;height:4px;
  border-top:2px solid #63799d;border-radius:50%;opacity:.95
 }
 .character.thinking .face:before{
  left:calc(50% - 27px);transform:rotate(-13deg);
- animation:thinkBrowLeft 6s ease-in-out infinite
+ animation:thinkBrowLeft 5.8s ease-in-out infinite
 }
 .character.thinking .face:after{
  right:calc(50% - 27px);transform:rotate(8deg);
- animation:thinkBrowRight 6s ease-in-out infinite
+ animation:thinkBrowRight 5.8s ease-in-out infinite
 }
 .character.thinking:after{content:none}
 .character.thinking .mouth{
@@ -179,10 +184,10 @@ header p{color:#d0e4ff;font-size:7px;margin:1px}
  background:transparent;transform:translateX(-50%) rotate(-7deg)
 }
 @keyframes thinkArmPose{
- 0%,12%,88%,100%{transform:rotate(0deg) translateY(0)}
- 24%,34%{transform:rotate(-10deg) translateY(-2px)}
- 40%,72%{transform:rotate(-15deg) translateY(-1px)}
- 80%{transform:rotate(-8deg) translateY(0)}
+ 0%,12%,88%,100%{transform:rotate(18deg) translateY(2px)}
+ 24%,34%{transform:rotate(25deg) translateY(0)}
+ 40%,72%{transform:rotate(28deg) translateY(-1px)}
+ 80%{transform:rotate(22deg) translateY(1px)}
 }
 @keyframes thinkLeft{
  0%,100%{transform:rotate(24deg)}
@@ -427,7 +432,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.81</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.82</p>
 </header>
 
 <section class="character-stage">
@@ -484,7 +489,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.81 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.82 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -524,7 +529,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.81 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.82 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -685,7 +690,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.81";
+const VERSION="3.82";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -905,7 +910,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.81 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.82 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -3127,7 +3132,7 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.81-backup.json");
+ },"NEMU-3.82-backup.json");
 }
 
 function validateBackupData(data){
@@ -3319,8 +3324,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.81",()=>{
-  assert(VERSION==="3.81");
+ test("バージョン3.82",()=>{
+  assert(VERSION==="3.82");
  });
  test("地域検索は日本国内の候補を複数取得",()=>{
   const source=fetchWeatherForPlace.toString();
@@ -4195,7 +4200,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-TEST-3.81-tests.json");
+  download(lastReport,"NEMU-TEST-3.82-tests.json");
  });
 
  /* パネル閉じる */
