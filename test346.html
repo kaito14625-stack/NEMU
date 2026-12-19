@@ -1223,7 +1223,8 @@ const LLM={
    return result.choices?.[0]?.message?.content||null;
   }catch(e){
    const reason=String(e?.message||e||"");
-   if(/device.?lost|gpu.*lost|out of memory|allocation failed|device was destroyed/i.test(reason)){
+   if(/device.?lost|gpu.*lost|out of memory|allocation failed|device was destroyed|memory access out of bounds|cannot allocate/i.test(reason)){
+     lastGenerationWasGpuFailure=true;
     console.error("WebGPU device was lost; engine marked unavailable",e);
     engine=null;
     llmReady=false;
@@ -2866,8 +2867,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.67",()=>{
-  assert(VERSION==="3.67");
+ test("バージョン3.68",()=>{
+  assert(VERSION==="3.68");
  });
  test("iPhone向けモデルコンテキスト上限",()=>{
   assert(MODEL_CHAT_OPTIONS.context_window_size===768);
@@ -3070,9 +3071,9 @@ function runTests(){
   assert(KEY.selfLearning!==KEY.memory);
  });
 
- test("標準会話モデルは1.7B・コンテキスト1024",()=>{
+ test("標準会話モデルは1.7B・低メモリ設定",()=>{
   assert(MODEL_ID.includes("1.7B"));
-  assert(MODEL_CHAT_OPTIONS.context_window_size===1024);
+  assert(MODEL_CHAT_OPTIONS.context_window_size===768);
  });
 
  test("日常会話と調べ物の応答モードを分離",()=>{
@@ -3200,7 +3201,7 @@ function runTests(){
  });
  test("日常会話は直近履歴を優先して処理",()=>{assert(LLM.reply.toString().includes("slice(-4)"));assert(!LLM.reply.toString().includes("const retry=await this.generate"));});
  test("Qwen3の思考モードを無効化",()=>{assert(LLM.generate.toString().includes("enable_thinking:false"));});
- test("iPhone安定化設定：1.7B・1024トークン",()=>{assert(MODEL_ID.includes("1.7B"));assert(MODEL_CHAT_OPTIONS.context_window_size===1024);});
+ test("iPhone安定化設定：1.7B・768トークン",()=>{assert(MODEL_ID.includes("1.7B"));assert(MODEL_CHAT_OPTIONS.context_window_size===768);});
  test("1.7B固定・低メモリ推論設定",()=>{
   assert(MODEL_ID==="Qwen3-1.7B-q4f16_1-MLC");
   assert(MODEL_CHAT_OPTIONS.context_window_size===768);
