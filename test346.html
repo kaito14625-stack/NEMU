@@ -939,8 +939,12 @@ function containsForeignOutput(s){
 
 function updateStorageStatus(){
  const used=knowledge.length;
+ const mb=n=>Math.max(0,n/1024/1024).toFixed(0);
+ const storage=modelCacheInfo.checked
+  ?`保存領域 ${mb(modelCacheInfo.usage)}MB / ${mb(modelCacheInfo.quota)}MB · 永続保存 ${modelCacheInfo.persistent?"許可":"未許可"}`
+  :"保存領域の状態はLLM起動時に確認";
  $("storageStatus").textContent=
-  `端末内保存 · 会話 ${history.length}件 · 経験 ${experiences.length}件 · 知識 ${used}件`;
+  `${storage} · 会話 ${history.length}件 · 経験 ${experiences.length}件 · 知識 ${used}件`;
 }
 
 function setThinking(on){
@@ -1982,11 +1986,12 @@ async function sendMessage(){
   if(!reply&&llmReady&&!lastGenerationWasGpuFailure){
    try{
     const recent=history.slice(0,-1).slice(-MAX_CONTEXT_TURNS).map(x=>({role:x.role==="user"?"user":"assistant",content:String(x.text||"").slice(0,MAX_CONTEXT_CHARS)}));
-    reply=await LLM.generate([
+    const compactReply=await LLM.generate([
      {role:"system",content:"あなたはNEMU。日本語で自然な日常会話をするAIコンパニオンです。ユーザーの最新発言の意味と直前の文脈を理解し、直接つながる自然な返答を1〜3文で返してください。無関係な挨拶や話題転換はしないでください。"},
      ...recent,
      {role:"user",content:text}
     ],{temperature:0.75,top_p:0.9,max_tokens:160});
+    if(compactReply&&assessResponseQuality(text,compactReply).ok)reply=compactReply;
    }catch(retryError){console.error("Compact conversation retry failed",retryError);}
   }
 
@@ -3213,6 +3218,7 @@ function runTests(){
  test("第一段階の返答品質ゲートを維持",()=>{
   assert(typeof assessResponseQuality==="function");
   assert(LLM.reply.toString().includes("assessResponseQuality(text,clean).ok?clean:null"));
+  assert(sendMessage.toString().includes("assessResponseQuality(text,compactReply).ok"));
   assert(!assessResponseQuality("おやすみ","やっほー！今日は何を話そう？").ok);
   assert(assessResponseQuality("今日は疲れた","そっか、今日は大変だったね。無理せず休んでね。").ok);
  });
