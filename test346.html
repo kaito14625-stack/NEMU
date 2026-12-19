@@ -587,12 +587,15 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.67";
+const VERSION="3.68";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
-/* 1.7BのGPU負荷を抑えるため、コンテキストと生成量は小さく維持 */
-const MODEL_CHAT_OPTIONS={context_window_size:1024};
+/* 1.7Bは維持。KVキャッシュ用メモリを抑えるためコンテキストを768へ */
+const MODEL_CHAT_OPTIONS={context_window_size:768};
+const MAX_RENDERED_MESSAGES=60;
+const MAX_CONTEXT_TURNS=4;
+const MAX_CONTEXT_CHARS=140;
 /* アプリ更新でWebLLMの配布物が変わりキャッシュキーが揺れないよう、実行エンジンを固定 */
 const WEBLLM_RUNTIME_VERSION="0.2.89";
 let modelCacheInfo={checked:false,weightsCached:false,persistent:false,usage:0,quota:0};
@@ -733,6 +736,7 @@ let listening=false;
 let thinking=false;
 let lastReport=null;
 let currentAbort=null;
+let lastGenerationWasGpuFailure=false;
 let lastResearchTopic="";
 
 let mascotHeld=false;
@@ -1204,6 +1208,7 @@ const LLM={
  },
  async generate(messages,options={}){
   if(!llmReady||!engine)return null;
+  lastGenerationWasGpuFailure=false;
   const workMarker={startedAt:date(),model:activeModelId,kind:"generation"};
   safeWrite(KEY.modelCrash,workMarker);
   try{
@@ -1256,17 +1261,17 @@ const LLM={
 
   const casual=isCasualConversation(text,sources);
   const conversationContext=buildConversationContext(text);
-  const recent=history.slice(0,-1).slice(-6).map(x=>({
+  const recent=history.slice(0,-1).slice(-MAX_CONTEXT_TURNS).map(x=>({
    role:x.role==="user"?"user":"assistant",
-   content:String(x.text||"").slice(0,180)
+   content:String(x.text||"").slice(0,MAX_CONTEXT_CHARS)
   }));
   /* プロフィール記憶をモデルへ渡す。未登録項目は送らず、端末内だけで利用 */
   const profileParts=[];
   if(memory.name)profileParts.push("呼び名："+memory.name);
-  if(memory.likes?.length)profileParts.push("好きなもの："+memory.likes.slice(-8).join("、"));
-  if(memory.hobbies?.length)profileParts.push("趣味："+memory.hobbies.slice(-6).join("、"));
-  if(memory.goals?.length)profileParts.push("目標："+memory.goals.slice(-5).join("、"));
-  if(memory.facts?.length)profileParts.push("本人が明示的に記憶を頼んだこと："+memory.facts.slice(-8).join("／"));
+  if(memory.likes?.length)profileParts.push("好きなもの："+memory.likes.slice(-5).join("、"));
+  if(memory.hobbies?.length)profileParts.push("趣味："+memory.hobbies.slice(-4).join("、"));
+  if(memory.goals?.length)profileParts.push("目標："+memory.goals.slice(-3).join("、"));
+  if(memory.facts?.length)profileParts.push("本人が明示的に記憶を頼んだこと："+memory.facts.slice(-4).join("／"));
   const recalled=findExperiences(text).slice(0,2).map((x,i)=>
    "過去の会話"+(i+1)+"："+String(x.text||"").slice(0,130)
   );
@@ -1276,8 +1281,8 @@ const LLM={
    conversationContext.intent?.followup?"【文脈の扱い】直近の会話を優先し、指示語や省略をその流れで解釈する。":""
   ].filter(Boolean).join("\\n");
   const focusContext="【今回の発言意図】"+conversationContext.focus;
-  const sourceContext=sources.slice(0,3).map((item,i)=>
-   "【資料"+(i+1)+"】"+item.title+"\n"+String(item.summary||"").slice(0,1000)+"\n出典："+(item.source||"不明")
+  const sourceContext=sources.slice(0,2).map((item,i)=>
+   "【資料"+(i+1)+"】"+item.title+"\n"+String(item.summary||"").slice(0,650)+"\n出典："+(item.source||"不明")
   ).join("\n\n");
 
   /* 雑談では意図分類・経験検索・知識検索を重ねず、直近の会話を優先する */
@@ -1309,8 +1314,8 @@ const LLM={
 
   try{
    const draft=await this.generate(messages,casual
-    ?{temperature:0.7,top_p:0.8,max_tokens:160}
-    :{temperature:0.2,top_p:0.75,max_tokens:260}
+    ?{temperature:0.7,top_p:0.8,max_tokens:128}
+    :{temperature:0.2,top_p:0.75,max_tokens:190}
    );
    if(!draft)return null;
    let clean=String(draft)
@@ -1321,11 +1326,11 @@ const LLM={
    /* 意図と大きくずれた返答だけ、同じ1.7Bモデルで一度だけ修正する */
    const quality=assessResponseQuality(text,clean);
    if(!quality.ok){
-    const repaired=await this.generate([
+    const repaired=lastGenerationWasGpuFailure?null:await this.generate([
      {role:"system",content:"あなたはNEMU。直前の返答がユーザーの発言意図に合っていません。発言と会話文脈に直接答える自然な日本語へ修正してください。余計な挨拶や話題転換はしないでください。"},
      ...recent,
      {role:"user",content:"【発言】"+text+"\\n【意図】"+conversationContext.focus+"\\n【不適切だった返答】"+clean+"\\n意図に合う返答だけを書いてください。"}
-    ],{temperature:0.25,top_p:0.7,max_tokens:150});
+    ],{temperature:0.25,top_p:0.7,max_tokens:112});
     const candidate=String(repaired||"").trim();
     if(candidate&&assessResponseQuality(text,candidate).ok){
      if(!sources.length)return candidate;
@@ -1340,10 +1345,10 @@ const LLM={
     "単一資料しかない場合はその限界を明示してください。\n"+
     "最終回答だけを自然な日本語で出力してください。";
    const auditInput="【質問】\n"+text+"\n\n【資料】\n"+sourceContext+"\n\n【回答案】\n"+clean;
-   const audited=await this.generate([
+   const audited=lastGenerationWasGpuFailure?null:await this.generate([
     {role:"system",content:auditSystem},
     {role:"user",content:auditInput}
-   ],{temperature:0.1,top_p:0.65,max_tokens:220});
+   ],{temperature:0.1,top_p:0.65,max_tokens:150});
    if(audited&&assessResponseQuality(text,audited).ok)return audited.trim();
    return assessResponseQuality(text,clean).ok?clean:null;
   }catch(e){
@@ -1972,14 +1977,14 @@ async function sendMessage(){
   if(!reply&&llmReady)reply=await LLM.reply(text,sources);
 
   /* 複雑なプロンプトで空応答になった場合、短い会話用プロンプトで一度だけ再試行 */
-  if(!reply&&llmReady){
+  if(!reply&&llmReady&&!lastGenerationWasGpuFailure){
    try{
-    const recent=history.slice(0,-1).slice(-6).map(x=>({role:x.role==="user"?"user":"assistant",content:String(x.text||"").slice(0,300)}));
+    const recent=history.slice(0,-1).slice(-MAX_CONTEXT_TURNS).map(x=>({role:x.role==="user"?"user":"assistant",content:String(x.text||"").slice(0,MAX_CONTEXT_CHARS)}));
     reply=await LLM.generate([
      {role:"system",content:"あなたはNEMU。日本語で自然な日常会話をするAIコンパニオンです。ユーザーの最新発言の意味と直前の文脈を理解し、直接つながる自然な返答を1〜3文で返してください。無関係な挨拶や話題転換はしないでください。"},
      ...recent,
      {role:"user",content:text}
-    ],{temperature:0.75,top_p:0.9,max_tokens:220});
+    ],{temperature:0.75,top_p:0.9,max_tokens:160});
    }catch(retryError){console.error("Compact conversation retry failed",retryError);}
   }
 
@@ -2306,6 +2311,7 @@ function addMessage(text,role="bot",sources=[]){
  }
 
  box.append(d);
+ while(box.children.length>MAX_RENDERED_MESSAGES)box.firstElementChild?.remove();
  box.scrollTop=box.scrollHeight;
 }
 
@@ -2315,7 +2321,7 @@ function renderHistory(){
 
  box.innerHTML="";
 
- history.slice(-240).forEach(item=>{
+ history.slice(-MAX_RENDERED_MESSAGES).forEach(item=>{
   addMessage(
    item.text,
    item.role==="user"?"user":"bot",
@@ -2864,7 +2870,7 @@ function runTests(){
   assert(VERSION==="3.67");
  });
  test("iPhone向けモデルコンテキスト上限",()=>{
-  assert(MODEL_CHAT_OPTIONS.context_window_size===1024);
+  assert(MODEL_CHAT_OPTIONS.context_window_size===768);
  });
  test("会話プロンプトに未定義profile参照を残さない",()=>{
   const source=LLM.reply.toString();
@@ -3195,6 +3201,18 @@ function runTests(){
  test("日常会話は直近履歴を優先して処理",()=>{assert(LLM.reply.toString().includes("slice(-4)"));assert(!LLM.reply.toString().includes("const retry=await this.generate"));});
  test("Qwen3の思考モードを無効化",()=>{assert(LLM.generate.toString().includes("enable_thinking:false"));});
  test("iPhone安定化設定：1.7B・1024トークン",()=>{assert(MODEL_ID.includes("1.7B"));assert(MODEL_CHAT_OPTIONS.context_window_size===1024);});
+ test("1.7B固定・低メモリ推論設定",()=>{
+  assert(MODEL_ID==="Qwen3-1.7B-q4f16_1-MLC");
+  assert(MODEL_CHAT_OPTIONS.context_window_size===768);
+  assert(MAX_CONTEXT_TURNS===4&&MAX_CONTEXT_CHARS===140);
+  assert(MAX_RENDERED_MESSAGES===60);
+  assert(LLM.generate.toString().includes("lastGenerationWasGpuFailure"));
+ });
+ test("第一段階の返答品質ゲートを維持",()=>{
+  assert(typeof assessResponseQuality==="function");
+  assert(!assessResponseQuality("おやすみ","やっほー！今日は何を話そう？").ok);
+  assert(assessResponseQuality("今日は疲れた","そっか、今日は大変だったね。無理せず休んでね。").ok);
+ });
  test("日常会話エンジンの指示を定義",()=>{
   assert(typeof isCasualConversation==="function");
  });
