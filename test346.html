@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU LIVING 3.66</title>
+<title>NEMU LIVING 3.67</title>
 
 <style>
 *{box-sizing:border-box}
@@ -362,7 +362,7 @@ footer{
 <body>
 <header>
  <h1>NEMU</h1>
- <p>YOUR LITTLE AI FRIEND · LIVING 3.66</p>
+ <p>YOUR LITTLE AI FRIEND · LIVING 3.67</p>
 </header>
 
 <section class="character-stage">
@@ -419,7 +419,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU 3.66 · AUTONOMOUS LEARNING</div>
+ <div class="memory-label" id="memoryLabel">NEMU 3.67 · AUTONOMOUS LEARNING</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -459,7 +459,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU LIVING 3.66 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
+<footer>NEMU LIVING 3.67 · LOCAL LLM + SELF LEARNING + KNOWLEDGE MEMORY</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -587,7 +587,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.66";
+const VERSION="3.67";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -767,7 +767,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.66 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.67 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -898,6 +898,29 @@ function isBadReply(s){
  const t=String(s||"");
  return !t.trim()||
   /Okay, the user|I should respond|The user mentioned|I need to respond|Let's answer|As an AI language model/i.test(t);
+}
+
+/* 返答品質ゲート：会話への適合性と異常出力を検査 */
+function assessResponseQuality(userText,replyText){
+ const user=String(userText||"").trim();
+ const answer=String(replyText||"").trim();
+ if(!answer)return {ok:false,score:0,reason:"empty"};
+ if(isBadReply(answer))return {ok:false,score:0,reason:"bad_or_meta_output"};
+ if(containsForeignOutput(answer))return {ok:false,score:0,reason:"foreign_output"};
+ if(user&&normalizeText(user)===normalizeText(answer))return {ok:false,score:0.1,reason:"user_echo"};
+ const sentences=answer.split(/[。！？!?\n]+/).map(x=>normalizeText(x)).filter(x=>x.length>=8);
+ const seen=new Set();
+ for(const sentence of sentences){
+  if(seen.has(sentence))return {ok:false,score:0.2,reason:"repeated_sentence"};
+  seen.add(sentence);
+ }
+ const alignment=responseAlignment(user,answer);
+ if(!alignment.ok)return {ok:false,score:0.35,reason:alignment.reason};
+ const normalizedUser=normalizeText(user);
+ if(normalizedUser.length>=24&&normalizeText(answer).includes(normalizedUser)){
+  return {ok:false,score:0.25,reason:"input_echo"};
+ }
+ return {ok:true,score:1,reason:"passed"};
 }
 
 function containsForeignOutput(s){
@@ -1296,15 +1319,15 @@ const LLM={
     .trim();
    if(!clean)return null;
    /* 意図と大きくずれた返答だけ、同じ1.7Bモデルで一度だけ修正する */
-   const alignment=responseAlignment(text,clean);
-   if(!alignment.ok){
+   const quality=assessResponseQuality(text,clean);
+   if(!quality.ok){
     const repaired=await this.generate([
      {role:"system",content:"あなたはNEMU。直前の返答がユーザーの発言意図に合っていません。発言と会話文脈に直接答える自然な日本語へ修正してください。余計な挨拶や話題転換はしないでください。"},
      ...recent,
      {role:"user",content:"【発言】"+text+"\\n【意図】"+conversationContext.focus+"\\n【不適切だった返答】"+clean+"\\n意図に合う返答だけを書いてください。"}
     ],{temperature:0.25,top_p:0.7,max_tokens:150});
     const candidate=String(repaired||"").trim();
-    if(candidate&&!isBadReply(candidate)&&responseAlignment(text,candidate).ok){
+    if(candidate&&assessResponseQuality(text,candidate).ok){
      if(!sources.length)return candidate;
      /* 資料付き回答は後段の出典監査へ進める */
      clean=candidate;
@@ -1321,7 +1344,8 @@ const LLM={
     {role:"system",content:auditSystem},
     {role:"user",content:auditInput}
    ],{temperature:0.1,top_p:0.65,max_tokens:220});
-   return audited&&audited.trim()?audited.trim():clean;
+   if(audited&&assessResponseQuality(text,audited).ok)return audited.trim();
+   return assessResponseQuality(text,clean).ok?clean:null;
   }catch(e){
    console.error("LLM generation error",e);
    return null;
@@ -2644,7 +2668,7 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.66-backup.json");
+ },"NEMU-3.67-backup.json");
 }
 
 function validateBackupData(data){
@@ -2836,8 +2860,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.66",()=>{
-  assert(VERSION==="3.66");
+ test("バージョン3.67",()=>{
+  assert(VERSION==="3.67");
  });
  test("iPhone向けモデルコンテキスト上限",()=>{
   assert(MODEL_CHAT_OPTIONS.context_window_size===1024);
@@ -3155,6 +3179,19 @@ function runTests(){
   assert(ctx.intent.followup&&ctx.recent.includes("前の話題"));
  });
  test("応答整合性チェッカー",()=>{assert(typeof responseAlignment==="function");});
+ test("返答品質ゲート：正常な返答を許可",()=>{
+  assert(assessResponseQuality("今日は疲れた","そっか、今日は大変だったね。無理せず休んでね。").ok);
+ });
+ test("返答品質ゲート：同じ文章の繰り返しを拒否",()=>{
+  assert(!assessResponseQuality("今日はどう？","今日は元気だよ。今日は元気だよ。").ok);
+ });
+ test("返答品質ゲート：入力の丸写しを拒否",()=>{
+  const input="今日は仕事でとても疲れてしまって何もする気が起きないんだ";
+  assert(!assessResponseQuality(input,input).ok);
+ });
+ test("返答品質ゲート：無関係な汎用挨拶を拒否",()=>{
+  assert(!assessResponseQuality("この機械の仕組みを教えて","やっほー！今日はどんな感じ？").ok);
+ });
  test("日常会話は直近履歴を優先して処理",()=>{assert(LLM.reply.toString().includes("slice(-4)"));assert(!LLM.reply.toString().includes("const retry=await this.generate"));});
  test("Qwen3の思考モードを無効化",()=>{assert(LLM.generate.toString().includes("enable_thinking:false"));});
  test("iPhone安定化設定：1.7B・1024トークン",()=>{assert(MODEL_ID.includes("1.7B"));assert(MODEL_CHAT_OPTIONS.context_window_size===1024);});
@@ -3555,7 +3592,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-3.66-tests.json");
+  download(lastReport,"NEMU-3.67-tests.json");
  });
 
  /* パネル閉じる */
