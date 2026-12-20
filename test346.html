@@ -906,7 +906,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.95 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.100 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -927,14 +927,27 @@ function remember(text,reply){
  const t=String(text||"").trim();
  if(!t)return;
 
- const item={
-  id:uid(),
-  text:t.slice(0,500),
-  reply:String(reply||"").slice(0,500),
-  date:date()
- };
+ const savedReply=String(reply||"").slice(0,500);
+ const normalizedInput=normalizeText(t);
+ const normalizedReply=normalizeText(savedReply);
+ const duplicateIndex=experiences.findIndex(item=>
+  normalizeText(item.text)===normalizedInput&&
+  normalizeText(item.reply)===normalizedReply
+ );
 
- experiences.push(item);
+ if(duplicateIndex>=0){
+  /* 同じ会話の重複保存を避け、既存記録だけを最新位置へ移動 */
+  const existing=experiences.splice(duplicateIndex,1)[0];
+  existing.date=date();
+  experiences.push(existing);
+ }else{
+  experiences.push({
+   id:uid(),
+   text:t.slice(0,500),
+   reply:savedReply,
+   date:date()
+  });
+ }
  experiences=experiences.slice(-400);
 
  const patterns=[
@@ -3687,6 +3700,23 @@ function runTests(){
 
  test("経験記憶",()=>{
   assert(Array.isArray(experiences));
+ });
+ test("同一の会話経験を重複保存しない",()=>{
+  const beforeExperiences=JSON.stringify(experiences);
+  const beforeMemory=JSON.stringify(memory);
+  const marker="NEMU_DUPLICATE_TEST_"+uid();
+  try{
+   remember(marker,"テスト応答");
+   const afterFirst=experiences.length;
+   remember(marker,"テスト応答");
+   assert(experiences.length===afterFirst,"同じ会話が重複登録されました");
+   assert(experiences.filter(x=>normalizeText(x.text)===normalizeText(marker)).length===1);
+  }finally{
+   experiences=JSON.parse(beforeExperiences);
+   memory=JSON.parse(beforeMemory);
+   Core.persist();
+   Core.label();
+  }
  });
 
  test("知識記憶",()=>{
