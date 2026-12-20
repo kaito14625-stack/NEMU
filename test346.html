@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.101</title>
+<title>NEMU TEST · LIVING 3.102</title>
 
 <style>
 *{box-sizing:border-box}
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.101</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.102</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.101 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.102 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.101 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.102 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.101";
+const VERSION="3.102";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -906,7 +906,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.101 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.102 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -942,6 +942,61 @@ function mergeMemoryValues(current,value,limit=50){
  return list.slice(-limit);
 }
 
+/* 明示的な訂正だけをプロフィールへ反映。通常の発言から勝手に古い記憶を消さない */
+function replaceMemoryValue(current,oldValue,newValue,limit=50){
+ const oldKey=normalizeText(String(oldValue||"").normalize("NFKC"));
+ const next=String(newValue||"").trim().replace(/[。！？!?]+$/,"");
+ const nextKey=normalizeText(next.normalize("NFKC"));
+ let list=Array.isArray(current)?current.slice():[];
+ if(!oldKey||!nextKey||next.length>160)return list.slice(-limit);
+ list=list.filter(item=>normalizeText(String(item||"").normalize("NFKC"))!==oldKey);
+ const existing=list.findIndex(item=>normalizeText(String(item||"").normalize("NFKC"))===nextKey);
+ if(existing>=0){
+  const preserved=list.splice(existing,1)[0];
+  list.push(preserved);
+ }else{
+  list.push(next);
+ }
+ return list.slice(-limit);
+}
+
+function applyExplicitMemoryCorrection(text){
+ const t=String(text||"").trim();
+ let match;
+ const rules=[
+  {re:/(?:好きなものは|好きなのは|好きなのが)(.+?)ではなく(.+?)(?:です|だよ|だ|。|！|!|$)/,key:"likes"},
+  {re:/(?:趣味は|趣味が)(.+?)ではなく(.+?)(?:です|だよ|だ|。|！|!|$)/,key:"hobbies"},
+  {re:/(?:目標は|私の目標は)(.+?)ではなく(.+?)(?:です|だよ|だ|。|！|!|$)/,key:"goals"}
+ ];
+ for(const rule of rules){
+  match=t.match(rule.re);
+  if(match){
+   memory[rule.key]=replaceMemoryValue(memory[rule.key],match[1],match[2],rule.key==="goals"?30:50);
+   return true;
+  }
+ }
+ match=t.match(/(?:私の名前は|名前は|僕の名前は|ぼくの名前は)(.+?)ではなく(.+?)(?:です|だよ|だ|。|！|!|$)/);
+ if(match){
+  memory.name=String(match[2]||"").trim().slice(0,40);
+  return true;
+ }
+ match=t.match(/(.+?)は(?:もう)?好きではない|(.+?)は(?:もう)?好きじゃない/);
+ if(match){
+  const oldValue=(match[1]||match[2]||"").trim();
+  const key=normalizeText(oldValue);
+  if(key)memory.likes=(memory.likes||[]).filter(item=>normalizeText(item)!==key);
+  return !!key;
+ }
+ match=t.match(/(.+?)は(?:もう)?趣味ではない|(.+?)は(?:もう)?趣味じゃない/);
+ if(match){
+  const oldValue=(match[1]||match[2]||"").trim();
+  const key=normalizeText(oldValue);
+  if(key)memory.hobbies=(memory.hobbies||[]).filter(item=>normalizeText(item)!==key);
+  return !!key;
+ }
+ return false;
+}
+
 function remember(text,reply){
  const t=String(text||"").trim();
  if(!t)return;
@@ -969,6 +1024,7 @@ function remember(text,reply){
  }
  experiences=experiences.slice(-400);
 
+ const corrected=applyExplicitMemoryCorrection(t);
  const patterns=[
   [/私の名前は(.+?)(?:です|だよ|だ)$/,"name"],
   [/名前は(.+?)(?:です|だよ|だ)$/,"name"],
@@ -978,25 +1034,25 @@ function remember(text,reply){
 
  for(const [re,type] of patterns){
   const m=t.match(re);
-  if(m&&type==="name"){
+  if(m&&type==="name"&&!corrected){
    memory.name=m[1].trim().slice(0,40);
   }
  }
 
  const like=t.match(/(?:好きなものは|好きなのは|好きなのが)(.+?)(?:です|だよ|だ|！|。|$)/);
- if(like){
+ if(like&&!corrected){
   const v=like[1].trim();
   if(v.length<50)memory.likes=mergeMemoryValues(memory.likes,v,50);
  }
 
  const hobby=t.match(/(?:趣味は|趣味が)(.+?)(?:です|だよ|だ|！|。|$)/);
- if(hobby){
+ if(hobby&&!corrected){
   const v=hobby[1].trim();
   if(v.length<50)memory.hobbies=mergeMemoryValues(memory.hobbies,v,50);
  }
 
  const goal=t.match(/(?:私の目標は|目標は|目指しているのは)(.+?)(?:です|だよ|だ|！|。|$)/);
- if(goal){
+ if(goal&&!corrected){
   const v=goal[1].trim();
   if(v.length<100)memory.goals=mergeMemoryValues(memory.goals,v,30);
  }
@@ -3432,8 +3488,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.101",()=>{
-  assert(VERSION==="3.101");
+ test("バージョン3.102",()=>{
+  assert(VERSION==="3.102");
  });
  test("地域検索は日本国内の候補を複数取得",()=>{
   const source=fetchWeatherForPlace.toString();
@@ -3719,6 +3775,23 @@ function runTests(){
 
  test("経験記憶",()=>{
   assert(Array.isArray(experiences));
+ });
+ test("明示的な好み・趣味・目標の訂正を反映",()=>{
+  const likes=replaceMemoryValue(["ラーメン","カレー"],"ラーメン","寿司",50);
+  assert(likes.length===2&&likes.includes("寿司")&&!likes.includes("ラーメン"),"好みの訂正に失敗");
+  const hobbies=replaceMemoryValue(["テニス"],"テニス","バスケ",50);
+  assert(hobbies.length===1&&hobbies[0]==="バスケ","趣味の訂正に失敗");
+  const goals=replaceMemoryValue(["設計者になる"],"設計者になる","AIを開発する",30);
+  assert(goals.length===1&&goals[0]==="AIを開発する","目標の訂正に失敗");
+ });
+ test("明示的な訂正以外では既存記憶を置き換えない",()=>{
+  const before=["ラーメン"];
+  const after=mergeMemoryValues(before,"カレー",50);
+  assert(after.length===2&&after.includes("ラーメン")&&after.includes("カレー"));
+ });
+ test("訂正発言をプロフィールへ反映する処理が記憶保存に接続",()=>{
+  assert(remember.toString().includes("applyExplicitMemoryCorrection(t)"));
+  assert(typeof applyExplicitMemoryCorrection==="function");
  });
  test("プロフィール記憶は表記ゆれを正規化して重複を抑える",()=>{
   const one=mergeMemoryValues(["カレー"]," カレー。 ",50);
