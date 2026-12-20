@@ -4504,8 +4504,9 @@ function runTests(){
  test("WebLLMランタイムに予備CDN経路がある",()=>{
   assert(warmWebLLMRuntime.toString().includes("cdn.jsdelivr.net"));
  });
- test("通信エラー時に自動再ダウンロードを重ねない",()=>{
-  assert(LLM.load.toString().includes("二重取得とSafari終了を避ける"));
+ test("通信・GPUエラー時に自動再ダウンロードや危険な再試行をしない",()=>{
+  assert(LLM.load.toString().includes("既存データを削除せず"));
+  assert(LLM.load.toString().includes("GPUプロセス終了・ピンク画面"));
   assert(!LLM.load.toString().includes("retry<=2"));
  });
  test("共感応答が会話品質ゲートを通過する",()=>{
