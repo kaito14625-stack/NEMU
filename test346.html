@@ -506,7 +506,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.114</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.115</p>
 </header>
 
 <section class="character-stage">
@@ -765,7 +765,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.114";
+const VERSION="3.115";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2034,12 +2034,18 @@ function buildStructuredTaskContext(text){
  const plan=/(計画|手順|スケジュール|進め方|方法|ロードマップ|段取り|設計して)/.test(value);
  const multi=/(また|さらに|加えて|それぞれ|条件|ただし|一方で|含めて|踏まえて|場合)/.test(value);
  const numeric=/(計算|金額|費用|予算|割合|％|パーセント|何円|何人|何時間|何日|何キロ|何kg)/i.test(value);
+ const troubleshoot=/(原因|不具合|エラー|故障|動かない|できない|白画面|止まる|失敗|再発|トラブル)/.test(value);
+ const safety=/(安全|危険|リスク|事故|法令|規格|耐荷重|強度|吊り|荷重|医療|健康)/.test(value);
+ const explain=/(仕組み|原理|なぜ|どういう|解説|詳しく|理由を教えて)/.test(value);
  const long=value.length>=90;
- if(!(compare||plan||numeric||(multi&&long)))return "";
+ if(!(compare||plan||numeric||troubleshoot||safety||explain||(multi&&long)))return "";
  const modes=[];
  if(compare)modes.push("比較：評価軸をそろえ、各選択肢の利点・欠点・向く条件を整理する");
  if(plan)modes.push("計画：目的から逆算し、実行順序・必要資源・確認点を示す");
  if(numeric)modes.push("数値：与えられた数値と仮定を分け、単位・計算式・結果を確認する");
+ if(troubleshoot)modes.push("トラブル対応：観測された症状・考えられる原因・切り分け手順を分け、確認は安全で影響の小さい順に行う");
+ if(safety)modes.push("安全・規格：適用条件と前提を確認し、未確認の数値や規格適合を断定しない。危険が疑われる場合は作業を止め専門確認を優先する");
+ if(explain)modes.push("説明：結論から述べ、仕組み・理由・具体例の順に段階的に説明する");
  if(multi||long)modes.push("複数条件：条件を落とさず、矛盾や優先順位を確認する");
  return "【依頼整理】"+modes.join("。")+"。\n"+
   "回答では、(1)目的 (2)明示された条件 (3)確認できる事実と仮定 (4)不足情報・不確実性を区別し、必要な項目だけ簡潔に示す。"+
@@ -3757,16 +3763,22 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.114",()=>{
-  assert(VERSION==="3.114");
+ test("バージョン3.115",()=>{
+  assert(VERSION==="3.115");
  });
- test("複数条件の依頼に構造化ガイドを付与",()=>{
+ test("複数条件・障害対応・安全確認に構造化ガイドを付与",()=>{
   const compare=buildStructuredTaskContext("AとBを費用と性能で比較して、どちらがおすすめか教えて");
   const plan=buildStructuredTaskContext("半年間の学習計画を作って");
   const numeric=buildStructuredTaskContext("月額3000円を12か月払うと合計はいくら？");
+  const debug=buildStructuredTaskContext("アプリで白画面が発生する原因を調べて、再発防止の手順を考えて");
+  const safety=buildStructuredTaskContext("吊り作業の安全と耐荷重のリスクを確認して");
+  const explain=buildStructuredTaskContext("WebGPUの仕組みを詳しく解説して");
   assert(compare.includes("比較："),"比較の整理指示がない");
   assert(plan.includes("計画："),"計画の整理指示がない");
   assert(numeric.includes("数値："),"数値の整理指示がない");
+  assert(debug.includes("トラブル対応："),"障害切り分けの指示がない");
+  assert(safety.includes("安全・規格："),"安全確認の指示がない");
+  assert(explain.includes("説明："),"段階的な説明指示がない");
   assert(buildStructuredTaskContext("こんにちは")==="","通常会話に不要な整理指示が付いた");
   assert(!compare.includes("思考過程を逐語的に出力"),"内部思考を要求している");
  });
