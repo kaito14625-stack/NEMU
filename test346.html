@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.102</title>
+<title>NEMU TEST · LIVING 3.103</title>
 
 <style>
 *{box-sizing:border-box}
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.102</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.103</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.102 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.103 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.102 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.103 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.102";
+const VERSION="3.103";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -906,7 +906,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.102 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.103 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -3488,8 +3488,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.102",()=>{
-  assert(VERSION==="3.102");
+ test("バージョン3.103",()=>{
+  assert(VERSION==="3.103");
  });
  test("地域検索は日本国内の候補を複数取得",()=>{
   const source=fetchWeatherForPlace.toString();
@@ -3775,6 +3775,33 @@ function runTests(){
 
  test("経験記憶",()=>{
   assert(Array.isArray(experiences));
+ });
+ test("訂正文を解析して実際のプロフィール記憶を更新",()=>{
+  const snapshot=JSON.stringify(memory);
+  try{
+   memory={name:"",nameReading:"",likes:["ラーメン"],hobbies:["テニス"],goals:["設計者になる"],facts:[]};
+   assert(applyExplicitMemoryCorrection("好きなのはラーメンではなくカレーです"));
+   assert(memory.likes.length===1&&memory.likes[0]==="カレー","好みの訂正が反映されない");
+   assert(applyExplicitMemoryCorrection("趣味はテニスではなくバスケです"));
+   assert(memory.hobbies.length===1&&memory.hobbies[0]==="バスケ","趣味の訂正が反映されない");
+   assert(applyExplicitMemoryCorrection("目標は設計者になるではなくAIを開発するです"));
+   assert(memory.goals.length===1&&memory.goals[0]==="AIを開発する","目標の訂正が反映されない");
+   assert(applyExplicitMemoryCorrection("名前は海翔ではなくカイトです"));
+   assert(memory.name==="カイト","名前の訂正が反映されない");
+   assert(applyExplicitMemoryCorrection("ラーメンはもう好きじゃない")===false||!memory.likes.includes("ラーメン"));
+  }finally{
+   memory=JSON.parse(snapshot);
+  }
+ });
+ test("通常の発言を誤って訂正扱いしない",()=>{
+  const snapshot=JSON.stringify(memory);
+  try{
+   memory={name:"",nameReading:"",likes:["ラーメン"],hobbies:[],goals:[],facts:[]};
+   assert(!applyExplicitMemoryCorrection("最近カレーも好きになった"));
+   assert(memory.likes.length===1&&memory.likes[0]==="ラーメン");
+  }finally{
+   memory=JSON.parse(snapshot);
+  }
  });
  test("明示的な好み・趣味・目標の訂正を反映",()=>{
   const likes=replaceMemoryValue(["ラーメン","カレー"],"ラーメン","寿司",50);
