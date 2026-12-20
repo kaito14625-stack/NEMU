@@ -1174,7 +1174,7 @@ function assessResponseQuality(userText,replyText){
  const user=String(userText||"").trim();
  const answer=String(replyText||"").trim();
  if(!answer)return {ok:false,score:0,reason:"empty"};
- if(/(.)\\1{7,}/u.test(answer))return {ok:false,score:0.05,reason:"repeated_character_noise"};
+ if(/(.)\1{7,}/u.test(answer))return {ok:false,score:0.05,reason:"repeated_character_noise"};
  if(isBadReply(answer))return {ok:false,score:0,reason:"bad_or_meta_output"};
  if(containsForeignOutput(answer))return {ok:false,score:0,reason:"foreign_output"};
  if(user&&normalizeText(user)===normalizeText(answer))return {ok:false,score:0.1,reason:"user_echo"};
@@ -1528,7 +1528,7 @@ const LLM={
     }catch(firstLoadError){
      const reason=String(firstLoadError?.message||firstLoadError||"");
      /* 通信の一時障害だけを1回再試行。GPUメモリ不足では無駄な再読込をしない */
-     if(!/fetch|network|timeout|timed out|connection|http [45]\\d\\d|load failed/i.test(reason))throw firstLoadError;
+     if(!/fetch|network|timeout|timed out|connection|http [45]\d\d|load failed/i.test(reason))throw firstLoadError;
      $("llmStatusText").textContent="モデル取得中に一時的な通信エラーが発生しました。保存済みキャッシュを残して再試行します…";
      await new Promise(resolve=>setTimeout(resolve,1200));
      candidate=await create(MODEL_ID,initOptions,MODEL_CHAT_OPTIONS);
