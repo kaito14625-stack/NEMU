@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.122</title>
+<title>NEMU TEST · LIVING 3.123</title>
 
 <style>
 *{box-sizing:border-box}
@@ -135,88 +135,7 @@ header p{color:#d0e4ff;font-size:7px;margin:1px}
  width:8px;height:8px;border:2px solid #a34e79;border-radius:50%
 }
 .character.listening .body{box-shadow:0 0 30px #8ee8ff,0 0 65px #398de8}
-/* 思考表現3.95：両腕を自然に表示し、視線・表情・思考の光で考える */
-/* 右腕は通常表示。胴体の後ろから自然につながる既存配置を維持 */
-.character.thinking .arm.left{opacity:.35;transform:rotate(18deg)}
-.character.thinking .body{
- transform-origin:50% 82%;
- animation:thinkBody89 8.8s cubic-bezier(.45,0,.25,1) infinite
-}
-.character.thinking .face:before,.character.thinking .face:after{
- content:"";position:absolute;top:-7px;width:13px;height:4px;
- border-top:2px solid #52688f;border-radius:50%;opacity:1
-}
-.character.thinking .face:before{left:calc(50% - 28px);animation:thinkBrowL89 8.8s ease-in-out infinite}
-.character.thinking .face:after{right:calc(50% - 28px);animation:thinkBrowR89 8.8s ease-in-out infinite}
-.character.thinking .eye{transform-origin:50% 50%;animation:thinkEyeL89 8.8s ease-in-out infinite}
-.character.thinking .eye:last-child{animation-name:thinkEyeR89;animation-delay:.06s}
-.character.thinking .mouth{
- top:24px;width:8px;height:7px;border:0;border-bottom:2.5px solid #99466f;
- border-radius:0 0 60% 60%;background:transparent;transform:translateX(-50%);
- animation:thinkMouth89 8.8s ease-in-out infinite
-}
-.character.thinking .blush{animation:thinkBlush89 8.8s ease-in-out infinite}
-.character.thinking .halo{animation:thinkHalo89 8.8s ease-in-out infinite}
-.character .thought-mark{
- position:absolute;left:111px;top:10px;width:32px;height:42px;z-index:8;
- opacity:0;pointer-events:none;transform:translateY(7px) scale(.7);
- filter:drop-shadow(0 0 7px #73dfff);
-}
-.character .thought-mark span{
- position:absolute;left:7px;top:0;color:#d7f7ff;font-size:25px;
- line-height:1;font-weight:800;text-shadow:0 0 4px #fff,0 0 12px #4acbff
-}
-.character .thought-mark i,.character .thought-mark b{
- position:absolute;display:block;border-radius:50%;
- background:#b9efff;box-shadow:0 0 7px #6bdcff
-}
-.character .thought-mark i{width:5px;height:5px;left:4px;top:28px}
-.character .thought-mark b{width:3px;height:3px;left:0;top:36px}
-.character.thinking .thought-mark{animation:thinkMark89 8.8s ease-in-out infinite}
-@keyframes thinkBody89{
- 0%,10%{transform:translateY(0) rotate(0) scale(1)}
- 20%,36%{transform:translateY(1px) rotate(-2deg) scale(1.005)}
- 44%,62%{transform:translateY(-1px) rotate(1.5deg) scale(1.008)}
- 70%,82%{transform:translateY(1px) rotate(-1deg) scale(1.004)}
- 91%,100%{transform:translateY(0) rotate(0) scale(1)}
-}
-@keyframes thinkEyeL89{
- 0%,12%{transform:translate(0,0) scaleY(1)}
- 20%,36%{transform:translate(-2px,-4px) scaleY(1)}
- 42%,58%{transform:translate(3px,-5px) scaleY(1)}
- 64%,76%{transform:translate(1px,-3px) scaleY(1)}
- 80%,83%{transform:translate(0,0) scaleY(.12)}
- 86%,100%{transform:translate(0,0) scaleY(1)}
-}
-@keyframes thinkEyeR89{
- 0%,12%{transform:translate(0,0) scaleY(1)}
- 20%,36%{transform:translate(-1px,-4px) scaleY(1)}
- 42%,58%{transform:translate(4px,-5px) scaleY(1)}
- 64%,76%{transform:translate(1px,-3px) scaleY(1)}
- 80%,83%{transform:translate(0,0) scaleY(.12)}
- 86%,100%{transform:translate(0,0) scaleY(1)}
-}
-@keyframes thinkBrowL89{0%,15%{transform:rotate(-8deg)}24%,62%{transform:rotate(-17deg) translateY(-2px)}72%,100%{transform:rotate(-8deg)}}
-@keyframes thinkBrowR89{0%,15%{transform:rotate(8deg)}24%,62%{transform:rotate(3deg) translateY(-1px)}72%,100%{transform:rotate(8deg)}}
-@keyframes thinkMouth89{
- 0%,65%{width:8px;height:7px;border:0;border-bottom:2.5px solid #99466f;border-radius:0 0 60% 60%;background:transparent}
- 74%,84%{width:7px;height:8px;border:2px solid #99466f;border-radius:50%;background:#ed91b4}
- 92%,100%{width:15px;height:8px;border:0;border-bottom:3px solid #99466f;border-radius:0 0 60% 60%;background:transparent}
-}
-@keyframes thinkBlush89{0%,70%{opacity:.72;transform:scale(.96)}82%,100%{opacity:1;transform:scale(1.08)}}
-@keyframes thinkHalo89{0%,15%{transform:rotate(0) translateY(0)}30%,62%{transform:rotate(-3deg) translateY(-2px)}76%,100%{transform:rotate(1deg) translateY(-1px)}}
-@keyframes thinkMark89{
- 0%,16%{opacity:0;transform:translateY(7px) scale(.7)}
- 26%,62%{opacity:1;transform:translateY(-2px) scale(1)}
- 74%,84%{opacity:.35;transform:translateY(-7px) scale(.85)}
- 94%,100%{opacity:0;transform:translateY(-10px) scale(.7)}
-}
-@media(prefers-reduced-motion:reduce){
- .character.thinking .body,.character.thinking .eye,.character.thinking .face:before,
- .character.thinking .face:after,.character.thinking .mouth,.character.thinking .blush,
- .character.thinking .halo,.character.thinking .thought-mark{animation:none!important}
- .character.thinking .thought-mark{opacity:1;transform:none}
-}
+/* Thinking expression styles are consolidated in the dedicated block below. */
 
 .character.g-bounce{animation:gBounce .65s ease-in-out 2}
 .character.g-wave .arm.right{animation:gWave .38s ease-in-out 6}
@@ -422,130 +341,8 @@ footer{
  }
 }
 
-/* 3.122：🤔風の表情。腕・脚・胴体は通常の形と位置を維持 */
-.character.thinking .thought-mark{display:none!important}
-.character.thinking .body{
- animation:none!important;
- transform:none!important;
-}
-/* 腕は消さず、元の左右配置・角度・不透明度へ戻す */
-.character.thinking .arm.left{
- display:block!important;opacity:1!important;
- left:7px!important;right:auto!important;top:83px!important;
- transform:rotate(24deg)!important;animation:none!important;
-}
-.character.thinking .arm.right{
- display:block!important;opacity:1!important;
- right:7px!important;left:auto!important;top:83px!important;
- transform:rotate(-24deg)!important;animation:none!important;
-}
-.character.thinking .halo{animation:none!important}
-/* 片眉だけ少し上げ、反対側は自然な高さに */
-.character.thinking .face:before,
-.character.thinking .face:after{
- content:"";position:absolute;top:-7px;width:12px;height:3px;
- border-top:2px solid #52688f;border-radius:50%;
- opacity:.95;pointer-events:none;
-}
-.character.thinking .face:before{
- left:calc(50% - 27px);
- transform:rotate(-18deg) translateY(-3px);
-}
-.character.thinking .face:after{
- right:calc(50% - 27px);
- transform:rotate(4deg) translateY(1px);
-}
-.character.thinking .eye{
- transform:translate(-1px,-2px)!important;
- transform-origin:50% 50%;
- animation:nemuThinkingBlink120 5.2s ease-in-out infinite!important;
-}
-.character.thinking .eye:last-child{animation-delay:.08s!important}
-/* 口は小さく、少し横に傾けた「考え中」の形 */
-.character.thinking .mouth{
- width:8px!important;height:5px!important;top:25px!important;
- border:1.8px solid #99466f!important;
- border-top-color:transparent!important;
- border-left-color:transparent!important;
- border-radius:50%!important;
- background:transparent!important;
- transform:translateX(-50%) rotate(-25deg)!important;
- animation:none!important;
-}
-.character.thinking .blush{animation:none!important}
-@keyframes nemuThinkingBlink120{
- 0%,43%,49%,100%{transform:translate(-1px,-2px) scaleY(1)}
- 46%{transform:translate(-1px,-2px) scaleY(.12)}
-}
-@media(prefers-reduced-motion:reduce){
- .character.thinking .eye{animation:none!important;transform:translate(-1px,-2px)!important}
-}
 
-/* 3.122：顔だけで伝える思考表情。身体・手足は通常姿勢を維持 */
-.character.thinking .thought-mark{display:none!important}
-.character.thinking .body{animation:none!important;transform:none!important}
-.character.thinking .arm.left{
- display:block!important;opacity:1!important;left:7px!important;right:auto!important;
- top:83px!important;transform:rotate(24deg)!important;animation:none!important
-}
-.character.thinking .arm.right{
- display:block!important;opacity:1!important;right:7px!important;left:auto!important;
- top:83px!important;transform:rotate(-24deg)!important;animation:none!important
-}
-.character.thinking .halo{animation:none!important}
-.character.thinking .face:before,
-.character.thinking .face:after{
- content:"";position:absolute;top:-7px;width:13px;height:4px;
- border-top:2px solid #52688f;border-radius:50%;pointer-events:none;z-index:3
-}
-/* 左眉を高く、右眉は少しだけ内側へ傾ける */
-.character.thinking .face:before{
- left:calc(50% - 28px);transform:rotate(-19deg) translateY(-3px)
-}
-.character.thinking .face:after{
- right:calc(50% - 28px);transform:rotate(9deg) translateY(1px)
-}
-.character.thinking .eye{
- overflow:visible!important;transform:none!important;
- animation:nemuThinkBlink121 5.8s ease-in-out infinite!important
-}
-.character.thinking .eye:last-child{animation-delay:.12s!important}
-/* 目玉を独立させ、両目の視線を斜め上へ */
-.character.thinking .eye:after{display:none!important}
-.character.thinking .think-iris{
- position:absolute;display:block;width:6px;height:8px;
- left:4px;top:5px;border-radius:50%;
- background:linear-gradient(145deg,#72b8ef,#315b9c);
- box-shadow:0 0 0 1px #1d315a;
- transform:translate(2px,-3px)
-}
-.character.thinking .think-iris i{
- position:absolute;display:block;width:3px;height:5px;
- left:2px;top:1px;border-radius:50%;background:#13264d
-}
-.character.thinking .think-iris:after{
- content:"";position:absolute;width:2px;height:2px;
- left:1px;top:1px;border-radius:50%;background:#fff
-}
-/* 考え込んだ小さな口。笑顔にはしない */
-.character.thinking .mouth{
- top:25px!important;width:9px!important;height:5px!important;
- border:0!important;border-bottom:2.5px solid #99466f!important;
- border-radius:0 0 55% 55%!important;background:transparent!important;
- transform:translateX(-50%) rotate(-13deg)!important;
- animation:none!important
-}
-.character.thinking .blush{animation:none!important;opacity:.72}
-@keyframes nemuThinkBlink121{
- 0%,44%,49%,100%{transform:scaleY(1)}
- 46.5%{transform:scaleY(.1)}
-}
-@media(prefers-reduced-motion:reduce){
- .character.thinking .eye{animation:none!important}
-}
-
-
-/* 3.122 THINKING POSE — preserve the original NEMU silhouette; pose comes from the arm, not facial distortion */
+/* NEMU 3.123 — single source of truth for the thinking pose */
 .character.thinking .body{
   animation:none!important;
   transform:none!important;
@@ -554,141 +351,69 @@ footer{
   animation:none!important;
   transform:none!important;
 }
+/* Keep both original arms visible; lift the right hand toward the cheek. */
 .character.thinking .arm.left{
-  display:block!important;
-  opacity:1!important;
-  z-index:2!important;
-  top:83px!important;
-  left:7px!important;
-  right:auto!important;
-  width:17px!important;
-  height:34px!important;
-  transform:rotate(24deg)!important;
-  animation:none!important;
+  display:block!important;opacity:1!important;
+  left:7px!important;right:auto!important;top:83px!important;
+  transform:rotate(24deg)!important;animation:none!important;
 }
 .character.thinking .arm.right{
-  display:block!important;
-  opacity:1!important;
-  z-index:5!important;
-  top:75px!important;
-  right:24px!important;
-  left:auto!important;
-  width:17px!important;
-  height:31px!important;
-  border-radius:48% 48% 55% 55%!important;
-  transform-origin:50% 12%!important;
-  transform:rotate(135deg)!important;
-  background:linear-gradient(140deg,#ffffff 0%,#dff4ff 48%,#a5d7f7 100%)!important;
-  box-shadow:0 0 7px #a9e5ff88!important;
-  animation:none!important;
+  display:block!important;opacity:1!important;
+  left:auto!important;right:24px!important;top:77px!important;
+  transform:rotate(135deg)!important;transform-origin:50% 12%!important;
+  animation:none!important;z-index:5!important;
 }
 .character.thinking .arm.right:after{
-  content:"";
-  position:absolute;
-  width:17px;
-  height:16px;
-  left:0;
-  bottom:-5px;
-  border-radius:55% 55% 48% 48%;
-  background:linear-gradient(145deg,#ffffff,#b8e3fb);
-  box-shadow:0 0 6px #b5eaff99;
+  content:"";position:absolute;width:16px;height:15px;
+  left:0;bottom:-4px;border-radius:50%;
+  background:linear-gradient(140deg,#f8fdff,#a5d7f7);
 }
 .character.thinking .face:before,
 .character.thinking .face:after{
-  content:none!important;
-  display:none!important;
+  content:"";position:absolute;top:-5px;width:11px;height:3px;
+  border-top:2px solid #52688f;border-radius:50%;
+  pointer-events:none;
 }
+.character.thinking .face:before{
+  left:calc(50% - 27px);transform:rotate(-9deg);
+}
+.character.thinking .face:after{
+  right:calc(50% - 27px);transform:rotate(5deg);
+}
+/* Eyes retain NEMU's original deep navy fill and original white catchlight. */
 .character.thinking .eye{
-  overflow:visible!important;
-  transform:none!important;
-  animation:nemuThinkBlink122 6.2s ease-in-out infinite!important;
-}
-.character.thinking .eye:last-child{
-  animation-delay:.1s!important;
+  background:#17264e!important;
+  border-radius:50%!important;
+  width:12px!important;height:17px!important;
+  overflow:hidden!important;
+  transform-origin:50% 50%;
+  animation:nemuThinkBlink123 6s ease-in-out infinite!important;
 }
 .character.thinking .eye:after{
-  display:none!important;
-}
-.character.thinking .think-iris{
   display:block!important;
-  position:absolute!important;
-  width:6px!important;
-  height:8px!important;
-  left:4px!important;
-  top:3px!important;
-  border-radius:50%!important;
-  background:linear-gradient(145deg,#73caff,#315b9c)!important;
-  box-shadow:0 0 0 1px #1d315a!important;
-  transform:translate(2px,-2px)!important;
-}
-.character.thinking .think-iris i{
-  display:block!important;
-  position:absolute!important;
-  width:3px!important;
-  height:4px!important;
-  left:2px!important;
-  top:1px!important;
-  border-radius:50%!important;
-  background:#14264b!important;
-}
-.character.thinking .think-iris:after{
   content:""!important;
   position:absolute!important;
-  width:2px!important;
-  height:2px!important;
-  left:1px!important;
-  top:1px!important;
-  border-radius:50%!important;
-  background:#fff!important;
+  width:4px!important;height:5px!important;
+  background:#fff!important;border-radius:50%!important;
+  top:3px!important;left:3px!important;
 }
+.character.thinking .eye:last-child{animation-delay:.12s!important}
 .character.thinking .mouth{
-  top:24px!important;
-  width:8px!important;
-  height:6px!important;
-  border:0!important;
-  border-bottom:2px solid #99466f!important;
+  top:24px!important;left:50%!important;
+  width:9px!important;height:7px!important;
+  border:0!important;border-bottom:2px solid #a34e79!important;
   border-radius:0 0 60% 60%!important;
   background:transparent!important;
-  transform:translateX(-50%) rotate(-7deg)!important;
+  transform:translateX(-50%) rotate(-5deg)!important;
   animation:none!important;
 }
 .character.thinking .blush{
-  opacity:.72!important;
-  transform:none!important;
-  animation:none!important;
+  opacity:.72!important;transform:none!important;animation:none!important;
 }
-.character.thinking .thought-mark{
-  display:block!important;
-  position:absolute!important;
-  left:111px!important;
-  top:5px!important;
-  width:34px!important;
-  height:27px!important;
-  opacity:1!important;
-  transform:none!important;
-  animation:none!important;
-  filter:drop-shadow(0 0 6px #73dfff)!important;
-}
-.character.thinking .thought-mark span{
-  display:block!important;
-  position:absolute!important;
-  left:0!important;
-  top:0!important;
-  width:32px!important;
-  color:#e6faff!important;
-  font-size:13px!important;
-  letter-spacing:2px!important;
-  line-height:1!important;
-  text-align:center!important;
-  text-shadow:0 0 5px #fff,0 0 12px #4acbff!important;
-}
-.character.thinking .thought-mark i,
-.character.thinking .thought-mark b{
-  display:none!important;
-}
-@keyframes nemuThinkBlink122{
-  0%,43%,48%,100%{transform:scaleY(1)}
-  45.5%{transform:scaleY(.1)}
+.character.thinking .thought-mark{display:none!important}
+@keyframes nemuThinkBlink123{
+  0%,44%,48%,100%{transform:scaleY(1)}
+  46%{transform:scaleY(.12)}
 }
 @media(prefers-reduced-motion:reduce){
   .character.thinking .eye{animation:none!important}
@@ -700,7 +425,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.122</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.123</p>
 </header>
 
 <section class="character-stage">
@@ -713,7 +438,7 @@ footer{
   <div class="leg right"></div>
   <div class="body">
    <div class="face">
-    <div class="eyes"><div class="eye"><span class="think-iris"><i></i></span></div><div class="eye"><span class="think-iris"><i></i></span></div></div>
+    <div class="eyes"><div class="eye"></div><div class="eye"></div></div>
     <div class="blush left"></div>
     <div class="blush right"></div>
     <div class="mouth"></div>
@@ -758,7 +483,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.122 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.123 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -798,7 +523,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.122 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.123 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -959,7 +684,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.122";
+const VERSION="3.123";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3963,8 +3688,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.122と画面表示の同期",()=>{
-  assert(VERSION==="3.122");
+ test("バージョン3.123と画面表示の同期",()=>{
+  assert(VERSION==="3.123");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
