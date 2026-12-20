@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./manifest.webmanifest?v=3">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU · LIVING 3.92</title>
+<title>NEMU · LIVING 3.93</title>
 
 <style>
 *{box-sizing:border-box}
@@ -135,7 +135,7 @@ header p{color:#d0e4ff;font-size:7px;margin:1px}
  width:8px;height:8px;border:2px solid #a34e79;border-radius:50%
 }
 .character.listening .body{box-shadow:0 0 30px #8ee8ff,0 0 65px #398de8}
-/* 思考表現3.92：両腕を自然に表示し、視線・表情・思考の光で考える */
+/* 思考表現3.93：両腕を自然に表示し、視線・表情・思考の光で考える */
 /* 右腕は通常表示。胴体の後ろから自然につながる既存配置を維持 */
 .character.thinking .arm.left{opacity:.35;transform:rotate(18deg)}
 .character.thinking .body{
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU</h1>
- <p>YOUR LITTLE AI FRIEND · LIVING 3.92</p>
+ <p>YOUR LITTLE AI FRIEND · LIVING 3.93</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU 3.92 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU 3.93 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU · LIVING 3.92 · LOCAL AI FIRST</footer>
+<footer>NEMU · LIVING 3.93 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.92";
+const VERSION="3.93";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -906,7 +906,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.92 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.93 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -2762,14 +2762,14 @@ function weatherPlaceCandidates(message){
  const raw=String(message||"").trim();
  if(!raw)return [];
  let cleaned=raw
-  .replace(/20\\d{2}年?\\s*\\d{1,2}月\\s*\\d{1,2}日?/g," ")
-  .replace(/\\d{1,2}月\\s*\\d{1,2}日/g," ")
-  .replace(/\\d{1,2}月/g," ")
+  .replace(/20\d{2}年?\s*\d{1,2}月\s*\d{1,2}日?/g," ")
+  .replace(/\d{1,2}月\s*\d{1,2}日/g," ")
+  .replace(/\d{1,2}月/g," ")
   .replace(/明後日|あさって|明日|今日|本日|今週末|週末|来週末|来週|今月|来月|今朝|今夜|今晩/g," ")
   .replace(/天気予報|降水確率|降水量|気温|天候|天気|雨降る|雨が降る|雪降る|雪が降る|晴れる|晴れ|くもり|曇り|雨|雪/g," ")
   .replace(/教えて|知りたい|調べて|見せて|お願い|ください|どうですか|どうかな|どうでしょう|どう|かな|でしょうか|ですか|です|ますか|について|予報/g," ")
   .replace(/[？?！!。、「」『』（）()]/g," ")
-  .replace(/\\s+/g," ").trim();
+  .replace(/\s+/g," ").trim();
  const found=[];
  const add=value=>{
   const v=String(value||"").replace(/^[のはがをへとで、\s　]+|[のはがをへとで、\s　]+$/g,"").trim();
@@ -2778,7 +2778,7 @@ function weatherPlaceCandidates(message){
  const adminPattern=/[一-龯ぁ-んァ-ヶーA-Za-z]{1,18}?(?:都|道|府|県|市|区|町|村)/g;
  let m;
  while((m=adminPattern.exec(cleaned))!==null)add(m[0]);
- const chunks=cleaned.split(/(?:の|は|が|を|へ|と|で|から|まで|なら|って|に|、|,|\\s+)/).filter(Boolean);
+ const chunks=cleaned.split(/(?:の|は|が|を|へ|と|で|から|まで|なら|って|に|、|,|\s+)/).filter(Boolean);
  for(const chunk of chunks){
   let v=chunk.replace(/^(?:ところ|地域|場所|エリア|あたり|付近|周辺)+/,"")
    .replace(/(?:あたり|付近|周辺|市内|府内|県内|都内|道内|方面|のほう)$/,"").trim();
@@ -2788,7 +2788,7 @@ function weatherPlaceCandidates(message){
 }
 
 function normalizeWeatherPlaceName(value){
- return String(value||"").normalize("NFKC").replace(/[\\s　]/g,"")
+ return String(value||"").normalize("NFKC").replace(/[\s　]/g,"")
   .replace(/(都|道|府|県|市|区|町|村|市内|府内|県内|都内|道内)$/,"").toLowerCase();
 }
 
@@ -2827,7 +2827,7 @@ async function fetchWeatherForPlace(requestedPlace){
    const geo=await geoResponse.json();
    const results=(geo.results||[]).filter(x=>String(x.country_code||"").toUpperCase()==="JP");
    if(!results.length)continue;
-   const norm=v=>String(v||"").normalize("NFKC").replace(/[\\s　]/g,"").replace(/(都|道|府|県|市|区|町|村)$/,"").toLowerCase();
+   const norm=v=>String(v||"").normalize("NFKC").replace(/[\s　]/g,"").replace(/(都|道|府|県|市|区|町|村)$/,"").toLowerCase();
    const q=norm(name);
    const ranked=results.map(x=>{
     const exact=norm(x.name)===q;
@@ -3182,7 +3182,7 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.92-backup.json");
+ },"NEMU-3.93-backup.json");
 }
 
 function validateBackupData(data){
@@ -3374,8 +3374,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.92",()=>{
-  assert(VERSION==="3.92");
+ test("バージョン3.93",()=>{
+  assert(VERSION==="3.93");
  });
  test("地域検索は日本国内の候補を複数取得",()=>{
   const source=fetchWeatherForPlace.toString();
@@ -4250,7 +4250,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-3.92-tests.json");
+  download(lastReport,"NEMU-3.93-tests.json");
  });
 
  /* パネル閉じる */
