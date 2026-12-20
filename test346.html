@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.104</title>
+<title>NEMU TEST · LIVING 3.105</title>
 
 <style>
 *{box-sizing:border-box}
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.104</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.105</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.104 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.105 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.104 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.105 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.104";
+const VERSION="3.105";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -917,7 +917,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.104 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.105 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -1563,7 +1563,8 @@ const LLM={
   const memoryContext=[
    profileParts.length?"【ユーザーの保存プロフィール】\\n"+profileParts.join("\\n"):"",
    recalled.length?"【関連する過去の会話】\\n"+recalled.join("\\n"):"",
-   conversationContext.intent?.followup?"【文脈の扱い】直近の会話を優先し、指示語や省略をその流れで解釈する。":""
+   conversationContext.intent?.followup?"【文脈の扱い】直近の会話を優先し、指示語や省略をその流れで解釈する。":"",
+   conversationContext.intent?.followup&&conversationContext.anchor?"【継続中の話題】"+conversationContext.anchor+"。短い追質問はこの話題を前提に解釈する。":""
   ].filter(Boolean).join("\\n");
   const focusContext="【今回の発言意図】"+conversationContext.focus;
   const sourceContext=sources.slice(0,2).map((item,i)=>
@@ -1899,6 +1900,22 @@ function resolveFollowup(text){
  return topic?(cleanResearchQuery(topic)+" "+t).slice(0,140):t;
 }
 
+/* 追質問の省略表現を、直近の実質的なユーザー発言へ結び付ける */
+function findConversationAnchor(items){
+ const list=Array.isArray(items)?items.slice(0,-1):[];
+ const ignored=new Set(["greeting","farewell","gratitude","acknowledgement","empty","followup"]);
+ for(let i=list.length-1;i>=0;i--){
+  const item=list[i];
+  if(item?.role!=="user")continue;
+  const value=String(item.text||"").trim();
+  if(value.length<5)continue;
+  const intent=classifyIntent(value);
+  if(ignored.has(intent.type))continue;
+  return trimContextText(value,160);
+ }
+ return "";
+}
+
 function buildConversationContext(text){
  const intent=classifyIntent(text);
  /* 直近の会話を最優先。過去の別話題を直近文脈へ混ぜない */
@@ -1918,7 +1935,7 @@ function buildConversationContext(text){
   followup:"直前の話題を引き継ぎ、指示語や省略された主語を会話履歴から判断する。",
   conversation:"発言の意味と会話の流れを読み取り、相手が今伝えたいことに直接反応する。"
  };
- return {intent,focus:focusByType[intent.type]||focusByType.conversation,recent:recent.join("\n"),recalled:recalled.join("\n")};
+ return {intent,focus:focusByType[intent.type]||focusByType.conversation,recent:recent.join("\n"),recalled:recalled.join("\n"),anchor:intent.followup?findConversationAnchor(history):""};
 }
 
 /* =========================================
@@ -3507,8 +3524,25 @@ function runTests(){
   assert(trimmed.endsWith("最後の結論と条件"),"末尾の結論を保持できていない");
   assert(trimContextText("短い会話") === "短い会話","短文を変更した");
  });
- test("バージョン3.104",()=>{
-  assert(VERSION==="3.104");
+ test("追質問は直近の実質的な話題を引き継ぐ",()=>{
+  const items=[
+   {role:"user",text:"北海道旅行のおすすめを教えて"},
+   {role:"assistant",text:"札幌や小樽などがあります"},
+   {role:"user",text:"その中で冬におすすめは？"}
+  ];
+  const anchor=findConversationAnchor(items);
+  assert(anchor==="北海道旅行のおすすめを教えて","話題の基点を取得できていない");
+  assert(findConversationAnchor([{role:"user",text:"こんにちは"},{role:"user",text:"それは？"}])==="","挨拶を話題として誤採用");
+ });
+ test("追質問の話題アンカーをLLMへ渡す",()=>{
+  assert(LLM.reply.toString().includes("【継続中の話題】"));
+  assert(buildConversationContext.toString().includes("findConversationAnchor(history)"));
+ });
+ test("会話コンテキスト上限と旧テストの整合性",()=>{
+  assert(MAX_CONTEXT_TURNS===6&&MAX_CONTEXT_CHARS===180);
+ });
+ test("バージョン3.105",()=>{
+  assert(VERSION==="3.105");
  });
  test("地域検索は日本国内の候補を複数取得",()=>{
   const source=fetchWeatherForPlace.toString();
@@ -4060,7 +4094,7 @@ function runTests(){
  test("1.7B固定・低メモリ推論設定",()=>{
   assert(MODEL_ID==="Qwen3-1.7B-q4f16_1-MLC");
   assert(MODEL_CHAT_OPTIONS.context_window_size===768);
-  assert(MAX_CONTEXT_TURNS===4&&MAX_CONTEXT_CHARS===140);
+  assert(MAX_CONTEXT_TURNS===6&&MAX_CONTEXT_CHARS===180);
   assert(MAX_RENDERED_MESSAGES===60);
   assert(LLM.generate.toString().includes("lastGenerationWasGpuFailure"));
  });
