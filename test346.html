@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.103</title>
+<title>NEMU TEST · LIVING 3.104</title>
 
 <style>
 *{box-sizing:border-box}
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.103</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.104</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.103 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.104 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.103 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.104 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.103";
+const VERSION="3.104";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -695,6 +695,17 @@ const MODEL_CHAT_OPTIONS={context_window_size:768};
 const MAX_RENDERED_MESSAGES=60;
 const MAX_CONTEXT_TURNS=6;
 const MAX_CONTEXT_CHARS=180;
+/* 長い発言は先頭だけでなく末尾の結論も残し、文脈の欠落を抑える */
+function trimContextText(value,max=MAX_CONTEXT_CHARS){
+ const text=String(value||"");
+ if(text.length<=max)return text;
+ if(max<12)return text.slice(-max);
+ const marker=" … ";
+ const available=max-marker.length;
+ const head=Math.ceil(available*0.58);
+ const tail=available-head;
+ return text.slice(0,head)+marker+text.slice(-tail);
+}
 /* アプリ更新でWebLLMの配布物が変わりキャッシュキーが揺れないよう、実行エンジンを固定 */
 const WEBLLM_RUNTIME_VERSION="0.2.89";
 const GROQ_MODEL_ID="openai/gpt-oss-120b";
@@ -906,7 +917,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.103 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.104 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -1537,7 +1548,7 @@ const LLM={
   const conversationContext=buildConversationContext(text);
   const recent=history.slice(0,-1).slice(-MAX_CONTEXT_TURNS).map(x=>({
    role:x.role==="user"?"user":"assistant",
-   content:String(x.text||"").slice(0,MAX_CONTEXT_CHARS)
+   content:trimContextText(x.text,MAX_CONTEXT_CHARS)
   }));
   /* プロフィール記憶をモデルへ渡す。未登録項目は送らず、端末内だけで利用 */
   const profileParts=[];
@@ -1891,7 +1902,7 @@ function resolveFollowup(text){
 function buildConversationContext(text){
  const intent=classifyIntent(text);
  /* 直近の会話を最優先。過去の別話題を直近文脈へ混ぜない */
- const recent=history.slice(0,-1).slice(-8).map(x=>(x.role==="user"?"ユーザー：":"NEMU：")+String(x.text||"").slice(0,220));
+ const recent=history.slice(0,-1).slice(-8).map(x=>(x.role==="user"?"ユーザー：":"NEMU：")+trimContextText(x.text,220));
  const recalled=findExperiences(text).map(x=>"関連する過去："+String(x.text||"").slice(0,120)+" / 返答："+String(x.reply||"").slice(0,120));
  const focusByType={
   greeting:"挨拶には自然に挨拶を返す。会話を無理に質問で引き延ばさない。",
@@ -3488,8 +3499,16 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.103",()=>{
-  assert(VERSION==="3.103");
+ test("長い会話文脈は先頭と末尾を残す",()=>{
+  const source="冒頭の重要情報："+ "中間の説明。".repeat(40)+"最後の結論と条件";
+  const trimmed=trimContextText(source,180);
+  assert(trimmed.length<=180,"文脈上限を超過");
+  assert(trimmed.startsWith("冒頭の重要情報："),"冒頭を保持できていない");
+  assert(trimmed.endsWith("最後の結論と条件"),"末尾の結論を保持できていない");
+  assert(trimContextText("短い会話") === "短い会話","短文を変更した");
+ });
+ test("バージョン3.104",()=>{
+  assert(VERSION==="3.104");
  });
  test("地域検索は日本国内の候補を複数取得",()=>{
   const source=fetchWeatherForPlace.toString();
