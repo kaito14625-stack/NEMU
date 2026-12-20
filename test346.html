@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.109";
+const VERSION="3.110";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1268,9 +1268,23 @@ function knowledgeScore(item,query){
  return score;
 }
 
+/* 「最新」「現在」など時間依存の質問では、保存知識の更新日を順位に反映する。
+   日付不明の知識は新しいとも古いとも決めつけず、通常の関連度で扱う。 */
+function knowledgeFreshnessAdjustment(item,query,now=Date.now()){
+ const q=String(query||"");
+ if(!/(最新|現在|今日|今週|今年|最近|現時点|直近|今月|今の)/.test(q))return 0;
+ const stamp=Date.parse(item?.updatedAt||"");
+ if(!Number.isFinite(stamp))return 0;
+ const ageDays=Math.max(0,(now-stamp)/86400000);
+ if(ageDays<=30)return 8;
+ if(ageDays<=180)return 3;
+ if(ageDays<=365)return -8;
+ return -15;
+}
+
 function findKnowledge(query){
  return knowledge
-  .map(x=>({...x,score:knowledgeScore(x,query)}))
+  .map(x=>({...x,score:knowledgeScore(x,query)+knowledgeFreshnessAdjustment(x,query)}))
   .filter(x=>x.score>=8)
   .sort((a,b)=>b.score-a.score)
   .slice(0,5);
@@ -3611,8 +3625,17 @@ function runTests(){
   const blank={value:""};
   assert(!restoreFailedDraft(blank,"   "),"空の文章を復元してしまう");
  });
- test("バージョン3.109",()=>{
-  assert(VERSION==="3.109");
+ test("知識検索は最新性を質問時だけ順位へ反映",()=>{
+  const now=Date.parse("2026-12-20T00:00:00Z");
+  const recent={updatedAt:"2026-12-01T00:00:00Z"};
+  const stale={updatedAt:"2024-01-01T00:00:00Z"};
+  assert(knowledgeFreshnessAdjustment(recent,"最新の情報",now)>0,"新しい知識を優先できない");
+  assert(knowledgeFreshnessAdjustment(stale,"現在の情報",now)<0,"古い知識を区別できない");
+  assert(knowledgeFreshnessAdjustment(stale,"仕組みを教えて",now)===0,"一般知識を不必要に減点した");
+  assert(knowledgeFreshnessAdjustment({},"最新情報",now)===0,"日付不明を根拠なく減点した");
+ });
+ test("バージョン3.110",()=>{
+  assert(VERSION==="3.110");
  });
  test("複数条件の依頼に構造化ガイドを付与",()=>{
   const compare=buildStructuredTaskContext("AとBを費用と性能で比較して、どちらがおすすめか教えて");
