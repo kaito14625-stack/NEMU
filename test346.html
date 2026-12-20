@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.110";
+const VERSION="3.111";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1282,6 +1282,17 @@ function knowledgeFreshnessAdjustment(item,query,now=Date.now()){
  return -15;
 }
 
+function knowledgeFreshnessLabel(item,query,now=Date.now()){
+ if(!/(最新|現在|今日|今週|今年|最近|現時点|直近|今月|今の)/.test(String(query||"")))return "";
+ const stamp=Date.parse(item?.updatedAt||"");
+ if(!Number.isFinite(stamp))return "保存日不明・最新情報としては未確認";
+ const ageDays=Math.max(0,(now-stamp)/86400000);
+ const saved=new Date(stamp).toLocaleDateString("ja-JP");
+ return ageDays>365?"NEMU保存日："+saved+"。古い可能性があるため現状の根拠として断定しない。":
+  ageDays>180?"NEMU保存日："+saved+"。情報が更新されている可能性に注意。":
+  "NEMU保存日："+saved;
+}
+
 function findKnowledge(query){
  return knowledge
   .map(x=>({...x,score:knowledgeScore(x,query)+knowledgeFreshnessAdjustment(x,query)}))
@@ -1582,9 +1593,10 @@ const LLM={
   ].filter(Boolean).join("\\n");
   const focusContext="【今回の発言意図】"+conversationContext.focus;
   const structuredTaskContext=buildStructuredTaskContext(text);
-  const sourceContext=sources.slice(0,2).map((item,i)=>
-   "【資料"+(i+1)+"】"+item.title+"\n"+String(item.summary||"").slice(0,650)+"\n出典："+(item.source||"不明")
-  ).join("\n\n");
+  const sourceContext=sources.slice(0,2).map((item,i)=>{
+   const freshness=knowledgeFreshnessLabel(item,text);
+   return "【資料"+(i+1)+"】"+item.title+"\n"+String(item.summary||"").slice(0,650)+"\n出典："+(item.source||"不明")+(freshness?"\n"+freshness:"");
+  }).join("\n\n");
 
   /* 雑談では意図分類・経験検索・知識検索を重ねず、直近の会話を優先する */
   const casualSystem="あなたはNEMU。ユーザーと毎日話す、日本語の会話パートナーです。\n"+
@@ -3634,8 +3646,16 @@ function runTests(){
   assert(knowledgeFreshnessAdjustment(stale,"仕組みを教えて",now)===0,"一般知識を不必要に減点した");
   assert(knowledgeFreshnessAdjustment({},"最新情報",now)===0,"日付不明を根拠なく減点した");
  });
- test("バージョン3.110",()=>{
-  assert(VERSION==="3.110");
+ test("時間依存の回答で知識の保存日と古さを明示",()=>{
+  const now=Date.parse("2026-12-20T00:00:00Z");
+  const stale=knowledgeFreshnessLabel({updatedAt:"2024-01-01T00:00:00Z"},"最新の情報",now);
+  const recent=knowledgeFreshnessLabel({updatedAt:"2026-12-01T00:00:00Z"},"現在の情報",now);
+  assert(stale.includes("古い可能性"),"古い知識への注意がない");
+  assert(recent.includes("NEMU保存日"),"保存日を示していない");
+  assert(knowledgeFreshnessLabel({},"仕組みを教えて",now)==="","通常質問に不要な注記が付いた");
+ });
+ test("バージョン3.111",()=>{
+  assert(VERSION==="3.111");
  });
  test("複数条件の依頼に構造化ガイドを付与",()=>{
   const compare=buildStructuredTaskContext("AとBを費用と性能で比較して、どちらがおすすめか教えて");
