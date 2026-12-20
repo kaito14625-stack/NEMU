@@ -3723,7 +3723,7 @@ function runTests(){
  test("プロフィール記憶は表記ゆれを正規化して重複を抑える",()=>{
   const one=mergeMemoryValues(["カレー"]," カレー。 ",50);
   assert(one.length===1,"空白や句読点の違いで重複しました");
-  const two=mergeMemoryValues(["テニス"],"ＴＥＮＮＩＳ",50);
+  const two=mergeMemoryValues(["カレー"],"ｶﾚｰ",50);
   assert(two.length===1,"全角半角の違いで重複しました");
   const three=mergeMemoryValues(["テニス"],"バスケ",50);
   assert(three.length===2,"別の好みまで統合されました");
