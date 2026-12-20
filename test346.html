@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.138";
+const VERSION="3.139";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -711,7 +711,7 @@ const WEBLLM_RUNTIME_VERSION="0.2.89";
 const GROQ_MODEL_ID="openai/gpt-oss-120b";
 const GROQ_ENDPOINT_KEY="nemu_groq_worker_endpoint";
 let groqLastStatus="未設定";
-let modelCacheInfo={checked:false,weightsCached:false,persistent:false,usage:0,quota:0};
+let modelCacheInfo={checked:false,weightsCached:false,persistent:false,usage:0,quota:0,cacheBackend:"indexeddb",cacheCheck:"unknown"};
 let modelLoadStartedAt=0;
 let modelProgressSamples=[];
 const $=id=>document.getElementById(id);
@@ -1215,8 +1215,9 @@ function updateStorageStatus(){
  const storage=modelCacheInfo.checked
   ?`保存領域 ${mb(modelCacheInfo.usage)}MB / ${mb(modelCacheInfo.quota)}MB · 永続保存 ${modelCacheInfo.persistent?"許可":"未許可"}`
   :"保存領域の状態はLLM起動時に確認";
+ const cacheLabel=modelCacheInfo.cacheCheck==="cached"?"モデル保存済み":modelCacheInfo.cacheCheck==="missing"?"モデル未保存":modelCacheInfo.cacheCheck==="error"?"モデル保存状態を確認できません":"モデル保存状態未確認";
  $("storageStatus").textContent=
-  `${storage} · 会話 ${history.length}件 · 経験 ${experiences.length}件 · 知識 ${used}件`;
+  `${storage} · ${cacheLabel}（${modelCacheInfo.cacheBackend}） · 会話 ${history.length}件 · 経験 ${experiences.length}件 · 知識 ${used}件`;
 }
 
 /* モデル読込後にも保存領域を再計測し、今回取得したデータを含む実測値を表示 */
@@ -1532,29 +1533,60 @@ const LLM={
     ]);
     const create=mod.CreateMLCEngine;
     if(typeof create!=="function")throw Error("LLMエンジンを読み込めませんでした");
-    const appConfig=mod.prebuiltAppConfig
+    let appConfig=mod.prebuiltAppConfig
      ?{...mod.prebuiltAppConfig,cacheBackend:"indexeddb"}
      :undefined;
+    modelCacheInfo.cacheBackend=appConfig?.cacheBackend||"default";
+    modelCacheInfo.cacheCheck="unknown";
+    if(typeof mod.hasModelInCache==="function"){
+     try{
+      modelCacheInfo.weightsCached=await mod.hasModelInCache(MODEL_ID,appConfig);
+      modelCacheInfo.cacheCheck=modelCacheInfo.weightsCached?"cached":"missing";
+     }catch(cacheCheckError){modelCacheInfo.cacheCheck="error";console.warn("Model cache inspection failed",cacheCheckError);}
+    }else{modelCacheInfo.cacheCheck="error";console.warn("WebLLM cache inspection API is unavailable");}
     updateStorageStatus();
-    $("llmStatusText").textContent="1.7Bモデルを準備中。保存済みデータはWebLLMが自動確認して再利用します…";
+    $("llmStatusText").textContent=modelCacheInfo.weightsCached
+     ?"保存済みの1.7Bモデルを確認しました。端末内データを再利用して起動します…"
+     :"1.7Bモデルの保存データが見つかりません。初回分を取得して端末に保存します…";
     const initOptions={...(appConfig?{appConfig}:{}),initProgressCallback:setLoadProgress};
     let candidate;
     try{
      candidate=await create(MODEL_ID,initOptions,MODEL_CHAT_OPTIONS);
     }catch(firstLoadError){
      const reason=String(firstLoadError?.message||firstLoadError||"");
-     /* 通信の一時障害だけを1回再試行。GPUメモリ不足では無駄な再読込をしない */
      if(/out of memory|allocation failed|cannot allocate|gpu.*memory|device lost/i.test(reason)){
       $("llmStatusText").textContent="GPUメモリが不足したため、1.7Bモデルのままコンテキストを縮小して再試行します…";
       await new Promise(resolve=>setTimeout(resolve,900));
       candidate=await create(MODEL_ID,initOptions,{...MODEL_CHAT_OPTIONS,context_window_size:512});
-     }else if(/fetch|network|timeout|timed out|connection|http [45]\d\d|load failed/i.test(reason)){
-      $("llmStatusText").textContent="モデル取得中に一時的な通信エラーが発生しました。保存済みキャッシュを残して再試行します…";
-      await new Promise(resolve=>setTimeout(resolve,1200));
-      candidate=await create(MODEL_ID,initOptions,MODEL_CHAT_OPTIONS);
-     }else{
-      throw firstLoadError;
-     }
+     }else if(/indexeddb|idb|database|transaction/i.test(reason)&&appConfig?.cacheBackend==="indexeddb"){
+      $("llmStatusText").textContent="IndexedDB保存領域で問題を検出しました。別の端末内キャッシュ方式に切り替えて再試行します…";
+      appConfig={...mod.prebuiltAppConfig,cacheBackend:"cache"};
+      modelCacheInfo.cacheBackend="cache";
+      try{
+       modelCacheInfo.weightsCached=typeof mod.hasModelInCache==="function"?await mod.hasModelInCache(MODEL_ID,appConfig):false;
+       modelCacheInfo.cacheCheck=modelCacheInfo.weightsCached?"cached":"missing";
+      }catch(cacheCheckError){modelCacheInfo.cacheCheck="error";}
+      updateStorageStatus();
+      candidate=await create(MODEL_ID,{appConfig,initProgressCallback:setLoadProgress},MODEL_CHAT_OPTIONS);
+     }else if(/fetch|network|timeout|timed out|connection|http [45]\d\d|load failed|networkerror|failed to fetch/i.test(reason)){
+      let lastNetworkError=firstLoadError;
+      for(let retry=1;retry<=2;retry++){
+       $("llmStatusText").textContent="モデル取得の通信が不安定です。保存済みデータを保持して再試行しています（"+retry+"/2）…";
+       await new Promise(resolve=>setTimeout(resolve,900*retry));
+       try{candidate=await create(MODEL_ID,initOptions,MODEL_CHAT_OPTIONS);lastNetworkError=null;break;}
+       catch(retryError){
+        lastNetworkError=retryError;
+        if(!/fetch|network|timeout|timed out|connection|http [45]\d\d|load failed|networkerror|failed to fetch/i.test(String(retryError?.message||retryError||"")))throw retryError;
+       }
+      }
+      if(lastNetworkError)throw lastNetworkError;
+     }else{throw firstLoadError;}
+    }
+    if(typeof mod.hasModelInCache==="function"){
+     try{
+      modelCacheInfo.weightsCached=await mod.hasModelInCache(MODEL_ID,appConfig);
+      modelCacheInfo.cacheCheck=modelCacheInfo.weightsCached?"cached":"missing";
+     }catch(cacheCheckError){modelCacheInfo.cacheCheck="error";console.warn("Post-load cache verification failed",cacheCheckError);}
     }
     engine=candidate;
     activeModelId=MODEL_ID;
@@ -3907,7 +3939,8 @@ function runTests(){
   assert(LLM.load.toString().includes("warmWebLLMRuntime"));
   assert(LLM.load.toString().includes("Promise.all([runtimePromise,storagePromise])"));
   assert(LLM.load.toString().includes('cacheBackend:"indexeddb"'));
-  assert(!LLM.load.toString().includes("hasModelInCache"));
+  assert(LLM.load.toString().includes("hasModelInCache"));
+  assert(LLM.load.toString().includes("weightsCached"));
  });
  test("モデル保存領域の永続化状態を確認",()=>{
   assert(LLM.load.toString().includes("navigator.storage.persisted"));
@@ -3925,8 +3958,10 @@ function runTests(){
  test("中断後の再試行表示",()=>{
   assert(LLM.load.toString().includes('loadButton.textContent="↻ 再試行"'));
  });
- test("モデルファイルのIndexedDBキャッシュ",()=>{
+ test("モデルファイルのIndexedDBキャッシュと実在確認",()=>{
   assert(LLM.load.toString().includes('cacheBackend:"indexeddb"'));
+  assert(LLM.load.toString().includes("mod.hasModelInCache(MODEL_ID,appConfig)"));
+  assert(LLM.load.toString().includes('cacheBackend:"cache"'));
  });
  test("GPU喪失時に大きなモデルを自動再試行しない",()=>{
   assert(LLM.load.toString().includes("modelUnavailable"));
@@ -4390,6 +4425,11 @@ function runTests(){
  });
  test("WebLLMランタイムに予備CDN経路がある",()=>{
   assert(warmWebLLMRuntime.toString().includes("cdn.jsdelivr.net"));
+ });
+ test("ダウンロード失敗時に保存済みキャッシュを保持して段階的に再試行",()=>{
+  assert(LLM.load.toString().includes("retry<=2"));
+  assert(LLM.load.toString().includes("保存済みデータを保持して再試行"));
+  assert(LLM.load.toString().includes("mod.hasModelInCache"));
  });
  test("共感応答が会話品質ゲートを通過する",()=>{
   const reply=directEmpathyReply("お仕事が辛いの");
