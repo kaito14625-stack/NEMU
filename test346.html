@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.124</title>
+<title>NEMU TEST · LIVING 3.125</title>
 
 <style>
 *{box-sizing:border-box}
@@ -342,58 +342,51 @@ footer{
 }
 
 
-/* NEMU 3.124 — 「うーん」と考え込む表情。目の色・基本形は変更しない */
+/* NEMU 3.125 — 怒りではなく、柔らかく「うーん」と考える表情 */
 .character.thinking .body,
-.character.thinking .halo{
- animation:none!important;
-}
-.character.thinking .arm{
- animation:none!important;
-}
-/* 眉を内側へ少し寄せ、悩んでいる表情にする */
+.character.thinking .halo,
+.character.thinking .arm{animation:none!important}
+/* 眉間にしわを寄せない。淡い色のゆるい弧で、少し困った雰囲気 */
 .character.thinking .face:before,
 .character.thinking .face:after{
- content:"";position:absolute;top:-4px;width:12px;height:4px;
- border-top:2px solid #52688f;border-radius:50%;
+ content:"";position:absolute;top:-5px;width:11px;height:5px;
+ border-top:1px solid #91acd0;border-radius:50%;
  pointer-events:none;
 }
 .character.thinking .face:before{
- left:calc(50% - 27px);transform:rotate(18deg);
+ left:calc(50% - 27px);transform:rotate(-8deg);
 }
 .character.thinking .face:after{
- right:calc(50% - 27px);transform:rotate(-18deg);
+ right:calc(50% - 27px);transform:rotate(8deg);
 }
-/* 元の濃紺の目と白いハイライトを維持。少しだけ細めて上目遣いに */
+/* 目の色・大きさは通常時のまま。視線だけ少し上へ */
 .character.thinking .eye{
- width:12px!important;height:14px!important;
- margin-top:1px!important;
- background:#17264e!important;border-radius:50%!important;
- transform:translateY(-1px);
- animation:nemuThinkBlink124 6s ease-in-out infinite!important;
+ width:12px!important;height:17px!important;
+ margin-top:0!important;background:#17264e!important;
+ border-radius:50%!important;
+ transform:translateY(-2px);
+ animation:nemuThinkBlink125 6s ease-in-out infinite!important;
 }
 .character.thinking .eye:after{
  display:block!important;content:""!important;
  position:absolute!important;width:4px!important;height:5px!important;
  background:#fff!important;border-radius:50%!important;
- top:2px!important;left:3px!important;
+ top:3px!important;left:3px!important;
 }
 .character.thinking .eye:last-child{animation-delay:.14s!important}
-/* 口を小さく結び、「うーん」と迷う形に */
+/* 口は険しく結ばず、小さな「うーん」の形 */
 .character.thinking .mouth{
- top:26px!important;left:50%!important;
- width:11px!important;height:5px!important;
- border:0!important;border-top:2px solid #a34e79!important;
- border-radius:50%!important;background:transparent!important;
- transform:translateX(-50%) rotate(-4deg)!important;
+ top:25px!important;left:50%!important;width:7px!important;height:6px!important;
+ border:1.5px solid #a34e79!important;border-radius:50%!important;
+ background:#f6b2ca!important;
+ transform:translateX(-50%) rotate(-8deg)!important;
  animation:none!important;
 }
-.character.thinking .blush{
- opacity:.48!important;animation:none!important;
-}
+.character.thinking .blush{opacity:.7!important;animation:none!important}
 .character.thinking .thought-mark{display:none!important}
-@keyframes nemuThinkBlink124{
- 0%,44%,48%,100%{transform:translateY(-1px) scaleY(1)}
- 46%{transform:translateY(-1px) scaleY(.12)}
+@keyframes nemuThinkBlink125{
+ 0%,44%,48%,100%{transform:translateY(-2px) scaleY(1)}
+ 46%{transform:translateY(-2px) scaleY(.08)}
 }
 @media(prefers-reduced-motion:reduce){
  .character.thinking .eye{animation:none!important}
@@ -404,7 +397,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.124</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.125</p>
 </header>
 
 <section class="character-stage">
@@ -462,7 +455,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.124 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.125 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -502,7 +495,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.124 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.125 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -663,7 +656,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.124";
+const VERSION="3.125";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3652,7 +3645,7 @@ function runTests(){
  test("思考表情は元の濃紺の目と白いハイライトを維持",()=>{
   const style=document.querySelector("style");
   const markup=document.querySelector("#mascot .eyes");
-  assert(!!style&&style.textContent.includes("nemuThinkBlink124"),"思考時のまばたきがない");
+  assert(!!style&&style.textContent.includes("nemuThinkBlink125"),"思考時のまばたきがない");
   assert(style.textContent.includes("background:#17264e!important"),"元の濃紺の目の色が維持されていない");
   assert(!!markup&&!markup.querySelector(".think-iris"),"追加の瞳レイヤーが残っている");
   assert(style.textContent.includes("background:#fff!important"),"白いハイライト指定がない");
@@ -3670,8 +3663,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.124と画面表示の同期",()=>{
-  assert(VERSION==="3.124");
+ test("バージョン3.125と画面表示の同期",()=>{
+  assert(VERSION==="3.125");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
