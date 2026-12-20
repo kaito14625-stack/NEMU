@@ -3668,7 +3668,13 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("思考表情は既存の目の色・形を変更しない",()=>{\n  const thinkingCSS=style.split("/* NEMU 3.127")[1]||"";\n  assert(!/\\.character\\.thinking\\s+\\.eye(?:\\b|:)/.test(thinkingCSS),"思考CSSが目を上書きしている");\n  assert(thinkingCSS.includes(".thought-mark"),"思考の光がない");\n  assert(thinkingCSS.includes(".arm.left"),"顎に添える手の指定がない");\n });\n test("バージョン3.127と画面表示の同期",()=>{
+ test("思考表情は既存の目の色・形を変更しない",()=>{
+  const thinkingCSS=style.split("/* NEMU 3.127")[1]||"";
+  assert(!/\.character\.thinking\s+\.eye(?:\b|:)/.test(thinkingCSS),"思考CSSが目を上書きしている");
+  assert(thinkingCSS.includes(".thought-mark"),"思考の光がない");
+  assert(thinkingCSS.includes(".arm.left"),"顎に添える手の指定がない");
+ });
+ test("バージョン3.127と画面表示の同期",()=>{
   assert(VERSION==="3.127");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
