@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.144</title>
+<title>NEMU TEST · LIVING 3.145</title>
 
 <style>
 *{box-sizing:border-box}
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.144</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.145</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.144 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.145 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.144 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.145 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.144";
+const VERSION="3.145";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1569,40 +1569,55 @@ const LLM={
     ]);
     const create=mod.CreateMLCEngine;
     if(typeof create!=="function")throw Error("LLMエンジンを読み込めませんでした");
-    /* WebLLM標準のCache APIを固定。以前の標準設定で保存したモデルをそのまま再利用する */
-    const appConfig=mod.prebuiltAppConfig
-     ?{...mod.prebuiltAppConfig,cacheBackend:"cache"}
-     :undefined;
+    /* 現行Cache APIと旧版IndexedDBの両方を調べる。
+       旧版で取得済みの重みを「未保存」と誤判定して再取得しない。 */
+    const cacheConfigs={
+     cache:mod.prebuiltAppConfig?{...mod.prebuiltAppConfig,cacheBackend:"cache"}:undefined,
+     indexeddb:mod.prebuiltAppConfig?{...mod.prebuiltAppConfig,cacheBackend:"indexeddb"}:undefined
+    };
+    let appConfig=cacheConfigs.cache;
     modelCacheInfo.cacheBackend="cache";
     modelCacheInfo.cacheCheck="unknown";
+    const cacheFound={cache:false,indexeddb:false};
+    const cacheErrors=[];
     if(typeof mod.hasModelInCache==="function"){
-     try{
-      modelCacheInfo.weightsCached=await mod.hasModelInCache(MODEL_ID,appConfig);
-      modelCacheInfo.cacheCheck=modelCacheInfo.weightsCached?"cached":"missing";
-     }catch(cacheCheckError){
-      modelCacheInfo.cacheCheck="error";
-      console.warn("Cache API model cache inspection failed",cacheCheckError);
+     for(const backend of ["cache","indexeddb"]){
+      try{
+       cacheFound[backend]=await mod.hasModelInCache(MODEL_ID,cacheConfigs[backend]);
+      }catch(cacheCheckError){
+       cacheErrors.push(backend);
+       console.warn(backend+" model cache inspection failed",cacheCheckError);
+      }
      }
-    }else{modelCacheInfo.cacheCheck="error";console.warn("WebLLM cache inspection API is unavailable");}
+     /* 現行のCache APIを優先。そこになければ旧IndexedDBの保存済みデータを使う */
+     if(cacheFound.cache){
+      appConfig=cacheConfigs.cache;
+      modelCacheInfo.cacheBackend="cache";
+      modelCacheInfo.weightsCached=true;
+      modelCacheInfo.cacheCheck="cached";
+     }else if(cacheFound.indexeddb){
+      appConfig=cacheConfigs.indexeddb;
+      modelCacheInfo.cacheBackend="indexeddb (旧保存データ)";
+      modelCacheInfo.weightsCached=true;
+      modelCacheInfo.cacheCheck="cached";
+     }else{
+      modelCacheInfo.weightsCached=false;
+      modelCacheInfo.cacheCheck=cacheErrors.length===2?"error":"missing";
+     }
+    }else{
+     modelCacheInfo.cacheCheck="error";
+     console.warn("WebLLM cache inspection API is unavailable");
+    }
     updateStorageStatus();
     $("llmStatusText").textContent=modelCacheInfo.weightsCached
-     ?"保存済みの1.7Bモデルを確認しました。端末内データを再利用して起動します…"
-     :"1.7Bモデルの保存データが見つかりません。初回分を取得して端末に保存します…";
+     ?"保存済みの1.7Bモデルを確認しました（"+modelCacheInfo.cacheBackend+"）。既存データを再利用します…"
+     :modelCacheInfo.cacheCheck==="missing"
+      ?"両方の保存先に1.7Bモデルが見つかりません。初回取得を開始します…"
+      :"保存データの状態を確認できません。既存データを削除せず、選択した保存先で起動を試します…";
     const initOptions={...(appConfig?{appConfig}:{}),initProgressCallback:setLoadProgress};
-    let candidate;
-    try{
-     candidate=await create(MODEL_ID,initOptions,MODEL_CHAT_OPTIONS);
-    }catch(firstLoadError){
-     const reason=String(firstLoadError?.message||firstLoadError||"");
-     if(/out of memory|allocation failed|cannot allocate|gpu.*memory|device lost/i.test(reason)){
-      $("llmStatusText").textContent="GPUメモリが不足したため、1.7Bモデルのままコンテキストを縮小して再試行します…";
-      await new Promise(resolve=>setTimeout(resolve,900));
-      candidate=await create(MODEL_ID,initOptions,{...MODEL_CHAT_OPTIONS,context_window_size:512});
-     }else{
-      /* 通信・保存領域エラー時の自動再ダウンロードは行わない。二重取得とSafari終了を避ける */
-      throw firstLoadError;
-     }
-    }
+    /* GPUメモリ不足時の同一条件での自動再試行は行わない。
+       iPhone SafariのGPUプロセス終了・ピンク画面を誘発しやすいため、失敗時は停止して保存データを保持する。 */
+    const candidate=await create(MODEL_ID,initOptions,MODEL_CHAT_OPTIONS);
     if(typeof mod.hasModelInCache==="function"){
      try{
       modelCacheInfo.weightsCached=await mod.hasModelInCache(MODEL_ID,appConfig);
@@ -3862,8 +3877,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.144と画面表示の同期",()=>{
-  assert(VERSION==="3.144");
+ test("バージョン3.145と画面表示の同期",()=>{
+  assert(VERSION==="3.145");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -3873,8 +3888,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.144と画面表示の同期",()=>{
-  assert(VERSION==="3.144");
+ test("バージョン3.145と画面表示の同期",()=>{
+  assert(VERSION==="3.145");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4015,10 +4030,16 @@ function runTests(){
  test("中断後の再試行表示",()=>{
   assert(LLM.load.toString().includes('loadButton.textContent="↻ 再試行"'));
  });
- test("WebLLM標準Cache APIの既存モデルを再利用",()=>{
+ test("現行Cache APIと旧IndexedDBの両方から保存済みモデルを検出",()=>{
   assert(LLM.load.toString().includes('cacheBackend:"cache"'));
-  assert(LLM.load.toString().includes("mod.hasModelInCache(MODEL_ID,appConfig)"));
-  assert(!LLM.load.toString().includes('cacheBackend:"indexeddb"'));
+  assert(LLM.load.toString().includes('cacheBackend:"indexeddb"'));
+  assert(LLM.load.toString().includes('for(const backend of ["cache","indexeddb"])'));
+  assert(LLM.load.toString().includes("旧保存データ"));
+  assert(LLM.load.toString().includes("既存データを再利用"));
+ });
+ test("GPUメモリ不足時に危険な同条件の自動再試行をしない",()=>{
+  assert(!LLM.load.toString().includes("context_window_size:512"));
+  assert(LLM.load.toString().includes("GPUプロセス終了・ピンク画面"));
  });
  test("GPU喪失時に大きなモデルを自動再試行しない",()=>{
   assert(LLM.load.toString().includes("modelUnavailable"));
@@ -4476,8 +4497,8 @@ function runTests(){
   assert(LLM.load.toString().includes("requestAdapter"));
   assert(LLM.load.toString().includes("アダプターを取得できません"));
  });
- test("1.7BのGPUメモリ不足時は同じモデルでコンテキスト縮小",()=>{
-  assert(LLM.load.toString().includes("context_window_size:512"));
+ test("1.7Bモデルのコンテキスト上限を512に固定",()=>{
+  assert(MODEL_CHAT_OPTIONS.context_window_size===512);
   assert(MODEL_ID==="Qwen3-1.7B-q4f16_1-MLC");
  });
  test("WebLLMランタイムに予備CDN経路がある",()=>{
