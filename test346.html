@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.141";
+const VERSION="3.142";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1369,6 +1369,43 @@ function findExperiences(query){
    .sort((a,b)=>b.score-a.score)
    .slice(0,2);
 }
+}
+
+/* 保存プロフィールから今回の質問に関係する項目だけを選び、512トークン枠を圧迫しない */
+function findRelevantProfileMemories(query,maxItems=5){
+ const q=normalizeText(String(query||""));
+ if(!q||q.length<2)return [];
+ const queryGrams=textGrams(q);
+ const categories=[
+  ["好きなもの","likes"],
+  ["趣味","hobbies"],
+  ["目標","goals"],
+  ["本人が明示的に記憶を頼んだこと","facts"]
+ ];
+ const candidates=[];
+ for(const [label,key] of categories){
+  const values=Array.isArray(memory?.[key])?memory[key]:[];
+  for(const value of values){
+   const raw=String(value||"").trim();
+   if(!raw)continue;
+   const normalized=normalizeText(raw);
+   const valueGrams=textGrams(normalized);
+   let overlap=0;
+   for(const gram of queryGrams)if(valueGrams.has(gram))overlap++;
+   const gramScore=overlap/Math.max(1,queryGrams.size);
+   const direct=normalized.includes(q)||q.includes(normalized);
+   const categoryCue=(key==="likes"&&/(好き|好み|食べ物|食事|料理)/.test(query))||
+    (key==="hobbies"&&/(趣味|休日|スポーツ|運動)/.test(query))||
+    (key==="goals"&&/(目標|将来|計画|夢)/.test(query))||
+    (key==="facts"&&/(覚えて|記憶|前に|以前|話した)/.test(query));
+   const score=(direct?1:gramScore)+(categoryCue?0.18:0);
+   if(score>=0.16)candidates.push({label,value:raw,score,key});
+  }
+ }
+ candidates.sort((a,b)=>b.score-a.score);
+ const selected=candidates.slice(0,Math.max(0,maxItems));
+ return selected.map(item=>item.label+"："+item.value);
+}
 
 function saveKnowledge(item){
  if(!item||!item.title||!item.summary)return false;
@@ -1671,10 +1708,7 @@ const LLM={
   /* プロフィール記憶をモデルへ渡す。未登録項目は送らず、端末内だけで利用 */
   const profileParts=[];
   if(memory.name)profileParts.push("呼び名："+memory.name);
-  if(memory.likes?.length)profileParts.push("好きなもの："+memory.likes.slice(-5).join("、"));
-  if(memory.hobbies?.length)profileParts.push("趣味："+memory.hobbies.slice(-4).join("、"));
-  if(memory.goals?.length)profileParts.push("目標："+memory.goals.slice(-3).join("、"));
-  if(memory.facts?.length)profileParts.push("本人が明示的に記憶を頼んだこと："+memory.facts.slice(-4).join("／"));
+  profileParts.push(...findRelevantProfileMemories(text,5));
   const recalled=findExperiences(text).slice(0,2).map((x,i)=>
    "過去の会話"+(i+1)+"："+String(x.text||"").slice(0,130)
   );
@@ -3718,6 +3752,27 @@ function runTests(){
  });
  test("会話コンテキスト上限と旧テストの整合性",()=>{
   assert(MAX_CONTEXT_TURNS===6&&MAX_CONTEXT_CHARS===180);
+ });
+ test("保存プロフィールは質問に関連する項目だけを抽出",()=>{
+  const saved={likes:memory.likes,hobbies:memory.hobbies,goals:memory.goals,facts:memory.facts};
+  try{
+   memory.likes=["ラーメン","カレー","寿司"];
+   memory.hobbies=["テニス","バスケ"];
+   memory.goals=["NEMUを完成させる"];
+   memory.facts=["iPhoneで無料運用したい"];
+   const food=findRelevantProfileMemories("好きな食べ物は何？");
+   assert(food.some(x=>x.includes("ラーメン")||x.includes("カレー")||x.includes("寿司")),"食べ物の関連記憶を抽出できない");
+   assert(!food.some(x=>x.includes("テニス")||x.includes("NEMUを完成")),"無関係な記憶を混入した");
+   const sport=findRelevantProfileMemories("趣味のスポーツについて");
+   assert(sport.some(x=>x.includes("テニス")||x.includes("バスケ")),"趣味の関連記憶を抽出できない");
+   const unrelated=findRelevantProfileMemories("今日はいい天気だね");
+   assert(unrelated.length===0,"無関係な雑談へプロフィールを過剰注入した");
+  }finally{
+   memory.likes=saved.likes;
+   memory.hobbies=saved.hobbies;
+   memory.goals=saved.goals;
+   memory.facts=saved.facts;
+  }
  });
 
  test("記憶の訂正表現を複数パターンで安全に反映",()=>{
