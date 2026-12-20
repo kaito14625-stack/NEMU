@@ -3788,7 +3788,8 @@ function runTests(){
    assert(memory.goals.length===1&&memory.goals[0]==="AIを開発する","目標の訂正が反映されない");
    assert(applyExplicitMemoryCorrection("名前は海翔ではなくカイトです"));
    assert(memory.name==="カイト","名前の訂正が反映されない");
-   assert(applyExplicitMemoryCorrection("ラーメンはもう好きじゃない")===false||!memory.likes.includes("ラーメン"));
+   assert(applyExplicitMemoryCorrection("カレーはもう好きじゃない"));
+   assert(memory.likes.length===0,"不要になった好みを削除できない");
   }finally{
    memory=JSON.parse(snapshot);
   }
