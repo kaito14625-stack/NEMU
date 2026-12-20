@@ -1192,10 +1192,10 @@ function isBadReply(s){
 /* モデル固有の思考タグ・制御トークンを本文から除き、空応答を検出する */
 function sanitizeModelReply(value){
  return String(value||"")
-  .replace(/<think>[\\s\\S]*?<\\/think>/gi,"")
-  .replace(/<\\|[^|]*\\|>/g,"")
-  .replace(/^\\s*(?:assistant|答え)\\s*[:：]\\s*/i,"")
-  .replace(/\\n{3,}/g,"\\n\\n")
+  .replace(/<think>[\s\S]*?<\/think>/gi,"")
+  .replace(/<\|[^|]*\|>/g,"")
+  .replace(/^\s*(?:assistant|答え)\s*[:：]\s*/i,"")
+  .replace(/\n{3,}/g,"\n\n")
   .trim();
 }
 
