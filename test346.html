@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.132</title>
+<title>NEMU TEST · LIVING 3.133</title>
 
 <style>
 *{box-sizing:border-box}
@@ -342,7 +342,7 @@ footer{
 }
 
 
-/* NEMU 3.132 — 疑問符と小さな視線移動で、考え込む表情に */
+/* NEMU 3.133 — 疑問符と小さな視線移動で、考え込む表情に */
 .character.thinking .body,
 .character.thinking .halo,
 .character.thinking .arm{animation:none!important}
@@ -389,7 +389,7 @@ footer{
  .character.thinking .thought-mark,.character.thinking .eye{animation:none!important}
 }
 
-/* NEMU 3.132 — 答えを思いついた瞬間のひらめき表情 */
+/* NEMU 3.133 — 答えを思いついた瞬間のひらめき表情 */
 .character.eureka .thought-mark{
  display:block!important;position:absolute!important;top:-19px!important;left:100px!important;
  width:27px!important;height:27px!important;z-index:7!important;pointer-events:none!important;
@@ -403,10 +403,12 @@ footer{
  animation:nemuEurekaGlow132 .8s ease-in-out 2!important;
 }
 .character.eureka .eye{filter:brightness(1.28)!important}
+/* 閃いた瞬間の口は、口角が下がった小さな「へ」の字 */
 .character.eureka .mouth{
- width:10px!important;height:6px!important;left:50%!important;top:24px!important;
- border:2px solid #a34e79!important;border-top:0!important;border-radius:0 0 9px 9px!important;
- background:transparent!important;
+ width:12px!important;height:5px!important;left:50%!important;top:25px!important;
+ border:0!important;border-bottom:2px solid #a34e79!important;
+ border-radius:0 0 50% 50%!important;background:transparent!important;
+ transform:translateX(-50%) rotate(180deg)!important;
 }
 @keyframes nemuEureka132{
  0%,100%{opacity:.65;transform:scale(.82) rotate(-10deg)}
@@ -425,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.132</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.133</p>
 </header>
 
 <section class="character-stage">
@@ -483,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.132 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.133 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -523,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.132 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.133 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -684,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.132";
+const VERSION="3.133";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3680,13 +3682,13 @@ function runTests(){
  });
  test("思考中も元の目の色・形・ハイライトを変更しない",()=>{
   const css=document.querySelector("style")?.textContent||"";
-  const thinkingCSS=css.split("/* NEMU 3.132")[1]||"";
+  const thinkingCSS=css.split("/* NEMU 3.133")[1]||"";
   assert(/\.eye\s*\{[^}]*background:#17264e/s.test(css),"通常時の濃紺の目が見つからない");
   assert(/\.eye:after\s*\{[^}]*background:white/s.test(css),"通常時の白いハイライトが見つからない");
   assert(!/\.character\.thinking\s+\.eye(?:\b|:)/.test(thinkingCSS),"思考CSSが目の色や形を上書きしている");
  });
  test("思考中も左右の腕を通常位置から持ち上げない",()=>{
-  const thinkingCSS=css.split("/* NEMU 3.132")[1]||"";
+  const thinkingCSS=css.split("/* NEMU 3.133")[1]||"";
   assert(thinkingCSS.includes("left:7px!important;top:83px!important;transform:rotate(24deg)!important"),"左腕が通常位置に戻っていない");
   assert(thinkingCSS.includes("right:7px!important;top:83px!important;transform:rotate(-24deg)!important"),"右腕が通常位置にない");
   assert(!thinkingCSS.includes("rotate(155deg)"),"左腕を持ち上げる指定が残っている");
@@ -3694,8 +3696,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.132と画面表示の同期",()=>{
-  assert(VERSION==="3.132");
+ test("バージョン3.133と画面表示の同期",()=>{
+  assert(VERSION==="3.133");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -3705,8 +3707,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.132と画面表示の同期",()=>{
-  assert(VERSION==="3.132");
+ test("バージョン3.133と画面表示の同期",()=>{
+  assert(VERSION==="3.133");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
