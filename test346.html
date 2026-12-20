@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.142";
+const VERSION="3.143";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1802,9 +1802,22 @@ const LLM={
 ========================================= */
 
 /* 会話の意図を分類し、雑談を誤って検索に回さない */
+function isContextSharingStatement(text){
+ const t=String(text||"").trim();
+ if(!t)return false;
+ /* 自己紹介・仕事・趣味などの背景共有は、知識検索の依頼と区別する。
+    明示的な調査・質問・説明依頼が含まれる場合は通常の意図分類へ戻す。 */
+ const explicitRequest=/(調べて|検索して|探して|資料を|出典|根拠を|最新の|現在の|確認して|教えて|説明して|解説して|とは何|って何|知りたい|比較して)/.test(t);
+ if(explicitRequest)return false;
+ const firstPerson=/(私は|わたしは|僕は|ぼくは|俺は|自分は|うちは)/.test(t);
+ const personalTopic=/(仕事|開発|設計|担当|勤務|働いて|従事|エンジニア|職場|会社員|学生|趣味|好き|興味|勉強|研究)/.test(t);
+ return firstPerson&&personalTopic;
+}
+
 function classifyIntent(text){
  const t=String(text||"").trim();
  if(!t)return {type:"empty",research:false,followup:false,emotional:false};
+ const contextShare=isContextSharingStatement(t);
  const followup=t.length<=42&&/(それ|それで|その後|その人|あれ|さっき|前の|続き|もっと|詳しく|他には|どっち|どれ|なぜ|どうして|つまり|具体的に|もう少し)/.test(t);
  const greeting=/^(おはよう|こんにちは|こんばんは|やあ|どうも|お疲れ|おつかれ)(ございます|さま|ー)?[！!。〜～ ]*$/.test(t);
  const farewell=!/(今日はおやすみ|明日はおやすみ|おやすみの意味)/.test(t)&&/(おやすみ(?:なさい)?[！!。〜～ ]*$|また明日[！!。〜～ ]*$|またね[！!。〜～ ]*$|じゃあね[！!。〜～ ]*$|ばいばい[！!。〜～ ]*$|さようなら[！!。〜～ ]*$|失礼します[！!。〜～ ]*$|寝る(?:ね|よ|わ)?[！!。〜～ ]*$|寝ます[！!。〜～ ]*$|休む(?:ね|ことにするね|ことにした)[！!。〜～ ]*$)/.test(t)&&t.length<=52;
@@ -1824,13 +1837,14 @@ function classifyIntent(text){
  else if(gratitude)type="gratitude";
  else if(acknowledgement)type="acknowledgement";
  else if(emotional)type="emotional";
+ else if(contextShare)type="context_share";
  else if(followup)type="followup";
  else if(advice)type="advice";
  else if(task)type="task";
  else if(creative)type="creative";
  else if(factual)type="factual";
  else if(question)type="question";
- return {type,research:(factual||inheritedResearch)&&!emotional,followup,emotional,advice,task,creative,greeting,farewell,gratitude,acknowledgement,question};
+ return {type,research:(factual||inheritedResearch)&&!emotional&&!contextShare,followup,emotional,contextShare,advice,task,creative,greeting,farewell,gratitude,acknowledgement,question};
 }
 
 function isCasualConversation(text,sources=[]){
@@ -2117,6 +2131,7 @@ function buildConversationContext(text){
   factual:"事実質問として扱い、資料にあることと推測を分ける。",
   question:"質問の疑問点に直接答える。質問の言い換えだけで終わらない。",
   followup:"直前の話題を引き継ぎ、指示語や省略された主語を会話履歴から判断する。",
+  context_share:"自己紹介や仕事・趣味などの背景共有として受け止める。検索資料を持ち出さず、まず自然な会話として反応する。明示的に質問・調査を頼まれた場合だけ知識回答や検索へ進む。",
   conversation:"発言の意味と会話の流れを読み取り、相手が今伝えたいことに直接反応する。"
  };
  return {intent,focus:focusByType[intent.type]||focusByType.conversation,recent:recent.join("\n"),recalled:recalled.join("\n"),anchor:intent.followup?findConversationAnchor(history):""};
@@ -2454,7 +2469,8 @@ async function sendMessage(){
 
     let reply="";
   let sources=[];
-  const decision=decideResearch(text);
+  const contextShare=isContextSharingStatement(text);
+  const decision=contextShare?{research:false,reason:"context_sharing",intent:"context_share"}:decideResearch(text);
 
   const directReply=directConversationReply(text);
   const empathyReply=directReply?null:directEmpathyReply(text);
@@ -2467,12 +2483,12 @@ async function sendMessage(){
    reply=lifeReply;
   }else if(decision.research){
    sources=await research(resolveFollowup(text));
-  }else{
+  }else if(!contextShare){
    const local=findKnowledge(text);
    if(local.length&&local[0].score>=55)sources=local.slice(0,3);
   }
 
-  if(!directReply&&!sources.length){
+  if(!contextShare&&!directReply&&!sources.length){
    const local=findKnowledge(text);
    if(local.length&&local[0].score>=30)sources=local.slice(0,3);
   }
