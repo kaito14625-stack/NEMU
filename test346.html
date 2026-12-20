@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.108";
+const VERSION="3.109";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2254,7 +2254,18 @@ function resizeChatInput(){
  input.style.height=Math.min(120,Math.max(36,input.scrollHeight))+"px";
 }
 
-async function sendMessage(){
+async /* 送信失敗時は元の入力を復元する。ただし送信中に新しい文章が入力されていれば上書きしない。 */
+function restoreFailedDraft(input,text){
+ if(!input)return false;
+ if(String(input.value||"").trim())return false;
+ const draft=String(text||"").trim();
+ if(!draft)return false;
+ input.value=draft;
+ if(typeof resizeChatInput==="function")resizeChatInput();
+ return true;
+}
+
+function sendMessage(){
  const input=$("input");
  if(!input||sending)return;
 
@@ -2361,6 +2372,9 @@ async function sendMessage(){
 
  }catch(e){
   console.error("Conversation error",e);
+
+  /* 送信に失敗した文章を復元。送信中に入力された新しい文章は保持する */
+  try{restoreFailedDraft($("input"),text)}catch(draftError){console.error("Draft restore failed",draftError)}
 
   /* 返信をすでに表示済みなら、エラー用の返信を追加しない */
   if(!assistantCommitted){
@@ -3587,8 +3601,18 @@ function runTests(){
    memory.hobbies=originalHobbies;
   }
  });
- test("バージョン3.108",()=>{
-  assert(VERSION==="3.108");
+ test("送信失敗時に入力文を復元する",()=>{
+  const empty={value:""};
+  assert(restoreFailedDraft(empty,"モデル起動に失敗"),"失敗時の入力文を復元できない");
+  assert(empty.value==="モデル起動に失敗","復元した文章が一致しない");
+  const newer={value:"送信中に入力した新しい文章"};
+  assert(!restoreFailedDraft(newer,"古い送信文章"),"新しい入力を上書きしてしまう");
+  assert(newer.value==="送信中に入力した新しい文章","新しい入力が保持されていない");
+  const blank={value:""};
+  assert(!restoreFailedDraft(blank,"   "),"空の文章を復元してしまう");
+ });
+ test("バージョン3.109",()=>{
+  assert(VERSION==="3.109");
  });
  test("複数条件の依頼に構造化ガイドを付与",()=>{
   const compare=buildStructuredTaskContext("AとBを費用と性能で比較して、どちらがおすすめか教えて");
