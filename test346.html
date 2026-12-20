@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.135</title>
+<title>NEMU TEST · LIVING 3.136</title>
 
 <style>
 *{box-sizing:border-box}
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.135</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.136</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.135 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.136 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.135 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.136 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.135";
+const VERSION="3.136";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1125,6 +1125,18 @@ function directConversationReply(text){
  return `今の日本時間は、${clock.time}だよ。今日は${clock.date}だよ。`;
 }
 
+/* つらさを打ち明けた発言には、LLMの調子に左右されず最初に共感を返す */
+function directEmpathyReply(text){
+ const t=String(text||"").trim();
+ const workPain=/(仕事|お仕事|職場|会社|勤務|働く).{0,18}(辛い|つらい|しんどい|きつい|苦しい|疲れた|限界|行きたくない)|(辛い|つらい|しんどい|きつい|苦しい|限界).{0,12}(仕事|お仕事|職場|会社|勤務)/.test(t);
+ const generalPain=/(もう無理|心が折れそう|頑張れない|何もしたくない|疲れ果てた)/.test(t);
+ if(!workPain&&!generalPain)return null;
+ if(workPain){
+  return "そっか、お仕事が辛いんだね。毎日頑張っているのに、しんどい思いをしているんだね。無理に元気を出さなくていいよ。よかったら、何が一番つらいのか聞かせて。ぼくはちゃんと話を聞くよ。";
+ }
+ return "そっか、かなりしんどいところまで来ているんだね。今は無理に前向きにならなくていいよ。少しずつで大丈夫だから、何があったのか話せる範囲で聞かせて。";
+}
+
 function localCasualReply(text){return ""; }
 
 function localReply(text){
@@ -1162,6 +1174,7 @@ function assessResponseQuality(userText,replyText){
  const user=String(userText||"").trim();
  const answer=String(replyText||"").trim();
  if(!answer)return {ok:false,score:0,reason:"empty"};
+ if(/(.)\\1{7,}/u.test(answer))return {ok:false,score:0.05,reason:"repeated_character_noise"};
  if(isBadReply(answer))return {ok:false,score:0,reason:"bad_or_meta_output"};
  if(containsForeignOutput(answer))return {ok:false,score:0,reason:"foreign_output"};
  if(user&&normalizeText(user)===normalizeText(answer))return {ok:false,score:0.1,reason:"user_echo"};
@@ -1490,7 +1503,17 @@ const LLM={
       modelCacheInfo.checked=true;
      }catch(storageInfoError){console.warn("Model storage status unavailable",storageInfoError);}
     })();
-    const [mod]=await Promise.all([runtimePromise,storagePromise]);
+    const [mod]=await Promise.all([
+     (async()=>{
+      try{return await runtimePromise;}
+      catch(firstRuntimeError){
+       $("llmStatusText").textContent="AI実行環境の接続が不安定です。再接続しています…";
+       await new Promise(resolve=>setTimeout(resolve,900));
+       return await warmWebLLMRuntime();
+      }
+     })(),
+     storagePromise
+    ]);
     const create=mod.CreateMLCEngine;
     if(typeof create!=="function")throw Error("LLMエンジンを読み込めませんでした");
     const appConfig=mod.prebuiltAppConfig
@@ -1499,7 +1522,17 @@ const LLM={
     updateStorageStatus();
     $("llmStatusText").textContent="1.7Bモデルを準備中。保存済みデータはWebLLMが自動確認して再利用します…";
     const initOptions={...(appConfig?{appConfig}:{}),initProgressCallback:setLoadProgress};
-    const candidate=await create(MODEL_ID,initOptions,MODEL_CHAT_OPTIONS);
+    let candidate;
+    try{
+     candidate=await create(MODEL_ID,initOptions,MODEL_CHAT_OPTIONS);
+    }catch(firstLoadError){
+     const reason=String(firstLoadError?.message||firstLoadError||"");
+     /* 通信の一時障害だけを1回再試行。GPUメモリ不足では無駄な再読込をしない */
+     if(!/fetch|network|timeout|timed out|connection|http [45]\\d\\d|load failed/i.test(reason))throw firstLoadError;
+     $("llmStatusText").textContent="モデル取得中に一時的な通信エラーが発生しました。保存済みキャッシュを残して再試行します…";
+     await new Promise(resolve=>setTimeout(resolve,1200));
+     candidate=await create(MODEL_ID,initOptions,MODEL_CHAT_OPTIONS);
+    }
     engine=candidate;
     activeModelId=MODEL_ID;
     llmReady=true;
@@ -1521,8 +1554,9 @@ const LLM={
     lastLLMError=String(e?.message||e||"不明なエラー");
     modelState.lastError=lastLLMError.slice(0,300);
     safeWrite(KEY.model,modelState);
-    $("llmStatusText").textContent="読み込みが中断されました。保存済みデータは消去せず、再試行時にWebLLMへ再利用を任せます。";
-    $("brainStatus").textContent="LLM読み込み中断";
+    const shortReason=lastLLMError.replace(/https?:\\/\\/\\S+/g,"外部配信先").replace(/\\s+/g," ").slice(0,150);
+    $("llmStatusText").textContent="1.7Bの起動に失敗しました："+shortReason+"。保存済みモデルデータは削除していません。「再試行」からもう一度起動できます。";
+    $("brainStatus").textContent="LLM起動失敗 · 再試行可能";
     await refreshModelStorageStatus();
     return false;
    }finally{
@@ -1703,7 +1737,7 @@ function classifyIntent(text){
  const farewell=!/(今日はおやすみ|明日はおやすみ|おやすみの意味)/.test(t)&&/(おやすみ(?:なさい)?[！!。〜～ ]*$|また明日[！!。〜～ ]*$|またね[！!。〜～ ]*$|じゃあね[！!。〜～ ]*$|ばいばい[！!。〜～ ]*$|さようなら[！!。〜～ ]*$|失礼します[！!。〜～ ]*$|寝る(?:ね|よ|わ)?[！!。〜～ ]*$|寝ます[！!。〜～ ]*$|休む(?:ね|ことにするね|ことにした)[！!。〜～ ]*$)/.test(t)&&t.length<=52;
  const gratitude=/(ありがとう|ありがと|感謝してる|助かった|助かりました)/.test(t)&&t.length<=48;
  const acknowledgement=/^(はい|うん|そう|そうだね|なるほど|了解|わかった|わかりました|OK|オッケー)[！!。 ]*$/.test(t);
- const emotional=/(疲れた|しんどい|つらい|悲しい|寂しい|さみしい|不安|怖い|腹が立つ|むかつく|嬉しい|うれしい|楽しかった|落ち込|泣きたい|悔しい|心配|緊張|焦る|苦しい|悲しかった|悲しくなった|寂しかった|さみしかった|疲れてる|しんどかった)/.test(t);
+ const emotional=/(仕事.{0,12}(?:辛い|つらい|しんどい|きつい|苦しい|疲れた|限界)|(?:辛い|つらい|しんどい|きつい|苦しい|限界).{0,10}仕事|お仕事.{0,12}(?:辛い|つらい|しんどい|きつい|苦しい|疲れた|限界)|(?:辛い|つらい|しんどい|きつい|苦しい|限界).{0,10}お仕事|もう無理|心が折れそう|頑張れない|疲れた|しんどい|つらい|悲しい|寂しい|さみしい|不安|怖い|腹が立つ|むかつく|嬉しい|うれしい|楽しかった|落ち込|泣きたい|悔しい|心配|緊張|焦る|苦しい|悲しかった|悲しくなった|寂しかった|さみしかった|疲れてる|しんどかった)/.test(t);
  const advice=/(どうしたら|どうすれば|相談|アドバイス|意見を聞きたい|どう思う|迷っている|悩んでいる|決められない|おすすめして|選んでほしい)/.test(t);
  const task=/(してほしい|してください|してくれる|作って|直して|修正して|まとめて|説明して|教えて|比較して|考えて|調べて|覚えておいて|記録して|予定|リマインド|タスク|やること|TODO)/.test(t);
  const creative=/(アイデア|案を出して|物語|文章を作って|ネーミング|創作|デザイン案|想像して)/.test(t);
@@ -2350,9 +2384,12 @@ async function sendMessage(){
   const decision=decideResearch(text);
 
   const directReply=directConversationReply(text);
-  const lifeReply=directReply?null:await handleLifeCommand(text);
+  const empathyReply=directReply?null:directEmpathyReply(text);
+  const lifeReply=(directReply||empathyReply)?null:await handleLifeCommand(text);
   if(directReply){
    reply=directReply;
+  }else if(empathyReply){
+   reply=empathyReply;
   }else if(lifeReply){
    reply=lifeReply;
   }else if(decision.research){
@@ -2367,7 +2404,7 @@ async function sendMessage(){
    if(local.length&&local[0].score>=30)sources=local.slice(0,3);
   }
 
-  casualConversation=!!directReply||isCasualConversation(text,sources);
+  casualConversation=!!directReply||!!empathyReply||isCasualConversation(text,sources);
   /* 外部送信は最新の質問文のみ。履歴・個人記憶・知識資料は送信しない */
   /* 通常会話は常に端末内のQwen3 1.7Bで処理。Groqへ自動送信しない */
   /* Groq未設定・失敗・無料枠超過時は、既存の1.7BローカルLLMへ戻す */
@@ -4308,6 +4345,24 @@ function runTests(){
   assert(sendMessage.toString().includes("assessResponseQuality(text,compactReply).ok"));
   assert(!assessResponseQuality("おやすみ","やっほー！今日は何を話そう？").ok);
   assert(assessResponseQuality("今日は疲れた","そっか、今日は大変だったね。無理せず休んでね。").ok);
+ });
+ test("仕事のつらさには最初に共感する",()=>{
+  const reply=directEmpathyReply("お仕事が辛いの");
+  assert(!!reply);
+  assert(/辛いんだね|しんどい思い/.test(reply));
+  assert(/話を聞く/.test(reply));
+  assert(!reply.includes("えええ"));
+ });
+ test("仕事のつらさはLLM起動失敗時も共感応答できる",()=>{
+  assert(classifyIntent("お仕事が辛いの").emotional);
+  assert(directEmpathyReply("仕事がしんどい")!==null);
+  assert(directEmpathyReply("仕事が楽しかった")===null);
+ });
+ test("異常な同一文字連続出力を品質ゲートで拒否",()=>{
+  assert(!assessResponseQuality("お仕事が辛いの","ええええええええええええええ").ok);
+ });
+ test("通常の短い共感文は品質ゲートを通過",()=>{
+  assert(assessResponseQuality("仕事が辛い","そっか、それは本当に大変だったね。無理しないでね。").ok);
  });
  test("現在時刻は日本時間の実時計から取得",()=>{
   const fixed=new Date("2026-12-21T03:04:05Z");
