@@ -711,7 +711,7 @@ const WEBLLM_RUNTIME_VERSION="0.2.89";
 const GROQ_MODEL_ID="openai/gpt-oss-120b";
 const GROQ_ENDPOINT_KEY="nemu_groq_worker_endpoint";
 let groqLastStatus="未設定";
-let modelCacheInfo={checked:false,weightsCached:false,persistent:false,usage:0,quota:0,cacheBackend:"indexeddb",cacheCheck:"unknown"};
+let modelCacheInfo={checked:false,weightsCached:false,persistent:false,usage:0,quota:0,cacheBackend:"cache",cacheCheck:"unknown"};
 let modelLoadStartedAt=0;
 let modelProgressSamples=[];
 const $=id=>document.getElementById(id);
@@ -3923,11 +3923,11 @@ function runTests(){
   assert(typeof warmWebLLMRuntime==="function");
   assert(LLM.load.toString().includes("warmWebLLMRuntime"));
   assert(LLM.load.toString().includes("Promise.all([runtimePromise,storagePromise])"));
-  assert(LLM.load.toString().includes('cacheBackend:"indexeddb"'));
+  assert(LLM.load.toString().includes('cacheBackend:"cache"'));
   assert(LLM.load.toString().includes("hasModelInCache"));
   assert(LLM.load.toString().includes("weightsCached"));
-  assert(LLM.load.toString().includes("cacheApiConfig"));
-  assert(LLM.load.toString().includes("cachedInCacheApi"));
+  assert(!LLM.load.toString().includes("cacheApiConfig"));
+  assert(!LLM.load.toString().includes("cachedInCacheApi"));
  });
  test("モデル保存領域の永続化状態を確認",()=>{
   assert(LLM.load.toString().includes("navigator.storage.persisted"));
