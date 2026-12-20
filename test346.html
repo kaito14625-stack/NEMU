@@ -353,7 +353,7 @@ input,textarea{
  color:white;font-size:16px;outline:none;font-family:inherit
 }
 input::placeholder,textarea::placeholder{color:#b7c9e2}
-#input{flex:1;min-width:0;resize:none;line-height:1.45;min-height:44px;max-height:160px;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#input{flex:1;min-width:0;resize:none;line-height:1.4;min-height:36px;max-height:120px;padding:7px 10px;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 #micButton{
  width:40px;flex-shrink:0;padding:0;
  background:#8bbfff24;border:1px solid #b7d9ff66;font-size:16px
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.95 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.98 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -500,7 +500,7 @@ footer{
  <div class="search-status" id="searchStatus" aria-live="polite"></div>
 
  <div class="input-area">
-  <textarea id="input" rows="2" maxlength="4000" placeholder="NEMUに話しかけてみて...（Enterで改行・送信ボタンで送信）" autocomplete="off" aria-label="NEMUへのメッセージ"></textarea>
+  <textarea id="input" rows="1" maxlength="4000" placeholder="NEMUに話しかけてみて...（Enterで改行・送信ボタンで送信）" autocomplete="off" aria-label="NEMUへのメッセージ"></textarea>
   <button id="micButton" type="button">🎙️</button>
   <button id="sendButton" type="button">送信</button>
  </div>
@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.97";
+const VERSION="3.98";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2108,7 +2108,7 @@ function resizeChatInput(){
  const input=$("input");
  if(!input)return;
  input.style.height="auto";
- input.style.height=Math.min(160,Math.max(44,input.scrollHeight))+"px";
+ input.style.height=Math.min(120,Math.max(36,input.scrollHeight))+"px";
 }
 
 async function sendMessage(){
