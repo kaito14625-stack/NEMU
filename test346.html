@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.147</title>
+<title>NEMU TEST · LIVING 3.148</title>
 
 <style>
 *{box-sizing:border-box}
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.147</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.148</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.147 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.148 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.147 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.148 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.147";
+const VERSION="3.148";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1123,6 +1123,20 @@ function directConversationReply(text){
  if(!isCurrentTimeQuestion(text))return null;
  const clock=getJapanClockText(new Date());
  return `今の日本時間は、${clock.time}だよ。今日は${clock.date}だよ。`;
+}
+
+/* モデル生成が失敗しても、具体的な作業依頼をエラー文だけで終わらせない */
+function recoverableTaskReply(text){
+ const t=String(text||"").trim();
+ const intent=classifyIntent(t);
+ if(!intent.task)return null;
+ if(/シーブ/.test(t)&&/(設計|作り|検討|手伝|協力)/.test(t)){
+  return "もちろん、一緒に進めよう。まず対象設備とシーブの用途を確認したいな。エレベーター用のロープシーブなら、ロープ径・ロープ本数・ロープ荷重・溝形状など、分かる条件から整理して設計を進めよう。";
+ }
+ if(/(?:設計|作成|製作|開発|修正|改善|検討).{0,12}(?:したい|進めたい|手伝|相談|一緒に)|(?:手伝って|協力して|サポートして)/.test(t)){
+  return "もちろん、一緒に進めよう。まず、完成させたいものと今分かっている条件を教えて。必要な項目を整理して、一つずつ進めよう。";
+ }
+ return null;
 }
 
 /* つらさを打ち明けた発言には、LLMの調子に左右されず最初に共感を返す */
@@ -2541,7 +2555,10 @@ async function sendMessage(){
   }
 
   if(!reply||isBadReply(reply)||containsForeignOutput(reply)){
-   if(casualConversation){
+   const taskRecovery=recoverableTaskReply(text);
+   if(taskRecovery){
+    reply=taskRecovery;
+   }else if(casualConversation){
     reply="ごめんね、返答の生成に失敗したみたい。会話モデルの状態を確認して、もう一度送ってね。";
    }else{
     reply=sources.length
@@ -2583,7 +2600,7 @@ async function sendMessage(){
 
   /* 返信をすでに表示済みなら、エラー用の返信を追加しない */
   if(!assistantCommitted){
-   const fallback=directConversationReply(text)||(casualConversation
+   const fallback=directConversationReply(text)||recoverableTaskReply(text)||(casualConversation
     ?"ごめんね、返答の生成に失敗したみたい。会話モデルの状態を確認して、もう一度送ってね。"
     :"ごめんね。調査中に問題が起きて、根拠を確認できなかったよ。少し時間をおいてもう一度試してね。");
    addMessage(fallback,"bot");
@@ -3885,8 +3902,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.147と画面表示の同期",()=>{
-  assert(VERSION==="3.147");
+ test("バージョン3.148と画面表示の同期",()=>{
+  assert(VERSION==="3.148");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -3896,8 +3913,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.147と画面表示の同期",()=>{
-  assert(VERSION==="3.147");
+ test("バージョン3.148と画面表示の同期",()=>{
+  assert(VERSION==="3.148");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4594,6 +4611,16 @@ function runTests(){
   assert(isCasualConversation(q,[]));
   assert(!mustResearch(q));
   assert(!assessResponseQuality(q,q).ok,"入力文の丸写しを許可している");
+ });
+ 
+ test("シーブ設計の協力依頼はモデル生成失敗時も作業を継続できる",()=>{
+  const q="シーブの設計をしたいのですが、手伝ってくれますか？";
+  const reply=recoverableTaskReply(q);
+  assert(!!reply,"作業継続用の返答がない");
+  assert(reply.includes("一緒に進めよう"));
+  assert(reply.includes("シーブの用途"));
+  assert(!reply.includes(q),"入力文をそのまま返している");
+  assert(assessResponseQuality(q,reply).ok,"復旧用返答が品質ゲートを通過しない");
  });
  
  test("短い協力依頼に前置きを付けた鸚鵡返しも拒否",()=>{
