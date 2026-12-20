@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.136</title>
+<title>NEMU TEST · LIVING 3.137</title>
 
 <style>
 *{box-sizing:border-box}
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.136</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.137</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.136 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.137 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.136 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.137 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.136";
+const VERSION="3.137";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1128,13 +1128,19 @@ function directConversationReply(text){
 /* つらさを打ち明けた発言には、LLMの調子に左右されず最初に共感を返す */
 function directEmpathyReply(text){
  const t=String(text||"").trim();
- const workPain=/(仕事|お仕事|職場|会社|勤務|働く).{0,18}(辛い|つらい|しんどい|きつい|苦しい|疲れた|限界|行きたくない)|(辛い|つらい|しんどい|きつい|苦しい|限界).{0,12}(仕事|お仕事|職場|会社|勤務)/.test(t);
- const generalPain=/(もう無理|心が折れそう|頑張れない|何もしたくない|疲れ果てた)/.test(t);
+ const workPain=/(仕事|お仕事|職場|会社|勤務|働く).{0,20}(辛い|つらい|しんどい|きつい|苦しい|大変|疲れ|限界|行きたくない|行けない|憂鬱|ストレス|プレッシャー|怖い|嫌だ)|(辛い|つらい|しんどい|きつい|苦しい|大変|限界|憂鬱|怖い).{0,14}(仕事|お仕事|職場|会社|勤務)/.test(t);
+ const generalPain=/(もう無理|心が折れそう|頑張れない|何もしたくない|疲れ果てた|限界かも)/.test(t);
  if(!workPain&&!generalPain)return null;
+ const previous=String([...history].reverse().find(x=>x.role==="bot")?.text||"");
  if(workPain){
-  return "そっか、お仕事が辛いんだね。毎日頑張っているのに、しんどい思いをしているんだね。無理に元気を出さなくていいよ。よかったら、何が一番つらいのか聞かせて。ぼくはちゃんと話を聞くよ。";
+  const replies=[
+   "そっか、お仕事が辛いんだね。毎日頑張っているのに、しんどい思いをしているんだね。無理に元気を出さなくていいよ。よかったら、何が一番つらいのか聞かせて。ぼくはちゃんと話を聞くよ。",
+   "それはつらいね…。仕事のことって、気持ちを休める時間まで重くしてしまうことがあるよね。今は無理に答えを出さなくて大丈夫。何があったのか、ゆっくり聞かせて。",
+   "そっか、仕事でかなり負担を感じているんだね。ここでは強がらなくていいよ。愚痴でもまとまっていない話でも大丈夫だから、今いちばんしんどいことを話してみて。"
+  ];
+  return replies.find(x=>x!==previous)||replies[0];
  }
- return "そっか、かなりしんどいところまで来ているんだね。今は無理に前向きにならなくていいよ。少しずつで大丈夫だから、何があったのか話せる範囲で聞かせて。";
+ return "かなりしんどいところまで来ているんだね。今は無理に前向きにならなくていいよ。話せる範囲で大丈夫だから、何があったのか聞かせて。";
 }
 
 function localCasualReply(text){return ""; }
@@ -1157,7 +1163,7 @@ function responseAlignment(text,reply){
  if(intent.farewell&&!/(おやすみ|またね|また明日|気をつけて|ゆっくり休|お疲れ|お元気で|話せて|いつでも)/.test(answer))return {ok:false,reason:"farewell_not_acknowledged"};
  if(intent.gratitude&&!/(どういたしまして|よかった|役に立|こちらこそ|うれしい)/.test(answer))return {ok:false,reason:"gratitude_not_acknowledged"};
  if(intent.greeting&&!/(おはよう|こんにちは|こんばんは|やあ|どうも|お疲れ|来てくれて|話せて)/.test(answer))return {ok:false,reason:"greeting_not_acknowledged"};
- if(intent.emotional&&!/(そっか|それは|大変|つら|悲し|不安|心配|嬉し|悔し|お疲れ|無理しない|話して|聞く|わかる)/.test(answer))return {ok:false,reason:"emotion_not_acknowledged"};
+ if(intent.emotional&&!/(そっか|それは|大変|辛い|つら|しんど|きつ|苦し|疲れ|悲し|不安|心配|嬉し|悔し|お疲れ|無理しない|話して|聞く|わかる)/.test(answer))return {ok:false,reason:"emotion_not_acknowledged"};
  if((intent.question||intent.task||intent.advice||intent.creative)&&generic)return {ok:false,reason:"request_not_addressed"};
  if(user.length>=8&&answer.length<5)return {ok:false,reason:"too_short"};
  return {ok:true,reason:"aligned"};
@@ -1446,8 +1452,14 @@ let webllmModulePromise=null;
 function warmWebLLMRuntime(){
  if(!navigator.gpu)return null;
  if(!webllmModulePromise){
-  webllmModulePromise=import("https://esm.run/@mlc-ai/web-llm@0.2.89")
-   .catch(error=>{webllmModulePromise=null;console.warn("WebLLM runtime preload failed",error);throw error;});
+  webllmModulePromise=(async()=>{
+   try{
+    return await import("https://esm.run/@mlc-ai/web-llm@0.2.89");
+   }catch(primaryError){
+    console.warn("Primary WebLLM CDN unavailable; trying backup CDN",primaryError);
+    return await import("https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm");
+   }
+  })().catch(error=>{webllmModulePromise=null;console.warn("WebLLM runtime preload failed on both CDNs",error);throw error;});
  }
  return webllmModulePromise;
 }
@@ -1485,6 +1497,10 @@ const LLM={
     $("llmStatusText").textContent="1.7B会話モデル："+stage+" · "+Math.floor(lastProgress)+"%"+eta;
    };
    try{
+    /* WebGPU APIが存在しても、実際にGPUアダプターを取得できるとは限らない */
+    if(typeof navigator.gpu.requestAdapter!=="function")throw Error("WebGPUアダプター取得APIが利用できません。Safariの最新版とWebGPU対応状況を確認してください。");
+    const adapter=await navigator.gpu.requestAdapter({powerPreference:"high-performance"});
+    if(!adapter)throw Error("WebGPUアダプターを取得できませんでした。ほかのアプリを閉じてSafariを再起動してから再試行してください。");
     /* ランタイム取得とストレージ保護を並行実行し、直列待ちを削減 */
     const runtimePromise=warmWebLLMRuntime();
     const storagePromise=(async()=>{
@@ -1528,10 +1544,17 @@ const LLM={
     }catch(firstLoadError){
      const reason=String(firstLoadError?.message||firstLoadError||"");
      /* 通信の一時障害だけを1回再試行。GPUメモリ不足では無駄な再読込をしない */
-     if(!/fetch|network|timeout|timed out|connection|http [45]\d\d|load failed/i.test(reason))throw firstLoadError;
-     $("llmStatusText").textContent="モデル取得中に一時的な通信エラーが発生しました。保存済みキャッシュを残して再試行します…";
-     await new Promise(resolve=>setTimeout(resolve,1200));
-     candidate=await create(MODEL_ID,initOptions,MODEL_CHAT_OPTIONS);
+     if(/out of memory|allocation failed|cannot allocate|gpu.*memory|device lost/i.test(reason)){
+      $("llmStatusText").textContent="GPUメモリが不足したため、1.7Bモデルのままコンテキストを縮小して再試行します…";
+      await new Promise(resolve=>setTimeout(resolve,900));
+      candidate=await create(MODEL_ID,initOptions,{...MODEL_CHAT_OPTIONS,context_window_size:512});
+     }else if(/fetch|network|timeout|timed out|connection|http [45]\d\d|load failed/i.test(reason)){
+      $("llmStatusText").textContent="モデル取得中に一時的な通信エラーが発生しました。保存済みキャッシュを残して再試行します…";
+      await new Promise(resolve=>setTimeout(resolve,1200));
+      candidate=await create(MODEL_ID,initOptions,MODEL_CHAT_OPTIONS);
+     }else{
+      throw firstLoadError;
+     }
     }
     engine=candidate;
     activeModelId=MODEL_ID;
@@ -1554,7 +1577,7 @@ const LLM={
     lastLLMError=String(e?.message||e||"不明なエラー");
     modelState.lastError=lastLLMError.slice(0,300);
     safeWrite(KEY.model,modelState);
-    const shortReason=lastLLMError.replace(/https?:\\/\\/\\S+/g,"外部配信先").replace(/\\s+/g," ").slice(0,150);
+    const shortReason=lastLLMError.replace(/https?:\/\/\S+/g,"外部配信先").replace(/\s+/g," ").slice(0,150);
     $("llmStatusText").textContent="1.7Bの起動に失敗しました："+shortReason+"。保存済みモデルデータは削除していません。「再試行」からもう一度起動できます。";
     $("brainStatus").textContent="LLM起動失敗 · 再試行可能";
     await refreshModelStorageStatus();
@@ -4345,6 +4368,28 @@ function runTests(){
   assert(sendMessage.toString().includes("assessResponseQuality(text,compactReply).ok"));
   assert(!assessResponseQuality("おやすみ","やっほー！今日は何を話そう？").ok);
   assert(assessResponseQuality("今日は疲れた","そっか、今日は大変だったね。無理せず休んでね。").ok);
+ });
+ test("仕事のつらさの表現違いを認識する",()=>{
+  ["お仕事が辛いの","仕事がしんどい","会社に行くのが怖い","仕事のストレスが限界"].forEach(q=>assert(directEmpathyReply(q)!==null,q+"を認識できない"));
+  ["仕事が楽しかった","明日の仕事は何時？"].forEach(q=>assert(directEmpathyReply(q)===null,q+"を誤認識した"));
+ });
+ test("共感応答の直後に同じ文章を連続表示しない",()=>{
+  const prior=history.slice();
+  try{
+   history=[{role:"bot",text:"そっか、お仕事が辛いんだね。毎日頑張っているのに、しんどい思いをしているんだね。無理に元気を出さなくていいよ。よかったら、何が一番つらいのか聞かせて。ぼくはちゃんと話を聞くよ。"}];
+   assert(directEmpathyReply("お仕事が辛いの")!==history[0].text);
+  }finally{history.splice(0,history.length,...prior);}
+ });
+ test("GPUアダプターの事前確認が起動処理に含まれる",()=>{
+  assert(LLM.load.toString().includes("requestAdapter"));
+  assert(LLM.load.toString().includes("アダプターを取得できません"));
+ });
+ test("1.7BのGPUメモリ不足時は同じモデルでコンテキスト縮小",()=>{
+  assert(LLM.load.toString().includes("context_window_size:512"));
+  assert(MODEL_ID==="Qwen3-1.7B-q4f16_1-MLC");
+ });
+ test("WebLLMランタイムに予備CDN経路がある",()=>{
+  assert(warmWebLLMRuntime.toString().includes("cdn.jsdelivr.net"));
  });
  test("仕事のつらさには最初に共感する",()=>{
   const reply=directEmpathyReply("お仕事が辛いの");
