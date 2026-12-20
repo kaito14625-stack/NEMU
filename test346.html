@@ -3670,18 +3670,21 @@ function runTests(){
   assert(source.includes('addEventListener("pointerup"'),"ドラッグ終了イベントがない");
   assert(source.includes("mascotStartRoam()"),"自律移動が開始されない");
  });
- test("考え中は片手を顎に添える自然なジェスチャー",()=>{
+ test("思考表情は元の濃紺の目を維持し、古い瞳レイヤーを使わない",()=>{
   const style=document.querySelector("style");
-  assert(!!style&&style.textContent.includes("nemuThinkingBlink120"),"🤔風の思考表情CSSがない");
-  assert(!!style&&style.textContent.includes(".character.thinking .arm.left")&&style.textContent.includes("display:block!important"),"思考中の左腕が表示されない");
-  assert(!!style&&style.textContent.includes(".character.thinking .arm.right")&&style.textContent.includes("display:block!important"),"思考中の右腕が表示されない");
-  assert(!!style&&style.textContent.includes("rotate(-20deg) translateY(-3px)"),"片眉を上げる表情がない");
-  assert(!!style&&style.textContent.includes(".character.thinking .arm,")&&style.textContent.includes("display:none!important"),"思考中に手足を隠す指定がない");
-  assert(style.textContent.includes(".character.thinking .arm.left"),"顎に添える腕の指定がない");
-  assert(style.textContent.includes("nemuThinkHand"),"手の微細な動きがない");
-  assert(style.textContent.includes(".character.thinking .arm.right"),"反対側の腕の指定がない");
-  assert(style.textContent.includes("nemuThinkGaze"),"視線の動きがない");
-  assert(style.textContent.includes(".character.thinking .thought-mark{display:none!important}"),"疑問符の吹き出しが残っている");
+  const markup=document.querySelector("#mascot .eyes");
+  assert(!!style&&style.textContent.includes("nemuThinkBlink123"),"思考時の自然なまばたきがない");
+  assert(style.textContent.includes("background:#17264e!important"),"元の濃紺の目の色が維持されていない");
+  assert(!!markup&&!markup.querySelector(".think-iris"),"追加の瞳レイヤーが残っている");
+  assert(style.textContent.includes(".character.thinking .eye:after"),"元の白いキャッチライト指定がない");
+ });
+ test("思考ポーズは両腕を残し、旧版の重複指定を含まない",()=>{
+  const style=document.querySelector("style")?.textContent||"";
+  assert(style.includes(".character.thinking .arm.left")&&style.includes("display:block!important"),"左腕が表示されない");
+  assert(style.includes(".character.thinking .arm.right")&&style.includes("display:block!important"),"右腕が表示されない");
+  assert(style.includes("rotate(135deg)"),"顔に手を寄せる右腕のポーズがない");
+  assert(!style.includes("thinkEyeL89")&&!style.includes("nemuThinkingBlink120")&&!style.includes("nemuThinkingBlink121")&&!style.includes("nemuThinkingBlink122"),"旧版の思考アニメーションが残っている");
+  assert(!style.includes("think-iris"),"旧版の瞳レイヤーCSSが残っている");
  });
  test("style要素の入れ子がなくCSS構造が正常",()=>{
   const styles=[...document.querySelectorAll("style")];
