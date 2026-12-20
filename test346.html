@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.107";
+const VERSION="3.108";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -975,9 +975,9 @@ function applyExplicitMemoryCorrection(text){
  const t=String(text||"").trim();
  let match;
  const rules=[
-  {re:/(?:好きなものは|好きなのは|好きなのが)(.+?)ではなく(.+?)(?:です|だよ|だ|。|！|!|$)/,key:"likes"},
-  {re:/(?:趣味は|趣味が)(.+?)ではなく(.+?)(?:です|だよ|だ|。|！|!|$)/,key:"hobbies"},
-  {re:/(?:目標は|私の目標は)(.+?)ではなく(.+?)(?:です|だよ|だ|。|！|!|$)/,key:"goals"}
+  {re:/(?:好きなものは|好きなのは|好きなのが)(.+?)(?:ではなくて|ではなく|じゃなくて|じゃなく)(.+?)(?:です|だよ|だ|。|！|!|$)/,key:"likes"},
+  {re:/(?:趣味は|趣味が)(.+?)(?:ではなくて|ではなく|じゃなくて|じゃなく)(.+?)(?:です|だよ|だ|。|！|!|$)/,key:"hobbies"},
+  {re:/(?:目標は|私の目標は)(.+?)(?:ではなくて|ではなく|じゃなくて|じゃなく)(.+?)(?:です|だよ|だ|。|！|!|$)/,key:"goals"}
  ];
  for(const rule of rules){
   match=t.match(rule.re);
@@ -986,7 +986,7 @@ function applyExplicitMemoryCorrection(text){
    return true;
   }
  }
- match=t.match(/(?:私の名前は|名前は|僕の名前は|ぼくの名前は)(.+?)ではなく(.+?)(?:です|だよ|だ|。|！|!|$)/);
+ match=t.match(/(?:私の名前は|名前は|僕の名前は|ぼくの名前は)(.+?)(?:ではなくて|ではなく|じゃなくて|じゃなく)(.+?)(?:です|だよ|だ|。|！|!|$)/);
  if(match){
   memory.name=String(match[2]||"").trim().slice(0,40);
   return true;
@@ -3569,8 +3569,26 @@ function runTests(){
  test("会話コンテキスト上限と旧テストの整合性",()=>{
   assert(MAX_CONTEXT_TURNS===6&&MAX_CONTEXT_CHARS===180);
  });
- test("バージョン3.107",()=>{
-  assert(VERSION==="3.107");
+
+ test("記憶の訂正表現を複数パターンで安全に反映",()=>{
+  const originalLikes=memory.likes.slice();
+  const originalHobbies=memory.hobbies.slice();
+  try{
+   memory.likes=["ラーメン","カレー"];
+   assert(applyExplicitMemoryCorrection("好きなのはラーメンじゃなくて寿司です"),"好きなものの訂正を認識できない");
+   assert(!memory.likes.some(x=>normalizeText(x)==="ラーメン"),"古い好みが残っている");
+   assert(memory.likes.some(x=>normalizeText(x)==="寿司"),"新しい好みが保存されていない");
+   assert(memory.likes.some(x=>normalizeText(x)==="カレー"),"無関係な好みまで削除した");
+   memory.hobbies=["テニス"];
+   assert(applyExplicitMemoryCorrection("趣味はテニスではなくてバスケだよ"),"趣味の訂正を認識できない");
+   assert(memory.hobbies.some(x=>normalizeText(x)==="バスケ"),"新しい趣味が保存されていない");
+  }finally{
+   memory.likes=originalLikes;
+   memory.hobbies=originalHobbies;
+  }
+ });
+ test("バージョン3.108",()=>{
+  assert(VERSION==="3.108");
  });
  test("複数条件の依頼に構造化ガイドを付与",()=>{
   const compare=buildStructuredTaskContext("AとBを費用と性能で比較して、どちらがおすすめか教えて");
