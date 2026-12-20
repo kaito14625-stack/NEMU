@@ -686,12 +686,12 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.140";
+const VERSION="3.141";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
 /* 1.7Bは維持。KVキャッシュ用メモリを抑えるためコンテキストを768へ */
-const MODEL_CHAT_OPTIONS={context_window_size:768};
+const MODEL_CHAT_OPTIONS={context_window_size:512};
 const MAX_RENDERED_MESSAGES=60;
 const MAX_CONTEXT_TURNS=6;
 const MAX_CONTEXT_CHARS=180;
@@ -1533,11 +1533,11 @@ const LLM={
     ]);
     const create=mod.CreateMLCEngine;
     if(typeof create!=="function")throw Error("LLMエンジンを読み込めませんでした");
-    let appConfig=mod.prebuiltAppConfig
-     ?{...mod.prebuiltAppConfig,cacheBackend:"indexeddb"}
+    /* WebLLM標準のCache APIを固定。以前の標準設定で保存したモデルをそのまま再利用する */
+    const appConfig=mod.prebuiltAppConfig
+     ?{...mod.prebuiltAppConfig,cacheBackend:"cache"}
      :undefined;
-    const cacheApiConfig=mod.prebuiltAppConfig?{...mod.prebuiltAppConfig,cacheBackend:"cache"}:undefined;
-    modelCacheInfo.cacheBackend=appConfig?.cacheBackend||"default";
+    modelCacheInfo.cacheBackend="cache";
     modelCacheInfo.cacheCheck="unknown";
     if(typeof mod.hasModelInCache==="function"){
      try{
@@ -1545,22 +1545,7 @@ const LLM={
       modelCacheInfo.cacheCheck=modelCacheInfo.weightsCached?"cached":"missing";
      }catch(cacheCheckError){
       modelCacheInfo.cacheCheck="error";
-      console.warn("IndexedDB model cache inspection failed",cacheCheckError);
-     }
-     /* 旧バージョンがCache APIに保存した重みも探し、見つかれば再取得せず同じ保存先を使う */
-     if(!modelCacheInfo.weightsCached&&cacheApiConfig){
-      try{
-       const cachedInCacheApi=await mod.hasModelInCache(MODEL_ID,cacheApiConfig);
-       if(cachedInCacheApi){
-        appConfig=cacheApiConfig;
-        modelCacheInfo.cacheBackend="cache";
-        modelCacheInfo.weightsCached=true;
-        modelCacheInfo.cacheCheck="cached";
-       }else if(modelCacheInfo.cacheCheck==="error"){modelCacheInfo.cacheCheck="missing";}
-      }catch(cacheApiCheckError){
-       console.warn("Cache API model cache inspection failed",cacheApiCheckError);
-       if(modelCacheInfo.cacheCheck==="error")modelCacheInfo.cacheCheck="missing";
-      }
+      console.warn("Cache API model cache inspection failed",cacheCheckError);
      }
     }else{modelCacheInfo.cacheCheck="error";console.warn("WebLLM cache inspection API is unavailable");}
     updateStorageStatus();
@@ -1577,29 +1562,10 @@ const LLM={
       $("llmStatusText").textContent="GPUメモリが不足したため、1.7Bモデルのままコンテキストを縮小して再試行します…";
       await new Promise(resolve=>setTimeout(resolve,900));
       candidate=await create(MODEL_ID,initOptions,{...MODEL_CHAT_OPTIONS,context_window_size:512});
-     }else if(/indexeddb|idb|database|transaction/i.test(reason)&&appConfig?.cacheBackend==="indexeddb"){
-      $("llmStatusText").textContent="IndexedDB保存領域で問題を検出しました。別の端末内キャッシュ方式に切り替えて再試行します…";
-      appConfig={...mod.prebuiltAppConfig,cacheBackend:"cache"};
-      modelCacheInfo.cacheBackend="cache";
-      try{
-       modelCacheInfo.weightsCached=typeof mod.hasModelInCache==="function"?await mod.hasModelInCache(MODEL_ID,appConfig):false;
-       modelCacheInfo.cacheCheck=modelCacheInfo.weightsCached?"cached":"missing";
-      }catch(cacheCheckError){modelCacheInfo.cacheCheck="error";}
-      updateStorageStatus();
-      candidate=await create(MODEL_ID,{appConfig,initProgressCallback:setLoadProgress},MODEL_CHAT_OPTIONS);
-     }else if(/fetch|network|timeout|timed out|connection|http [45]\d\d|load failed|networkerror|failed to fetch/i.test(reason)){
-      let lastNetworkError=firstLoadError;
-      for(let retry=1;retry<=2;retry++){
-       $("llmStatusText").textContent="モデル取得の通信が不安定です。保存済みデータを保持して再試行しています（"+retry+"/2）…";
-       await new Promise(resolve=>setTimeout(resolve,900*retry));
-       try{candidate=await create(MODEL_ID,initOptions,MODEL_CHAT_OPTIONS);lastNetworkError=null;break;}
-       catch(retryError){
-        lastNetworkError=retryError;
-        if(!/fetch|network|timeout|timed out|connection|http [45]\d\d|load failed|networkerror|failed to fetch/i.test(String(retryError?.message||retryError||"")))throw retryError;
-       }
-      }
-      if(lastNetworkError)throw lastNetworkError;
-     }else{throw firstLoadError;}
+     }else{
+      /* 通信・保存領域エラー時の自動再ダウンロードは行わない。二重取得とSafari終了を避ける */
+      throw firstLoadError;
+     }
     }
     if(typeof mod.hasModelInCache==="function"){
      try{
@@ -3936,7 +3902,7 @@ function runTests(){
   assert(MODEL_ID==="Qwen3-1.7B-q4f16_1-MLC");
  });
  test("iPhone向けモデルコンテキスト上限",()=>{
-  assert(MODEL_CHAT_OPTIONS.context_window_size===768);
+  assert(MODEL_CHAT_OPTIONS.context_window_size===512);
   assert(MAX_CONTEXT_TURNS===6&&MAX_CONTEXT_CHARS===180,"会話履歴の文脈枠が想定外です");
  });
  test("会話プロンプトに未定義profile参照を残さない",()=>{
@@ -3979,10 +3945,10 @@ function runTests(){
  test("中断後の再試行表示",()=>{
   assert(LLM.load.toString().includes('loadButton.textContent="↻ 再試行"'));
  });
- test("モデルファイルのIndexedDBキャッシュと実在確認",()=>{
-  assert(LLM.load.toString().includes('cacheBackend:"indexeddb"'));
-  assert(LLM.load.toString().includes("mod.hasModelInCache(MODEL_ID,appConfig)"));
+ test("WebLLM標準Cache APIの既存モデルを再利用",()=>{
   assert(LLM.load.toString().includes('cacheBackend:"cache"'));
+  assert(LLM.load.toString().includes("mod.hasModelInCache(MODEL_ID,appConfig)"));
+  assert(!LLM.load.toString().includes('cacheBackend:"indexeddb"'));
  });
  test("GPU喪失時に大きなモデルを自動再試行しない",()=>{
   assert(LLM.load.toString().includes("modelUnavailable"));
@@ -4447,10 +4413,9 @@ function runTests(){
  test("WebLLMランタイムに予備CDN経路がある",()=>{
   assert(warmWebLLMRuntime.toString().includes("cdn.jsdelivr.net"));
  });
- test("ダウンロード失敗時に保存済みキャッシュを保持して段階的に再試行",()=>{
-  assert(LLM.load.toString().includes("retry<=2"));
-  assert(LLM.load.toString().includes("保存済みデータを保持して再試行"));
-  assert(LLM.load.toString().includes("mod.hasModelInCache"));
+ test("通信エラー時に自動再ダウンロードを重ねない",()=>{
+  assert(LLM.load.toString().includes("二重取得とSafari終了を避ける"));
+  assert(!LLM.load.toString().includes("retry<=2"));
  });
  test("共感応答が会話品質ゲートを通過する",()=>{
   const reply=directEmpathyReply("お仕事が辛いの");
