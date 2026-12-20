@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.134</title>
+<title>NEMU TEST · LIVING 3.135</title>
 
 <style>
 *{box-sizing:border-box}
@@ -342,7 +342,7 @@ footer{
 }
 
 
-/* NEMU 3.134 — 疑問符と小さな視線移動で、考え込む表情に */
+/* NEMU 3.135 — 疑問符と小さな視線移動で、考え込む表情に */
 .character.thinking .body,
 .character.thinking .halo,
 .character.thinking .arm{animation:none!important}
@@ -389,7 +389,7 @@ footer{
  .character.thinking .thought-mark,.character.thinking .eye{animation:none!important}
 }
 
-/* NEMU 3.134 — 答えを思いついた瞬間のひらめき表情 */
+/* NEMU 3.135 — 答えを思いついた瞬間のひらめき表情 */
 .character.eureka .thought-mark{
  display:block!important;position:absolute!important;top:-19px!important;left:100px!important;
  width:27px!important;height:27px!important;z-index:7!important;pointer-events:none!important;
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.134</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.135</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.134 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.135 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.134 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.135 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.134";
+const VERSION="3.135";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1114,8 +1114,10 @@ function getJapanClockText(now=new Date()){
 function isCurrentTimeQuestion(text){
  const t=String(text||"").replace(/[？?。！!]/g,"").trim();
  if(/(?:何時に|何時までに|何時から|何時ごろに).*(?:起き|出発|集合|設定|寝|行く|始め)/.test(t))return false;
+ /* 短い省略形も含めて時刻質問を確実に捕捉する */
  return /(?:今|現在|ただいま).*(?:何時|時刻|時間)|(?:何時|時刻|時間).*(?:教えて|知りたい|現在|今)|時計.*(?:見せて|教えて)/.test(t)
-  || /^(?:今何時|何時|現在時刻|今の時刻|時刻を教えて)$/.test(t);
+  || /^(?:(?:今の?|現在の?|ただいまの?)?(?:時間|時刻)(?:は|を)?(?:教えて|知りたい)?|今何時|何時|現在時刻|今の時刻)$/.test(t)
+  || /^(?:時間|時刻)(?:は|って)(?:何時)?$/.test(t);
 }
 function directConversationReply(text){
  if(!isCurrentTimeQuestion(text))return null;
@@ -3699,13 +3701,13 @@ function runTests(){
  });
  test("思考中も元の目の色・形・ハイライトを変更しない",()=>{
   const css=document.querySelector("style")?.textContent||"";
-  const thinkingCSS=css.split("/* NEMU 3.134")[1]||"";
+  const thinkingCSS=css.split("/* NEMU 3.135")[1]||"";
   assert(/\.eye\s*\{[^}]*background:#17264e/s.test(css),"通常時の濃紺の目が見つからない");
   assert(/\.eye:after\s*\{[^}]*background:white/s.test(css),"通常時の白いハイライトが見つからない");
   assert(!/\.character\.thinking\s+\.eye(?:\b|:)/.test(thinkingCSS),"思考CSSが目の色や形を上書きしている");
  });
  test("思考中も左右の腕を通常位置から持ち上げない",()=>{
-  const thinkingCSS=css.split("/* NEMU 3.134")[1]||"";
+  const thinkingCSS=css.split("/* NEMU 3.135")[1]||"";
   assert(thinkingCSS.includes("left:7px!important;top:83px!important;transform:rotate(24deg)!important"),"左腕が通常位置に戻っていない");
   assert(thinkingCSS.includes("right:7px!important;top:83px!important;transform:rotate(-24deg)!important"),"右腕が通常位置にない");
   assert(!thinkingCSS.includes("rotate(155deg)"),"左腕を持ち上げる指定が残っている");
@@ -3713,8 +3715,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.134と画面表示の同期",()=>{
-  assert(VERSION==="3.134");
+ test("バージョン3.135と画面表示の同期",()=>{
+  assert(VERSION==="3.135");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -3724,8 +3726,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.134と画面表示の同期",()=>{
-  assert(VERSION==="3.134");
+ test("バージョン3.135と画面表示の同期",()=>{
+  assert(VERSION==="3.135");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4314,6 +4316,9 @@ function runTests(){
   assert(clock.date.includes("2026年12月21日"));
   assert(isCurrentTimeQuestion("今何時？"));
   assert(isCurrentTimeQuestion("現在の時刻を教えて"));
+  assert(isCurrentTimeQuestion("時間は？"));
+  assert(isCurrentTimeQuestion("今の時間は？"));
+  assert(isCurrentTimeQuestion("時刻は？"));
   assert(!isCurrentTimeQuestion("明日の何時に起きればいい？"));
   assert(directConversationReply("今何時？").includes("日本時間"));
  });
