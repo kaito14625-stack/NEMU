@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.145</title>
+<title>NEMU TEST · LIVING 3.146</title>
 
 <style>
 *{box-sizing:border-box}
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.145</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.146</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.145 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.146 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.145 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.146 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.145";
+const VERSION="3.146";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1193,8 +1193,12 @@ function assessResponseQuality(userText,replyText){
  const alignment=responseAlignment(user,answer);
  if(!alignment.ok)return {ok:false,score:0.35,reason:alignment.reason};
  const normalizedUser=normalizeText(user);
- if(normalizedUser.length>=24&&normalizeText(answer).includes(normalizedUser)){
-  return {ok:false,score:0.25,reason:"input_echo"};
+ const normalizedAnswer=normalizeText(answer);
+ /* 先頭に「え、」「そうだね」などを付けただけの鸚鵡返しも拒否する。
+    以前の24文字条件では短めの依頼文がすり抜けていた。 */
+ if(normalizedUser.length>=8&&normalizedAnswer.includes(normalizedUser)&&
+    normalizedAnswer.length<=Math.max(normalizedUser.length+24,normalizedUser.length*1.8)){
+  return {ok:false,score:0.05,reason:"input_echo"};
  }
  return {ok:true,score:1,reason:"passed"};
 }
@@ -2523,11 +2527,15 @@ async function sendMessage(){
   if(!reply&&llmReady&&!lastGenerationWasGpuFailure){
    try{
     const recent=history.slice(0,-1).slice(-MAX_CONTEXT_TURNS).map(x=>({role:x.role==="user"?"user":"assistant",content:String(x.text||"").slice(0,MAX_CONTEXT_CHARS)}));
-    const compactReply=await LLM.generate([
-     {role:"system",content:"あなたはNEMU。日本語で自然な日常会話をするAIコンパニオンです。ユーザーの最新発言の意味と直前の文脈を理解し、直接つながる自然な返答を1〜3文で返してください。無関係な挨拶や話題転換はしないでください。"},
+    const compactRaw=await LLM.generate([
+     {role:"system",content:"あなたはNEMU。日本語で自然な日常会話をするAIコンパニオンです。ユーザーの最新発言の意味と直前の文脈を理解し、直接つながる自然な返答を1〜3文で返してください。協力依頼・作業依頼には、まず引き受ける意思を伝え、進め方か最初の確認事項を一つ示してください。ユーザーの文章をそのまま繰り返してはいけません。<think>などの内部思考タグは出力しないでください。無関係な挨拶や話題転換はしないでください。"},
      ...recent,
      {role:"user",content:text}
     ],{temperature:0.75,top_p:0.9,max_tokens:160});
+    const compactReply=String(compactRaw||"")
+     .replace(/<think>[\\s\\S]*?<\\/think>/gi,"")
+     .replace(/<\\|[^|]*\\|>/g,"")
+     .trim();
     if(compactReply&&assessResponseQuality(text,compactReply).ok)reply=compactReply;
    }catch(retryError){console.error("Compact conversation retry failed",retryError);}
   }
@@ -3877,8 +3885,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.145と画面表示の同期",()=>{
-  assert(VERSION==="3.145");
+ test("バージョン3.146と画面表示の同期",()=>{
+  assert(VERSION==="3.146");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -3888,8 +3896,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.145と画面表示の同期",()=>{
-  assert(VERSION==="3.145");
+ test("バージョン3.146と画面表示の同期",()=>{
+  assert(VERSION==="3.146");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4586,6 +4594,20 @@ function runTests(){
   assert(isCasualConversation(q,[]));
   assert(!mustResearch(q));
   assert(!assessResponseQuality(q,q).ok,"入力文の丸写しを許可している");
+ });
+ 
+ test("短い協力依頼に前置きを付けた鸚鵡返しも拒否",()=>{
+  const q="シーブの設計をしたいのですが、手伝ってくれますか？";
+  assert(normalizeText(q).length<24,"回帰条件の文字数想定が変わった");
+  assert(!assessResponseQuality(q,"え、"+q).ok,"短い前置き付き鸚鵡返しを許可した");
+  assert(!assessResponseQuality(q,"そうですね。"+q).ok,"相づち付き鸚鵡返しを許可した");
+  assert(assessResponseQuality(q,"もちろんです。一緒に進めましょう。まずシーブの用途と基本寸法を確認しましょう。").ok);
+ });
+
+ test("簡易再生成経路でもthinkタグを表示しない",()=>{
+  const source=sendMessage.toString();
+  assert(source.includes("compactRaw"));
+  assert(source.includes("replace(/<think>"));
  });
 
  test("一般的な質問表現も検索対象",()=>{
