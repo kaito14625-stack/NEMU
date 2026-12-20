@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.142</title>
+<title>NEMU TEST · LIVING 3.144</title>
 
 <style>
 *{box-sizing:border-box}
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.142</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.144</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.142 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.144 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.142 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.144 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.143";
+const VERSION="3.144";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1825,7 +1825,7 @@ function classifyIntent(text){
  const acknowledgement=/^(はい|うん|そう|そうだね|なるほど|了解|わかった|わかりました|OK|オッケー)[！!。 ]*$/.test(t);
  const emotional=/(仕事.{0,12}(?:辛い|つらい|しんどい|きつい|苦しい|疲れた|限界)|(?:辛い|つらい|しんどい|きつい|苦しい|限界).{0,10}仕事|お仕事.{0,12}(?:辛い|つらい|しんどい|きつい|苦しい|疲れた|限界)|(?:辛い|つらい|しんどい|きつい|苦しい|限界).{0,10}お仕事|もう無理|心が折れそう|頑張れない|疲れた|しんどい|つらい|悲しい|寂しい|さみしい|不安|怖い|腹が立つ|むかつく|嬉しい|うれしい|楽しかった|落ち込|泣きたい|悔しい|心配|緊張|焦る|苦しい|悲しかった|悲しくなった|寂しかった|さみしかった|疲れてる|しんどかった)/.test(t);
  const advice=/(どうしたら|どうすれば|相談|アドバイス|意見を聞きたい|どう思う|迷っている|悩んでいる|決められない|おすすめして|選んでほしい)/.test(t);
- const task=/(してほしい|してください|してくれる|作って|直して|修正して|まとめて|説明して|教えて|比較して|考えて|調べて|覚えておいて|記録して|予定|リマインド|タスク|やること|TODO)/.test(t);
+ const task=/(してほしい|してください|してくれる|手伝って|手伝えますか|協力して|サポートして|一緒に.{0,16}(?:考え|設計|作|進め)|設計したい|作りたい|進めたい|相談したい|作って|直して|修正して|まとめて|説明して|教えて|比較して|考えて|調べて|覚えておいて|記録して|予定|リマインド|タスク|やること|TODO)/.test(t);
  const creative=/(アイデア|案を出して|物語|文章を作って|ネーミング|創作|デザイン案|想像して)/.test(t);
  const freshness=/(最新情報|最新の|現在の|今日の天気|今日のニュース|今週のニュース|速報|株価|為替|相場|現在価格|営業時間|運行状況)/.test(t);
  const factual=freshness||/(について教えて|について知りたい|とは何|とは？|とは|って何|って誰|ってどんな|誰ですか|何ですか|何者|どんな人|どんなもの|どういう仕組み|なぜ起き|どうして起き|いつ生まれ|いつ起き|何年に|何世紀|何歳|何人|いくら|何円|何キロ|何kg|何メートル|どこの国|どこにある|歴史を教えて|仕組みを教えて|根拠|出典)/.test(t);
@@ -2127,7 +2127,7 @@ function buildConversationContext(text){
   emotional:"感情を受け止め、頼まれていない解決策を急いで押し付けない。",
   advice:"相談として扱い、前提・選択肢・利点と懸念を整理して提案する。",
   creative:"創作・発想支援として具体案を出し、相手の意図に合わせて広げる。",
-  task:"依頼の成果物・操作対象を特定し、実際にできることとできないことを区別する。",
+  task:"依頼・協力要請として扱う。入力文を言い換えて返すだけで終わらず、まず引き受ける意思を自然に伝え、作業の進め方や最初に必要な確認事項を一つ示す。設計・開発などの共同作業では、目的・条件・制約を整理して具体的な次の一歩へ進める。実際にできることとできないことは区別する。",
   factual:"事実質問として扱い、資料にあることと推測を分ける。",
   question:"質問の疑問点に直接答える。質問の言い換えだけで終わらない。",
   followup:"直前の話題を引き継ぎ、指示語や省略された主語を会話履歴から判断する。",
@@ -3862,8 +3862,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.142と画面表示の同期",()=>{
-  assert(VERSION==="3.142");
+ test("バージョン3.144と画面表示の同期",()=>{
+  assert(VERSION==="3.144");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -3873,8 +3873,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.142と画面表示の同期",()=>{
-  assert(VERSION==="3.142");
+ test("バージョン3.144と画面表示の同期",()=>{
+  assert(VERSION==="3.144");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4547,6 +4547,23 @@ function runTests(){
 
  test("検索判定",()=>{
   assert(mustResearch("織田信長について教えて"));
+ });
+
+ test("協力依頼を質問のオウム返しにせず作業依頼として分類",()=>{
+  const q="シーブの設計をしたいのですが、手伝ってくれますか？";
+  const intent=classifyIntent(q);
+  assert(intent.type==="task","task分類になっていない");
+  assert(intent.task,"taskフラグがない");
+  assert(!intent.research,"協力依頼が検索扱いになっている");
+  assert(!isContextSharingStatement(q),"背景共有と誤判定している");
+  assert(buildConversationContext(q).focus.includes("入力文を言い換えて返すだけで終わらず"));
+ });
+
+ test("シーブ設計の協力依頼は検索なしで会話モデルへ渡す",()=>{
+  const q="シーブの設計をしたいのですが、手伝ってくれますか？";
+  assert(isCasualConversation(q,[]));
+  assert(!mustResearch(q));
+  assert(!assessResponseQuality(q,q).ok,"入力文の丸写しを許可している");
  });
 
  test("一般的な質問表現も検索対象",()=>{
