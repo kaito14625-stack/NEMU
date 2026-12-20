@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./manifest.webmanifest?v=3">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU · LIVING 3.95</title>
+<title>NEMU · LIVING 3.100</title>
 
 <style>
 *{box-sizing:border-box}
@@ -347,13 +347,13 @@ header p{color:#d0e4ff;font-size:7px;margin:1px}
  background:#ffffff17;border:1px solid #ffffff25
 }
 .input-area{display:flex;gap:6px;padding:5px 0;flex-shrink:0}
-input{
- min-width:0;padding:10px 12px;border-radius:20px;
+input,textarea{
+ min-width:0;padding:10px 12px;border-radius:16px;
  border:1px solid #8ab8ed88;background:#ffffff12;
- color:white;font-size:16px;outline:none
+ color:white;font-size:16px;outline:none;font-family:inherit
 }
-input::placeholder{color:#b7c9e2}
-#input{flex:1;min-width:0}
+input::placeholder,textarea::placeholder{color:#b7c9e2}
+#input{box-sizing:border-box;flex:1;min-width:0;resize:none;line-height:1.35;height:36px;min-height:36px;max-height:120px;padding:6px 10px;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 #micButton{
  width:40px;flex-shrink:0;padding:0;
  background:#8bbfff24;border:1px solid #b7d9ff66;font-size:16px
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU</h1>
- <p>YOUR LITTLE AI FRIEND · LIVING 3.95</p>
+ <p>YOUR LITTLE AI FRIEND · LIVING 3.100</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU 3.95 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU 3.100 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -500,7 +500,7 @@ footer{
  <div class="search-status" id="searchStatus" aria-live="polite"></div>
 
  <div class="input-area">
-  <input id="input" type="text" placeholder="NEMUに話しかけてみて..." autocomplete="off">
+  <textarea id="input" rows="1" maxlength="4000" placeholder="メッセージを入力…" autocomplete="off" aria-label="NEMUへのメッセージ"></textarea>
   <button id="micButton" type="button">🎙️</button>
   <button id="sendButton" type="button">送信</button>
  </div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU · LIVING 3.95 · LOCAL AI FIRST</footer>
+<footer>NEMU · LIVING 3.100 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -686,15 +686,15 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.95";
+const VERSION="3.100";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
 /* 1.7Bは維持。KVキャッシュ用メモリを抑えるためコンテキストを768へ */
 const MODEL_CHAT_OPTIONS={context_window_size:768};
 const MAX_RENDERED_MESSAGES=60;
-const MAX_CONTEXT_TURNS=4;
-const MAX_CONTEXT_CHARS=140;
+const MAX_CONTEXT_TURNS=6;
+const MAX_CONTEXT_CHARS=180;
 /* アプリ更新でWebLLMの配布物が変わりキャッシュキーが揺れないよう、実行エンジンを固定 */
 const WEBLLM_RUNTIME_VERSION="0.2.89";
 const GROQ_MODEL_ID="openai/gpt-oss-120b";
@@ -906,7 +906,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.95 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.100 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -927,14 +927,27 @@ function remember(text,reply){
  const t=String(text||"").trim();
  if(!t)return;
 
- const item={
-  id:uid(),
-  text:t.slice(0,500),
-  reply:String(reply||"").slice(0,500),
-  date:date()
- };
+ const savedReply=String(reply||"").slice(0,500);
+ const normalizedInput=normalizeText(t);
+ const normalizedReply=normalizeText(savedReply);
+ const duplicateIndex=experiences.findIndex(item=>
+  normalizeText(item.text)===normalizedInput&&
+  normalizeText(item.reply)===normalizedReply
+ );
 
- experiences.push(item);
+ if(duplicateIndex>=0){
+  /* 同じ会話の重複保存を避け、既存記録だけを最新位置へ移動 */
+  const existing=experiences.splice(duplicateIndex,1)[0];
+  existing.date=date();
+  experiences.push(existing);
+ }else{
+  experiences.push({
+   id:uid(),
+   text:t.slice(0,500),
+   reply:savedReply,
+   date:date()
+  });
+ }
  experiences=experiences.slice(-400);
 
  const patterns=[
@@ -2104,6 +2117,14 @@ async function manualSelfLearning(){
    CONVERSATION RESPONSE ENGINE
 ========================================= */
 
+function resizeChatInput(){
+ const input=$("input");
+ if(!input)return;
+ if(!input.value){input.style.height="36px";return;}
+ input.style.height="auto";
+ input.style.height=Math.min(120,Math.max(36,input.scrollHeight))+"px";
+}
+
 async function sendMessage(){
  const input=$("input");
  if(!input||sending)return;
@@ -2124,6 +2145,7 @@ async function sendMessage(){
 
  try{
   input.value="";
+  resizeChatInput();
   pauseSelfLearning();
 
   addMessage(text,"user");
@@ -2798,7 +2820,7 @@ function weatherPrefectureHint(context){
  return m?m[0]:"";
 }
 function weatherNormalizeName(value){
- return String(value||"").normalize("NFKC").replace(/[\\s　]/g,"")
+ return String(value||"").normalize("NFKC").replace(/[\s　]/g,"")
   .replace(/(都|道|府|県|市|区|町|村)$/,"").toLowerCase();
 }
 async function resolveWeatherLocation(place,context){
@@ -2882,7 +2904,7 @@ async function fetchWeatherForPlace(requestedPlace,contextMessage=""){
 
 async function fetchWeather(){
  const place=($("weatherLocation")?.value||"").trim();
- try{await fetchWeatherForPlace(place,text);}
+ try{await fetchWeatherForPlace(place,"");}
  catch(error){console.warn("NEMU weather:",error);}
 }
 
@@ -2937,7 +2959,7 @@ async function handleLifeCommand(message){
   if(!place)place=safeRead(WEATHER_LOCATION_KEY,"");
   if(!place)return "どこの天気を調べようか？「明日の京都は雨？」「大阪の気温は？」のように、地名を入れて話しかけてね。";
   try{
-   const result=await fetchWeatherForPlace(place);
+   const result=await fetchWeatherForPlace(place,text);
    return weatherConversationSummary(result,targetDate);
   }catch(error){
    return "ごめんね、「"+place+"」の地域を特定できなかったよ。市区町村名や都道府県名をもう少し詳しく教えてね。"+String(error.message||error);
@@ -3391,19 +3413,19 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.95",()=>{
-  assert(VERSION==="3.95");
+ test("バージョン3.100",()=>{
+  assert(VERSION==="3.100");
  });
  test("地域検索は日本国内の候補を複数取得",()=>{
   const source=fetchWeatherForPlace.toString();
-  assert(source.includes('count:"10"'));
+  assert(source.includes('count:"100"'));
   assert(source.includes('countryCode:"JP"'));
   assert(source.includes('country_code||"").toUpperCase()==="JP"'));
   assert(source.includes("candidates"));
  });
  test("天気予報を会話から取得する",()=>{
   assert(typeof handleLifeCommand==="function");
-  assert(handleLifeCommand.toString().includes("fetchWeatherForPlace(place)"));
+  assert(handleLifeCommand.toString().includes("fetchWeatherForPlace(place,text)"));
  });
  test("会話からアラームを登録・一覧・削除",()=>{
   const source=handleLifeCommand.toString();
@@ -3472,6 +3494,7 @@ function runTests(){
  });
  test("iPhone向けモデルコンテキスト上限",()=>{
   assert(MODEL_CHAT_OPTIONS.context_window_size===768);
+  assert(MAX_CONTEXT_TURNS===6&&MAX_CONTEXT_CHARS===180,"会話履歴の文脈枠が想定外です");
  });
  test("会話プロンプトに未定義profile参照を残さない",()=>{
   const source=LLM.reply.toString();
@@ -3578,6 +3601,48 @@ function runTests(){
   assert(count===1);
  });
 
+ test("入力欄は複数行テキストエリア",()=>{
+  assert(typeof resizeChatInput==="function");
+  assert($("input")?.tagName==="TEXTAREA");
+  assert($("input")?.getAttribute("maxlength")==="4000");
+ });
+ test("Enterで改行し修飾Enterで送信する設計",()=>{
+  const source=init.toString();
+  assert(source.includes("e.metaKey||e.ctrlKey"));
+  assert(source.includes('addEventListener("input",resizeChatInput)'));
+  assert(!source.includes('e.key==="Enter"&&!e.isComposing'));
+ });
+ test("入力欄の自動伸縮に上限を設ける",()=>{
+  const source=resizeChatInput.toString();
+  assert(source.includes("Math.min(120"));
+  assert(source.includes("scrollHeight"));
+  assert(source.includes('input.style.height="36px"'));
+  assert(source.includes("if(!input.value)"));
+ });
+ test("会話意図分類：おやすみ",()=>{
+  assert(classifyIntent("おやすみ").type==="farewell");
+ });
+ test("会話意図分類：相談",()=>{
+  const intent=classifyIntent("仕事のことでどうしたらいい？");
+  assert(intent.type==="advice"||intent.type==="question");
+ });
+ test("回答品質ゲート：質問への直接回答を受け入れる",()=>{
+  assert(assessResponseQuality("明日の予定を整理して","まず予定を時刻順に並べて、移動時間も確認しよう。").ok);
+ });
+ test("回答品質ゲート：挨拶の誤返答を拒否",()=>{
+  assert(!assessResponseQuality("おやすみ","こんにちは！今日は何を話そうか？").ok);
+ });
+ test("会話履歴はモデルへ渡す前に最新発言を除外",()=>{
+  const source=LLM.reply.toString();
+  assert(source.includes("history.slice(0,-1)"));
+  assert(source.includes("MAX_CONTEXT_TURNS"));
+ });
+ test("天気の会話処理で都道府県の文脈を渡す",()=>{
+  assert(handleLifeCommand.toString().includes("fetchWeatherForPlace(place,text)"));
+ });
+ test("天気画面の手動更新で未定義変数を参照しない",()=>{
+  assert(!fetchWeather.toString().includes("fetchWeatherForPlace(place,text)"));
+ });
  test("知識検索",()=>{
   assert(typeof findKnowledge==="function");
  });
@@ -3635,6 +3700,23 @@ function runTests(){
 
  test("経験記憶",()=>{
   assert(Array.isArray(experiences));
+ });
+ test("同一の会話経験を重複保存しない",()=>{
+  const beforeExperiences=JSON.stringify(experiences);
+  const beforeMemory=JSON.stringify(memory);
+  const marker="NEMU_DUPLICATE_TEST_"+uid();
+  try{
+   remember(marker,"テスト応答");
+   const afterFirst=experiences.length;
+   remember(marker,"テスト応答");
+   assert(experiences.length===afterFirst,"同じ会話が重複登録されました");
+   assert(experiences.filter(x=>normalizeText(x.text)===normalizeText(marker)).length===1);
+  }finally{
+   experiences=JSON.parse(beforeExperiences);
+   memory=JSON.parse(beforeMemory);
+   Core.persist();
+   Core.label();
+  }
  });
 
  test("知識記憶",()=>{
@@ -4007,12 +4089,15 @@ function init(){
  /* 会話 */
  bind("sendButton",sendMessage);
 
+ $("input").addEventListener("input",resizeChatInput);
  $("input").addEventListener("keydown",e=>{
-  if(e.key==="Enter"&&!e.isComposing){
+  /* Enterは改行。Cmd/Ctrl+Enterのみ送信ショートカット */
+  if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)&&!e.isComposing){
    e.preventDefault();
    sendMessage();
   }
  });
+ resizeChatInput();
 
  /* 音声 */
  bind("voiceButton",()=>{
@@ -4267,7 +4352,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-3.95-tests.json");
+  download(lastReport,"NEMU-3.100-tests.json");
  });
 
  /* パネル閉じる */
