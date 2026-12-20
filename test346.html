@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.111";
+const VERSION="3.112";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2280,7 +2280,7 @@ function resizeChatInput(){
  input.style.height=Math.min(120,Math.max(36,input.scrollHeight))+"px";
 }
 
-async /* 送信失敗時は元の入力を復元する。ただし送信中に新しい文章が入力されていれば上書きしない。 */
+/* 送信失敗時は元の入力を復元する。ただし送信中に新しい文章が入力されていれば上書きしない。 */
 function restoreFailedDraft(input,text){
  if(!input)return false;
  if(String(input.value||"").trim())return false;
@@ -2291,7 +2291,7 @@ function restoreFailedDraft(input,text){
  return true;
 }
 
-function sendMessage(){
+async function sendMessage(){
  const input=$("input");
  if(!input||sending)return;
 
@@ -3654,8 +3654,20 @@ function runTests(){
   assert(recent.includes("NEMU保存日"),"保存日を示していない");
   assert(knowledgeFreshnessLabel({},"仕組みを教えて",now)==="","通常質問に不要な注記が付いた");
  });
- test("バージョン3.111",()=>{
-  assert(VERSION==="3.111");
+ test("送信処理と入力復元の非同期定義が正しい",()=>{
+  assert(sendMessage.constructor.name==="AsyncFunction","sendMessageがasync関数ではない");
+  assert(restoreFailedDraft.constructor.name==="Function","入力復元関数が不要なasync関数になっている");
+  assert(sendMessage.toString().includes("await handleLifeCommand(text)"),"非同期処理が送信関数にない");
+ });
+ test("キャラクター操作イベントが初期化される",()=>{
+  const source=setupMascot.toString();
+  assert(source.includes('addEventListener("pointerdown"'),"ドラッグ開始イベントがない");
+  assert(source.includes('addEventListener("pointermove"'),"ドラッグ移動イベントがない");
+  assert(source.includes('addEventListener("pointerup"'),"ドラッグ終了イベントがない");
+  assert(source.includes("mascotStartRoam()"),"自律移動が開始されない");
+ });
+ test("バージョン3.112",()=>{
+  assert(VERSION==="3.112");
  });
  test("複数条件の依頼に構造化ガイドを付与",()=>{
   const compare=buildStructuredTaskContext("AとBを費用と性能で比較して、どちらがおすすめか教えて");
