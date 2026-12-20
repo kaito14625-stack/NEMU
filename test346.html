@@ -359,7 +359,7 @@ footer{
 .character.thinking .arm.right{right:7px!important;top:83px!important;transform:rotate(-24deg)!important;z-index:2!important}
 .character.thinking .arm:after{content:none!important;display:none!important}
 /* 目の色・大きさ・形・ハイライトはそのまま。視線だけをゆっくり動かす */
-.character.thinking .eye{animation:nemuThinkingGaze131 3.2s ease-in-out infinite!important}
+.character.thinking .eye{animation:blink 5.5s infinite,nemuThinkingGaze131 3.2s ease-in-out infinite!important}
 .character.thinking .mouth{
  top:25px!important;left:50%!important;width:7px!important;height:3px!important;
  border:0!important;border-radius:50%!important;background:#a34e79!important;
@@ -376,10 +376,10 @@ footer{
 .character.thinking .thought-mark span{position:absolute;left:0;top:0}
 .character.thinking .thought-mark i,.character.thinking .thought-mark b{display:none!important}
 @keyframes nemuThinkingGaze131{
- 0%,18%{left:0;top:0}
- 30%,45%{left:1px;top:-2px}
- 58%,73%{left:-1px;top:-1px}
- 86%,100%{left:0;top:0}
+ 0%,18%{translate:0 0}
+ 30%,45%{translate:1px -2px}
+ 58%,73%{translate:-1px -1px}
+ 86%,100%{translate:0 0}
 }
 @keyframes nemuThought131{
  0%,100%{opacity:.62;transform:translateY(2px) rotate(5deg)}
