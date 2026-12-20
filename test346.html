@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.137</title>
+<title>NEMU TEST · LIVING 3.138</title>
 
 <style>
 *{box-sizing:border-box}
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.137</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.138</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.137 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.138 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.137 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.138 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.137";
+const VERSION="3.138";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4390,6 +4390,15 @@ function runTests(){
  });
  test("WebLLMランタイムに予備CDN経路がある",()=>{
   assert(warmWebLLMRuntime.toString().includes("cdn.jsdelivr.net"));
+ });
+ test("共感応答が会話品質ゲートを通過する",()=>{
+  const reply=directEmpathyReply("お仕事が辛いの");
+  assert(assessResponseQuality("お仕事が辛いの",reply).ok,"共感応答を品質ゲートが誤拒否した");
+ });
+ test("共感応答はLLM起動より先に確定する",()=>{
+  const source=sendMessage.toString();
+  assert(source.indexOf("const empathyReply")<source.indexOf("await LLM.load()"),"LLM起動前に共感判定されていない");
+  assert(source.includes("else if(empathyReply)"),"共感応答が返答経路に接続されていない");
  });
  test("仕事のつらさには最初に共感する",()=>{
   const reply=directEmpathyReply("お仕事が辛いの");
