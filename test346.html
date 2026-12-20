@@ -1369,7 +1369,6 @@ function findExperiences(query){
    .sort((a,b)=>b.score-a.score)
    .slice(0,2);
 }
-}
 
 /* 保存プロフィールから今回の質問に関係する項目だけを選び、512トークン枠を圧迫しない */
 function findRelevantProfileMemories(query,maxItems=5){
