@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.105";
+const VERSION="3.106";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1908,9 +1908,12 @@ function findConversationAnchor(items){
   const item=list[i];
   if(item?.role!=="user")continue;
   const value=String(item.text||"").trim();
-  if(value.length<5)continue;
+  if(!value)continue;
   const intent=classifyIntent(value);
   if(ignored.has(intent.type))continue;
+  /* 短文でも具体的な質問・依頼は話題の基点として残す。
+     「何？」「それ？」など単独では意味が確定しない語だけを除外する。 */
+  if(value.length<=3&&/^(何|なに|誰|だれ|どこ|いつ|どれ|それ|これ|あれ|なぜ|どうして|どう)$/u.test(value.replace(/[？?。！!]/g,"")))continue;
   return trimContextText(value,160);
  }
  return "";
@@ -3533,6 +3536,8 @@ function runTests(){
   const anchor=findConversationAnchor(items);
   assert(anchor==="北海道旅行のおすすめを教えて","話題の基点を取得できていない");
   assert(findConversationAnchor([{role:"user",text:"こんにちは"},{role:"user",text:"それは？"}])==="","挨拶を話題として誤採用");
+  assert(findConversationAnchor([{role:"user",text:"天気は？"},{role:"assistant",text:"晴れです"},{role:"user",text:"明日は？"}])==="天気は？","短い具体的な質問を話題として保持できていない");
+  assert(findConversationAnchor([{role:"user",text:"何？"},{role:"assistant",text:""},{role:"user",text:"それは？"}])==="","意味のない短文を話題として採用した");
  });
  test("追質問の話題アンカーをLLMへ渡す",()=>{
   assert(LLM.reply.toString().includes("【継続中の話題】"));
@@ -3541,8 +3546,8 @@ function runTests(){
  test("会話コンテキスト上限と旧テストの整合性",()=>{
   assert(MAX_CONTEXT_TURNS===6&&MAX_CONTEXT_CHARS===180);
  });
- test("バージョン3.105",()=>{
-  assert(VERSION==="3.105");
+ test("バージョン3.106",()=>{
+  assert(VERSION==="3.106");
  });
  test("地域検索は日本国内の候補を複数取得",()=>{
   const source=fetchWeatherForPlace.toString();
