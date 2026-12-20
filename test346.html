@@ -421,6 +421,86 @@ footer{
   transition-duration:.01ms!important
  }
 }
+
+/* 3.113：考え中は「ぶりっこ」寄りの甘くて愛嬌のある仕草に統一 */
+<style id="nemu-cute-thinking-style">
+.character.thinking .body{
+ transform-origin:50% 78%;
+ animation:nemuCuteThinkBody 3.6s ease-in-out infinite!important;
+}
+.character.thinking .arm.left{
+ opacity:1!important;top:76px;left:14px;
+ transform:rotate(-48deg)!important;
+ animation:nemuCuteThinkArmL 3.6s ease-in-out infinite;
+}
+.character.thinking .arm.right{
+ opacity:1!important;top:76px;right:14px;
+ transform:rotate(48deg)!important;
+ animation:nemuCuteThinkArmR 3.6s ease-in-out infinite;
+}
+.character.thinking .face:before,.character.thinking .face:after{content:none!important}
+.character.thinking .eye{
+ width:14px;height:18px;margin-top:0;background:#17264e;
+ border:0;border-radius:50%;transform-origin:50% 70%;
+ animation:nemuCuteThinkEyes 3.6s ease-in-out infinite!important;
+}
+.character.thinking .eye:last-child{animation-delay:.08s!important}
+.character.thinking .eye:after{
+ width:5px;height:6px;top:3px;left:4px;background:#fff;
+ box-shadow:2px 5px 0 -1px #b8eaff;
+}
+.character.thinking .mouth{
+ top:25px;width:12px;height:7px;border:0;
+ border-bottom:2.5px solid #b94e83;
+ border-radius:0 0 55% 55%;background:transparent;
+ transform:translateX(-50%) rotate(-3deg);
+ animation:nemuCuteThinkMouth 3.6s ease-in-out infinite!important;
+}
+.character.thinking .blush{
+ top:22px;width:24px;height:13px;
+ background:#ff8ab8bb;filter:blur(2.5px);
+ opacity:1;animation:nemuCuteThinkBlush 3.6s ease-in-out infinite!important;
+}
+.character.thinking .halo{
+ animation:nemuCuteThinkHalo 3.6s ease-in-out infinite!important;
+}
+.character.thinking .thought-mark{display:none!important}
+@keyframes nemuCuteThinkBody{
+ 0%,100%{transform:translateY(0) rotate(-2deg) scale(1)}
+ 50%{transform:translateY(-3px) rotate(2deg) scale(1.015)}
+}
+@keyframes nemuCuteThinkArmL{
+ 0%,100%{transform:rotate(-44deg)}50%{transform:rotate(-53deg)}
+}
+@keyframes nemuCuteThinkArmR{
+ 0%,100%{transform:rotate(44deg)}50%{transform:rotate(53deg)}
+}
+@keyframes nemuCuteThinkEyes{
+ 0%,12%,100%{transform:translate(1px,-2px) scale(1)}
+ 22%,67%{transform:translate(3px,-4px) scale(1.07)}
+ 74%,78%{transform:translate(2px,-2px) scaleY(.12)}
+ 84%{transform:translate(3px,-4px) scale(1.05)}
+}
+@keyframes nemuCuteThinkMouth{
+ 0%,100%{transform:translateX(-50%) rotate(-3deg) scale(.92)}
+ 50%{transform:translateX(-50%) rotate(3deg) scale(1.08)}
+}
+@keyframes nemuCuteThinkBlush{
+ 0%,100%{opacity:.85;transform:scale(.96)}50%{opacity:1;transform:scale(1.12)}
+}
+@keyframes nemuCuteThinkHalo{
+ 0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(3deg) translateY(-2px)}
+}
+@media(prefers-reduced-motion:reduce){
+ .character.thinking .body,.character.thinking .arm.left,
+ .character.thinking .arm.right,.character.thinking .eye,
+ .character.thinking .mouth,.character.thinking .blush,
+ .character.thinking .halo{animation:none!important}
+ .character.thinking .body{transform:rotate(-2deg)}
+ .character.thinking .arm.left{transform:rotate(-48deg)!important}
+ .character.thinking .arm.right{transform:rotate(48deg)!important}
+}
+</style>
 </style>
 </head>
 
@@ -686,7 +766,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.112";
+const VERSION="3.113";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3666,8 +3746,15 @@ function runTests(){
   assert(source.includes('addEventListener("pointerup"'),"ドラッグ終了イベントがない");
   assert(source.includes("mascotStartRoam()"),"自律移動が開始されない");
  });
- test("バージョン3.112",()=>{
-  assert(VERSION==="3.112");
+ test("考え中の表情は可愛い仕草のCSSを使用",()=>{
+  const style=document.getElementById("nemu-cute-thinking-style");
+  assert(!!style,"可愛い思考表現のスタイルがない");
+  assert(style.textContent.includes("nemuCuteThinkBody"),"思考中の動きがない");
+  assert(style.textContent.includes(".character.thinking .arm.right"),"両腕のポーズ指定がない");
+  assert(style.textContent.includes(".character.thinking .blush"),"頬の赤み指定がない");
+ });
+ test("バージョン3.113",()=>{
+  assert(VERSION==="3.113");
  });
  test("複数条件の依頼に構造化ガイドを付与",()=>{
   const compare=buildStructuredTaskContext("AとBを費用と性能で比較して、どちらがおすすめか教えて");
