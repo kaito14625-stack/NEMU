@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.127</title>
+<title>NEMU TEST · LIVING 3.128</title>
 
 <style>
 *{box-sizing:border-box}
@@ -342,13 +342,13 @@ footer{
 }
 
 
-/* NEMU 3.127 — 元の目を完全維持し、仕草で思考中を表現 */
+/* NEMU 3.128 — 添付イメージの構図を再現。目は元CSSを一切変更しない */
 .character.thinking .body,
 .character.thinking .halo,
 .character.thinking .arm{animation:none!important}
-/* 頭をほんの少し傾け、集中している姿勢に */
+/* 頭をわずかに傾けて集中した姿勢 */
 .character.thinking .body{transform:rotate(-1deg)}
-/* 控えめな眉。目の形・色・ハイライトには一切触れない */
+/* ごく薄い眉。怒り眉にしない */
 .character.thinking .face:before,
 .character.thinking .face:after{
  content:"";position:absolute;top:-5px;width:11px;height:4px;
@@ -361,25 +361,40 @@ footer{
 .character.thinking .face:after{
  right:calc(50% - 27px);transform:rotate(8deg)
 }
-/* 左手を顎の横へ添える。手先は丸くして元のキャラ造形に合わせる */
+/* 左腕を胴体の前面へ。肩は左下、手先は頬〜顎の横に置く */
 .character.thinking .arm.left{
- transform:rotate(-48deg)!important;
- transform-origin:50% 12%;
+ display:block!important;position:absolute!important;
+ left:31px!important;top:78px!important;width:16px!important;height:36px!important;
+ z-index:5!important;transform:rotate(-48deg)!important;
+ transform-origin:50% 12%!important;
 }
 .character.thinking .arm.left:after{
  content:"";position:absolute;width:15px;height:15px;
- left:1px;bottom:-5px;border-radius:50%;
+ left:1px;bottom:-4px;border-radius:50%;
  background:linear-gradient(140deg,#fff,#a5d7f7);
  box-shadow:0 0 5px #b9eaff88;
 }
-/* 頭上の小さな思考の光。既存のリングや目には重ねない */
+/* 反対側の腕は元の位置に残す */
+.character.thinking .arm.right{
+ display:block!important;z-index:2!important;
+ transform:rotate(-24deg)!important;
+}
+/* 口は笑顔にせず、小さく閉じた思案中の形 */
+.character.thinking .mouth{
+ top:25px!important;left:50%!important;width:9px!important;height:4px!important;
+ border:0!important;border-radius:50%!important;
+ background:#a34e79!important;
+ transform:translateX(-50%)!important;
+ animation:none!important;
+}
+/* 頭上に控えめな思考の光を浮かべる */
 .character.thinking .thought-mark{
  display:block!important;position:absolute!important;
  top:-12px!important;left:99px!important;width:34px!important;height:25px!important;
  z-index:6!important;pointer-events:none!important;
  color:#a8edff;font-size:12px;letter-spacing:2px;
  text-shadow:0 0 7px #70dcff,0 0 13px #70dcff;
- animation:nemuThought127 2.8s ease-in-out infinite;
+ animation:nemuThought128 2.8s ease-in-out infinite;
 }
 .character.thinking .thought-mark span{position:absolute;left:0;top:0}
 .character.thinking .thought-mark i,
@@ -389,7 +404,7 @@ footer{
 }
 .character.thinking .thought-mark i{width:4px;height:4px;left:7px;top:16px}
 .character.thinking .thought-mark b{width:3px;height:3px;left:2px;top:22px}
-@keyframes nemuThought127{
+@keyframes nemuThought128{
  0%,100%{opacity:.55;transform:translateY(2px)}
  50%{opacity:1;transform:translateY(-3px)}
 }
@@ -402,7 +417,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.127</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.128</p>
 </header>
 
 <section class="character-stage">
@@ -460,7 +475,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.127 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.128 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -500,7 +515,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.127 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.128 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -661,7 +676,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.127";
+const VERSION="3.128";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3647,21 +3662,26 @@ function runTests(){
   assert(source.includes('addEventListener("pointerup"'),"ドラッグ終了イベントがない");
   assert(source.includes("mascotStartRoam()"),"自律移動が開始されない");
  });
- test("思考表情は元の濃紺の目と白いハイライトを維持",()=>{
-  const style=document.querySelector("style");
-  const markup=document.querySelector("#mascot .eyes");
-  assert(!!style&&style.textContent.includes("nemuThinkBlink126"),"思考時のまばたきがない");
-  assert(style.textContent.includes("background:#17264e!important"),"元の濃紺の目の色が維持されていない");
-  assert(!!markup&&!markup.querySelector(".think-iris"),"追加の瞳レイヤーが残っている");
-  assert(style.textContent.includes("background:#fff!important"),"白いハイライト指定がない");
+ test("思考中も元の目の色・形・ハイライトを変更しない",()=>{
+  const css=document.querySelector("style")?.textContent||"";
+  const thinkingCSS=css.split("/* NEMU 3.128")[1]||"";
+  assert(/\.eye\s*\{[^}]*background:#17264e/s.test(css),"通常時の濃紺の目が見つからない");
+  assert(/\.eye:after\s*\{[^}]*background:white/s.test(css),"通常時の白いハイライトが見つからない");
+  assert(!/\.character\.thinking\s+\.eye(?:\b|:)/.test(thinkingCSS),"思考CSSが目の色や形を上書きしている");
  });
- test("思考ポーズは両腕を残し、旧版の重複指定を含まない",()=>{
-  const style=document.querySelector("style")?.textContent||"";
-  assert(style.includes(".character.thinking .arm.left")&&style.includes("display:block!important"),"左腕が表示されない");
-  assert(style.includes(".character.thinking .arm.right")&&style.includes("display:block!important"),"右腕が表示されない");
-  assert(style.includes("rotate(135deg)"),"顔に手を寄せる右腕のポーズがない");
-  assert(!style.includes("thinkEyeL89")&&!style.includes("nemuThinkingBlink120")&&!style.includes("nemuThinkingBlink121")&&!style.includes("nemuThinkingBlink122"),"旧版の思考アニメーションが残っている");
-  assert(!style.includes("think-iris"),"旧版の瞳レイヤーCSSが残っている");
+ test("思考ポーズで片手が胴体の前にあり、反対側の腕も残る",()=>{
+  const css=document.querySelector("style")?.textContent||"";
+  const thinkingCSS=css.split("/* NEMU 3.128")[1]||"";
+  assert(thinkingCSS.includes("z-index:5!important"),"手が胴体の前面に配置されていない");
+  assert(thinkingCSS.includes(".character.thinking .arm.right"),"反対側の腕が残っていない");
+  assert(thinkingCSS.includes(".character.thinking .thought-mark"),"思考の光がない");
+  assert(thinkingCSS.includes("background:#a34e79!important"),"思案中の口が指定されていない");
+ });
+ test("バージョン3.128と画面表示の同期",()=>{
+  assert(VERSION==="3.128");
+  assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
+  assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
+  assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
  });
  test("style要素の入れ子がなくCSS構造が正常",()=>{
   const styles=[...document.querySelectorAll("style")];
@@ -3669,13 +3689,13 @@ function runTests(){
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
  test("思考表情は既存の目の色・形を変更しない",()=>{
-  const thinkingCSS=style.split("/* NEMU 3.127")[1]||"";
+  const thinkingCSS=style.split("/* NEMU 3.128")[1]||"";
   assert(!/\.character\.thinking\s+\.eye(?:\b|:)/.test(thinkingCSS),"思考CSSが目を上書きしている");
   assert(thinkingCSS.includes(".thought-mark"),"思考の光がない");
   assert(thinkingCSS.includes(".arm.left"),"顎に添える手の指定がない");
  });
- test("バージョン3.127と画面表示の同期",()=>{
-  assert(VERSION==="3.127");
+ test("バージョン3.128と画面表示の同期",()=>{
+  assert(VERSION==="3.128");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
