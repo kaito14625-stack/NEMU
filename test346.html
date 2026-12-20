@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.148</title>
+<title>NEMU TEST · LIVING 3.149</title>
 
 <style>
 *{box-sizing:border-box}
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.148</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.149</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.148 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.149 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.148 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.149 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.148";
+const VERSION="3.149";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1189,6 +1189,16 @@ function isBadReply(s){
   /Okay, the user|I should respond|The user mentioned|I need to respond|Let's answer|As an AI language model/i.test(t);
 }
 
+/* モデル固有の思考タグ・制御トークンを本文から除き、空応答を検出する */
+function sanitizeModelReply(value){
+ return String(value||"")
+  .replace(/<think>[\\s\\S]*?<\\/think>/gi,"")
+  .replace(/<\\|[^|]*\\|>/g,"")
+  .replace(/^\\s*(?:assistant|答え)\\s*[:：]\\s*/i,"")
+  .replace(/\\n{3,}/g,"\\n\\n")
+  .trim();
+}
+
 /* 返答品質ゲート：会話への適合性と異常出力を検査 */
 function assessResponseQuality(userText,replyText){
  const user=String(userText||"").trim();
@@ -1220,11 +1230,12 @@ function assessResponseQuality(userText,replyText){
 function containsForeignOutput(s){
  const t=String(s||"").trim();
  if(!t)return false;
-
+ const japanese=(t.match(/[ぁ-んァ-ヶ一-龠々ー]/g)||[]).length;
  const latin=(t.match(/[A-Za-z]{3,}/g)||[]).join(" ");
  if(!latin)return false;
-
- return latin.length>Math.max(18,t.length*.28);
+ /* 技術用語・型番・略語を含む日本語回答は許容し、英語主体の異常出力だけを検出 */
+ if(japanese>=8)return false;
+ return latin.length>Math.max(24,t.length*.55);
 }
 
 function updateStorageStatus(){
@@ -1764,6 +1775,8 @@ const LLM={
    "- 「それ」「そう」「じゃあ」などの短い言葉は、直前の会話を受けた返事として理解する。\n"+
    "- 相手が話したことには、まず内容に直接反応する。無関係な話題へ飛ばない。\n"+
    "- 質問には答え、報告には反応し、気持ちには寄り添い、依頼には作業する。\n"+
+   "- 作業依頼では、依頼の受諾だけで終わらず、具体的な着手点・必要条件・確認事項のうち最も有用なものを一つ示す。\\n"+
+   "- 技術・設計の相談では、分かっている条件を整理し、未確認の数値や規格を捏造せず、必要な入力を一つずつ確認する。\\n"+
    "- 雑談は1〜3文程度。説明を頼まれたときだけ詳しくする。\n"+
    "- 毎回質問で終わらせない。同じ相づちを繰り返さない。\n"+
    "- 分からないことを作り話にしない。実際に経験していないことを経験したと言わない。\n"+
@@ -1785,15 +1798,13 @@ const LLM={
   ];
 
   try{
+   const taskRequest=!!conversationContext.intent?.task;
    const draft=await this.generate(messages,casual
-    ?{temperature:0.7,top_p:0.8,max_tokens:128}
-    :{temperature:0.2,top_p:0.75,max_tokens:190}
+    ?{temperature:taskRequest?0.55:0.7,top_p:0.82,max_tokens:taskRequest?208:144}
+    :{temperature:0.2,top_p:0.75,max_tokens:208}
    );
    if(!draft)return null;
-   let clean=String(draft)
-    .replace(/<think>[\s\S]*?<\/think>/gi,"")
-    .replace(/^\s*<\|.*?\|>\s*/,"")
-    .trim();
+   let clean=sanitizeModelReply(draft);
    if(!clean)return null;
    /* 意図と大きくずれた返答だけ、同じ1.7Bモデルで一度だけ修正する */
    const quality=assessResponseQuality(text,clean);
@@ -1803,7 +1814,7 @@ const LLM={
      ...recent,
      {role:"user",content:"【発言】"+text+"\\n【意図】"+conversationContext.focus+"\\n【不適切だった返答】"+clean+"\\n意図に合う返答だけを書いてください。"}
     ],{temperature:0.25,top_p:0.7,max_tokens:112});
-    const candidate=String(repaired||"").trim();
+    const candidate=sanitizeModelReply(repaired);
     if(candidate&&assessResponseQuality(text,candidate).ok){
      if(!sources.length)return candidate;
      /* 資料付き回答は後段の出典監査へ進める */
@@ -1821,7 +1832,8 @@ const LLM={
     {role:"system",content:auditSystem},
     {role:"user",content:auditInput}
    ],{temperature:0.1,top_p:0.65,max_tokens:150});
-   if(audited&&assessResponseQuality(text,audited).ok)return audited.trim();
+   const auditedClean=sanitizeModelReply(audited);
+   if(auditedClean&&assessResponseQuality(text,auditedClean).ok)return auditedClean;
    return assessResponseQuality(text,clean).ok?clean:null;
   }catch(e){
    console.error("LLM generation error",e);
@@ -2546,10 +2558,7 @@ async function sendMessage(){
      ...recent,
      {role:"user",content:text}
     ],{temperature:0.75,top_p:0.9,max_tokens:160});
-    const compactReply=String(compactRaw||"")
-     .replace(/<think>[\s\S]*?<\/think>/gi,"")
-     .replace(/<\|[^|]*\|>/g,"")
-     .trim();
+    const compactReply=sanitizeModelReply(compactRaw);
     if(compactReply&&assessResponseQuality(text,compactReply).ok)reply=compactReply;
    }catch(retryError){console.error("Compact conversation retry failed",retryError);}
   }
@@ -3902,8 +3911,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.148と画面表示の同期",()=>{
-  assert(VERSION==="3.148");
+ test("バージョン3.149と画面表示の同期",()=>{
+  assert(VERSION==="3.149");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -3913,8 +3922,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.148と画面表示の同期",()=>{
-  assert(VERSION==="3.148");
+ test("バージョン3.149と画面表示の同期",()=>{
+  assert(VERSION==="3.149");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4613,6 +4622,20 @@ function runTests(){
   assert(!assessResponseQuality(q,q).ok,"入力文の丸写しを許可している");
  });
  
+ test("日本語の技術用語や型番を英語出力と誤判定しない",()=>{
+  assert(!containsForeignOutput("CADとFEMを使い、M42ボルトの荷重条件を確認します。"),"日本語の技術回答を拒否した");
+  assert(containsForeignOutput("This is a response generated entirely in English."),"英語主体の応答を検出できない");
+ });
+ test("モデル出力の思考タグと制御トークンを除去",()=>{
+  const cleaned=sanitizeModelReply("<think>internal</think>回答です。 <|im_end|>");
+  assert(cleaned==="回答です。","内部タグや制御トークンが残っている");
+ });
+ test("作業依頼には具体的な着手点を含める",()=>{
+  const q="シーブの設計をしたいのですが、手伝ってくれますか？";
+  const good="もちろん、一緒に進めよう。まずシーブの用途とロープ径を確認しよう。";
+  assert(assessResponseQuality(q,good).ok,"具体的な作業回答を拒否した");
+  assert(!!recoverableTaskReply(q),"失敗時の作業継続案がない");
+ });
  test("シーブ設計の協力依頼はモデル生成失敗時も作業を継続できる",()=>{
   const q="シーブの設計をしたいのですが、手伝ってくれますか？";
   const reply=recoverableTaskReply(q);
