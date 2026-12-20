@@ -1536,13 +1536,32 @@ const LLM={
     let appConfig=mod.prebuiltAppConfig
      ?{...mod.prebuiltAppConfig,cacheBackend:"indexeddb"}
      :undefined;
+    const cacheApiConfig=mod.prebuiltAppConfig?{...mod.prebuiltAppConfig,cacheBackend:"cache"}:undefined;
     modelCacheInfo.cacheBackend=appConfig?.cacheBackend||"default";
     modelCacheInfo.cacheCheck="unknown";
     if(typeof mod.hasModelInCache==="function"){
      try{
       modelCacheInfo.weightsCached=await mod.hasModelInCache(MODEL_ID,appConfig);
       modelCacheInfo.cacheCheck=modelCacheInfo.weightsCached?"cached":"missing";
-     }catch(cacheCheckError){modelCacheInfo.cacheCheck="error";console.warn("Model cache inspection failed",cacheCheckError);}
+     }catch(cacheCheckError){
+      modelCacheInfo.cacheCheck="error";
+      console.warn("IndexedDB model cache inspection failed",cacheCheckError);
+     }
+     /* 旧バージョンがCache APIに保存した重みも探し、見つかれば再取得せず同じ保存先を使う */
+     if(!modelCacheInfo.weightsCached&&cacheApiConfig){
+      try{
+       const cachedInCacheApi=await mod.hasModelInCache(MODEL_ID,cacheApiConfig);
+       if(cachedInCacheApi){
+        appConfig=cacheApiConfig;
+        modelCacheInfo.cacheBackend="cache";
+        modelCacheInfo.weightsCached=true;
+        modelCacheInfo.cacheCheck="cached";
+       }else if(modelCacheInfo.cacheCheck==="error"){modelCacheInfo.cacheCheck="missing";}
+      }catch(cacheApiCheckError){
+       console.warn("Cache API model cache inspection failed",cacheApiCheckError);
+       if(modelCacheInfo.cacheCheck==="error")modelCacheInfo.cacheCheck="missing";
+      }
+     }
     }else{modelCacheInfo.cacheCheck="error";console.warn("WebLLM cache inspection API is unavailable");}
     updateStorageStatus();
     $("llmStatusText").textContent=modelCacheInfo.weightsCached
@@ -1597,7 +1616,7 @@ const LLM={
     modelState.lastError="";
     safeWrite(KEY.model,modelState);
     $("llmProgress").style.width="100%";
-    $("llmStatusText").textContent="会話モデル 1.7B 起動完了 · 次回起動では保存済みデータを再利用します"+(modelCacheInfo.persistent?" · 永続保存許可あり":" · ブラウザの保存領域設定に依存");
+    $("llmStatusText").textContent="会話モデル 1.7B 起動完了 · "+(modelCacheInfo.weightsCached?"保存済みデータを確認済み":"モデル保存状態を確認できません")+(modelCacheInfo.persistent?" · 永続保存許可あり":" · ブラウザの保存領域設定に依存");
     $("brainStatus").textContent="LLM 1.7B 起動済み";
     await refreshModelStorageStatus();
     return true;
@@ -3941,6 +3960,8 @@ function runTests(){
   assert(LLM.load.toString().includes('cacheBackend:"indexeddb"'));
   assert(LLM.load.toString().includes("hasModelInCache"));
   assert(LLM.load.toString().includes("weightsCached"));
+  assert(LLM.load.toString().includes("cacheApiConfig"));
+  assert(LLM.load.toString().includes("cachedInCacheApi"));
  });
  test("モデル保存領域の永続化状態を確認",()=>{
   assert(LLM.load.toString().includes("navigator.storage.persisted"));
