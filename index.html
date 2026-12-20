@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./manifest.webmanifest?v=3">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU · LIVING 3.91</title>
+<title>NEMU · LIVING 3.92</title>
 
 <style>
 *{box-sizing:border-box}
@@ -135,7 +135,7 @@ header p{color:#d0e4ff;font-size:7px;margin:1px}
  width:8px;height:8px;border:2px solid #a34e79;border-radius:50%
 }
 .character.listening .body{box-shadow:0 0 30px #8ee8ff,0 0 65px #398de8}
-/* 思考表現3.91：両腕を自然に表示し、視線・表情・思考の光で考える */
+/* 思考表現3.92：両腕を自然に表示し、視線・表情・思考の光で考える */
 /* 右腕は通常表示。胴体の後ろから自然につながる既存配置を維持 */
 .character.thinking .arm.left{opacity:.35;transform:rotate(18deg)}
 .character.thinking .body{
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU</h1>
- <p>YOUR LITTLE AI FRIEND · LIVING 3.91</p>
+ <p>YOUR LITTLE AI FRIEND · LIVING 3.92</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU 3.91 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU 3.92 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU · LIVING 3.91 · LOCAL AI FIRST</footer>
+<footer>NEMU · LIVING 3.92 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -686,7 +686,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.91";
+const VERSION="3.92";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -906,7 +906,7 @@ const Core={
  },
  label(){
   $("memoryLabel").textContent=
-   `NEMU 3.91 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
+   `NEMU 3.92 · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
 
@@ -2794,34 +2794,51 @@ function normalizeWeatherPlaceName(value){
 
 async function fetchWeatherForPlace(requestedPlace){
  const place=String(requestedPlace||"").trim();
- if(!place)throw Error("地域名が空です。例：「京都の天気を教えて」");
+ if(!place)throw Error("地域名が空です。例：「大阪の天気を教えて」");
  const status=$("weatherStatus"),button=$("weatherFetchButton");
  if(status)status.textContent="地域を特定して予報を取得しています…";
  if(button)button.disabled=true;
  try{
-  const candidates=[place,place.replace(/(都|道|府|県|市|区|町|村)$/,""),place.replace(/市内$/,"")]
-   .map(x=>x.trim()).filter((x,i,a)=>x&&a.indexOf(x)===i);
+  const aliases={
+   "大阪":["大阪市","Osaka"],"大阪府":["Osaka"],
+   "東京":["東京都","Tokyo"],"東京都":["Tokyo"],
+   "京都":["京都市","Kyoto"],"京都府":["Kyoto"],
+   "神戸":["神戸市","Kobe"],"兵庫":["兵庫県","Hyogo"],"兵庫県":["Hyogo"],
+   "横浜":["横浜市","Yokohama"],"名古屋":["名古屋市","Nagoya"],
+   "札幌":["札幌市","Sapporo"],"福岡":["福岡市","Fukuoka"],
+   "仙台":["仙台市","Sendai"],"広島":["広島市","Hiroshima"],
+   "千葉":["千葉市","Chiba"],"さいたま":["さいたま市","Saitama"],
+   "那覇":["那覇市","Naha"],"奈良":["奈良市","Nara"],
+   "静岡":["静岡市","Shizuoka"],"浜松":["浜松市","Hamamatsu"],
+   "岡山":["岡山市","Okayama"],"熊本":["熊本市","Kumamoto"],
+   "鹿児島":["鹿児島市","Kagoshima"],"新潟":["新潟市","Niigata"],
+   "金沢":["金沢市","Kanazawa"],"高松":["高松市","Takamatsu"],
+   "松山":["松山市","Matsuyama"],"長崎":["長崎市","Nagasaki"]
+  };
+  const base=place.replace(/(都|道|府|県|市|区|町|村)$/,"").trim();
+  const names=[place,...(aliases[place]||[]),...(aliases[base]||[]),base]
+   .filter((x,i,a)=>x&&a.indexOf(x)===i);
   let loc=null,lastGeoError="";
-  const normalize=normalizeWeatherPlaceName;
-  for(const name of candidates){
-   const geoUrl="https://geocoding-api.open-meteo.com/v1/search?"+new URLSearchParams({
-    name,count:"10",language:"ja",format:"json",countryCode:"JP"
-   });
-   const geoResponse=await fetch(geoUrl,{headers:{Accept:"application/json"},cache:"no-store"});
+  for(const name of names){
+   const isRoman=/^[A-Za-z .'-]+$/.test(name);
+   const params=new URLSearchParams({name,count:"30",language:isRoman?"en":"ja",format:"json",countryCode:"JP"});
+   const geoResponse=await fetch("https://geocoding-api.open-meteo.com/v1/search?"+params.toString(),{headers:{Accept:"application/json"},cache:"no-store"});
    if(!geoResponse.ok){lastGeoError="地域検索に失敗しました（HTTP "+geoResponse.status+"）";continue;}
    const geo=await geoResponse.json();
    const results=(geo.results||[]).filter(x=>String(x.country_code||"").toUpperCase()==="JP");
    if(!results.length)continue;
-   const q=normalize(name);
+   const norm=v=>String(v||"").normalize("NFKC").replace(/[\\s　]/g,"").replace(/(都|道|府|県|市|区|町|村)$/,"").toLowerCase();
+   const q=norm(name);
    const ranked=results.map(x=>{
-    const exact=normalize(x.name)===q;
-    const adminMatch=[x.admin1,x.admin2,x.admin3].some(v=>normalize(v)===q);
-    const starts=normalize(x.name).startsWith(q)||q.startsWith(normalize(x.name));
-    return {x,score:(exact?100:0)+(adminMatch?70:0)+(starts?15:0)+(Math.min(12,Math.log10((Number(x.population)||0)+1))*0.2)};
-   }).filter(v=>v.score>=15).sort((a,b)=>b.score-a.score);
+    const exact=norm(x.name)===q;
+    const adminMatch=[x.admin1,x.admin2,x.admin3,x.admin4].some(v=>norm(v)===q);
+    const starts=norm(x.name).startsWith(q)||q.startsWith(norm(x.name));
+    const isCity=/PPL|PPLA|PPLC/.test(String(x.feature_code||""));
+    return {x,score:(exact?120:0)+(adminMatch?80:0)+(starts?20:0)+(isCity?8:0)+Math.min(10,Math.log10((Number(x.population)||0)+1))};
+   }).filter(v=>v.score>=20).sort((a,b)=>b.score-a.score);
    if(ranked.length){loc=ranked[0].x;break;}
   }
-  if(!loc)throw Error(lastGeoError||"「"+place+"」に一致する日本国内の地域を特定できませんでした。市区町村名や都道府県名をもう少し詳しく指定してください。");
+  if(!loc)throw Error(lastGeoError||"「"+place+"」に一致する日本国内の地域を特定できませんでした。市区町村名または都道府県名を指定してください。");
   const params=new URLSearchParams({
    latitude:String(loc.latitude),longitude:String(loc.longitude),
    daily:"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset",
@@ -3165,7 +3182,7 @@ function backup(){
   knowledge,
   modelState,
   selfLearning
- },"NEMU-3.91-backup.json");
+ },"NEMU-3.92-backup.json");
 }
 
 function validateBackupData(data){
@@ -3357,8 +3374,8 @@ function runTests(){
   if(!value)throw Error(message||"失敗");
  };
 
- test("バージョン3.91",()=>{
-  assert(VERSION==="3.91");
+ test("バージョン3.92",()=>{
+  assert(VERSION==="3.92");
  });
  test("地域検索は日本国内の候補を複数取得",()=>{
   const source=fetchWeatherForPlace.toString();
@@ -4233,7 +4250,7 @@ function init(){
    return;
   }
 
-  download(lastReport,"NEMU-3.91-tests.json");
+  download(lastReport,"NEMU-3.92-tests.json");
  });
 
  /* パネル閉じる */
