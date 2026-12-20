@@ -423,7 +423,7 @@ footer{
 }
 
 /* 3.113：考え中は「ぶりっこ」寄りの甘くて愛嬌のある仕草に統一 */
-<style id="nemu-cute-thinking-style">
+/* 思考中の可愛い仕草：既存style要素内にCSSとして配置 */
 .character.thinking .body{
  transform-origin:50% 78%;
  animation:nemuCuteThinkBody 3.6s ease-in-out infinite!important;
@@ -501,13 +501,12 @@ footer{
  .character.thinking .arm.right{transform:rotate(48deg)!important}
 }
 </style>
-</style>
 </head>
 
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.105</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.114</p>
 </header>
 
 <section class="character-stage">
@@ -766,7 +765,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.113";
+const VERSION="3.114";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3747,14 +3746,19 @@ function runTests(){
   assert(source.includes("mascotStartRoam()"),"自律移動が開始されない");
  });
  test("考え中の表情は可愛い仕草のCSSを使用",()=>{
-  const style=document.getElementById("nemu-cute-thinking-style");
-  assert(!!style,"可愛い思考表現のスタイルがない");
+  const style=document.querySelector("style");
+  assert(!!style&&style.textContent.includes("nemuCuteThinkBody"),"可愛い思考表現のスタイルがない");
   assert(style.textContent.includes("nemuCuteThinkBody"),"思考中の動きがない");
   assert(style.textContent.includes(".character.thinking .arm.right"),"両腕のポーズ指定がない");
   assert(style.textContent.includes(".character.thinking .blush"),"頬の赤み指定がない");
  });
- test("バージョン3.113",()=>{
-  assert(VERSION==="3.113");
+ test("style要素の入れ子がなくCSS構造が正常",()=>{
+  const styles=[...document.querySelectorAll("style")];
+  assert(styles.length===1,"style要素の数が想定外");
+  assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
+ });
+ test("バージョン3.114",()=>{
+  assert(VERSION==="3.114");
  });
  test("複数条件の依頼に構造化ガイドを付与",()=>{
   const compare=buildStructuredTaskContext("AとBを費用と性能で比較して、どちらがおすすめか教えて");
