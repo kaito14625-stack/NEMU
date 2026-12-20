@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.118</title>
+<title>NEMU TEST · LIVING 3.119</title>
 
 <style>
 *{box-sizing:border-box}
@@ -422,7 +422,7 @@ footer{
  }
 }
 
-/* 3.118：思考中は顔の表情だけで表現。手足・胴体のポーズ変更なし */
+/* 3.119：🤔をイメージした顔だけの思考表情 */
 .character.thinking .arm,
 .character.thinking .thought-mark{display:none!important}
 .character.thinking .body{
@@ -433,21 +433,21 @@ footer{
 .character.thinking .face:before,
 .character.thinking .face:after{
  content:"";position:absolute;top:-7px;width:12px;height:3px;
- border-top:1.7px solid #52688f;border-radius:50%;
- opacity:.9;pointer-events:none;
+ border-top:2px solid #52688f;border-radius:50%;
+ opacity:.95;pointer-events:none;
 }
 .character.thinking .face:before{
  left:calc(50% - 27px);
- transform:rotate(-11deg) translateY(-1px);
+ transform:rotate(-20deg) translateY(-3px);
 }
 .character.thinking .face:after{
  right:calc(50% - 27px);
- transform:rotate(5deg);
+ transform:rotate(7deg) translateY(0);
 }
 .character.thinking .eye{
- transform:translateY(-2px)!important;
+ transform:translate(2px,-3px)!important;
  transform-origin:50% 50%;
- animation:nemuThinkingBlink118 5.2s ease-in-out infinite!important;
+ animation:nemuThinkingBlink119 5.2s ease-in-out infinite!important;
 }
 .character.thinking .eye:last-child{
  animation-delay:.08s!important;
@@ -455,18 +455,18 @@ footer{
 .character.thinking .mouth{
  width:8px!important;height:3px!important;top:25px!important;
  border:0!important;border-bottom:2px solid #99466f!important;
- border-radius:0 0 50% 50%!important;
+ border-radius:0 0 45% 45%!important;
  background:transparent!important;
- transform:translateX(-50%)!important;
+ transform:translateX(-50%) rotate(-13deg)!important;
  animation:none!important;
 }
 .character.thinking .blush{animation:none!important}
-@keyframes nemuThinkingBlink118{
- 0%,43%,49%,100%{transform:translateY(-2px) scaleY(1)}
- 46%{transform:translateY(-2px) scaleY(.12)}
+@keyframes nemuThinkingBlink119{
+ 0%,43%,49%,100%{transform:translate(2px,-3px) scaleY(1)}
+ 46%{transform:translate(2px,-3px) scaleY(.12)}
 }
 @media(prefers-reduced-motion:reduce){
- .character.thinking .eye{animation:none!important;transform:translateY(-2px)!important}
+ .character.thinking .eye{animation:none!important;transform:translate(2px,-3px)!important}
 }
 </style>
 </head>
@@ -474,7 +474,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.118</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.119</p>
 </header>
 
 <section class="character-stage">
@@ -532,7 +532,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.118 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.119 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -572,7 +572,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.118 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.119 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -733,7 +733,7 @@ footer{
 <script>
 "use strict";
 
-const VERSION="3.118";
+const VERSION="3.119";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3721,7 +3721,8 @@ function runTests(){
  });
  test("考え中は片手を顎に添える自然なジェスチャー",()=>{
   const style=document.querySelector("style");
-  assert(!!style&&style.textContent.includes("nemuThinkingBlink118"),"思考中の表情CSSがない");
+  assert(!!style&&style.textContent.includes("nemuThinkingBlink119"),"🤔風の思考表情CSSがない");
+  assert(!!style&&style.textContent.includes("rotate(-20deg) translateY(-3px)"),"片眉を上げる表情がない");
   assert(!!style&&style.textContent.includes(".character.thinking .arm,")&&style.textContent.includes("display:none!important"),"思考中に手足を隠す指定がない");
   assert(style.textContent.includes(".character.thinking .arm.left"),"顎に添える腕の指定がない");
   assert(style.textContent.includes("nemuThinkHand"),"手の微細な動きがない");
@@ -3734,8 +3735,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.118と画面表示の同期",()=>{
-  assert(VERSION==="3.118");
+ test("バージョン3.119と画面表示の同期",()=>{
+  assert(VERSION==="3.119");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
