@@ -6335,7 +6335,7 @@ const fmt=(n,d=2)=>Number(n).toLocaleString("ja-JP",{maximumFractionDigits:d,min
 function calculate(x){
  const car0=x.dcCar,Q=x.dcLoad,beta=x.dcBeta,v=x.dcSpeed,i=x.dcRope,D=x.dcSheave,G=x.dcGear,eg=x.dcGearEta,em=x.dcMotorEta,a=x.dcAccel,g=x.dcGravity;
  const cw=car0+beta*Q,r=D/2,ns=60*i*v/(Math.PI*D),nm=G*ns;
- const cases=[0,.25,.5,.75,1].map(f=>{
+ const cases=[...new Set([0,.25,.5,.75,1,beta])].sort((a,b)=>a-b).map(f=>{
   const car=car0+Q*f,delta=car-cw,moving=car+cw;
   const rows=[1,-1].map(dir=>{
    const F=delta*g+dir*moving*a,signedV=dir*v;
@@ -6353,7 +6353,7 @@ function render(){
   const x=read(),r=calculate(x);localStorage.setItem(key,JSON.stringify(x));
   const all=r.cases.flatMap(c=>c.rows.map(row=>({...row,f:c.f,delta:c.delta})));
   const worstT=all.reduce((a,b)=>a.absTorque>b.absTorque?a:b),worstP=all.reduce((a,b)=>a.absPower>b.absPower?a:b);
-  let html='<div class="dc-good"><b>計算完了 · 5荷重条件 × 上昇／下降 = 10ケース</b></div>';
+  let html='<div class="dc-good"><b>計算完了 · 平衡率を含む荷重条件 × 上昇／下降 = '+r.cases.length*2+'ケース'</b></div>';
   html+='<p>釣合おもり質量：<b>'+fmt(r.cw)+' kg</b>　シーブ回転数：<b>'+fmt(r.ns)+' rpm</b><br>モーター回転数：<b>'+fmt(r.nm)+' rpm</b>　ロープ速度：<b>'+fmt(x.dcRope*x.dcSpeed)+' m/s</b></p>';
   html+='<div class="dc-table-wrap"><table class="dc-table"><thead><tr><th>積載率</th><th>質量差<br>かご−釣合</th><th>方向</th><th>必要力<br>N</th><th>モーター軸<br>トルク N·m</th><th>軸動力<br>kW</th><th>電力概算<br>kW</th></tr></thead><tbody>';
   r.cases.forEach(c=>c.rows.forEach(row=>{html+='<tr><td>'+Math.round(c.f*100)+'%</td><td>'+fmt(c.delta,1)+'</td><td>'+(row.dir===1?'上昇':'下降')+'</td><td>'+fmt(row.F,1)+'</td><td>'+fmt(row.motorTorque,2)+'</td><td>'+fmt(row.shaftPower/1000,2)+'</td><td>'+fmt(row.electrical/1000,2)+'</td></tr>'; }));
@@ -6367,7 +6367,7 @@ function selfTest(){
  const test=(name,fn)=>{try{out.push((fn()?"✓ ":"✕ ")+name);}catch(e){out.push("✕ "+name+"："+e.message);}};
  test("釣合おもり質量",()=>Math.abs(calculate(d).cw-1650)<1e-9);
  test("積載率0%の質量差",()=>Math.abs(calculate(d).cases[0].delta+450)<1e-9);
- test("積載率50%の質量差",()=>Math.abs(calculate(d).cases[2].delta-50)<1e-9);
+ test("平衡率で質量差ゼロ",()=>Math.abs(calculate(d).cases.find(c=>Math.abs(c.f-d.dcBeta)<1e-12).delta)<1e-9);\n test("積載率50%の質量差",()=>Math.abs(calculate(d).cases.find(c=>Math.abs(c.f-.5)<1e-12).delta-50)<1e-9);
  test("積載率100%の質量差",()=>Math.abs(calculate(d).cases[4].delta-550)<1e-9);
  test("ローピング比2倍でシーブ回転数2倍",()=>Math.abs(calculate({...d,dcRope:2}).ns/calculate({...d,dcRope:1}).ns-2)<1e-10);
  test("シーブ径2倍で回転数半分",()=>Math.abs(calculate({...d,dcSheave:1}).ns/calculate({...d,dcSheave:.5}).ns-.5)<1e-10);
