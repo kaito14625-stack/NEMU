@@ -6844,7 +6844,9 @@ const labels={
 };
 const canonical={shaft:{My:"N·mm",Mz:"N·mm",T:"N·mm",d:"mm",Sy:"MPa",Kb:"",Kt:""},beam:{P:"N",L:"mm",a:"mm",b:"mm",h:"mm",E:"MPa"},bearing:{C:"kN",P:"kN",n:"rpm"},elevator:{car:"kg",Q:"kg",beta:"",v:"m/s",i:"",D:"m",G:"",etaG:"",etaM:"",acc:"m/s²",g:"m/s²"},traction:{mu:"",theta:"deg",T1:"N",T2:"N",D:"mm",d:"mm"}};
 function detectMode(t){
- if(/軸受|ベアリング|bearing|寿命/.test(t))return "bearing";
+ const intent=/(設計|計算|検討|評価|算出|求め|照査|強度|応力|寿命計算|必要動力|容量選定|トラクション)/.test(t);
+ if(!intent)return null;
+ if(/軸受|ベアリング|bearing/.test(t)&&/(寿命|荷重|計算|設計|照査)/.test(t))return "bearing";
  if(/単純支持|はり|梁|ビーム/.test(t))return "beam";
  if(/巻上機|エレベーター.*(駆動|モーター|巻上)|モーター.*(容量|選定)|釣合おもり|ローピング/.test(t))return "elevator";
  if(/トラクション|ロープ.*(張力|滑り)|シーブ.*(ロープ|摩擦)|ロープ.*シーブ/.test(t))return "traction";
