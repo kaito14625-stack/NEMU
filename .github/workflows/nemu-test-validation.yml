@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "test346.html"
+      - "engineering.js"
       - ".github/workflows/nemu-test-validation.yml"
   workflow_dispatch:
 
@@ -40,6 +41,9 @@ jobs:
 
       - name: Check JavaScript syntax
         run: node --check /tmp/nemu-test346.js
+
+      - name: Check engineering module syntax
+        run: node --check engineering.js
 
       - name: Verify required model and recovery safeguards
         run: |
