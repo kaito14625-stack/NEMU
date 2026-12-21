@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-21T14:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.170</title>
+<title>NEMU TEST · LIVING 3.171</title>
 
 <style>
 *{box-sizing:border-box}
@@ -453,7 +453,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.170</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.171</p>
 </header>
 
 <section class="character-stage">
@@ -511,7 +511,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.170 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.171 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -551,7 +551,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.170 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.171 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1007,7 +1007,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.170";
+const VERSION="3.171";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2660,25 +2660,34 @@ async function performSelfLearning(){
  * ユーザー操作が止まっているときだけ実行する。
  * Safariのバックグラウンドでは実行されない。
  */
+/* 自律学習はLLM推論を使わず公開資料を取得するため、LLM起動済みでも実行可能。
+   ただし会話・音声・モデル起動中、画面非表示、操作直後は実行しない。 */
+function canRunSelfLearning(state,now=Date.now()){
+ return !!state.enabled&&
+  !state.paused&&
+  now-state.lastInteraction>=90000&&
+  !!state.visible&&
+  !state.sending&&!state.thinking&&!state.speaking&&
+  !state.listening&&!state.llmLoading&&!state.busy;
+}
+
 function scheduleSelfLearning(){
  clearTimeout(selfLearningTimer);
 
  if(!selfLearning.enabled||selfLearningPaused)return;
 
  selfLearningTimer=setTimeout(async()=>{
-  if(!selfLearning.enabled)return;
+  const allowed=canRunSelfLearning({
+   enabled:selfLearning.enabled,
+   paused:selfLearningPaused,
+   lastInteraction:selfLearningLastInteraction,
+   visible:document.visibilityState==="visible",
+   sending,thinking,speaking,listening,llmLoading,
+   llmReady,
+   busy:selfLearningBusy
+  });
 
-  const idleFor=Date.now()-selfLearningLastInteraction;
-  const IDLE_REQUIRED=90000;
-
-  if(
-   idleFor>=IDLE_REQUIRED&&
-   document.visibilityState==="visible"&&
-   !sending&&!thinking&&!speaking&&!listening&&!llmLoading&&!llmReady&&
-   !selfLearningBusy
-  ){
-   await performSelfLearning();
-  }
+  if(allowed)await performSelfLearning();
 
   scheduleSelfLearning();
 
@@ -4408,8 +4417,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.170と画面表示の同期",()=>{
-  assert(VERSION==="3.170");
+ test("バージョン3.171と画面表示の同期",()=>{
+  assert(VERSION==="3.171");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4419,8 +4428,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.170と画面表示の同期",()=>{
-  assert(VERSION==="3.170");
+ test("バージョン3.171と画面表示の同期",()=>{
+  assert(VERSION==="3.171");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -5340,6 +5349,27 @@ function runTests(){
 
  test("学習ログ配列",()=>{
   assert(Array.isArray(selfLearning.logs));
+ });
+
+ test("LLM起動済みでもアイドル時の自律学習を許可",()=>{
+  const state={
+   enabled:true,paused:false,lastInteraction:1000,visible:true,
+   sending:false,thinking:false,speaking:false,listening:false,
+   llmLoading:false,llmReady:true,busy:false
+  };
+  assert(canRunSelfLearning(state,91000),
+   "LLM起動済みという理由だけで自律学習を止めている");
+ });
+
+ test("会話中・画面非表示・操作直後は自律学習を停止",()=>{
+  const base={
+   enabled:true,paused:false,lastInteraction:1000,visible:true,
+   sending:false,thinking:false,speaking:false,listening:false,
+   llmLoading:false,llmReady:true,busy:false
+  };
+  assert(!canRunSelfLearning({...base,sending:true},91000));
+  assert(!canRunSelfLearning({...base,visible:false},91000));
+  assert(!canRunSelfLearning(base,50000));
  });
 
  test("学習済み管理",()=>{
