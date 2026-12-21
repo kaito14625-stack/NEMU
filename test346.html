@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T12:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.610</title>
+<title>NEMU TEST · LIVING 3.620</title>
 
 <style>
 *{box-sizing:border-box}
@@ -497,8 +497,8 @@ footer{
    <label>声の種類</label>
    <select id="voiceSelect"><option value="">自動選択</option></select>
   </div>
-  <div class="setting-row"><label>声の雰囲気</label><select id="voiceStyleSelect"><option value="reference">動画参考・やわらか明るめ</option><option value="bright">明るく元気</option><option value="calm">落ち着いて優しい</option><option value="manual">手動調整</option></select></div>
-  <div style="font-size:8px;color:#c9dcff;line-height:1.5;margin:2px 0 8px">現在はiPhone標準音声を使用します。会話内容に合わせて声の高さ・速さを変える感情表現を追加しています。動画の声そのものの再現には、本人の同意・利用許諾がある音声素材と対応する音声モデルが別途必要です。</div>
+  <div class="setting-row"><label>声の雰囲気</label><select id="voiceStyleSelect"><option value="reference">NEMUオリジナル・やわらか明るめ</option><option value="bright">明るく元気</option><option value="calm">落ち着いて優しい</option><option value="manual">手動調整</option></select></div>
+  <div style="font-size:8px;color:#c9dcff;line-height:1.5;margin:2px 0 8px">現在はiPhone標準音声を使用するNEMU独自の声です。文脈に応じて明るい・優しい・好奇心・真剣の話し方を切り替えます。声の複製は本人の許可と利用権が確認できた音声素材がある場合にのみ検討します。</div>
   <div class="setting-row">
    <label>声の高さ</label>
    <input id="pitchRange" type="range" min=".7" max="1.8" step=".05">
@@ -518,7 +518,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.610 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.620 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -556,7 +556,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.610 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.620 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1101,7 +1101,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.500";
+const VERSION="3.620";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2219,7 +2219,7 @@ const LLM={
   const designSession=window.NEMU_DESIGN_CONVERSATION_3500?.getContext?.();
   const designSessionContext=designSession?"\n【継続中の設計セッション】\n対象："+designSession.title+"\n確定入力値："+Object.entries(designSession.values||{}).map(([k,v])=>k+"="+v).join("、")+"\n"+(designSession.lastResult?"直近計算結果："+Object.entries(designSession.lastResult.result?.metrics||{}).map(([k,v])=>k+"="+v).join("、")+"\n":"")+"この設計セッションの条件を優先し、質問には設計文脈に沿って説明する。保存済み条件を勝手に変更せず、未入力値は推測しない。":"";
   const designReview=window.NEMU_DESIGN_REVIEW_3600?.plan?.(text,designSession);
-  const designReviewContext=designReview?"\\n【設計レビュー計画】\\n対象："+designReview.domain+"\\n確認項目："+designReview.checks.join("、")+"\\n不足情報："+designReview.missing.join("、")+"\\n次に確認すること："+designReview.nextQuestion+"\\nこれは検討漏れ防止用の暫定チェックリストであり、法規適合・安全認証・設計合否を保証しない。未確認条件を推測しない。":"";
+  const designReviewContext=designReview?"\\n【設計レビュー計画】\\n対象："+designReview.domain+"\\n確認項目："+designReview.checks.join("、")+"\\n候補計算・確認モジュール："+(designReview.moduleCandidates||[]).join("、")+"\\n運転・荷重ケース："+(designReview.loadCases||[]).join("、")+"\\n入力済みカテゴリ："+(designReview.knownInputCategories||[]).join("／")+"\\n不足情報："+designReview.missing.join("、")+"\\n入力の出所管理："+(designReview.inputProvenance||[]).join("；")+"\\n次に確認すること："+designReview.nextQuestion+"\\n各モジュールの適用条件を確認し、複数ケースの最悪値を比較する。未入力値を推測・補完せず、仮定は仮定として明記する。これは検討漏れ防止用の暫定レビューであり、法規適合・安全認証・設計合否を保証しない。":"";
   const engineeringContext=buildEngineeringContext(text)+autoCalculationContext+designSessionContext+designReviewContext;
   const sourceContext=sources.slice(0,2).map((item,i)=>{
    const freshness=knowledgeFreshnessLabel(item,text);
@@ -3655,58 +3655,53 @@ function loadVoices(){
  select.value=selected||"";
 }
 
+let nemuVoiceGeneration=0;
+function classifyVoiceEmotion(phrase){
+ const t=String(phrase||"");
+ if(/(ありがとう|うれし|嬉し|やった|すごい|最高|楽しみ|おめでとう|わあ|わー|できた|成功|好き)/.test(t))return "happy";
+ if(/(悲し|つら|辛い|残念|ごめん|心配|寂し|泣|疲れた|大丈夫？)/.test(t))return "gentle";
+ if(/[？?]|(どうして|なぜ|本当|かな|でしょうか)/.test(t))return "curious";
+ if(/(危険|注意|警告|必ず|禁止|重大|安全)/.test(t))return "serious";
+ return "neutral";
+}
 function speak(text){
- if(!voiceOn||!window.speechSynthesis)return;
-
+ if(!voiceOn||!window.speechSynthesis||!String(text||"").trim())return;
+ const generation=++nemuVoiceGeneration;
  speechSynthesis.cancel();
-
  speaking=true;
  setMood("speaking");
-
  const selected=voices.find(v=>v.voiceURI===voice.voiceURI);
  const japanese=voices.find(v=>/^ja/i.test(v.lang));
  const selectedVoice=selected||japanese;
-
- const parts=String(text)
-  .replace(/https?:\/\/\S+/g,"")
-  .split(/(?<=[。！？!?])/)
-  .map(x=>x.trim())
-  .filter(Boolean);
-
- let index=0;
-
+ const clean=String(text).replace(/https?:\/\/\S+/g,"").replace(/\*\*/g,"").replace(/[#*_\x60]/g,"").replace(/\s+/g," ").trim();
+ const parts=clean.split(/(?<=[。！？!?])|(?<=、)/).map(x=>x.trim()).filter(Boolean).slice(0,80);
+ let index=0,finished=false;
+ const finish=()=>{
+  if(finished||generation!==nemuVoiceGeneration)return;
+  finished=true;speaking=false;finishMood();mascotStartRoam();
+ };
  function next(){
-  if(index>=parts.length){
-   speaking=false;
-   finishMood();
-   mascotStartRoam();
-   return;
-  }
-
+  if(generation!==nemuVoiceGeneration)return;
+  if(index>=parts.length){finish();return;}
   const phrase=parts[index++];
   const u=new SpeechSynthesisUtterance(phrase);
   u.lang="ja-JP";
-  let pitch=Number(voice.pitch)||1.2,rate=Number(voice.rate)||.92;
-  u.volume=Number(voice.volume)||1;
+  let pitch=Number(voice.pitch);if(!Number.isFinite(pitch))pitch=1.2;
+  let rate=Number(voice.rate);if(!Number.isFinite(rate))rate=.92;
+  const volume=Number(voice.volume);u.volume=Math.max(.1,Math.min(1,Number.isFinite(volume)?volume:1));
   if(voice.profile==="reference"){pitch=1.32;rate=.94;}
   else if(voice.profile==="bright"){pitch=1.38;rate=1.02;}
   else if(voice.profile==="calm"){pitch=1.08;rate=.88;}
-  /* 端末内の簡易感情プロソディ：会話内容に合わせて高さと速さを調整 */
-  const emotion=/(うれし|嬉し|やった|すごい|ありがとう|おめでとう|楽しみ|最高|わー|わあ|！|!)/.test(phrase)?"happy":/(悲し|つら|辛い|残念|ごめん|心配|大丈夫|泣|寂し)/.test(phrase)?"gentle":(/[？?]|どうして|なぜ|かな？|でしょうか/.test(phrase)?"curious":"neutral");
-  if(emotion==="happy"){pitch+=.12;rate+=.06;}else if(emotion==="gentle"){pitch-=.12;rate-=.08;}else if(emotion==="curious"){pitch+=.07;rate-=.02;}
+  const emotion=classifyVoiceEmotion(phrase);
+  const prosody={happy:[.10,.045],gentle:[-.10,-.055],curious:[.06,-.015],serious:[-.06,-.04],neutral:[0,0]}[emotion];
+  pitch+=prosody[0];rate+=prosody[1];
   u.pitch=Math.max(.7,Math.min(1.8,pitch));u.rate=Math.max(.7,Math.min(1.3,rate));
   if(selectedVoice)u.voice=selectedVoice;
-
-  u.onend=next;
-
-  u.onerror=()=>{
-   speaking=false;
-   finishMood();
-  };
-
+  u.onstart=()=>{if(generation===nemuVoiceGeneration)setMood("speaking");};
+  u.onend=()=>{if(generation===nemuVoiceGeneration)next();};
+  u.onerror=(event)=>{if(generation!==nemuVoiceGeneration)return;if(event?.error==="canceled"||event?.error==="interrupted")return;finish();};
   speechSynthesis.speak(u);
  }
-
  next();
 }
 
@@ -7045,6 +7040,54 @@ function plan(text,session){
 }
 function selfTest(){return [["エレベーター巻上機","elevator"],["シーブとロープのトラクション","sheave"],["軸径と曲げ応力","shaft"],["軸受寿命","bearing"],["ブラケットの強度設計","structure"]].map(([q,id])=>({name:q,ok:classify(q,null)?.id===id}));}
 window.NEMU_DESIGN_REVIEW_3600={plan,selfTest,read,clear:()=>localStorage.removeItem(KEY)};
+})();
+</script>
+
+
+<script>
+/* =========================================
+   NEMU DESIGN REVIEW 3.620
+   設計要求 → 荷重ケース → 計算候補 → 未確認事項
+   既存計算式・既存保存データは変更しない。
+========================================= */
+(function(){
+ const previous=window.NEMU_DESIGN_REVIEW_3600;
+ if(!previous?.plan)return;
+ const moduleMap={
+  elevator:["巻上機統合計算","軸の曲げ・ねじり評価","軸受寿命・静的安全性","ブレーキ・制動評価（入力条件の確認が必要）","ロープ・シーブのトラクション評価"],
+  sheave:["ロープ・シーブ基礎トラクション","シーブ径／ロープ径比","シーブ軸の曲げ・ねじり評価","ロープ曲げ疲労・溝形状の個別確認"],
+  shaft:["軸の曲げ・ねじり・相当応力","軸受反力・支持条件の整理","たわみ・傾き・危険速度の確認","疲労・応力集中・段付き部の確認"],
+  bearing:["玉軸受／ころ軸受の寿命式選定","動等価荷重・静的安全性","潤滑・汚染・温度・内部すきま","固定側／自由側と熱膨張の確認"],
+  structure:["梁の反力・せん断力・曲げモーメント","断面応力・たわみ・剛性","局部応力・座屈・疲労","ボルト・溶接・接合部の確認"]
+ };
+ function enrich(text,session){
+  const base=previous.plan(text,session);if(!base)return base;
+  const t=String(text||""),domain=({ "エレベーター巻上機":"elevator","シーブ・ロープ":"sheave","軸":"shaft","軸受":"bearing","構造部材":"structure"})[base.domain]||"";
+  const loadCases=[];
+  if(/起動|加速|加速度/.test(t))loadCases.push("起動・加速時");
+  if(/定速|通常運転|定常/.test(t))loadCases.push("定速・定常運転時");
+  if(/減速|停止|制動|ブレーキ/.test(t))loadCases.push("減速・制動時");
+  if(/非常|異常|故障|地震|衝撃/.test(t))loadCases.push("異常・非常時（対象条件の定義が必要）");
+  if(/輸送|据付|吊り|揚重/.test(t))loadCases.push("輸送・据付・揚重時");
+  if(!loadCases.length)loadCases.push("通常運転・起動・停止・異常時の各ケースを分けて定義");
+  const known=[];
+  const patterns=[["荷重・質量",/(荷重|質量|重量|力|張力|トルク)/],["寸法・配置",/(寸法|径|直径|長さ|距離|位置|支持)/],["回転・速度",/(回転|rpm|速度|加速度)/i],["材料・強度",/(材料|材質|降伏|引張強さ|許容応力)/],["寿命・頻度",/(寿命|時間|回数|サイクル)/],["規格・版数",/(JIS|ISO|EN|規格|法規)/i]];
+  patterns.forEach(([label,re])=>{if(re.test(t))known.push(label+"：ユーザー記載あり（値・単位・出典の確認は別途必要）");});
+  const provenance=["ユーザーが明示した値：確定入力候補","単位換算値：換算元と換算式を保持","計算上の仮定：明示して承認を得る","推定値・既定値：設計計算へ無断投入しない"];
+  const missing=[...base.missing];
+  if(!/(支持|固定|拘束|軸受|支点)/.test(t))missing.push("支持条件・拘束条件");
+  if(!/(起動|加速|定速|減速|制動|非常|異常)/.test(t))missing.push("運転状態ごとの荷重ケース");
+  if(!/(たわみ|変位|剛性|振動|固有振動)/.test(t))missing.push("変形・剛性・振動の要求");
+  const unique=[...new Set(missing)];
+  return {...base,missing:unique,loadCases,knownInputCategories:known,inputProvenance:provenance,moduleCandidates:moduleMap[domain]||[],reviewVersion:"3.620",nextQuestion:unique.includes("荷重条件・最悪ケース")?"最も厳しい運転状態（起動・定速・制動・異常時）のうち、今回評価したい荷重条件はどれですか？":unique.includes("支持条件・拘束条件")?"軸や部材は、どの位置でどのように支持・固定されていますか？":base.nextQuestion};
+ }
+ previous.plan=enrich;
+ window.NEMU_DESIGN_REVIEW_3620={plan:enrich,selfTest:()=>[
+  ["巻上機の分類",enrich("エレベーター巻上機",null)?.moduleCandidates.includes("巻上機統合計算")],
+  ["制動ケース抽出",enrich("巻上機の減速・制動時トルク",null)?.loadCases.includes("減速・制動時")],
+  ["支持条件の未確認検出",enrich("軸の曲げ応力",null)?.missing.includes("支持条件・拘束条件")],
+  ["入力値の出所ルール",enrich("シーブ径とロープ張力",null)?.inputProvenance.length===4]
+ ].map(([name,ok])=>({name,ok:!!ok}))};
 })();
 </script>
 
