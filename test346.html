@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.163</title>
+<title>NEMU TEST · LIVING 3.164</title>
 
 <style>
 *{box-sizing:border-box}
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.163</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.164</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.163 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.164 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.163 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.164 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -758,7 +758,7 @@ function tryAutoEngineeringCalculation(text){
  if(!/[A-Za-z][A-Za-z0-9]*\s*[:=]\s*-?(?:\d+(?:\.\d*)?|\.\d+)/.test(source))return null;
  const rawValues={},units={};
  const assignment=/([A-Za-z][A-Za-z0-9]*)\s*[:=]\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)/g;
- const unitTokens=["N·mm","kN·m","N·m","N*m","MPa","GPa","kPa","Pa","mm/s^2","m/s^2","mm⁴","m⁴","mm4","m4","mm²","m²","mm³","m³","kg/m³","Pa·s","kN/m","N/m","rad/s","rpm","m/s","kg","g","cm","mm","m","Hz","kJ","J","W","K","°C","N","kN"];
+ const unitTokens=["N·mm","kN·m","N·m","N*m","MPa","GPa","kPa","Pa","mm/s^2","m/s^2","mm/s²","m/s²","mm⁴","m⁴","mm4","m4","mm²","m²","mm³","m³","kg/m³","Pa·s","kN/m","N/m","rad/s","rpm","m/s","kg","g","cm","mm","m","Hz","kJ","J","W","K","°C","N","kN"];
  let match;
  while((match=assignment.exec(source))!==null){
   const key=match[1],value=Number(match[2]);
@@ -771,6 +771,10 @@ function tryAutoEngineeringCalculation(text){
    return !next||/[\s,、;。]/.test(next);
   });
   if(unit)units[key]=unit;
+  else{
+   const rawUnit=tail.match(/^([A-Za-zµμΩ°][A-Za-z0-9µμΩ°/^·²³⁴*-]*)/)?.[1];
+   if(rawUnit&&!["and","or","to","with","for"].includes(rawUnit.toLowerCase()))units[key]=rawUnit;
+  }
  }
  const candidates=findEngineeringFormulas(source,5);
  const scales={
@@ -847,7 +851,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.163";
+const VERSION="3.164";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4204,8 +4208,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.163と画面表示の同期",()=>{
-  assert(VERSION==="3.163");
+ test("バージョン3.164と画面表示の同期",()=>{
+  assert(VERSION==="3.164");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4215,8 +4219,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.163と画面表示の同期",()=>{
-  assert(VERSION==="3.163");
+ test("バージョン3.164と画面表示の同期",()=>{
+  assert(VERSION==="3.164");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
