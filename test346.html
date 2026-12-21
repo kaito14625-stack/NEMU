@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-21T14:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.187</title>
+<title>NEMU TEST · LIVING 3.188</title>
 
 <style>
 *{box-sizing:border-box}
@@ -453,7 +453,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.187</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.188</p>
 </header>
 
 <section class="character-stage">
@@ -511,7 +511,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.187 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.188 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -551,7 +551,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.187 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.188 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -799,7 +799,9 @@ const ENGINEERING_FORMULAS=[
 {id:"elevator_brake_torque",title:"制動時の必要トルク概算",equation:"T = m a r / η",vars:"T[N·m], m：等価並進質量[kg], a：必要減速度[m/s²], r：制動作用半径[m], η：伝達効率[1]",conditions:"並進等価質量に必要減速度を与える単純モデル。回転体慣性、ロープ・滑車系、ブレーキ配置、冗長制動、摩擦係数変化、熱容量、規格上の制動条件を含まない。安全装置の設計値として直接使用しない。",keys:["エレベーターブレーキ必要トルク","巻上機制動トルク","制動トルク概算","ブレーキトルク計算"],inputs:{m:"kg",a:"m/s²",r:"m",eta:"1"},output:"N·m",calc:v=>v.m*v.a*v.r/v.eta},
 {id:"elevator_acceleration_torque",title:"回転体の加速トルク",equation:"T = J α",vars:"T[N·m], J：回転慣性モーメント[kg·m²], α：角加速度[rad/s²]",conditions:"剛体回転の慣性トルク。負荷トルク・摩擦・減速機効率・複数回転体の換算慣性は含まない。",keys:["巻上機加速トルク","モーター加速トルク","回転体慣性トルク","角加速度トルク"],inputs:{J:"kg·m²",alpha:"rad/s²"},output:"N·m",calc:v=>v.J*v.alpha},
 {id:"elevator_rope_bending_ratio",title:"ロープ径に対するシーブ径比",equation:"D/d",vars:"D/d[1], D：シーブピッチ径[m], d：ロープ公称径[m]",conditions:"幾何学的な径比の算出のみ。必要径比はロープ構造・用途・適用規格・メーカー仕様で異なるため、この値だけで適否判定しない。",keys:["シーブ径ロープ径比","D/d比","ロープ径に対するシーブ径","巻上機シーブ径比"],inputs:{D:"m",d:"m"},output:"1",calc:v=>v.D/v.d},
-{id:"elevator_motor_speed",title:"減速機を介したモーター回転数",equation:"nₘ = i_g nₛ",vars:"nₘ：モーター回転数[rpm], i_g：減速比（入力/出力）[1], nₛ：シーブ回転数[rpm]",conditions:"単純な定速減速機の回転数比。減速比はモーター回転数/シーブ回転数として定義。ギヤ効率・バックラッシ・変速機構は含まない。",keys:["巻上機モーター回転数","減速機モーター回転数","シーブからモーター回転数","モーター回転数減速比"],inputs:{ig:"1",ns:"rpm"},output:"rpm",calc:v=>v.ig*v.ns}
+{id:"elevator_motor_speed",title:"減速機を介したモーター回転数",equation:"nₘ = i_g nₛ",vars:"nₘ：モーター回転数[rpm], i_g：減速比（入力/出力）[1], nₛ：シーブ回転数[rpm]",conditions:"単純な定速減速機の回転数比。減速比はモーター回転数/シーブ回転数として定義。ギヤ効率・バックラッシ・変速機構は含まない。",keys:["巻上機モーター回転数","減速機モーター回転数","シーブからモーター回転数","モーター回転数減速比"],inputs:{ig:"1",ns:"rpm"},output:"rpm",calc:v=>v.ig*v.ns},
+{id:"elevator_counterweight_mass",title:"釣合おもり質量（平衡率による基本計算）",equation:"m_cw = m_car + β Q",vars:"m_cw：釣合おもり質量[kg], m_car：かご自重[kg], β：平衡率[1], Q：定格積載量[kg]",conditions:"釣合おもり質量をかご自重＋平衡率×定格積載量で表す基本式。実機の仕様・規格・設計条件で平衡率を確認すること。",keys:["釣合おもり質量計算","カウンターウェイト質量","エレベーター平衡率","釣合おもり計算"],inputs:{mcar:"kg",beta:"1",Q:"kg"},output:"kg",calc:v=>v.mcar+v.beta*v.Q},
+{id:"elevator_load_imbalance",title:"かご積載時のかご側・釣合おもり側の質量差",equation:"Δm = q − β Q",vars:"Δm[kg], q：かご積載質量[kg], β：平衡率[1], Q：定格積載量[kg]",conditions:"かご自重と釣合おもり質量の共通項を相殺した静的な質量差。正は積載かご側が重い状態、負は釣合おもり側が重い状態。摩擦・ロープ自重・加減速慣性は含まない。",keys:["エレベーター質量差","かご釣合おもり質量差","巻上機アンバランス荷重","平衡率荷重差"],inputs:{q:"kg",beta:"1",Q:"kg"},output:"kg",calc:v=>v.q-v.beta*v.Q}
 
 
 ];
@@ -1055,7 +1057,9 @@ function calculateEngineeringFormula(id,values={}){
   elevator_brake_torque:["m","a","r","eta"],
   elevator_acceleration_torque:["J","alpha"],
   elevator_rope_bending_ratio:["D","d"],
-  elevator_motor_speed:["ig","ns"]
+  elevator_motor_speed:["ig","ns"],
+  elevator_counterweight_mass:["mcar","Q"],
+  elevator_load_imbalance:["Q"]
  };
  const mustPositive=positiveKeys[formula.id]||[];for(const key of mustPositive){if(!(Number(values[key])>0))throw new Error(key+" は0より大きい値を入力してください");}
  if((formula.id==="hollow_shaft_j"||formula.id==="hollow_circle_i")&&!(Number(values.Do)>Number(values.Di)))throw new Error("外径Doは内径Diより大きくしてください");
@@ -1082,6 +1086,8 @@ function calculateEngineeringFormula(id,values={}){
  if(formula.id==="elevator_rope_tension"&&!(v.N>0&&v.i>0))throw new Error("ロープ本数Nとローピング比iは正の値が必要です");
  if(formula.id==="elevator_brake_torque"&&!(v.a>=0))throw new Error("減速度aは0以上で入力してください");
  if(formula.id==="elevator_acceleration_torque"&&!(v.J>0))throw new Error("慣性モーメントJは正の値が必要です");
+ if(formula.id==="elevator_counterweight_mass"&&!(v.beta>=0&&v.beta<=1))throw new Error("平衡率βは0以上1以下で入力してください");
+ if(formula.id==="elevator_load_imbalance"&&!(v.beta>=0&&v.beta<=1&&v.q>=0))throw new Error("平衡率βは0以上1以下、積載質量qは0以上で入力してください");
  const result=formula.calc(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,Number(v)])));if(!Number.isFinite(result))throw new Error("計算結果が有限値になりません");
  return {id:formula.id,title:formula.title,equation:formula.equation,value:result,unit:formula.output,inputs:formula.inputs,values:Object.fromEntries(Object.entries(values).map(([k,v])=>[k,Number(v)])),conditions:formula.conditions};
 }
@@ -1090,7 +1096,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.187";
+const VERSION="3.188";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2783,7 +2789,11 @@ const ENGINEERING_SELF_LEARNING_CURRICULUM=[
  "制動時の運動エネルギーと発熱",
  "ギヤード巻上機の減速比と効率",
  "ギヤレス巻上機の低速大トルク駆動",
- "エレベーター駆動系の損失と回生運転"
+ "エレベーター駆動系の損失と回生運転",
+ "エレベーターの平衡率と釣合おもり質量",
+ "かご積載量による釣合おもりとの質量差",
+ "積載条件ごとの巻上機負荷変動",
+ "巻上機の運転方向と負荷側・駆動側の関係"
 ];
 
 function seedEngineeringLearningCurriculum(){
@@ -4621,8 +4631,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.187と画面表示の同期",()=>{
-  assert(VERSION==="3.187");
+ test("バージョン3.188と画面表示の同期",()=>{
+  assert(VERSION==="3.188");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4632,8 +4642,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.187と画面表示の同期",()=>{
-  assert(VERSION==="3.187");
+ test("バージョン3.188と画面表示の同期",()=>{
+  assert(VERSION==="3.188");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -5765,7 +5775,24 @@ function runTests(){
   assert(ENGINEERING_SELF_LEARNING_CURRICULUM.some(x=>x.includes("ブレーキ")));
  });
  
- lastReport={
+ test("釣合おもり質量と平衡率による質量差",()=>{
+  const cw=calculateEngineeringFormula("elevator_counterweight_mass",{mcar:1200,beta:0.45,Q:1000});
+  assert(cw.value===1650,"釣合おもり質量が不一致："+cw.value);
+  const imbalance=calculateEngineeringFormula("elevator_load_imbalance",{q:600,beta:0.45,Q:1000});
+  assert(imbalance.value===150,"質量差が不一致："+imbalance.value);
+  const reverse=calculateEngineeringFormula("elevator_load_imbalance",{q:200,beta:0.45,Q:1000});
+  assert(reverse.value===-250,"負方向の質量差を保持できない："+reverse.value);
+ });
+ test("平衡率の範囲外を拒否",()=>{
+  let rejected=0;
+  for(const [id,values] of [
+   ["elevator_counterweight_mass",{mcar:1200,beta:1.2,Q:1000}],
+   ["elevator_load_imbalance",{q:200,beta:-0.1,Q:1000}]
+  ]){try{calculateEngineeringFormula(id,values)}catch(e){rejected++;}}
+  assert(rejected===2,"平衡率の範囲外を拒否できない");
+ });
+ 
+  lastReport={
   app:"NEMU",
   version:VERSION,
   date:date(),
