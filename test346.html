@@ -3960,7 +3960,12 @@ function runTests(){
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
  });
-  test("数式をLaTeXなしの通常文字に変換",()=>{\n  const plain=toPlainText("$ L = \\frac{N \\cdot t}{k} $");\n  assert(!/\\\\frac|\\\\cdot|\\$/.test(plain),"LaTeX記法が残っている");\n  assert(plain.includes("(N × t) / (k)"),"変換結果が不正："+plain);\n });\n test("工学公式データベースに主要公式を登録",()=>{
+  test("数式をLaTeXなしの通常文字に変換",()=>{
+  const plain=toPlainText("$ L = \\frac{N \\cdot t}{k} $");
+  assert(!/\\\\frac|\\\\cdot|\\$/.test(plain),"LaTeX記法が残っている");
+  assert(plain.includes("(N × t) / (k)"),"変換結果が不正："+plain);
+ });
+ test("工学公式データベースに主要公式を登録",()=>{
    assert(ENGINEERING_FORMULAS.length>=20,"公式登録数が不足");
    assert(ENGINEERING_FORMULAS.some(x=>x.id==="bending_stress"),"曲げ応力式がない");
    assert(ENGINEERING_FORMULAS.some(x=>x.id==="torsion_stress"),"ねじり応力式がない");
