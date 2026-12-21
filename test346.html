@@ -6369,7 +6369,7 @@ function selfTest(){
  test("積載率0%の質量差",()=>Math.abs(calculate(d).cases[0].delta+450)<1e-9);
  test("平衡率で質量差ゼロ",()=>Math.abs(calculate(d).cases.find(c=>Math.abs(c.f-d.dcBeta)<1e-12).delta)<1e-9);
  test("積載率50%の質量差",()=>Math.abs(calculate(d).cases.find(c=>Math.abs(c.f-.5)<1e-12).delta-50)<1e-9);
- test("積載率100%の質量差",()=>Math.abs(calculate(d).cases[4].delta-550)<1e-9);
+ test("積載率100%の質量差",()=>Math.abs(calculate(d).cases.find(c=>Math.abs(c.f-1)<1e-12).delta-550)<1e-9);
  test("ローピング比2倍でシーブ回転数2倍",()=>Math.abs(calculate({...d,dcRope:2}).ns/calculate({...d,dcRope:1}).ns-2)<1e-10);
  test("シーブ径2倍で回転数半分",()=>Math.abs(calculate({...d,dcSheave:1}).ns/calculate({...d,dcSheave:.5}).ns-.5)<1e-10);
  test("減速比2倍でモーター回転数2倍",()=>Math.abs(calculate({...d,dcGear:20}).nm/calculate({...d,dcGear:10}).nm-2)<1e-10);
@@ -6522,7 +6522,7 @@ function selfTest(){
  test("軸曲げ応力の既知値",()=>Math.abs(32*100000/(Math.PI*50**3)-8.148733)<1e-5);
  test("ねじり応力の既知値",()=>Math.abs(16*50000/(Math.PI*50**3)-2.037183)<1e-5);
  test("はり反力の釣合い",()=>Math.abs((10000*(1000-400)/1000)+(10000*400/1000)-10000)<1e-9);
- test("軸受寿命の単位換算",()=>Math.abs((1e6*Math.pow(30/5,3))/(60*1000)-36000)<1e-8);
+ test("軸受寿命の単位換算",()=>Math.abs((1e6*Math.pow(30/5,3))/(60*1000)-3600)<1e-8);
  test("境界荷重点で曲げモーメントゼロ",()=>{const P=100,L=500,a=0;return P*a*(L-a)/L===0;});
  test("ゼロ荷重で軸応力ゼロ",()=>Math.hypot(0,0)===0);
  $("dlOutput").innerHTML="<b>ワークベンチ自己検証："+results.filter(x=>x.startsWith("✓")).length+"/"+results.length+" 合格</b><br>"+results.map(esc).join("<br>");
