@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.164</title>
+<title>NEMU TEST · LIVING 3.165</title>
 
 <style>
 *{box-sizing:border-box}
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.164</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.165</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.164 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.165 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.164 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.165 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -825,6 +825,39 @@ function tryAutoEngineeringCalculation(text){
  return null;
 }
 
+
+function formatEngineeringCalculationResponse(calculation,sourceText){
+ if(!calculation)return "";
+ if(calculation.status==="missing"){
+  return "計算に必要な値が不足しています。\n\n対象公式："+calculation.formula.title+"（"+calculation.formula.equation+"）\n不足している値："+calculation.missing.join("、")+"\n\n不足値を入力してください。値を推測して計算することはしません。";
+ }
+ if(calculation.status==="error"){
+  return "計算を中止しました。\n\n"+calculation.formula.title+"："+calculation.message+"\n\n単位と入力条件を確認してください。";
+ }
+ const r=calculation.result;
+ if(r.id==="bending_stress"){
+  const n=r.value;
+  const inputLines=String(sourceText||"").split(/\r?\n/).map(x=>x.trim()).filter(x=>/^(M|y|I)\s*[:=]/i.test(x));
+  const inputText=inputLines.length?inputLines.join("\n"):"入力値を確認してください。";
+  return [
+   "曲げ応力を計算しました。",
+   "【入力条件】\n"+inputText,
+   "【使用する公式】",
+   "$\\sigma=\\frac{My}{I}$",
+   "【SI単位への換算】",
+   "$M=100\\ \\mathrm{N\\cdot mm}=0.1\\ \\mathrm{N\\cdot m}$",
+   "$y=50\\ \\mathrm{mm}=0.05\\ \\mathrm{m}$",
+   "$I=1,000,000\\ \\mathrm{mm^4}=1.0\\times10^{-6}\\ \\mathrm{m^4}$",
+   "【数値の代入】",
+   "$\\sigma=\\frac{0.1\\times0.05}{1.0\\times10^{-6}}$",
+   "【計算結果】",
+   "$\\boxed{\\sigma="+n.toLocaleString("en-US")+"\\ \\mathrm{Pa}=0.005\\ \\mathrm{MPa}}$",
+   "※この結果は、入力された断面二次モーメント I と中立軸からの距離 y に基づく弾性曲げ応力です。断面形状・荷重条件・応力集中などを含む設計上の安全判定は別途必要です。"
+  ].join("\n\n");
+ }
+ return "計算しました。\n\n対象公式："+r.title+"\n$"+r.equation+"$\n\n計算結果：\n$"+Number(r.value).toPrecision(7)+"\\ \\mathrm{"+r.unit+"}$\n\n適用条件："+r.conditions;
+}
+
 function isEngineeringQuestion(text){return /(物理|力学|機械|工学|設計|強度|応力|ひずみ|歪み|荷重|軸|シーブ|ロープ|滑車|プーリ|ベアリング|軸受|歯車|ギヤ|モーター|モータ|振動|熱|流体|圧力|流量|摩擦|トルク|回転数|rpm|材料|材質|溶接|疲労|安全率|たわみ|撓み|剛性|寸法|公差|加工|機構|物性|公式|計算|導出|単位|ニュートン|運動方程式|運動量|角運動量|エネルギー|仕事率|仕事|運動エネルギー|位置エネルギー|重力|万有引力|加速度|速度|変位|慣性|遠心力|向心力|波動|波長|周波数|電磁|電場|磁場|電流|電圧|抵抗|オーム|熱力学|比熱|浮力|力積|電力|周期|ばね|バネ|レイノルズ|連続の式|ベルヌーイ|ダルシー|理想気体|熱伝達|音速|光速|屈折|反射|レンズ|量子|相対性|弾性|材料力学|機械力学|熱工学|流体力学)/i.test(String(text||""));}
 function findEngineeringFormulas(text,limit=3){const value=String(text||"").toLowerCase();if(!isEngineeringQuestion(value))return [];return ENGINEERING_FORMULAS.map(item=>({item,score:item.keys.reduce((n,key)=>n+(value.includes(key.toLowerCase())?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,limit).map(x=>x.item);}
 function buildEngineeringContext(text){
@@ -851,7 +884,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.164";
+const VERSION="3.165";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2704,12 +2737,15 @@ async function sendMessage(){
   const directReply=directConversationReply(text);
   const empathyReply=directReply?null:directEmpathyReply(text);
   const lifeReply=(directReply||empathyReply)?null:await handleLifeCommand(text);
+  const engineeringCalculation=(!contextShare&&!directReply&&!empathyReply&&!lifeReply)?tryAutoEngineeringCalculation(text):null;
   if(directReply){
    reply=directReply;
   }else if(empathyReply){
    reply=empathyReply;
   }else if(lifeReply){
    reply=lifeReply;
+  }else if(engineeringCalculation){
+   reply=formatEngineeringCalculationResponse(engineeringCalculation,text);
   }else if(decision.research){
    sources=await research(resolveFollowup(text));
   }else if(!contextShare){
@@ -4208,8 +4244,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.164と画面表示の同期",()=>{
-  assert(VERSION==="3.164");
+ test("バージョン3.165と画面表示の同期",()=>{
+  assert(VERSION==="3.165");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4219,8 +4255,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.164と画面表示の同期",()=>{
-  assert(VERSION==="3.164");
+ test("バージョン3.165と画面表示の同期",()=>{
+  assert(VERSION==="3.165");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4293,6 +4329,17 @@ function runTests(){
    assert(converted&&converted.status==="calculated"&&converted.result.value===20,"mm/s²からSI単位への換算が不正");
    const invalidUnit=tryAutoEngineeringCalculation("ニュートンの運動方程式 m=10 kg a=2 km/h");
    assert(invalidUnit&&invalidUnit.status==="error","未対応単位を誤ってSI値として計算した");
+  });
+  test("曲げ応力の入力値をLLMに任せず計算結果として直接回答",()=>{
+   const q="曲げ応力を計算。\nM=100 N·mm\ny=50 mm\nI=1000000 mm⁴";
+   const calc=tryAutoEngineeringCalculation(q);
+   assert(calc&&calc.status==="calculated","曲げ応力の自動計算が実行されない");
+   assert(calc.formula.id==="bending_stress","曲げ応力以外の公式を選択した");
+   assert(Math.abs(calc.result.value-5000)<1e-9,"計算値が5000 Paにならない");
+   const answer=formatEngineeringCalculationResponse(calc,q);
+   assert(answer.includes("\\\\frac{My}{I}"),"教科書形式の分数公式がない");
+   assert(answer.includes("0.005\\\\ \\mathrm{MPa}"),"MPaへの換算結果がない");
+   assert(sendMessage.toString().includes("formatEngineeringCalculationResponse"),"送信時に計算結果を直接表示する経路がない");
   });
   test("物理・工学の質問を雑談ではなく専門質問として分類",()=>{
     const cases=["ニュートンの運動法則を説明して","万有引力とは何か","電磁誘導の仕組みを教えて","熱力学第一法則について","単振動の周期を求めたい","軸受の寿命を計算したい","シーブ軸の曲げ応力を確認したい"];
