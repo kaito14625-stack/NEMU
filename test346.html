@@ -2215,7 +2215,9 @@ const LLM={
    :"";
   const designSession=window.NEMU_DESIGN_CONVERSATION_3500?.getContext?.();
   const designSessionContext=designSession?"\n【継続中の設計セッション】\n対象："+designSession.title+"\n確定入力値："+Object.entries(designSession.values||{}).map(([k,v])=>k+"="+v).join("、")+"\n"+(designSession.lastResult?"直近計算結果："+Object.entries(designSession.lastResult.result?.metrics||{}).map(([k,v])=>k+"="+v).join("、")+"\n":"")+"この設計セッションの条件を優先し、質問には設計文脈に沿って説明する。保存済み条件を勝手に変更せず、未入力値は推測しない。":"";
-  const engineeringContext=buildEngineeringContext(text)+autoCalculationContext+designSessionContext;
+  const designReview=window.NEMU_DESIGN_REVIEW_3600?.plan?.(text,designSession);
+  const designReviewContext=designReview?"\\n【設計レビュー計画】\\n対象："+designReview.domain+"\\n確認項目："+designReview.checks.join("、")+"\\n不足情報："+designReview.missing.join("、")+"\\n次に確認すること："+designReview.nextQuestion+"\\nこれは検討漏れ防止用の暫定チェックリストであり、法規適合・安全認証・設計合否を保証しない。未確認条件を推測しない。":"";
+  const engineeringContext=buildEngineeringContext(text)+autoCalculationContext+designSessionContext+designReviewContext;
   const sourceContext=sources.slice(0,2).map((item,i)=>{
    const freshness=knowledgeFreshnessLabel(item,text);
    const verification=knowledgeVerificationLabel(item);
@@ -6998,5 +7000,47 @@ function selfTest(){
 window.NEMU_DESIGN_CONVERSATION_3500={handle,selfTest,clear:()=>{try{localStorage.removeItem(KEY);}catch(e){}},read,getContext:()=>{const x=read();return x&&x.mode?{mode:x.mode,title:engine()?.specs?.[x.mode]?.title||x.mode,values:x.values||{},lastResult:x.lastResult||null}:null;}};
 })();
 </script>
+<script>
+/* NEMU 3.600 · local design review planner */
+(()=>{
+"use strict";
+if(window.NEMU_DESIGN_REVIEW_3600)return;
+const KEY="nemu_design_review_project_3600";
+const D=[
+["elevator","エレベーター巻上げ系",/エレベーター|エレベータ|巻上機|巻上げ|昇降機|かご|釣合おもり/],
+["sheave","シーブ・ロープ系",/シーブ|綱車|ロープ|トラクション|溝形状|巻付角/],
+["shaft","軸・軸系",/軸強度|軸径|回転軸|曲げ応力|ねじり|軸の設計/],
+["bearing","軸受系",/軸受|ベアリング|ころ軸受|玉軸受|寿命計算/],
+["structure","一般機械構造",/機械設計|構造設計|ブラケット|フレーム|梁|強度設計|剛性/]
+];
+const P={
+elevator:["かご・積載・釣合おもり質量","ローピング比・シーブ径・回転数","起動／定速／加速／減速／停止荷重","巻上機トルク・出力・熱容量","ブレーキ保持・制動","ロープ張力・トラクション余裕","軸・軸受・シーブ強度と寿命","異常時・保守時安全"],
+sheave:["ロープ仕様・本数・径","シーブ径／ロープ径比 D/d","溝形状・溝角・アンダーカット","巻付角・摩擦・張力比","ロープ曲げ疲労・寿命","シーブ本体・軸・軸受強度","動的荷重・非常制動ケース","摩耗・汚染・保守条件"],
+shaft:["荷重経路・支持条件","曲げ・ねじり・軸力の組合せ","応力集中（段差・キー溝）","静的降伏・破断","疲労・変動荷重","たわみ・傾き・危険速度","軸受反力・はめあい・熱膨張","公差・表面粗さ・検査"],
+bearing:["軸受形式・配置・固定／自由側","ラジアル／アキシアル荷重と変動","回転速度・運転時間・要求寿命","基本動／静定格荷重・等価荷重","潤滑・粘度・汚染度","はめあい・内部すきま・温度","取付誤差・ミスアライメント","静的安全性・寿命・保守性"],
+structure:["荷重経路・支持・拘束条件","通常・最大・異常・輸送荷重","曲げ・せん断・軸力・ねじり","局部応力・応力集中・座屈","変形・剛性・振動","疲労・繰返し荷重","材料・溶接・ボルト","公差・検査・保守"]
+};
+function classify(t,s){
+ if(s?.mode){const id=({traction:"sheave",elevator:"elevator",bearing:"bearing",shaft:"shaft",beam:"structure"})[s.mode];return id?{id,label:D.find(x=>x[0]===id)[1]}:null;}
+ const x=D.find(x=>x[2].test(String(t||"")));return x?{id:x[0],label:x[1]}:null;
+}
+function read(){try{return JSON.parse(localStorage.getItem(KEY)||"null");}catch(e){return null;}}
+function plan(text,session){
+ const d=classify(text,session);if(!d)return null;
+ const t=String(text||""),missing=[];
+ if(!/(規格|JIS|ISO|EN|法規)/i.test(t))missing.push("適用規格・版数");
+ if(!/(寿命|年|時間|回数|サイクル)/.test(t))missing.push("要求寿命・運転頻度");
+ if(!/(荷重|質量|重量|力|トルク|張力|圧力)/.test(t))missing.push("荷重条件・最悪ケース");
+ if(!/(材料|鋼|鉄|アルミ|S\\d{2,3}|SCM|SNCM)/i.test(t))missing.push("材料・熱処理");
+ const next=missing.includes("荷重条件・最悪ケース")?"最も厳しい運転状態で、どの荷重が作用しますか？":missing.includes("要求寿命・運転頻度")?"要求寿命と運転頻度は決まっていますか？":missing[0]?missing[0]+"は決まっていますか？":"荷重の作用位置と支持条件を整理しましょう。";
+ const prev=read(),now=new Date().toISOString(),project={domain:d.id,label:d.label,checks:P[d.id],missing,updatedAt:now,lastRequest:t.slice(0,500),createdAt:prev?.domain===d.id?(prev.createdAt||now):now};
+ try{localStorage.setItem(KEY,JSON.stringify(project));}catch(e){}
+ return {domain:d.label,checks:project.checks,missing,nextQuestion:next,project};
+}
+function selfTest(){return [["エレベーター巻上機","elevator"],["シーブとロープのトラクション","sheave"],["軸径と曲げ応力","shaft"],["軸受寿命","bearing"],["ブラケットの強度設計","structure"]].map(([q,id])=>({name:q,ok:classify(q,null)?.id===id}));}
+window.NEMU_DESIGN_REVIEW_3600={plan,selfTest,read,clear:()=>localStorage.removeItem(KEY)};
+})();
+</script>
+
 </body>
 </html>
