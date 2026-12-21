@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-21T14:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.174</title>
+<title>NEMU TEST · LIVING 3.175</title>
 
 <style>
 *{box-sizing:border-box}
@@ -453,7 +453,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.174</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.175</p>
 </header>
 
 <section class="character-stage">
@@ -511,7 +511,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.174 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.175 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -551,7 +551,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.174 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.175 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -776,7 +776,16 @@ const ENGINEERING_FORMULAS=[
 ,{id:"centripetal_acceleration",title:"向心加速度",equation:"a = v² / r",vars:"a[m/s²], v[m/s], r[m]",conditions:"円運動の法線方向加速度。",keys:["向心加速度","円運動の加速度"],inputs:{v:"m/s",r:"m"},output:"m/s²",calc:v=>v.v**2/v.r}
 ,{id:"buoyancy",title:"アルキメデスの原理による浮力",equation:"Fb = ρ g V",vars:"Fb[N], ρ[kg/m³], g[m/s²], V[m³]",conditions:"静止流体中で排除した流体体積を使用。",keys:["浮力","アルキメデス"],inputs:{rho:"kg/m³",g:"m/s²",V:"m³"},output:"N",calc:v=>v.rho*v.g*v.V}
 ,{id:"ohm_law",title:"オームの法則",equation:"V = I R",vars:"V[V], I[A], R[Ω]",conditions:"オーム性素子・抵抗一定の近似。",keys:["オームの法則","電圧電流抵抗","電気抵抗"],inputs:{I:"A",R:"Ω"},output:"V",calc:v=>v.I*v.R}
-,{id:"wave_speed",title:"波の伝播速度",equation:"v = f λ",vars:"v[m/s], f[Hz], λ[m]",conditions:"周期的な波の位相速度。",keys:["波の速さ","波の速度","波長と周波数","波動"],inputs:{f:"Hz",lambda:"m"},output:"m/s",calc:v=>v.f*v.lambda}
+,{id:"wave_speed",title:"波の伝播速度",equation:"v = f λ",vars:"v[m/s], f[Hz], λ[m]",conditions:"周期的な波の位相速度。",keys:["波の速さ","波の速度","波長と周波数","波動"],inputs:{f:"Hz",lambda:"m"},output:"m/s",calc:v=>v.f*v.lambda},
+{id:"mohr_circle",title:"平面応力の最大主応力",equation:"σ1 = (σx+σy)/2 + √(((σx−σy)/2)²+τxy²)",vars:"σx, σy, τxy, σ1[Pa]",conditions:"平面応力状態。面外応力を含む三次元状態では別途評価。",keys:["モールの応力円","主応力","平面応力"],inputs:{sx:"Pa",sy:"Pa",txy:"Pa"},output:"Pa",calc:v=>(v.sx+v.sy)/2+Math.sqrt(((v.sx-v.sy)/2)**2+v.txy**2)},
+{id:"max_shear_2d",title:"平面応力の最大面内せん断応力",equation:"τmax = √(((σx−σy)/2)²+τxy²)",vars:"τmax, σx, σy, τxy[Pa]",conditions:"平面応力状態の面内最大せん断応力。三次元最大せん断応力とは区別する。",keys:["最大せん断応力","平面応力せん断"],inputs:{sx:"Pa",sy:"Pa",txy:"Pa"},output:"Pa",calc:v=>Math.sqrt(((v.sx-v.sy)/2)**2+v.txy**2)},
+{id:"goodman",title:"グッドマン線図の疲労評価比",equation:"U = σa/Se + σm/Su",vars:"σa：応力振幅、σm：平均応力、Se：疲労限度、Su：引張強さ[Pa]",conditions:"線形修正グッドマンの代表式。材料データ・表面・寸法・信頼度・切欠き等の補正値が別途必要。U≤1はこのモデル上の条件であり、設計保証ではない。",keys:["グッドマン線図","平均応力","疲労評価"],inputs:{sigmaA:"Pa",sigmaM:"Pa",Se:"Pa",Su:"Pa"},output:"1",calc:v=>v.sigmaA/v.Se+v.sigmaM/v.Su},
+{id:"miner_damage",title:"マイナー則の累積疲労損傷",equation:"D = Σ(ni/Ni)",vars:"ni：実作用繰返し数、Ni：該当応力での寿命[回]",conditions:"線形累積損傷の近似。荷重順序効果・相互作用・過負荷効果を表現しない。",keys:["マイナー則","累積疲労損傷"],inputs:{n1:"1",N1:"1",n2:"1",N2:"1"},output:"1",calc:v=>v.n1/v.N1+v.n2/v.N2},
+{id:"bolt_preload",title:"ボルトの平均軸応力",equation:"σ = F / As",vars:"σ[Pa], F[N], As[m²]",conditions:"有効断面積に一様な軸力が作用する平均応力。ねじ谷底の局所応力や締付けトルクのばらつきは別途評価。",keys:["ボルト軸応力","ボルト初期軸力","締付け軸力"],inputs:{F:"N",As:"m²"},output:"Pa",calc:v=>v.F/v.As},
+{id:"spring_rate",title:"線形ばねのばね定数",equation:"k = F / δ",vars:"k[N/m], F[N], δ[m]",conditions:"線形弾性範囲の荷重と変位。非線形ばねでは荷重点の接線剛性等を区別する。",keys:["ばね定数","ばね剛性"],inputs:{F:"N",delta:"m"},output:"N/m",calc:v=>v.F/v.delta},
+{id:"damping_ratio",title:"粘性減衰1自由度系の減衰比",equation:"ζ = c / (2√(km))",vars:"ζ[無次元], c[N·s/m], k[N/m], m[kg]",conditions:"線形粘性減衰・1自由度系。",keys:["減衰比","粘性減衰"],inputs:{c:"1",k:"N/m",m:"kg"},output:"1",calc:v=>v.c/(2*Math.sqrt(v.k*v.m))},
+{id:"rope_traction",title:"理想ロープのオイラー摩擦式",equation:"T1/T2 = e^(μθ)",vars:"T1/T2[無次元], μ[無次元], θ[rad]",conditions:"滑り直前の理想柔軟ベルト近似。溝角度・くさび効果・ロープ構造・安全率を含まない。",keys:["オイラー摩擦式","ロープトラクション","ベルト摩擦","シーブ摩擦"],inputs:{mu:"1",theta:"1"},output:"1",calc:v=>Math.exp(v.mu*v.theta)},
+{id:"shaft_critical_simple",title:"一様軸の一次曲げ固有角振動数近似",equation:"ω1 = π²√(EI/(mL³))",vars:"ω1[rad/s], E[Pa], I[m⁴], m[kg], L[m]",conditions:"一様軸・単純支持・一様分布質量を仮定したEuler–Bernoulli梁の一次固有角振動数。付加質量・軸受剛性・ジャイロ効果等を含まない。",keys:["軸危険速度","危険角速度","軸曲げ固有振動数"],inputs:{E:"Pa",I:"m⁴",m:"kg",L:"m"},output:"rad/s",calc:v=>Math.PI**2*Math.sqrt(v.E*v.I/(v.m*v.L**3))}
 
 ];
 function parseEngineeringAssignments(source){
@@ -999,6 +1008,14 @@ function calculateEngineeringFormula(id,values={}){
  if(formula.id==="pump_power"&&!(Number(values.eta)<=1))throw new Error("効率ηは1以下で入力してください");
  if(formula.id==="efficiency"&&Number(values.Pout)>Number(values.Pin))throw new Error("出力動力が入力動力を超えています。測定値・単位・損失の前提を確認してください");
  if(formula.id==="gear_ratio"&&!(Number(values.z1)>0&&Number(values.z2)>0))throw new Error("歯数は正の値を入力してください");
+ const v=Object.fromEntries(Object.entries(values).map(([k,x])=>[k,Number(x)]));
+ if(formula.id==="goodman"&&(!(v.Se>0&&v.Su>0)||v.sigmaA<0))throw new Error("Se・Suは正、応力振幅σaは0以上で入力してください");
+ if(formula.id==="miner_damage"&&(!(v.N1>0&&v.N2>0)||v.n1<0||v.n2<0))throw new Error("寿命Niは正、繰返し数niは0以上で入力してください");
+ if(formula.id==="bolt_preload"&&!(v.As>0))throw new Error("有効断面積Asは0より大きい値が必要です");
+ if(formula.id==="spring_rate"&&!(v.delta>0))throw new Error("変位δは0より大きい値が必要です");
+ if(formula.id==="damping_ratio"&&!(v.c>=0&&v.k>0&&v.m>0))throw new Error("減衰係数cは0以上、剛性kと質量mは正の値が必要です");
+ if(formula.id==="rope_traction"&&!(v.mu>=0&&v.theta>0))throw new Error("摩擦係数μは0以上、巻付角θは0より大きい値が必要です");
+ if(formula.id==="shaft_critical_simple"&&!(v.E>0&&v.I>0&&v.m>0&&v.L>0))throw new Error("E・I・m・Lはすべて正の値が必要です");
  const result=formula.calc(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,Number(v)])));if(!Number.isFinite(result))throw new Error("計算結果が有限値になりません");
  return {id:formula.id,title:formula.title,equation:formula.equation,value:result,unit:formula.output,inputs:formula.inputs,values:Object.fromEntries(Object.entries(values).map(([k,v])=>[k,Number(v)])),conditions:formula.conditions};
 }
@@ -1007,7 +1024,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.174";
+const VERSION="3.175";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2646,7 +2663,36 @@ const ENGINEERING_SELF_LEARNING_CURRICULUM=[
  "回転体の釣合い",
  "流体のベルヌーイの定理",
  "ポンプの揚程と動力",
- "熱伝導と熱伝達"
+ "熱伝導と熱伝達",
+ "モールの応力円と主応力",
+ "平面応力状態の最大せん断応力",
+ "応力集中係数と切欠き効果",
+ "グッドマン線図と平均応力の影響",
+ "マイナー則による累積疲労損傷",
+ "ヘルツの接触応力",
+ "転がり軸受の基本静定格荷重",
+ "軸受の内部すきまと予圧",
+ "潤滑油の粘度と粘度指数",
+ "軸の危険速度と曲げ振動",
+ "キーとキー溝のせん断強度",
+ "はめあい公差と幾何公差",
+ "ボルト締結体の初期軸力",
+ "ボルト締結体の外力分担",
+ "歯車の歯元曲げ応力",
+ "歯車の歯面接触応力",
+ "ロープとシーブの摩擦・トラクション",
+ "エレベーターのローピング比と張力",
+ "巻上機の必要動力と加減速",
+ "制動装置の仕事と熱容量",
+ "ばねのせん断応力とばね定数",
+ "振動系の減衰比と対数減衰率",
+ "共振曲線と強制振動",
+ "複合壁の熱抵抗と熱流",
+ "熱膨張差によるはめあい変化",
+ "腐食疲労と環境の影響",
+ "機械要素の摩耗機構",
+ "溶接継手の疲労強度",
+ "機械設計における公差スタックアップ"
 ];
 
 function seedEngineeringLearningCurriculum(){
@@ -4484,8 +4530,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.174と画面表示の同期",()=>{
-  assert(VERSION==="3.174");
+ test("バージョン3.175と画面表示の同期",()=>{
+  assert(VERSION==="3.175");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4495,8 +4541,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.174と画面表示の同期",()=>{
-  assert(VERSION==="3.174");
+ test("バージョン3.175と画面表示の同期",()=>{
+  assert(VERSION==="3.175");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -5015,6 +5061,26 @@ function runTests(){
   }
  });
 
+ test("追加した工学公式の代表計算",()=>{
+  const mohr=calculateEngineeringFormula("mohr_circle",{sx:100,sy:0,txy:0});
+  assert(Math.abs(mohr.value-100)<1e-9,"最大主応力が不一致");
+  const shear=calculateEngineeringFormula("max_shear_2d",{sx:100,sy:0,txy:0});
+  assert(Math.abs(shear.value-50)<1e-9,"最大面内せん断応力が不一致");
+  const miner=calculateEngineeringFormula("miner_damage",{n1:100,N1:1000,n2:50,N2:1000});
+  assert(Math.abs(miner.value-.15)<1e-12,"マイナー則が不一致");
+  const rope=calculateEngineeringFormula("rope_traction",{mu:.2,theta:Math.PI});
+  assert(Math.abs(rope.value-Math.exp(.2*Math.PI))<1e-12,"オイラー摩擦式が不一致");
+ });
+
+ test("追加した工学公式の不正入力を拒否",()=>{
+  let failed=false;
+  try{calculateEngineeringFormula("miner_damage",{n1:1,N1:0,n2:1,N2:10});}catch(e){failed=true;}
+  assert(failed,"寿命ゼロを許可した");
+  failed=false;
+  try{calculateEngineeringFormula("damping_ratio",{c:1,k:0,m:1});}catch(e){failed=true;}
+  assert(failed,"剛性ゼロを許可した");
+ });
+
  test("知識記憶",()=>{
   assert(Array.isArray(knowledge));
  });
@@ -5441,10 +5507,13 @@ function runTests(){
  });
 
  test("自律学習カリキュラムに機械工学の基礎分野を収録",()=>{
-  assert(ENGINEERING_SELF_LEARNING_CURRICULUM.length>=20);
+  assert(ENGINEERING_SELF_LEARNING_CURRICULUM.length>=50);
   assert(ENGINEERING_SELF_LEARNING_CURRICULUM.includes("材料力学の応力とひずみ"));
   assert(ENGINEERING_SELF_LEARNING_CURRICULUM.includes("転がり軸受の基本定格寿命"));
   assert(ENGINEERING_SELF_LEARNING_CURRICULUM.includes("シーブとロープの曲げ疲労"));
+  assert(ENGINEERING_SELF_LEARNING_CURRICULUM.includes("グッドマン線図と平均応力の影響"));
+  assert(ENGINEERING_SELF_LEARNING_CURRICULUM.includes("ロープとシーブの摩擦・トラクション"));
+  assert(ENGINEERING_SELF_LEARNING_CURRICULUM.includes("歯車の歯面接触応力"));
  });
 
  test("LLM起動済みでもアイドル時の自律学習を許可",()=>{
