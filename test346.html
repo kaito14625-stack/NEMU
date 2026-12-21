@@ -2860,7 +2860,7 @@ function toPlainText(value){
  }
  text=text.replace(/\\sqrt\s*\{([^{}]*)\}/g,"√($1)");
  text=text.replace(/\\(?:mathrm|text|operatorname)\s*\{([^{}]*)\}/g,"$1");
- text=text.replace(/\\(?:left|right|displaystyle|textstyle|,|;|!|quad|qquad)\b?/g,"");
+ text=text.replace(/\\(?:left|right|displaystyle|textstyle|,|;|!|quad|qquad)/g,"");
  text=text.replace(/\\[a-zA-Z]+/g,"");
  text=text.replace(/\$\$?/g,"").replace(/[{}]/g,"");
  text=text.replace(/[ \t]+([,。])/g,"$1").replace(/[ \t]{2,}/g," ");
