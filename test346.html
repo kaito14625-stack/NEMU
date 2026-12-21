@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T12:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.620</title>
+<title>NEMU TEST · LIVING 3.630</title>
 
 <style>
 *{box-sizing:border-box}
@@ -518,7 +518,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.620 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.630 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -556,7 +556,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.620 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.630 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1101,7 +1101,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.620";
+const VERSION="3.630";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2219,7 +2219,7 @@ const LLM={
   const designSession=window.NEMU_DESIGN_CONVERSATION_3500?.getContext?.();
   const designSessionContext=designSession?"\n【継続中の設計セッション】\n対象："+designSession.title+"\n確定入力値："+Object.entries(designSession.values||{}).map(([k,v])=>k+"="+v).join("、")+"\n"+(designSession.lastResult?"直近計算結果："+Object.entries(designSession.lastResult.result?.metrics||{}).map(([k,v])=>k+"="+v).join("、")+"\n":"")+"この設計セッションの条件を優先し、質問には設計文脈に沿って説明する。保存済み条件を勝手に変更せず、未入力値は推測しない。":"";
   const designReview=window.NEMU_DESIGN_REVIEW_3600?.plan?.(text,designSession);
-  const designReviewContext=designReview?"\\n【設計レビュー計画】\\n対象："+designReview.domain+"\\n確認項目："+designReview.checks.join("、")+"\\n候補計算・確認モジュール："+(designReview.moduleCandidates||[]).join("、")+"\\n運転・荷重ケース："+(designReview.loadCases||[]).join("、")+"\\n入力済みカテゴリ："+(designReview.knownInputCategories||[]).join("／")+"\\n不足情報："+designReview.missing.join("、")+"\\n入力の出所管理："+(designReview.inputProvenance||[]).join("；")+"\\n次に確認すること："+designReview.nextQuestion+"\\n各モジュールの適用条件を確認し、複数ケースの最悪値を比較する。未入力値を推測・補完せず、仮定は仮定として明記する。これは検討漏れ防止用の暫定レビューであり、法規適合・安全認証・設計合否を保証しない。":"";
+  const designReviewContext=designReview?"\\n【設計レビュー計画】\\n対象："+designReview.domain+"\\n確認項目："+designReview.checks.join("、")+"\\n候補計算・確認モジュール："+(designReview.moduleCandidates||[]).join("、")+"\\n運転・荷重ケース："+(designReview.loadCases||[]).join("、")+"\\nケース網羅チェック："+(designReview.caseCoverage||[]).map(x=>x.label+"："+(x.mentioned?"発言中に言及あり":"未確認")).join("／")+"\\n発言内の数値・単位："+(designReview.numericMentions||[]).join("、")+"\\n入力済みカテゴリ："+(designReview.knownInputCategories||[]).join("／")+"\\n不足情報："+designReview.missing.join("、")+"\\n入力の出所管理："+(designReview.inputProvenance||[]).join("；")+"\\n次に確認すること："+designReview.nextQuestion+"\\n各モジュールの適用条件を確認し、複数ケースの最悪値を比較する。未入力値を推測・補完せず、仮定は仮定として明記する。これは検討漏れ防止用の暫定レビューであり、法規適合・安全認証・設計合否を保証しない。":"";
   const engineeringContext=buildEngineeringContext(text)+autoCalculationContext+designSessionContext+designReviewContext;
   const sourceContext=sources.slice(0,2).map((item,i)=>{
    const freshness=knowledgeFreshnessLabel(item,text);
@@ -7046,7 +7046,7 @@ window.NEMU_DESIGN_REVIEW_3600={plan,selfTest,read,clear:()=>localStorage.remove
 
 <script>
 /* =========================================
-   NEMU DESIGN REVIEW 3.620
+   NEMU DESIGN REVIEW 3.630
    設計要求 → 荷重ケース → 計算候補 → 未確認事項
    既存計算式・既存保存データは変更しない。
 ========================================= */
@@ -7080,7 +7080,10 @@ window.NEMU_DESIGN_REVIEW_3600={plan,selfTest,read,clear:()=>localStorage.remove
   if(!/(起動|加速|定速|減速|制動|非常|異常)/.test(t))missing.push("運転状態ごとの荷重ケース");
   if(!/(たわみ|変位|剛性|振動|固有振動)/.test(t))missing.push("変形・剛性・振動の要求");
   const unique=[...new Set(missing)];
-  return {...base,missing:unique,loadCases,knownInputCategories:known,inputProvenance:provenance,moduleCandidates:moduleMap[domain]||[],reviewVersion:"3.620",nextQuestion:unique.includes("荷重条件・最悪ケース")?"最も厳しい運転状態（起動・定速・制動・異常時）のうち、今回評価したい荷重条件はどれですか？":unique.includes("支持条件・拘束条件")?"軸や部材は、どの位置でどのように支持・固定されていますか？":base.nextQuestion};
+  const caseLabels=domain==="elevator"?["起動・加速","定速","減速・制動","非常・異常","保守・据付"]:domain==="sheave"?["定常張力","動的張力","ロープ曲げ疲労","溝形状・摩擦状態"]:domain==="shaft"?["定常曲げ・ねじり","起動・停止過渡","疲労繰返し","たわみ・傾き","危険速度"]:domain==="bearing"?["定常荷重","起動・停止過渡","静的最大荷重","潤滑・温度","要求寿命"]:domain==="structure"?["最大荷重","繰返し荷重・疲労","変形・剛性","座屈","接合部"]:[];
+  const caseCoverage=caseLabels.map(label=>({label,mentioned:loadCases.some(x=>x.includes(label.split(/[・／]/)[0])||label.includes(x.split(/[・／]/)[0]))}));
+  const numericMentions=(t.match(/[-+]?\d+(?:\.\d+)?\s*(?:N\s*\.?\s*m|kN|MN|N|kg|t|mm|cm|m|rpm|kW|W|MPa|GPa|°C|℃|h|時間|年|回|%|rad|deg)/gi)||[]).slice(0,30);
+  return {...base,missing:unique,loadCases,knownInputCategories:known,inputProvenance:provenance,moduleCandidates:moduleMap[domain]||[],reviewVersion:"3.630",caseCoverage,numericMentions,nextQuestion:unique.includes("荷重条件・最悪ケース")?"最も厳しい運転状態（起動・定速・制動・異常時）のうち、今回評価したい荷重条件はどれですか？":unique.includes("支持条件・拘束条件")?"軸や部材は、どの位置でどのように支持・固定されていますか？":base.nextQuestion};
  }
  previous.plan=enrich;
  window.NEMU_DESIGN_REVIEW_3620={plan:enrich,selfTest:()=>[
