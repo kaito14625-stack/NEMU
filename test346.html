@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T12:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.300</title>
+<title>NEMU TEST · LIVING 3.400</title>
 
 <style>
 *{box-sizing:border-box}
@@ -1096,7 +1096,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.300";
+const VERSION="3.400";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3083,13 +3083,16 @@ async function sendMessage(){
   const directReply=directConversationReply(text);
   const empathyReply=directReply?null:directEmpathyReply(text);
   const lifeReply=(directReply||empathyReply)?null:await handleLifeCommand(text);
-  const engineeringCalculation=(!contextShare&&!directReply&&!empathyReply&&!lifeReply)?tryAutoEngineeringCalculation(text):null;
+  const designOSConversation=(!contextShare&&!directReply&&!empathyReply&&!lifeReply&&window.NEMU_DESIGN_CONVERSATION_3400)?window.NEMU_DESIGN_CONVERSATION_3400.handle(text):null;
+  const engineeringCalculation=(!designOSConversation&&!contextShare&&!directReply&&!empathyReply&&!lifeReply)?tryAutoEngineeringCalculation(text):null;
   if(directReply){
    reply=directReply;
   }else if(empathyReply){
    reply=empathyReply;
   }else if(lifeReply){
    reply=lifeReply;
+  }else if(designOSConversation){
+   reply=designOSConversation.reply;
   }else if(engineeringCalculation){
    reply=formatEngineeringCalculationResponse(engineeringCalculation,text);
   }else if(decision.research){
@@ -6578,7 +6581,7 @@ window.NEMU_DESIGN_LAB_TESTS_3200=selfTest;
 <section id="designControlCenter" aria-hidden="true">
  <div class="do-shell">
   <div class="do-head">
-   <div><h2>NEMU DESIGN OS · 4.0</h2><div class="do-sub">設計課題 → 条件整理 → 計算 → ケース比較 → レビュー → 検討記録。すべて端末内で処理します。</div></div>
+   <div><h2>NEMU DESIGN OS · 4.1</h2><div class="do-sub">設計課題 → 条件整理 → 計算 → ケース比較 → レビュー → 検討記録。すべて端末内で処理します。</div></div>
    <button id="doClose" type="button" style="background:#ffffff18;border:1px solid #ffffff44">閉じる</button>
   </div>
   <div class="do-nav" id="doNav">
@@ -6712,6 +6715,10 @@ function calcTraction(v){
  return {title:"ロープ・シーブ基礎トラクション",values:v,metrics:{巻付角_rad:theta,理論最大張力比:available,入力張力比_T1_T2:required,理論トラクション余裕比:margin,シーブロープ径比_D_d:v.D/v.d},equations:["T₁ / T₂ ≤ exp(μ θ)","θ[rad] = θ[deg] π / 180","D / d = シーブ径／ロープ径"],assumptions:["Eulerのキャプスタン式による理想摩擦モデル","μは実際の溝形状・材料・状態に依存","単一ロープの単純モデル"],warnings:["溝形状、アンダーカット、ロープ本数、曲げ疲労、摩耗、汚染、動的張力、法規要求は未評価。理論余裕比を合否判定に使わないでください。"]};
 }
 const engines={shaft:calcShaft,beam:calcBeam,bearing:calcBearing,elevator:calcElevator,traction:calcTraction};
+window.NEMU_DESIGN_ENGINE_3400={
+ calculate:(mode,values)=>{if(!engines[mode])throw Error("未対応の設計モジュールです。");return engines[mode](values);},
+ specs
+};
 function calculate(){
  const v=readValues();const result=engines[mode](v);lastResult={mode,result,calculatedAt:new Date().toISOString()};
  saveJSON(STORE,{mode,values:v});
@@ -6735,7 +6742,7 @@ function updateProgress(){
 }
 function collectRecord(){
  const checks=[...$("doChecklist").querySelectorAll("input")].map(x=>x.checked);
- return {id:"NEMU-"+Date.now(),version:"3.300",savedAt:new Date().toISOString(),mode,result:lastResult?.result||null,inputs:lastResult?.result?.values||null,objective:$("doObjective").value,material:$("doMaterial").value,operation:$("doOperation").value,standard:$("doStandard").value,assumptions:$("doAssumptions").value,checks,checkLabels:reviewItems};
+ return {id:"NEMU-"+Date.now(),version:"3.400",savedAt:new Date().toISOString(),mode,result:lastResult?.result||null,inputs:lastResult?.result?.values||null,objective:$("doObjective").value,material:$("doMaterial").value,operation:$("doOperation").value,standard:$("doStandard").value,assumptions:$("doAssumptions").value,checks,checkLabels:reviewItems};
 }
 function historyList(){return loadJSON(HISTORY,[]);}
 function saveRecord(){
@@ -6762,7 +6769,7 @@ function comparePrevious(){
 function exportRecord(){
  const record=collectRecord();const data={current:record,history:historyList()};
  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
- const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="NEMU-Design-OS-3.300.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="NEMU-Design-OS-3.400.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);
 }
 function copySummary(){
  if(!lastResult){$("doStatus").textContent="先に計算してください。";return;}
@@ -6810,5 +6817,123 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 })();
 </script>
 
+
+<script>
+/* NEMU 3.400 · Conversation-to-Design deterministic bridge (local only) */
+(()=>{
+"use strict";
+if(window.__NEMU_DESIGN_CONVERSATION_3400__)return;
+window.__NEMU_DESIGN_CONVERSATION_3400__=true;
+const KEY="nemu_design_conversation_session_3400";
+const engine=()=>window.NEMU_DESIGN_ENGINE_3400;
+const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"null")||{mode:null,values:{}};}catch(e){return {mode:null,values:{}};}};
+const write=x=>{try{localStorage.setItem(KEY,JSON.stringify(x));return true;}catch(e){return false;}};
+const fieldUnits={
+ shaft:{My:["N·mm","N·m"],Mz:["N·mm","N·m"],T:["N·mm","N·m"],d:["mm","m"],Sy:["MPa","GPa","Pa"],Kb:[""],Kt:[""]},
+ beam:{P:["N","kN"],L:["mm","m"],a:["mm","m"],b:["mm","m"],h:["mm","m"],E:["MPa","GPa","Pa"]},
+ bearing:{C:["kN","N"],P:["kN","N"],n:["rpm"]},
+ elevator:{car:["kg"],Q:["kg"],beta:["","%"],v:["m/s"],i:[""],D:["m","mm"],G:[""],etaG:["","%"],etaM:["","%"],acc:["m/s²","mm/s²","m/s^2","mm/s^2"],g:["m/s²","m/s^2"]},
+ traction:{mu:[""],theta:["deg","°"],T1:["N","kN"],T2:["N","kN"],D:["mm","m"],d:["mm","m"]}
+};
+const labels={
+ shaft:{My:"曲げモーメント My [N·mm]",Mz:"曲げモーメント Mz [N·mm]",T:"ねじりトルク T [N·mm]",d:"軸径 d [mm]",Sy:"材料の降伏強さ Sy [MPa]",Kb:"曲げ応力集中係数 Kb",Kt:"ねじり応力集中係数 Kt"},
+ beam:{P:"集中荷重 P [N]",L:"支点間距離 L [mm]",a:"左支点から荷重点 a [mm]",b:"断面幅 b [mm]",h:"断面高さ h [mm]",E:"ヤング率 E [MPa]"},
+ bearing:{C:"基本動定格荷重 C [kN]",P:"動等価荷重 P [kN]",n:"回転速度 n [rpm]"},
+ elevator:{car:"かご質量 m₀ [kg]",Q:"定格積載量 Q [kg]",beta:"平衡率 β（例：0.45 または45%）",v:"かご速度 v [m/s]",i:"ローピング比 i",D:"シーブ径 D [m]",G:"減速比 G",etaG:"減速機効率 ηg（0〜1）",etaM:"モーター効率 ηm（0〜1）",acc:"加速度 a [m/s²]",g:"重力加速度 g [m/s²]"},
+ traction:{mu:"摩擦係数 μ",theta:"巻付角 θ [deg]",T1:"高張力側張力 T₁ [N]",T2:"低張力側張力 T₂ [N]",D:"シーブ径 D [mm]",d:"ロープ径 d [mm]"}
+};
+const canonical={shaft:{My:"N·mm",Mz:"N·mm",T:"N·mm",d:"mm",Sy:"MPa",Kb:"",Kt:""},beam:{P:"N",L:"mm",a:"mm",b:"mm",h:"mm",E:"MPa"},bearing:{C:"kN",P:"kN",n:"rpm"},elevator:{car:"kg",Q:"kg",beta:"",v:"m/s",i:"",D:"m",G:"",etaG:"",etaM:"",acc:"m/s²",g:"m/s²"},traction:{mu:"",theta:"deg",T1:"N",T2:"N",D:"mm",d:"mm"}};
+function detectMode(t){
+ if(/軸受|ベアリング|bearing|寿命/.test(t))return "bearing";
+ if(/単純支持|はり|梁|ビーム/.test(t))return "beam";
+ if(/巻上機|エレベーター.*(駆動|モーター|巻上)|モーター.*(容量|選定)|釣合おもり|ローピング/.test(t))return "elevator";
+ if(/トラクション|ロープ.*(張力|滑り)|シーブ.*(ロープ|摩擦)|ロープ.*シーブ/.test(t))return "traction";
+ if(/軸.*(曲げ|ねじり|強度|応力)|曲げ.*軸|ねじり.*軸/.test(t))return "shaft";
+ return null;
+}
+function convert(value,unit,mode,key){
+ const u=unit||canonical[mode][key];
+ const factors={
+  "N·mm":{"N·mm":1,"N·m":1000},"mm":{"mm":1,"m":1000},"m":{"m":1,"mm":.001},
+  "MPa":{"MPa":1,"GPa":1000,"Pa":1e-6},"N":{"N":1,"kN":1000},"kN":{"kN":1,"N":.001},
+  "kg":{"kg":1},"m/s":{"m/s":1},"m/s²":{"m/s²":1,"m/s^2":1,"mm/s²":.001,"mm/s^2":.001},
+  "deg":{"deg":1,"°":1},"rpm":{"rpm":1},"": {"":1,"%":.01}
+ };
+ if(!u)return Number(value);
+ if(key==="beta"&&(u==="%"))return Number(value)/100;
+ if((key==="etaG"||key==="etaM")&&u==="%")return Number(value)/100;
+ const f=factors[canonical[mode][key]]?.[u];
+ if(f===undefined)throw Error(key+" の単位「"+u+"」は未対応です。"+canonical[mode][key]+"で入力してください。");
+ return Number(value)*f;
+}
+function parse(text,mode,values){
+ const re=/\b([A-Za-z][A-Za-z0-9]*)\s*[:=]\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(N·mm|N\s*·\s*mm|N\*mm|N·m|N\s*·\s*m|kN|MPa|GPa|Pa|mm\/s²|mm\/s\^2|m\/s²|m\/s\^2|m\/s|rpm|mm|m|kg|deg|°|%|N)?/g;
+ let m,count=0;
+ while((m=re.exec(String(text)))){
+  const key=m[1],field=fieldUnits[mode]?.[key];
+  if(!field)continue;
+  let unit=(m[3]||"").replace(/\s/g,"");
+  if(unit==="N*mm")unit="N·mm";
+  if(unit==="N·mm"&&canonical[mode][key]!=="N·mm")continue;
+  values[key]=convert(Number(m[2]),unit,mode,key);count++;
+ }
+ return count;
+}
+function fmt(x){if(!Number.isFinite(x))return String(x);return Number(x).toLocaleString("ja-JP",{maximumFractionDigits:5});}
+function renderResult(mode,result){
+ const lines=["【NEMU DESIGN OS · 端末内計算】",result.title,"","■ 入力条件"];
+ Object.entries(result.values||{}).forEach(([k,v])=>lines.push(k+" = "+fmt(v)));
+ lines.push("","■ 計算結果");
+ Object.entries(result.metrics||{}).forEach(([k,v])=>lines.push(k+"："+(typeof v==="number"?fmt(v):v)));
+ lines.push("","■ 使用式",...(result.equations||[]),"","■ 適用条件・前提",...(result.assumptions||[]).map(x=>"・"+x),"","■ 未評価・注意",...(result.warnings||[]).map(x=>"・"+x));
+ if(result.scenarios){
+  lines.push("","シナリオ全"+result.scenarios.length+"ケースを内部計算。最大値の条件は上記メトリクスを参照。");
+ }
+ lines.push("","この結果は入力値と明示した理想モデルによる参考計算です。実機設計の合否・規格適合・安全性を保証しません。次は荷重経路、実際の支持・溝形状、疲労、剛性、メーカー資料および適用規格との照合が必要です。");
+ return lines.join("\n");
+}
+function handle(text){
+ const t=String(text||"").trim(),api=engine();
+ if(!api)return null;
+ let session=read();
+ const hasAssignments=/[A-Za-z][A-Za-z0-9]*\s*[:=]\s*-?(?:\d+(?:\.\d*)?|\.\d+)/.test(t);
+ const mode=detectMode(t)||((session.mode&&hasAssignments)?session.mode:null);
+ if(!mode)return null;
+ if(/新しく|最初から|別件|リセット/.test(t))session={mode,values:{}};
+ if(session.mode!==mode)session={mode,values:{}};
+ const before=Object.keys(session.values||{}).length;
+ session.mode=mode;session.values=session.values||{};
+ try{parse(t,mode,session.values);}catch(e){return {status:"error",reply:"入力単位を確認してね。"+e.message};}
+ if(!write(session))return {status:"error",reply:"設計条件を端末内に保存できなかったよ。ストレージの空き容量を確認してね。"};
+ const required=api.specs[mode].fields.map(x=>x[0]);
+ const missing=required.filter(k=>!Object.prototype.hasOwnProperty.call(session.values,k));
+ if(missing.length){
+  const key=missing[0],label=labels[mode][key];
+  const supplied=Object.keys(session.values).map(k=>k+"="+session.values[k]+" "+canonical[mode][k]).join("、");
+  return {status:"missing",reply:"設計検討を開始したよ。"+api.specs[mode].title+"として整理するね。\n受け取った条件："+(supplied||"まだ数値条件はありません。")+"\n\nまず **"+label+"** を教えてね。単位も一緒に指定してね。値が未確定なら「未定」と伝えてくれれば、仮定せずに必要な決め方を説明するよ。"};
+ }
+ try{
+  const result=api.calculate(mode,session.values);
+  session.lastResult={mode,result,calculatedAt:new Date().toISOString()};
+  write(session);
+  return {status:"calculated",reply:renderResult(mode,result),result};
+ }catch(e){return {status:"error",reply:"計算を中止したよ。入力値または適用条件を確認してね。"+String(e.message||e)};}
+}
+function selfTest(){
+ const out=[],test=(name,fn)=>{try{if(!fn())throw Error("assertion failed");out.push({name,ok:true});}catch(e){out.push({name,ok:false,error:e.message});}};
+ test("軸モード判定",()=>detectMode("シーブ軸の曲げ応力を確認したい")==="shaft");
+ test("軸受モード判定",()=>detectMode("軸受寿命を計算")==="bearing");
+ test("巻上機モード判定",()=>detectMode("エレベーター巻上機の必要動力")==="elevator");
+ test("単位変換 N·m→N·mm",()=>convert(2,"N·m","shaft","T")===2000);
+ test("単位変換 GPa→MPa",()=>convert(200,"GPa","beam","E")===200000);
+ test("単位変換 mm/s²→m/s²",()=>convert(500,"mm/s²","elevator","acc")===.5);
+ test("百分率→平衡率",()=>convert(45,"%","elevator","beta")===.45);
+ test("軸計算へ必要条件を全て渡す",()=>{const v={My:100000,Mz:0,T:0,d:50,Sy:245,Kb:1,Kt:1};return api.calculate("shaft",v).metrics["曲げ応力_MPa"]>0;});
+ test("軸受寿命計算",()=>Math.abs(api.calculate("bearing",{C:30,P:5,n:1000}).metrics["L10h_時間"]-3600)<1e-8);
+ return out;
+}
+window.NEMU_DESIGN_CONVERSATION_3400={handle,selfTest,clear:()=>{try{localStorage.removeItem(KEY);}catch(e){}},read};
+})();
+</script>
 </body>
 </html>
