@@ -6899,8 +6899,13 @@ function handle(text){
  if(!api)return null;
  let session=read();
  const hasAssignments=/[A-Za-z][A-Za-z0-9]*\s*[:=]\s*-?(?:\d+(?:\.\d*)?|\.\d+)/.test(t);
- const mode=detectMode(t)||((session.mode&&hasAssignments)?session.mode:null);
+ const mode=detectMode(t)||((session.mode&&(hasAssignments||/未定|わからない|不明|まだ決まっていない/.test(t)))?session.mode:null);
+ if(!mode&&/シーブ/.test(t)&&/(設計|検討|計算)/.test(t))return {status:"clarify",reply:"シーブ設計を始めよう。最初に検討対象を分けたいので、まず「トラクション」または「シーブ軸強度」のどちらから進めるか教えてね。両方必要なら順番に実施できるよ。"};
  if(!mode)return null;
+ if(/未定|わからない|不明|まだ決まっていない/.test(t)&&session.mode===mode){
+  const next=api.specs[mode].fields.map(x=>x[0]).find(k=>!Object.prototype.hasOwnProperty.call(session.values||{},k));
+  return {status:"guidance",reply:next?("その値が未定なら、今は仮の数値を入れずに進めよう。**"+labels[mode][next]+"** は図面・仕様書・メーカー資料・実測値のどれから決められるか確認する必要があるよ。未確定のまま計算結果を確定値として扱わないね。"):"入力条件はそろっているよ。計算を実行できる状態です。"};
+ }
  if(/新しく|最初から|別件|リセット/.test(t))session={mode,values:{}};
  if(session.mode!==mode)session={mode,values:{}};
  const before=Object.keys(session.values||{}).length;
