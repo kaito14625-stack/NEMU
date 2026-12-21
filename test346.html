@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.168</title>
+<title>NEMU TEST · LIVING 3.169</title>
 
 <style>
 *{box-sizing:border-box}
@@ -253,6 +253,31 @@ header p{color:#d0e4ff;font-size:7px;margin:1px}
  max-width:90%;line-height:1.55;font-size:13px;
  overflow-wrap:anywhere;white-space:pre-wrap
 }
+/* 教科書風の数式レイアウト：MathMLを横スクロール可能な独立ブロックで表示 */
+.message math{
+ color:inherit;font-family:"Times New Roman",serif;
+ font-size:1.12em;line-height:1.35;
+}
+.message math[display="block"]{
+ display:block;max-width:100%;width:max-content;
+ margin:9px auto;padding:5px 10px;
+ overflow-x:auto;overflow-y:hidden;
+ background:#071a3838;border:1px solid #c4e2ff24;
+ border-radius:9px;text-align:center;
+}
+.message math[display="inline"]{
+ display:inline-block;vertical-align:middle;
+ margin:0 2px;padding:0 1px;
+}
+.message math mfrac{padding:0 2px}
+.message math mfrac> :first-child{padding:0 3px 2px}
+.message math mfrac> :last-child{padding:2px 3px 0}
+.message math msup,.message math msub{padding:0 1px}
+.message math msqrt{padding:0 2px}
+@media(max-width:430px){
+ .message math{font-size:1.04em}
+ .message math[display="block"]{margin:7px auto;padding:4px 5px}
+}
 .bot{background:#9ccaff24;border:1px solid #b5d9ff38}
 .user{background:#285e9d;margin-left:auto}
 .sources{
@@ -427,7 +452,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.168</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.169</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +510,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.168 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.169 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +550,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.168 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.169 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -981,7 +1006,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.168";
+const VERSION="3.169";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3206,12 +3231,17 @@ function parseMathML(source){
      const a=readMathGroup(source,next);
      if(a){flush();const sq=mathNode("msqrt");sq.append(parseMathML(a.value));root.append(sq);i=a.end;continue;}
     }
-    if(["left","right","displaystyle","textstyle","mathrm","mathbf","text","operatorname"].includes(command)){
+    if(["left","right","displaystyle","textstyle"].includes(command)){i=next;continue;}
+    if(["mathrm","mathbf","text","operatorname"].includes(command)){
+     const group=readMathGroup(source,next);
+     if(group){flush();const node=parseMathML(group.value);if(command==="mathbf")node.setAttribute("mathvariant","bold");root.append(node);i=group.end;continue;}
      i=next;continue;
     }
     flush();
     if(symbols[command])root.append(mathNode("mo",symbols[command]));
-    else if(command==="quad"||command==="qquad")root.append(mathNode("mspace"));
+    else if(command==="quad"||command==="qquad"){
+     const space=mathNode("mspace");space.setAttribute("width",command==="quad"?"1em":"2em");root.append(space);
+    }
     i=next;continue;
    }
    buffer+=source[i++];continue;
@@ -3258,6 +3288,7 @@ function renderMathContent(element,value){
   const display=match[1]!==undefined||match[3]!==undefined;
   const math=mathNode("math");
   math.setAttribute("display",display?"block":"inline");
+  math.setAttribute("aria-label",expression.trim());
   math.setAttribute("xmlns","http://www.w3.org/1998/Math/MathML");
   math.append(parseMathML(expression.trim()));
   element.append(math);
@@ -4365,8 +4396,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.168と画面表示の同期",()=>{
-  assert(VERSION==="3.168");
+ test("バージョン3.169と画面表示の同期",()=>{
+  assert(VERSION==="3.169");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4376,8 +4407,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.168と画面表示の同期",()=>{
-  assert(VERSION==="3.168");
+ test("バージョン3.169と画面表示の同期",()=>{
+  assert(VERSION==="3.169");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
