@@ -7082,7 +7082,7 @@ window.NEMU_DESIGN_REVIEW_3600={plan,selfTest,read,clear:()=>localStorage.remove
   const unique=[...new Set(missing)];
   const caseLabels=domain==="elevator"?["起動・加速","定速","減速・制動","非常・異常","保守・据付"]:domain==="sheave"?["定常張力","動的張力","ロープ曲げ疲労","溝形状・摩擦状態"]:domain==="shaft"?["定常曲げ・ねじり","起動・停止過渡","疲労繰返し","たわみ・傾き","危険速度"]:domain==="bearing"?["定常荷重","起動・停止過渡","静的最大荷重","潤滑・温度","要求寿命"]:domain==="structure"?["最大荷重","繰返し荷重・疲労","変形・剛性","座屈","接合部"]:[];
   const caseCoverage=caseLabels.map(label=>({label,mentioned:loadCases.some(x=>x.includes(label.split(/[・／]/)[0])||label.includes(x.split(/[・／]/)[0]))}));
-  const numericMentions=(t.match(/[-+]?\d+(?:\.\d+)?\s*(?:N\s*\.?\s*m|kN|MN|N|kg|t|mm|cm|m|rpm|kW|W|MPa|GPa|°C|℃|h|時間|年|回|%|rad|deg)/gi)||[]).slice(0,30);
+  const numericMentions=(t.match(/[-+]?\d+(?:\.\d+)?\s*(?:N\s*[·⋅*]?\s*m|kN|MN|N|kg|t|mm|cm|m|rpm|kW|W|MPa|GPa|°C|℃|h|時間|年|回|%|rad|deg)/gi)||[]).slice(0,30);
   return {...base,missing:unique,loadCases,knownInputCategories:known,inputProvenance:provenance,moduleCandidates:moduleMap[domain]||[],reviewVersion:"3.630",caseCoverage,numericMentions,nextQuestion:unique.includes("荷重条件・最悪ケース")?"最も厳しい運転状態（起動・定速・制動・異常時）のうち、今回評価したい荷重条件はどれですか？":unique.includes("支持条件・拘束条件")?"軸や部材は、どの位置でどのように支持・固定されていますか？":base.nextQuestion};
  }
  previous.plan=enrich;
