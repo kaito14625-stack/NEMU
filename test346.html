@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.166</title>
+<title>NEMU TEST · LIVING 3.168</title>
 
 <style>
 *{box-sizing:border-box}
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.166</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.168</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.166 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.168 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.166 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.168 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -753,8 +753,41 @@ const ENGINEERING_FORMULAS=[
 ,{id:"wave_speed",title:"波の伝播速度",equation:"v = f λ",vars:"v[m/s], f[Hz], λ[m]",conditions:"周期的な波の位相速度。",keys:["波の速さ","波の速度","波長と周波数","波動"],inputs:{f:"Hz",lambda:"m"},output:"m/s",calc:v=>v.f*v.lambda}
 
 ];
+function parseEngineeringAssignments(source){
+ const values={},units={};
+ const re=/^\s*([A-Za-z][A-Za-z0-9]*)\s*[:=]\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(.*?)\s*$/gm;
+ let m;while((m=re.exec(String(source||"")))!==null){const key=m[1].toUpperCase(),value=Number(m[2]),unit=(m[3]||"").trim();if(Number.isFinite(value)){values[key]=value;if(unit)units[key]=unit;}}
+ return {values,units};
+}
+function engineeringUnitFactor(unit,kind){
+ const u=String(unit||"").replace(/\s/g,"").toLowerCase();
+ const map={moment:{"n·mm":.001,"n*mm":.001,"nmm":.001,"n·m":1,"n*m":1,"nm":1,"kn·m":1000,"kn*m":1000},length:{"mm":.001,"cm":.01,"m":1},inertia:{"mm⁴":1e-12,"mm4":1e-12,"cm⁴":1e-8,"cm4":1e-8,"m⁴":1,"m4":1},force:{"n":1,"kn":1000},stress:{"pa":1,"kpa":1e3,"mpa":1e6,"gpa":1e9}};
+ if(!u)return 1;return map[kind]?.[u];
+}
+function readEngineeringValue(p,key,kind){const value=p.values[key];if(value===undefined)return null;const factor=engineeringUnitFactor(p.units[key],kind);if(factor===undefined)throw Error(key+"の単位「"+p.units[key]+"」は非対応です。");return value*factor;}
+function tryAutoCombinedEngineeringCalculation(source){
+ const text=String(source||""),p=parseEngineeringAssignments(text),v=p.values;
+ if(/複合応力|複合荷重|曲げ.{0,8}ねじり|ねじり.{0,8}曲げ|軸の強度/.test(text)){
+  const missing=["MY","MZ","T","I","J","C","SY"].filter(k=>v[k]===undefined);
+  if(missing.length)return {status:"missing",customType:"shaft",missing};
+  try{const My=readEngineeringValue(p,"MY","moment"),Mz=readEngineeringValue(p,"MZ","moment"),T=readEngineeringValue(p,"T","moment"),I=readEngineeringValue(p,"I","inertia"),J=readEngineeringValue(p,"J","inertia"),c=readEngineeringValue(p,"C","length"),Sy=readEngineeringValue(p,"SY","stress");
+   if(!(I>0&&J>0&&c>0&&Sy>0))throw Error("I・J・c・Syは0より大きい値が必要です。");
+   const Mb=Math.hypot(My,Mz),sigmaB=Mb*c/I,tau=Math.abs(T)*c/J,sigmaVM=Math.hypot(sigmaB,Math.sqrt(3)*tau);
+   if(![Mb,sigmaB,tau,sigmaVM].every(Number.isFinite))throw Error("計算結果が有限値になりません。");
+   return {status:"calculated",customType:"shaft",values:{My,Mz,T,I,J,c,Sy},result:{Mb,sigmaB,tau,sigmaVM,safetyFactor:Sy/sigmaVM}};
+  }catch(e){return {status:"error",customType:"shaft",message:String(e.message||e)};}
+ }
+ if(/単純支持.{0,8}(はり|梁)|はり.{0,8}反力|梁.{0,8}反力/.test(text)){
+  const missing=["P","L","A"].filter(k=>v[k]===undefined);if(missing.length)return {status:"missing",customType:"beam",missing};
+  try{const P=readEngineeringValue(p,"P","force"),L=readEngineeringValue(p,"L","length"),a=readEngineeringValue(p,"A","length");if(!(L>0&&a>=0&&a<=L))throw Error("Lは正、荷重位置aは0以上L以下で入力してください。");const RB=P*a/L,RA=P-RB,Mload=RA*a;return {status:"calculated",customType:"beam",values:{P,L,a},result:{RA,RB,Mload}};}
+  catch(e){return {status:"error",customType:"beam",message:String(e.message||e)};}
+ }
+ return null;
+}
 function tryAutoEngineeringCalculation(text){
  const source=String(text||"");
+ const specialized=tryAutoCombinedEngineeringCalculation(source);
+ if(specialized)return specialized;
  if(!/[A-Za-z][A-Za-z0-9]*\s*[:=]\s*-?(?:\d+(?:\.\d*)?|\.\d+)/.test(source))return null;
  const rawValues={},units={};
  const assignment=/([A-Za-z][A-Za-z0-9]*)\s*[:=]\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)/g;
@@ -828,6 +861,18 @@ function tryAutoEngineeringCalculation(text){
 
 function formatEngineeringCalculationResponse(calculation,sourceText){
  if(!calculation)return "";
+ if(calculation.customType==="shaft"){
+  if(calculation.status==="missing")return "複合応力の計算には次の値が必要です：My、Mz、T、I、J、c、Sy。単位も併記してください。";
+  if(calculation.status==="error")return "複合応力の計算を中止しました。"+calculation.message;
+  const r=calculation.result,fmt=x=>Number(x).toLocaleString("en-US",{maximumSignificantDigits:8});
+  return "軸の曲げ＋ねじり複合応力を計算しました。\n\n【使用式】\n$M_b=\sqrt{M_y^2+M_z^2}$\n$\sigma_b=\frac{M_b c}{I},\quad \tau=\frac{Tc}{J}$\n$\sigma_{VM}=\sqrt{\sigma_b^2+3\tau^2},\quad n=\frac{S_y}{\sigma_{VM}}$\n\n【計算結果】\n合成曲げモーメント："+fmt(r.Mb)+" N·m\n曲げ応力："+fmt(r.sigmaB/1e6)+" MPa\nねじりせん断応力："+fmt(r.tau/1e6)+" MPa\nミーゼス相当応力："+fmt(r.sigmaVM/1e6)+" MPa\n安全率（Sy/σVM）："+fmt(r.safetyFactor)+"\n\n【確認事項】応力集中、疲労、軸力、たわみ、荷重組合せの設計基準は含めていません。IとJは対象の曲げ軸・ねじり軸に対応する断面二次モーメントです。";
+ }
+ if(calculation.customType==="beam"){
+  if(calculation.status==="missing")return "単純支持はりの計算にはP（荷重）、L（支点間距離）、a（左支点から荷重点までの距離）が必要です。不足値："+calculation.missing.join("、")+"。";
+  if(calculation.status==="error")return "はり計算を中止しました。"+calculation.message;
+  const r=calculation.result,fmt=x=>Number(x).toLocaleString("en-US",{maximumSignificantDigits:8});
+  return "単純支持はりの反力と荷重点曲げモーメントを計算しました。\n\n【使用式】\n$R_A=\frac{P(L-a)}{L},\quad R_B=\frac{Pa}{L}$\n$M_a=\frac{Pa(L-a)}{L}$\n\n【計算結果】\n左支点反力 RA："+fmt(r.RA)+" N\n右支点反力 RB："+fmt(r.RB)+" N\n荷重点曲げモーメント："+fmt(r.Mload)+" N·m\n\n荷重は左支点から距離aに作用し、自重・分布荷重・複数荷重は含めていません。";
+ }
  if(calculation.status==="missing"){
   return "計算に必要な値が不足しています。\n\n対象公式："+calculation.formula.title+"（"+calculation.formula.equation+"）\n不足している値："+calculation.missing.join("、")+"\n\n不足値を入力してください。値を推測して計算することはしません。";
  }
@@ -936,7 +981,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.167";
+const VERSION="3.168";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4320,8 +4365,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.166と画面表示の同期",()=>{
-  assert(VERSION==="3.166");
+ test("バージョン3.168と画面表示の同期",()=>{
+  assert(VERSION==="3.168");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4331,8 +4376,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.166と画面表示の同期",()=>{
-  assert(VERSION==="3.166");
+ test("バージョン3.168と画面表示の同期",()=>{
+  assert(VERSION==="3.168");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
