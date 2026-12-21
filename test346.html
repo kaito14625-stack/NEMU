@@ -2211,7 +2211,9 @@ const LLM={
      ?"\\n【数値計算の入力不足】"+autoEngineeringCalculation.formula.title+"に必要な変数："+autoEngineeringCalculation.missing.join("、")+"。不足値を推測せず、必要な値と単位を確認する。"
      :"\\n【数値計算エラー】"+autoEngineeringCalculation.message+"。原因を説明し、入力条件を確認する。"
    :"";
-  const engineeringContext=buildEngineeringContext(text)+autoCalculationContext;
+  const designSession=window.NEMU_DESIGN_CONVERSATION_3400?.getContext?.();
+  const designSessionContext=designSession?"\\n【継続中の設計セッション】\\n対象："+designSession.title+"\\n確定入力値："+Object.entries(designSession.values||{}).map(([k,v])=>k+"="+v).join("、")+"\\n"+(designSession.lastResult?"直近計算結果："+Object.entries(designSession.lastResult.result?.metrics||{}).map(([k,v])=>k+"="+v).join("、")+"\\n":"")+"この設計セッションの条件を優先し、質問には設計文脈に沿って説明する。保存済み条件を勝手に変更せず、未入力値は推測しない。":"";
+  const engineeringContext=buildEngineeringContext(text)+autoCalculationContext+designSessionContext;
   const sourceContext=sources.slice(0,2).map((item,i)=>{
    const freshness=knowledgeFreshnessLabel(item,text);
    const verification=knowledgeVerificationLabel(item);
@@ -6843,26 +6845,52 @@ const labels={
  traction:{mu:"摩擦係数 μ",theta:"巻付角 θ [deg]",T1:"高張力側張力 T₁ [N]",T2:"低張力側張力 T₂ [N]",D:"シーブ径 D [mm]",d:"ロープ径 d [mm]"}
 };
 const canonical={shaft:{My:"N·mm",Mz:"N·mm",T:"N·mm",d:"mm",Sy:"MPa",Kb:"",Kt:""},beam:{P:"N",L:"mm",a:"mm",b:"mm",h:"mm",E:"MPa"},bearing:{C:"kN",P:"kN",n:"rpm"},elevator:{car:"kg",Q:"kg",beta:"",v:"m/s",i:"",D:"m",G:"",etaG:"",etaM:"",acc:"m/s²",g:"m/s²"},traction:{mu:"",theta:"deg",T1:"N",T2:"N",D:"mm",d:"mm"}};
+const aliases={
+ shaft:{My:["曲げモーメントMy","曲げモーメント","My"],Mz:["曲げモーメントMz","Mz"],T:["ねじりトルク","トルク","T"],d:["軸径","軸直径","直径","d"],Sy:["降伏強さ","降伏応力","降伏点","Sy"],Kb:["曲げ応力集中係数","Kb"],Kt:["ねじり応力集中係数","Kt"]},
+ beam:{P:["集中荷重","荷重","P"],L:["支点間距離","スパン","L"],a:["荷重点距離","荷重点位置","a"],b:["断面幅","幅","b"],h:["断面高さ","高さ","h"],E:["ヤング率","縦弾性係数","E"]},
+ bearing:{C:["基本動定格荷重","動定格荷重","C"],P:["動等価荷重","等価荷重","P"],n:["回転速度","回転数","n"]},
+ elevator:{car:["かご質量","car"],Q:["定格積載量","積載量","定格荷重","Q"],beta:["平衡率","釣合率","beta"],v:["かご速度","定格速度","v"],i:["ローピング比","ロープ比","i"],D:["シーブ径","綱車径","D"],G:["減速比","G"],etaG:["減速機効率","ηg","etaG"],etaM:["モーター効率","電動機効率","ηm","etaM"],acc:["加速度","acc"],g:["重力加速度","g"]},
+ traction:{mu:["摩擦係数","μ","mu"],theta:["巻付角","巻き付け角","θ","theta"],T1:["高張力側張力","高張力側","T1"],T2:["低張力側張力","低張力側","T2"],D:["シーブ径","綱車径","D"],d:["ロープ径","d"]}
+};
+
 function detectMode(t){
  const intent=/(設計|計算|検討|評価|算出|求め|照査|強度|応力|寿命計算|必要動力|容量選定|トラクション)/.test(t);
  if(!intent)return null;
  if(/軸受|ベアリング|bearing/.test(t)&&/(寿命|荷重|計算|設計|照査)/.test(t))return "bearing";
  if(/単純支持|はり|梁|ビーム/.test(t))return "beam";
  if(/巻上機|エレベーター.*(駆動|モーター|巻上)|モーター.*(容量|選定)|釣合おもり|ローピング/.test(t))return "elevator";
- if(/トラクション|ロープ.*(張力|滑り)|シーブ.*(ロープ|摩擦)|ロープ.*シーブ/.test(t))return "traction";
- if(/軸.*(曲げ|ねじり|強度|応力)|曲げ.*軸|ねじり.*軸/.test(t))return "shaft";
- return null;
-}
-function convert(value,unit,mode,key){
- const u=unit||canonical[mode][key];
- const factors={
-  "N·mm":{"N·mm":1,"N·m":1000},"mm":{"mm":1,"m":1000},"m":{"m":1,"mm":.001},
-  "MPa":{"MPa":1,"GPa":1000,"Pa":1e-6},"N":{"N":1,"kN":1000},"kN":{"kN":1,"N":.001},
-  "kg":{"kg":1},"m/s":{"m/s":1},"m/s²":{"m/s²":1,"m/s^2":1,"mm/s²":.001,"mm/s^2":.001},
-  "deg":{"deg":1,"°":1},"rpm":{"rpm":1},"": {"":1,"%":.01}
+ if(/トラクション|ロープ.*(張力|滑り)|シーブ.*(function parse(text,mode,values){
+ const source=String(text),unitPattern="N·mm|N\\s*·\\s*mm|N\\*mm|N·m|N\\s*·\\s*m|kN|MPa|GPa|Pa|mm\\/s²|mm\\/s\\^2|m\\/s²|m\\/s\\^2|m\\/s|rpm|mm|m|kg|deg|°|%|N";
+ const re=new RegExp("([A-Za-z][A-Za-z0-9]*|[^\\s:=,，、]+)\\s*[:=]\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?)\\s*("+unitPattern+")?","g");
+ const findKey=raw=>{
+  if(fieldUnits[mode]?.[raw])return raw;
+  const normalized=String(raw).replace(/[＿_]/g,"").toLowerCase();
+  for(const [key,names] of Object.entries(aliases[mode]||{})){
+   if(names.some(n=>String(n).replace(/[＿_]/g,"").toLowerCase()===normalized))return key;
+  }
+  return null;
  };
- if(!u)return Number(value);
- if(key==="beta"&&(u==="%"))return Number(value)/100;
+ let m,count=0;
+ while((m=re.exec(source))){
+  const key=findKey(m[1]);if(!key)continue;
+  let unit=(m[3]||"").replace(/\\s/g,"");
+  if(unit==="N*mm")unit="N·mm";
+  try{values[key]=convert(Number(m[2]),unit,mode,key);count++;}
+  catch(e){throw Error(labels[mode][key]+"： "+e.message);}
+ }
+ if(count===0){
+  const single=new RegExp("^\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?)\\s*("+unitPattern+")?\\s*$").exec(source);
+  if(single){
+   const next=engine().specs[mode].fields.map(x=>x[0]).find(k=>!Object.prototype.hasOwnProperty.call(values,k));
+   if(next){
+    let unit=(single[2]||"").replace(/\\s/g,"");if(unit==="N*mm")unit="N·mm";
+    values[next]=convert(Number(single[1]),unit,mode,next);count++;
+   }
+  }
+ }
+ return count;
+}
+"&&(u==="%"))return Number(value)/100;
  if((key==="etaG"||key==="etaM")&&u==="%")return Number(value)/100;
  const f=factors[canonical[mode][key]]?.[u];
  if(f===undefined)throw Error(key+" の単位「"+u+"」は未対応です。"+canonical[mode][key]+"で入力してください。");
@@ -6940,7 +6968,7 @@ function selfTest(){
  test("軸受寿命計算",()=>Math.abs(api.calculate("bearing",{C:30,P:5,n:1000}).metrics["L10h_時間"]-3600)<1e-8);
  return out;
 }
-window.NEMU_DESIGN_CONVERSATION_3400={handle,selfTest,clear:()=>{try{localStorage.removeItem(KEY);}catch(e){}},read};
+window.NEMU_DESIGN_CONVERSATION_3400={handle,selfTest,clear:()=>{try{localStorage.removeItem(KEY);}catch(e){}},read,getContext:()=>{const x=read();return x&&x.mode?{mode:x.mode,title:engine()?.specs?.[x.mode]?.title||x.mode,values:x.values||{},lastResult:x.lastResult||null}:null;}};
 })();
 </script>
 </body>
