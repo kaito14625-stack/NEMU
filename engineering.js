@@ -1,4 +1,4 @@
-/* NEMU Engineering Knowledge Base 3.151
+/* NEMU Engineering Knowledge Base 3.155
  * SI-unit formula reference and deterministic calculators.
  * Formula applicability is explicit; this is not a substitute for standards review.
  */
@@ -57,8 +57,17 @@ const ENGINEERING_FORMULAS=[
 {id:"efficiency",title:"機械効率",equation:"η = Pout / Pin",vars:"η[無次元], Pout・Pin[W]",conditions:"定常状態で入力・出力を同じエネルギー形態の率で比較。",keys:["機械効率","伝達効率","効率計算"],inputs:{Pout:"W",Pin:"W"},output:"1",calc:v=>v.Pout/v.Pin},
 {id:"safety_factor",title:"安全率（許容値との比）",equation:"n = S / σ",vars:"n[無次元], S：基準強度[Pa], σ：評価応力[Pa]",conditions:"基準強度の選択は材料・規格・荷重状態・破損モードに依存。設計許容値そのものを自動決定しない。",keys:["安全率","安全係数","強度余裕"],inputs:{S:"Pa",sigma:"Pa"},output:"1",calc:v=>v.S/v.sigma}
 
+,{id:"work",title:"一定方向の力がする仕事",equation:"W = F s",vars:"W[J], F[N], s[m]",conditions:"力と変位が同方向で一定。一般式は W=∫F·ds。",keys:["仕事","力学的仕事","仕事量"],inputs:{F:"N",s:"m"},output:"J",calc:v=>v.F*v.s}
+,{id:"average_power",title:"平均仕事率",equation:"P = W / t",vars:"P[W], W[J], t[s]",conditions:"時間区間での平均仕事率。",keys:["平均仕事率","仕事率"],inputs:{W:"J",t:"s"},output:"W",calc:v=>v.W/v.t}
+,{id:"momentum",title:"運動量",equation:"p = m v",vars:"p[kg·m/s], m[kg], v[m/s]",conditions:"古典力学・質量一定。",keys:["運動量","線運動量"],inputs:{m:"kg",v:"m/s"},output:"kg·m/s",calc:v=>v.m*v.v}
+,{id:"impulse",title:"力積",equation:"J = F Δt",vars:"J[N·s], F[N], Δt[s]",conditions:"力一定の近似。一般には力の時間積分。",keys:["力積","衝撃量"],inputs:{F:"N",deltaT:"s"},output:"N·s",calc:v=>v.F*v.deltaT}
+,{id:"centripetal_acceleration",title:"向心加速度",equation:"a = v² / r",vars:"a[m/s²], v[m/s], r[m]",conditions:"円運動の法線方向加速度。",keys:["向心加速度","円運動の加速度"],inputs:{v:"m/s",r:"m"},output:"m/s²",calc:v=>v.v**2/v.r}
+,{id:"buoyancy",title:"アルキメデスの原理による浮力",equation:"Fb = ρ g V",vars:"Fb[N], ρ[kg/m³], g[m/s²], V[m³]",conditions:"静止流体中で排除した流体体積を使用。",keys:["浮力","アルキメデス"],inputs:{rho:"kg/m³",g:"m/s²",V:"m³"},output:"N",calc:v=>v.rho*v.g*v.V}
+,{id:"ohm_law",title:"オームの法則",equation:"V = I R",vars:"V[V], I[A], R[Ω]",conditions:"オーム性素子・抵抗一定の近似。",keys:["オームの法則","電圧電流抵抗","電気抵抗"],inputs:{I:"A",R:"Ω"},output:"V",calc:v=>v.I*v.R}
+,{id:"wave_speed",title:"波の伝播速度",equation:"v = f λ",vars:"v[m/s], f[Hz], λ[m]",conditions:"周期的な波の位相速度。",keys:["波の速さ","波の速度","波長と周波数","波動"],inputs:{f:"Hz",lambda:"m"},output:"m/s",calc:v=>v.f*v.lambda}
+
 ];
-function isEngineeringQuestion(text){return /(機械|物理|工学|設計|強度|応力|ひずみ|歪み|荷重|軸|シーブ|ロープ|滑車|プーリ|ベアリング|軸受|歯車|ギヤ|モーター|モータ|振動|熱|流体|圧力|流量|摩擦|トルク|回転数|rpm|材料|材質|溶接|疲労|安全率|たわみ|撓み|剛性|寸法|公差|加工|機構|物性|公式|計算|導出|単位)/i.test(String(text||""));}
+function isEngineeringQuestion(text){return /(物理|力学|機械|工学|設計|強度|応力|ひずみ|歪み|荷重|軸|シーブ|ロープ|滑車|プーリ|ベアリング|軸受|歯車|ギヤ|モーター|モータ|振動|熱|流体|圧力|流量|摩擦|トルク|回転数|rpm|材料|材質|溶接|疲労|安全率|たわみ|撓み|剛性|寸法|公差|加工|機構|物性|公式|計算|導出|単位|ニュートン|運動方程式|運動量|角運動量|エネルギー|仕事率|運動エネルギー|位置エネルギー|重力|万有引力|加速度|速度|変位|慣性|遠心力|向心力|波動|波長|周波数|電磁|電場|磁場|電流|電圧|抵抗|オーム|熱力学|比熱|浮力|音速|光速|屈折|反射|レンズ|量子|相対性|弾性|材料力学|機械力学|熱工学|流体力学)/i.test(String(text||""));}
 function findEngineeringFormulas(text,limit=3){const value=String(text||"").toLowerCase();if(!isEngineeringQuestion(value))return [];return ENGINEERING_FORMULAS.map(item=>({item,score:item.keys.reduce((n,key)=>n+(value.includes(key.toLowerCase())?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,limit).map(x=>x.item);}
 function buildEngineeringContext(text){
  if(!isEngineeringQuestion(text))return "";
@@ -70,7 +79,7 @@ function calculateEngineeringFormula(id,values={}){
  const formula=ENGINEERING_FORMULAS.find(x=>x.id===id);if(!formula)throw new Error("未登録の公式IDです");
  const missing=Object.keys(formula.inputs).filter(key=>values[key]===undefined||values[key]===null||String(values[key]).trim()===""||!Number.isFinite(Number(values[key])));if(missing.length)throw new Error("入力不足："+missing.join(", "));
  const invalid=Object.entries(values).filter(([k,v])=>Object.prototype.hasOwnProperty.call(formula.inputs,k)&&!Number.isFinite(Number(v)));if(invalid.length)throw new Error("数値以外の入力があります");
- const positiveKeys={pressure:["A"],normal_stress:["A"],bending_stress:["I"],torsion_stress:["J"],torsion_angle:["G","J","L"],shaft_power_speed:["n"],density:["V"],hydrostatic:["rho","g","h"],flow:["A"],reynolds:["rho","D","mu"],centripetal:["r"],beam_deflection:["L","E","I"],bearing_life:["C","P","p"],shear_stress:["A"],euler_buckling:["E","I","K","L"],solid_shaft_j:["d"],hollow_shaft_j:["Do","Di"],section_modulus:["I","c"],conduction:["lambda","A","L"],darcy_loss:["f","L","D","rho"],pump_power:["deltaP","Q"],ideal_gas:["R","m","T","V"],solid_beam_i:["d"],section_modulus:["c"],cantilever_deflection:["L","E","I"],udl_beam_deflection:["L","E","I"],rpm_omega:["n"],natural_frequency:["k","m"],conduction:["lambda","A","L"],ideal_gas:["m","R","T","V"],darcy_loss:["D"],pump_power:["eta"],gear_ratio:["z1","z2"],belt_speed:["D","n"],efficiency:["Pin"],safety_factor:["sigma"]};
+ const positiveKeys={average_power:["t"],centripetal_acceleration:["r"],buoyancy:["rho","g","V"],ohm_law:["R"],wave_speed:["f","lambda"],pressure:["A"],normal_stress:["A"],bending_stress:["I"],torsion_stress:["J"],torsion_angle:["G","J","L"],shaft_power_speed:["n"],density:["V"],hydrostatic:["rho","g","h"],flow:["A"],reynolds:["rho","D","mu"],centripetal:["r"],beam_deflection:["L","E","I"],bearing_life:["C","P","p"],shear_stress:["A"],euler_buckling:["E","I","K","L"],solid_shaft_j:["d"],hollow_shaft_j:["Do","Di"],section_modulus:["I","c"],conduction:["lambda","A","L"],darcy_loss:["f","L","D","rho"],pump_power:["deltaP","Q"],ideal_gas:["R","m","T","V"],solid_beam_i:["d"],section_modulus:["c"],cantilever_deflection:["L","E","I"],udl_beam_deflection:["L","E","I"],rpm_omega:["n"],natural_frequency:["k","m"],conduction:["lambda","A","L"],ideal_gas:["m","R","T","V"],darcy_loss:["D"],pump_power:["eta"],gear_ratio:["z1","z2"],belt_speed:["D","n"],efficiency:["Pin"],safety_factor:["sigma"]};
  const mustPositive=positiveKeys[formula.id]||[];for(const key of mustPositive){if(!(Number(values[key])>0))throw new Error(key+" は0より大きい値を入力してください");}
  if(formula.id==="hollow_shaft_j"&&!(Number(values.Do)>Number(values.Di)))throw new Error("外径Doは内径Diより大きくしてください");
  if(formula.id==="pump_power"&&!(Number(values.eta)<=1))throw new Error("効率ηは1以下で入力してください");
