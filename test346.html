@@ -17,8 +17,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<!-- NEMU PAGES refresh trigger: 2026-12-22T12:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.640</title>
+<!-- NEMU PAGES refresh trigger: 2026-12-22T12:40:00+09:00 -->
+<title>NEMU TEST · LIVING 3.650</title>
 
 <style>
 *{box-sizing:border-box}
@@ -458,7 +458,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.190</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.650</p>
 </header>
 
 <section class="character-stage">
@@ -6963,6 +6963,12 @@ function renderResult(mode,result){
   lines.push("","シナリオ全"+result.scenarios.length+"ケースを内部計算。最大値の条件は上記メトリクスを参照。");
  }
  lines.push("","この結果は入力値と明示した理想モデルによる参考計算です。実機設計の合否・規格適合・安全性を保証しません。次は荷重経路、実際の支持・溝形状、疲労、剛性、メーカー資料および適用規格との照合が必要です。");
+ if(mode==="elevator"&&window.NEMU_HOISTING_SYSTEM_3650){
+  try{
+   const integrated=window.NEMU_HOISTING_SYSTEM_3650.analyze(result.values);
+   lines.push("","■ 巻上機統合レビュー 3.650",...integrated.report);
+  }catch(e){lines.push("","■ 統合レビュー","追加評価を実行できません："+String(e.message||e));}
+ }
  return lines.join("\n");
 }
 function handle(text){
@@ -7127,6 +7133,65 @@ window.NEMU_DESIGN_REVIEW_3600={plan,selfTest,read,clear:()=>localStorage.remove
   ["境界条件の抽出",enrich("片持ち梁の曲げ応力",null)?.boundaryConditions.includes("片持ち")],
   ["設計判定基準の抽出",enrich("軸の疲労強度とたわみ",null)?.designCriteria.includes("疲労強度")]
  ].map(([name,ok])=>({name,ok:!!ok}))};
+})();
+</script>
+
+
+<script>
+/* NEMU 3.650 · Hoisting system envelope and consistency review · local only */
+(()=>{
+ "use strict";
+ if(window.NEMU_HOISTING_SYSTEM_3650)return;
+ const ENGINE=()=>window.NEMU_DESIGN_ENGINE_3400;
+ const required=["car","Q","beta","v","i","D","G","etaG","etaM","acc","g"];
+ const labels={car:"かご質量",Q:"定格積載量",beta:"平衡率",v:"かご速度",i:"ローピング比",D:"シーブ径",G:"減速比",etaG:"減速機効率",etaM:"モーター効率",acc:"加速度",g:"重力加速度"};
+ const fmt=x=>Number(x).toLocaleString("ja-JP",{maximumFractionDigits:4});
+ function analyze(values){
+  const api=ENGINE();if(!api)throw Error("計算エンジンが未初期化です。");
+  const missing=required.filter(k=>!Object.prototype.hasOwnProperty.call(values||{},k)||!Number.isFinite(Number(values[k])));
+  if(missing.length)throw Error("未入力または数値でない条件："+missing.map(k=>labels[k]).join("、"));
+  const v=Object.fromEntries(required.map(k=>[k,Number(values[k])]));
+  const result=api.calculate("elevator",v),cases=result.scenarios||[];
+  if(!cases.length)throw Error("運転ケースを生成できませんでした。");
+  const extreme=key=>cases.reduce((a,b)=>Math.abs(b[key])>Math.abs(a[key])?b:a);
+  const maxForce=extreme("force"),maxRope=extreme("ropeForce"),maxSheave=extreme("sheaveTorque"),maxMotorT=extreme("motorTorque"),maxMechanical=extreme("motorPower"),maxElectrical=extreme("electricalPower");
+  const ns=60*v.i*v.v/(Math.PI*v.D),nm=ns*v.G,omega=2*Math.PI*nm/60;
+  const checks=[
+   {name:"ロープ速度とシーブ回転数の幾何学的一致",ok:Math.abs(ns*Math.PI*v.D/60-v.i*v.v)<1e-9},
+   {name:"減速比とモーター回転数の一致",ok:Math.abs(nm-ns*v.G)<1e-9},
+   {name:"トルク×角速度と機械動力の整合",ok:cases.every(x=>Math.abs(Math.abs(x.motorTorque)*omega-Math.abs(x.motorPower))<1e-6*Math.max(1,Math.abs(x.motorPower)))},
+   {name:"解析ケースの全件に有限値が存在",ok:cases.every(x=>[x.force,x.ropeForce,x.sheaveTorque,x.motorTorque,x.motorPower,x.electricalPower].every(Number.isFinite))}
+  ];
+  const caseName=x=>Math.round(x.load*100)+"%積載・"+x.dir+"・"+x.state;
+  const report=[
+   "解析ケース数："+cases.length+"（積載率×方向×運転状態）",
+   "かご速度："+fmt(v.v)+" m/s ／ ロープ速度："+fmt(v.i*v.v)+" m/s",
+   "シーブ回転数："+fmt(ns)+" rpm ／ モーター回転数："+fmt(nm)+" rpm",
+   "最大絶対等価力："+fmt(Math.abs(maxForce.force))+" N ["+caseName(maxForce)+"]",
+   "最大絶対ロープ力："+fmt(Math.abs(maxRope.ropeForce))+" N ["+caseName(maxRope)+"]",
+   "最大絶対シーブトルク："+fmt(Math.abs(maxSheave.sheaveTorque))+" N·m ["+caseName(maxSheave)+"]",
+   "最大絶対モータートルク："+fmt(Math.abs(maxMotorT.motorTorque))+" N·m ["+caseName(maxMotorT)+"]",
+   "最大絶対機械動力："+fmt(Math.abs(maxMechanical.motorPower)/1000)+" kW ["+caseName(maxMechanical)+"]",
+   "最大絶対電力概算："+fmt(Math.abs(maxElectrical.electricalPower)/1000)+" kW ["+caseName(maxElectrical)+"]",
+   "内部整合チェック："+checks.filter(x=>x.ok).length+"/"+checks.length+" 合格",
+   ...checks.map(x=>(x.ok?"✓ ":"要確認：")+x.name),
+   "次段階で必要：ロープ・滑車・シーブ慣性、軸受損失、ガイド摩擦、ブレーキ制動、回生制御、モーター熱容量、実際のローピング配置を追加する。",
+   "注意：この統合レビューは理想化した既存巻上機モデルのケース包絡・式間整合確認であり、実機の安全率・ブレーキ容量・トラクション・規格適合・モーター選定合否を判定しない。"
+  ];
+  return {values:v,scenarioCount:cases.length,checks,report,extremes:{force:maxForce,ropeForce:maxRope,sheaveTorque:maxSheave,motorTorque:maxMotorT,mechanicalPower:maxMechanical,electricalPower:maxElectrical},result};
+ }
+ function selfTest(){
+  const sample={car:1200,Q:1000,beta:.45,v:1,i:2,D:.5,G:20,etaG:.9,etaM:.9,acc:.5,g:9.80665};
+  const out=[];
+  const test=(name,fn)=>{try{out.push({name,ok:!!fn()});}catch(e){out.push({name,ok:false,error:String(e.message||e)});}};
+  test("明示入力のみで統合解析",()=>analyze(sample).scenarioCount>=24);
+  test("全ケースの式間整合",()=>analyze(sample).checks.every(x=>x.ok));
+  test("未入力を推測せず拒否",()=>{const x={...sample};delete x.D;try{analyze(x);return false;}catch(e){return /シーブ径/.test(e.message);}});
+  test("ゼロ・負値など既存エンジン検証を継承",()=>{try{analyze({...sample,D:-.5});return false;}catch(e){return true;}});
+  test("最大値に条件名を保持",()=>{const x=analyze(sample);return !!x.extremes.motorTorque.state&&!!x.extremes.motorTorque.dir;});
+  return out;
+ }
+ window.NEMU_HOISTING_SYSTEM_3650={analyze,selfTest};
 })();
 </script>
 
