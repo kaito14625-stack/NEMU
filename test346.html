@@ -836,28 +836,36 @@ function formatEngineeringCalculationResponse(calculation,sourceText){
  }
  const r=calculation.result;
  if(r.id==="bending_stress"){
-  const n=r.value;
-  const inputLines=String(sourceText||"").split(/\r?\n/).map(x=>x.trim()).filter(x=>/^(M|y|I)\s*[:=]/i.test(x));
-  const inputText=inputLines.length?inputLines.join("\n"):"入力値を確認してください。";
+  const readInput=key=>{
+   const re=new RegExp("(?:^|\\\\n)\\\\s*"+key+"\\\\s*[:=]\\\\s*(-?(?:\\\\d+(?:\\\\.\\\\d*)?|\\\\.\\\\d+)(?:[eE][+-]?\\\\d+)?)\\\\s*([^\\\\n]*)","i");
+   const m=String(sourceText||"").match(re);
+   return m?{value:Number(m[1]),unit:m[2].trim()}:null;
+  };
+  const M=readInput("M"),y=readInput("y"),I=readInput("I");
+  if(!M||!y||!I)return "曲げ応力の計算値は得られましたが、入力単位を整理できませんでした。M・y・Iの値と単位をそれぞれ確認してください。";
+  const mSI=M.value*(/N\\s*[·*]?\\s*mm|Nmm/i.test(M.unit)?0.001:1);
+  const ySI=y.value*(/^mm/i.test(y.unit)?0.001:/^cm/i.test(y.unit)?0.01:1);
+  const iSI=I.value*(/^mm(?:⁴|4)/i.test(I.unit)?1e-12:/^cm(?:⁴|4)/i.test(I.unit)?1e-8:1);
+  const fmt=x=>Number(x).toLocaleString("en-US",{maximumSignificantDigits:8});
+  const pa=r.value,mpa=pa/1e6;
   return [
    "曲げ応力を計算しました。",
-   "【入力条件】\n"+inputText,
+   "【入力条件】\nM = "+fmt(M.value)+" "+M.unit+"\ny = "+fmt(y.value)+" "+y.unit+"\nI = "+fmt(I.value)+" "+I.unit,
    "【使用する公式】",
-   "$\\sigma=\\frac{My}{I}$",
+   "$$\\sigma=\\frac{My}{I}$$",
    "【SI単位への換算】",
-   "$M=100\\ \\mathrm{N\\cdot mm}=0.1\\ \\mathrm{N\\cdot m}$",
-   "$y=50\\ \\mathrm{mm}=0.05\\ \\mathrm{m}$",
-   "$I=1,000,000\\ \\mathrm{mm^4}=1.0\\times10^{-6}\\ \\mathrm{m^4}$",
+   "$$M="+fmt(mSI)+"\\ \\mathrm{N\\cdot m}$$",
+   "$$y="+fmt(ySI)+"\\ \\mathrm{m}$$",
+   "$$I="+iSI.toExponential(6)+"\\ \\mathrm{m^4}$$",
    "【数値の代入】",
-   "$\\sigma=\\frac{0.1\\times0.05}{1.0\\times10^{-6}}$",
+   "$$\\sigma=\\frac{"+fmt(mSI)+"\\times"+fmt(ySI)+"}{"+iSI.toExponential(6)+"}$$",
    "【計算結果】",
-   "$\\boxed{\\sigma="+n.toLocaleString("en-US")+"\\ \\mathrm{Pa}=0.005\\ \\mathrm{MPa}}$",
+   "$$\\boxed{\\sigma="+fmt(pa)+"\\ \\mathrm{Pa}="+fmt(mpa)+"\\ \\mathrm{MPa}}$$",
    "※この結果は、入力された断面二次モーメント I と中立軸からの距離 y に基づく弾性曲げ応力です。断面形状・荷重条件・応力集中などを含む設計上の安全判定は別途必要です。"
   ].join("\n\n");
  }
- return "計算しました。\n\n対象公式："+r.title+"\n$"+r.equation+"$\n\n計算結果：\n$"+Number(r.value).toPrecision(7)+"\\ \\mathrm{"+r.unit+"}$\n\n適用条件："+r.conditions;
+ return "計算しました。\n\n対象公式："+r.title+"\n$$"+r.equation+"$$\n\n計算結果：\n$$"+Number(r.value).toPrecision(7)+"\\ \\mathrm{"+r.unit+"}$$\n\n適用条件："+r.conditions;
 }
-
 function isEngineeringQuestion(text){return /(物理|力学|機械|工学|設計|強度|応力|ひずみ|歪み|荷重|軸|シーブ|ロープ|滑車|プーリ|ベアリング|軸受|歯車|ギヤ|モーター|モータ|振動|熱|流体|圧力|流量|摩擦|トルク|回転数|rpm|材料|材質|溶接|疲労|安全率|たわみ|撓み|剛性|寸法|公差|加工|機構|物性|公式|計算|導出|単位|ニュートン|運動方程式|運動量|角運動量|エネルギー|仕事率|仕事|運動エネルギー|位置エネルギー|重力|万有引力|加速度|速度|変位|慣性|遠心力|向心力|波動|波長|周波数|電磁|電場|磁場|電流|電圧|抵抗|オーム|熱力学|比熱|浮力|力積|電力|周期|ばね|バネ|レイノルズ|連続の式|ベルヌーイ|ダルシー|理想気体|熱伝達|音速|光速|屈折|反射|レンズ|量子|相対性|弾性|材料力学|機械力学|熱工学|流体力学)/i.test(String(text||""));}
 function findEngineeringFormulas(text,limit=3){const value=String(text||"").toLowerCase();if(!isEngineeringQuestion(value))return [];return ENGINEERING_FORMULAS.map(item=>({item,score:item.keys.reduce((n,key)=>n+(value.includes(key.toLowerCase())?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,limit).map(x=>x.item);}
 function buildEngineeringContext(text){
