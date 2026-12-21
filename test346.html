@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T12:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.200</title>
+<title>NEMU TEST · LIVING 3.300</title>
 
 <style>
 *{box-sizing:border-box}
@@ -1096,7 +1096,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.200";
+const VERSION="3.300";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -6539,6 +6539,274 @@ $("dlSaveReview").addEventListener("click",saveReview);
 $("dlExport").addEventListener("click",()=>{const review=saveReview();download({version:"3.200",exportedAt:new Date().toISOString(),review,calculation:(()=>{try{return JSON.parse(localStorage.getItem(STORE)||"null");}catch(e){return null;}})()}, "NEMU-Design-Review-3.200.json");});
 renderFields();renderChecks();
 window.NEMU_DESIGN_LAB_TESTS_3200=selfTest;
+})();
+</script>
+
+
+<style>
+#nemuDesignOSOpen{background:linear-gradient(120deg,#164e73,#4168bc)!important;border:1px solid #8ed9ff66!important}
+#designControlCenter{display:none;position:fixed;inset:0;z-index:250;background:#07101ff7;color:#eef6ff;overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 10px) 9px calc(env(safe-area-inset-bottom) + 14px)}
+#designControlCenter.open{display:block}
+#designControlCenter .do-shell{max-width:820px;margin:0 auto;background:linear-gradient(160deg,#142c4d,#0c1830);border:1px solid #8dc9ff55;border-radius:18px;padding:12px;box-shadow:0 16px 50px #0008}
+#designControlCenter .do-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+#designControlCenter h2{font-size:17px;margin:0;color:#d9f2ff}
+#designControlCenter h3{font-size:13px;margin:14px 0 7px;color:#bde5ff}
+#designControlCenter .do-sub{font-size:10px;line-height:1.55;color:#b6cbe6;margin:5px 0 10px}
+#designControlCenter .do-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:10px 0}
+#designControlCenter .do-nav button{font-size:10px;padding:8px 3px;min-width:0;background:#ffffff12;border:1px solid #ffffff2b}
+#designControlCenter .do-nav button.active{background:#286a9d;border-color:#9cddff}
+#designControlCenter .do-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#designControlCenter label{display:block;font-size:10px;color:#d3e7ff;min-width:0}
+#designControlCenter input,#designControlCenter select,#designControlCenter textarea{display:block;width:100%;min-width:0;margin-top:3px;padding:8px;border:1px solid #8fb8df55;border-radius:8px;background:#0b1930;color:#f3f8ff;font-size:13px}
+#designControlCenter textarea{min-height:62px;resize:vertical}
+#designControlCenter .do-card{background:#ffffff0b;border:1px solid #ffffff20;border-radius:11px;padding:10px;margin:8px 0}
+#designControlCenter .do-actions{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#designControlCenter .do-actions button{font-size:10px;padding:8px 10px}
+#designControlCenter .do-primary{background:linear-gradient(120deg,#1d78a8,#456bd0)!important}
+#designControlCenter .do-result{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;line-height:1.65;color:#e6f2ff}
+#designControlCenter .do-muted{font-size:10px;line-height:1.55;color:#aec2dc}
+#designControlCenter .do-row{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:11px;margin:5px 0}
+#designControlCenter .do-tag{display:inline-block;border-radius:20px;padding:2px 7px;background:#ffffff15;font-size:9px;color:#c8eaff}
+#designControlCenter .do-check{display:flex;gap:7px;align-items:flex-start;margin:7px 0;font-size:10px;color:#dceaff}
+#designControlCenter .do-check input{width:auto;margin:2px 0 0}
+#designControlCenter .do-good{color:#9cf0c8}#designControlCenter .do-warn{color:#ffdc9b}#designControlCenter .do-bad{color:#ff9eaa}
+#designControlCenter .do-table{width:100%;border-collapse:collapse;font-size:9px}
+#designControlCenter .do-table th,#designControlCenter .do-table td{padding:5px;border-bottom:1px solid #ffffff20;text-align:right}
+#designControlCenter .do-table th:first-child,#designControlCenter .do-table td:first-child{text-align:left}
+@media(max-width:390px){#designControlCenter .do-nav{gap:3px}#designControlCenter .do-nav button{font-size:9px;padding:7px 1px}#designControlCenter .do-grid{gap:6px}#designControlCenter input,#designControlCenter select{padding:7px 5px;font-size:12px}}
+</style>
+<section id="designControlCenter" aria-hidden="true">
+ <div class="do-shell">
+  <div class="do-head">
+   <div><h2>NEMU DESIGN OS · 4.0</h2><div class="do-sub">設計課題 → 条件整理 → 計算 → ケース比較 → レビュー → 検討記録。すべて端末内で処理します。</div></div>
+   <button id="doClose" type="button" style="background:#ffffff18;border:1px solid #ffffff44">閉じる</button>
+  </div>
+  <div class="do-nav" id="doNav">
+   <button type="button" data-mode="shaft" class="active">軸強度</button>
+   <button type="button" data-mode="beam">はり</button>
+   <button type="button" data-mode="bearing">軸受</button>
+   <button type="button" data-mode="elevator">巻上機</button>
+   <button type="button" data-mode="traction">ロープ</button>
+  </div>
+  <div class="do-card">
+   <div class="do-row"><b id="doModuleTitle">軸の複合強度評価</b><span class="do-tag" id="doModuleTag">DETERMINISTIC</span></div>
+   <div class="do-muted" id="doModuleDesc">二方向曲げとねじりを組み合わせ、中実丸軸のvon Mises相当応力を計算します。</div>
+   <div id="doFields" class="do-grid" style="margin-top:10px"></div>
+   <div class="do-actions"><button id="doCalculate" class="do-primary" type="button">計算・全ケース検証</button><button id="doReset" type="button">初期値に戻す</button></div>
+   <div id="doOutput" class="do-card do-result">条件を入力し、計算を実行してください。</div>
+  </div>
+  <h3>設計条件・前提管理</h3>
+  <div class="do-grid">
+   <label>設計対象・目的<input id="doObjective" placeholder="例：エレベーター巻上機のシーブ軸"></label>
+   <label>材料・仕様<input id="doMaterial" placeholder="例：材質・熱処理・表面処理"></label>
+   <label>運転・使用条件<input id="doOperation" placeholder="例：起動停止頻度、速度、温度"></label>
+   <label>適用規格・社内基準<input id="doStandard" placeholder="規格番号・社内基準・版数"></label>
+  </div>
+  <label style="margin-top:8px">荷重経路・境界条件・仮定・未確定事項
+   <textarea id="doAssumptions" placeholder="例：軸受2点支持。ロープ張力の方向とシーブ自重は図面確認待ち。疲労評価は未実施。"></textarea>
+  </label>
+  <h3>設計レビュー・検証ゲート</h3>
+  <div class="do-muted">チェック項目は検討漏れを防ぐためのものです。チェックしても規格適合・安全性を保証するものではありません。</div>
+  <div id="doChecklist" class="do-card"></div>
+  <div class="do-row"><span>レビュー進捗</span><b id="doProgress">0 / 12</b></div>
+  <div class="do-actions"><button id="doSave" class="do-primary" type="button">検討版を保存</button><button id="doCompare" type="button">前回保存版と比較</button><button id="doExport" type="button">検討記録をJSON出力</button><button id="doCopy" type="button">会話用にコピー</button></div>
+  <div id="doHistory" class="do-card do-result">保存された検討版はありません。</div>
+  <div id="doStatus" class="do-muted">ローカル保存：待機中</div>
+  <div class="do-muted" style="margin-top:10px">重要：この計算機は指定した理想化モデルの概算です。実機の選定・製造・据付・保守判断には、メーカー資料、適用法令・規格、荷重組合せ、疲労、剛性、温度、摩耗、実測値を含む専門照査が必要です。</div>
+ </div>
+</section>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+if(window.__NEMU_DESIGN_OS_3300__)return;
+window.__NEMU_DESIGN_OS_3300__=true;
+const STORE="nemu_design_os_3300",HISTORY="nemu_design_os_history_3300",CHECKS="nemu_design_os_checks_3300";
+const specs={
+ shaft:{title:"軸の複合強度評価",desc:"二方向曲げ＋ねじり。中実丸軸の弾性応力とvon Mises相当応力を計算します。",fields:[
+ ["My","曲げモーメント My [N·mm]",100000],["Mz","曲げモーメント Mz [N·mm]",50000],["T","ねじりトルク T [N·mm]",50000],["d","軸径 d [mm]",50],["Sy","降伏強さ Sy [MPa]",245],["Kb","曲げ応力集中係数 Kb [-]",1],["Kt","ねじり応力集中係数 Kt [-]",1]]},
+ beam:{title:"単純支持はり・断面応力",desc:"単純支持・集中荷重1点。支点反力、荷重点曲げモーメント、矩形断面の公称曲げ応力と荷重点たわみを計算します。",fields:[
+ ["P","集中荷重 P [N]",10000],["L","支点間距離 L [mm]",1000],["a","左支点から荷重点 a [mm]",400],["b","矩形幅 b [mm]",40],["h","矩形高さ h [mm]",80],["E","ヤング率 E [MPa]",205000]]},
+ bearing:{title:"転がり軸受・寿命評価",desc:"基本定格寿命L10とL10h。玉軸受・ころ軸受の寿命指数を選択できます。",fields:[
+ ["C","基本動定格荷重 C [kN]",30],["P","動等価荷重 P [kN]",5],["n","回転速度 n [rpm]",1000]]},
+ elevator:{title:"巻上機・駆動系シナリオ解析",desc:"平衡率・積載率・上下方向・加速／定速／減速を組み合わせ、必要力・モーター回転数・トルク・機械動力・電力概算を比較します。",fields:[
+ ["car","かご質量 m₀ [kg]",1200],["Q","定格積載量 Q [kg]",1000],["beta","平衡率 β [-]",0.45],["v","かご速度 v [m/s]",1],["i","ローピング比 i（ロープ速度/かご速度）",2],["D","シーブ径 D [m]",0.5],["G","減速比 G（モーター/シーブ）",20],["etaG","減速機効率 ηg [-]",0.9],["etaM","モーター効率 ηm [-]",0.9],["acc","加速度 a [m/s²]",0.5],["g","重力加速度 g [m/s²]",9.80665]]},
+ traction:{title:"ロープ・シーブの基礎照査",desc:"Eulerのキャプスタン式による理論トラクション比と、ロープ／シーブ径比を計算します。溝形状・複数ロープ・動荷重等は含みません。",fields:[
+ ["mu","摩擦係数 μ [-]",0.2],["theta","巻付角 θ [deg]",180],["T1","高張力側張力 T₁ [N]",10000],["T2","低張力側張力 T₂ [N]",5000],["D","シーブ径 D [mm]",500],["d","ロープ径 d [mm]",10]]}
+};
+const reviewItems=[
+ "設計目的・要求性能・使用限界を定義した",
+ "荷重経路と自由物体図を確認した",
+ "境界条件・支持条件・拘束条件を確認した",
+ "通常・最大・起動停止・異常時の荷重ケースを整理した",
+ "材料・熱処理・表面状態・許容値の根拠を確認した",
+ "単位系・符号・入力値・計算過程を再確認した",
+ "応力集中・疲労・衝撃・繰返し荷重を確認した",
+ "剛性・変位・振動・共振・座屈を確認した",
+ "軸受・潤滑・汚染・温度・はめあいを確認した",
+ "公差・加工・組立・保守・交換性を確認した",
+ "適用法令・規格・社内基準の最新版と条項を確認した",
+ "独立計算または第三者レビューを実施した"
+];
+let mode="shaft",lastResult=null,lastRecord=null;
+const defaultsFor=m=>Object.fromEntries(specs[m].fields.map(x=>[x[0],x[2]]));
+const fmt=(x,d=3)=>Number(x).toLocaleString("ja-JP",{maximumFractionDigits:d});
+const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function loadJSON(key,fallback){try{const v=JSON.parse(localStorage.getItem(key)||"null");return v??fallback;}catch(e){return fallback;}}
+function saveJSON(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true;}catch(e){$("doStatus").textContent="保存失敗：端末ストレージの容量または設定を確認してください。";return false;}}
+function readValues(){const v={};for(const [id] of specs[mode].fields){const x=Number($("do_"+id).value);if(!Number.isFinite(x))throw Error("数値が不正です："+id);v[id]=x;}return v;}
+function renderFields(){
+ const saved=loadJSON(STORE,{});
+ $("doFields").innerHTML=specs[mode].fields.map(([id,label,value])=>'<label>'+esc(label)+'<input id="do_'+id+'" type="number" step="any" value="'+esc(saved.mode===mode&&saved.values&&Number.isFinite(saved.values[id])?saved.values[id]:value)+'"></label>').join("");
+ $("doModuleTitle").textContent=specs[mode].title;$("doModuleDesc").textContent=specs[mode].desc;
+ document.querySelectorAll("#doNav button").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));
+ $("doOutput").textContent="条件を入力し、計算を実行してください。";lastResult=null;
+}
+function calcShaft(v){
+ if(!(v.d>0&&v.Sy>0&&v.Kb>0&&v.Kt>0))throw Error("軸径・降伏強さ・応力集中係数は0より大きくしてください。");
+ const My=v.My*1e-3,Mz=v.Mz*1e-3,T=v.T*1e-3,d=v.d*1e-3,Sy=v.Sy*1e6;
+ const Mb=Math.hypot(My,Mz),sigmaB=32*v.Kb*Mb/(Math.PI*d**3),tau=16*v.Kt*Math.abs(T)/(Math.PI*d**3),vm=Math.hypot(sigmaB,Math.sqrt(3)*tau);
+ const sf=vm===0?Infinity:Sy/vm;
+ return {title:"中実丸軸・曲げ＋ねじり",values:v,metrics:{合成曲げモーメント_Nmm:Mb*1000,曲げ応力_MPa:sigmaB/1e6,ねじりせん断応力_MPa:tau/1e6,von_Mises_MPa:vm/1e6,降伏基準静的安全率:sf},equations:["Mb = √(My² + Mz²)","σb = 32 Kb Mb / (π d³)","τ = 16 Kt |T| / (π d³)","σvm = √(σb² + 3τ²)","n = Sy / σvm"],assumptions:["中実丸軸・線形弾性・一様断面","MyとMzは直交する二方向の曲げモーメント","軸方向応力・疲労・座屈・たわみ・キー溝等は未評価"],warnings:[sf<1?"相当応力が入力した降伏強さを超えています。":sf<1.5?"静的安全率が1.5未満です。採用基準との照合が必要です。":"安全率は入力値に基づく参考値であり、設計合否ではありません。"]};
+}
+function calcBeam(v){
+ if(!(v.L>0&&v.a>=0&&v.a<=v.L&&v.b>0&&v.h>0&&v.E>0))throw Error("L・b・h・Eは正、aは0以上L以下にしてください。");
+ const P=v.P,L=v.L/1000,a=v.a/1000,b=v.b/1000,h=v.h/1000,E=v.E*1e6,c=h/2,I=b*Math.pow(h,3)/12,Z=I/c;
+ const RB=P*a/L,RA=P-RB,M=RA*a,sigma=M/Z,delta=P*a*a*Math.pow(L-a,2)/(3*E*I*L);
+ return {title:"単純支持はり・矩形断面",values:v,metrics:{左支点反力_N:RA,右支点反力_N:RB,荷重点曲げモーメント_Nm:M,断面二次モーメント_m4:I,断面係数_m3:Z,公称曲げ応力_MPa:sigma/1e6,荷重点たわみ_mm:delta*1000},equations:["RA = P(L − a) / L","RB = Pa / L","M(a) = Pa(L − a) / L","I = b h³ / 12","σ = M / Z,  Z = I / (h/2)","δ(a) = P a² (L − a)² / (3 E I L)"],assumptions:["単純支持・集中荷重1点・矩形断面・Euler-Bernoulliはり","たわみは荷重点位置の値。最大たわみ位置とは限らない","自重・分布荷重・せん断変形・応力集中・疲労は未評価"],warnings:["支持条件・断面方向・荷重方向が実機と一致するか確認してください。"]};
+}
+function calcBearing(v){
+ if(!(v.C>0&&v.P>0&&v.n>0))throw Error("C・P・回転速度は0より大きくしてください。");
+ const p=3,ratio=v.C/v.P,L10=Math.pow(ratio,p)*1e6,hours=L10/(60*v.n);
+ return {title:"転がり軸受・基本定格寿命（玉軸受）",values:{...v,p},metrics:{荷重比_C対P:ratio,L10_百万回転:L10/1e6,L10_回転:L10,L10h_時間:hours,L10h_日連続運転換算:hours/24},equations:["L10 = (C / P)³ × 10⁶ [rev]","L10h = L10 / (60 n) [h]"],assumptions:["玉軸受の寿命指数 p=3を使用","基本定格寿命・信頼度90%の基準","潤滑・汚染・温度・疲労限荷重・信頼度補正・静定格照査は未評価"],warnings:["ころ軸受の場合は指数p=10/3で再計算してください。","軸受の静的安全性、潤滑寿命、メーカー補正係数を別途確認してください。"]};
+}
+function calcElevator(v){
+ if(!(v.car>0&&v.Q>=0&&v.beta>=0&&v.beta<=1&&v.v>0&&v.i>0&&v.D>0&&v.G>0&&v.etaG>0&&v.etaG<=1&&v.etaM>0&&v.etaM<=1&&v.acc>=0&&v.g>0))throw Error("質量・速度・比率・径・効率・重力加速度の範囲を確認してください。");
+ const cw=v.car+v.beta*v.Q,ns=60*v.i*v.v/(Math.PI*v.D),nm=ns*v.G,omega=2*Math.PI*nm/60;
+ const fractions=[...new Set([0,.25,.5,.75,1,v.beta])].sort((a,b)=>a-b);
+ const scenarios=[];
+ for(const f of fractions){
+  const car=v.car+f*v.Q,delta=car-cw,total=car+cw;
+  for(const dir of ["上昇","下降"]){
+   const vs=dir==="上昇"?1:-1;
+   for(const state of ["加速","定速","減速"]){
+    const as=state==="加速"?vs*v.acc:state==="減速"?-vs*v.acc:0;
+    const force=delta*v.g+total*as;
+    const ropeForce=force/v.i;
+    const sheaveTorque=ropeForce*v.D/2;
+    const carPower=force*vs*v.v;
+    const motorPower=carPower>=0?carPower/v.etaG:carPower*v.etaG;
+    const motorTorque=motorPower/(vs*omega);
+    const electricalPower=motorPower>=0?motorPower/v.etaM:motorPower*v.etaM;
+    scenarios.push({load:f,dir,state,car,cw,delta,acceleration:as,force,ropeForce,sheaveTorque,motorTorque,motorPower,electricalPower});
+   }
+  }
+ }
+ const absMax=k=>scenarios.reduce((a,b)=>Math.abs(a[k])>Math.abs(b[k])?a:b);
+ const maxT=absMax("motorTorque"),maxP=absMax("motorPower"),maxE=absMax("electricalPower");
+ return {title:"巻上機・駆動系シナリオ解析",values:v,metrics:{釣合おもり質量_kg:cw,シーブ回転数_rpm:ns,モーター回転数_rpm:nm,ロープ速度_mps:v.i*v.v,解析ケース数:scenarios.length,最大絶対モータートルク_Nm:Math.abs(maxT.motorTorque),最大トルク条件:Math.round(maxT.load*100)+"%積載・"+maxT.dir+"・"+maxT.state,最大絶対機械動力_kW:Math.abs(maxP.motorPower)/1000,最大動力条件:Math.round(maxP.load*100)+"%積載・"+maxP.dir+"・"+maxP.state,最大絶対電力概算_kW:Math.abs(maxE.electricalPower)/1000},scenarios,equations:["m_cw = m_car + β Q","Δm = m_car + f Q − m_cw","F_eq = Δm g + (m_car + m_cw) a_signed","F_rope = F_eq / i","T_sheave = F_rope D / 2","n_s = 60 i v / (π D),  n_m = G n_s","P_car = F_eq v_signed"],assumptions:["かごと釣合おもりが同じ速度・加速度の大きさで逆方向に動く理想モデル","iはロープ速度／かご速度として定義","減速機効率は駆動時に除算、回生時に乗算する簡易モデル","ロープ質量・滑車慣性・シーブ慣性・軸受摩擦・ガイド摩擦・風圧・制御特性は未評価"],warnings:["このモデルは概算です。実際のローピング・シーブ配置・回転体慣性・機械損失を確認してください。","ブレーキ容量・トラクション・モーター熱容量・回生制御・規格適合を保証しません。"]};
+}
+function calcTraction(v){
+ if(!(v.mu>=0&&v.theta>0&&v.theta<=360&&v.T1>0&&v.T2>0&&v.D>0&&v.d>0&&v.D>v.d))throw Error("摩擦係数・巻付角・張力・径の範囲を確認してください。Dはdより大きくしてください。");
+ const theta=v.theta*Math.PI/180,available=Math.exp(v.mu*theta),required=v.T1/v.T2,margin=available/required;
+ return {title:"ロープ・シーブ基礎トラクション",values:v,metrics:{巻付角_rad:theta,理論最大張力比:available,入力張力比_T1_T2:required,理論トラクション余裕比:margin,シーブロープ径比_D_d:v.D/v.d},equations:["T₁ / T₂ ≤ exp(μ θ)","θ[rad] = θ[deg] π / 180","D / d = シーブ径／ロープ径"],assumptions:["Eulerのキャプスタン式による理想摩擦モデル","μは実際の溝形状・材料・状態に依存","単一ロープの単純モデル"],warnings:["溝形状、アンダーカット、ロープ本数、曲げ疲労、摩耗、汚染、動的張力、法規要求は未評価。理論余裕比を合否判定に使わないでください。"]};
+}
+const engines={shaft:calcShaft,beam:calcBeam,bearing:calcBearing,elevator:calcElevator,traction:calcTraction};
+function calculate(){
+ const v=readValues();const result=engines[mode](v);lastResult={mode,result,calculatedAt:new Date().toISOString()};
+ saveJSON(STORE,{mode,values:v});
+ const lines=[result.title,"", "【入力条件】",...Object.entries(v).map(([k,x])=>k+" = "+x),"","【計算結果】",...Object.entries(result.metrics).map(([k,x])=>k+" = "+(typeof x==="number"?fmt(x,5):x)),"","【使用式】",...result.equations,"","【前提・適用範囲】",...result.assumptions.map(x=>"・"+x),"","【注意事項】",...result.warnings.map(x=>"・"+x)];
+ if(result.scenarios){
+  lines.push("","【シナリオ一覧：全ケース】","積載率 | 方向 | 状態 | 必要力[N] | モーター軸トルク[Nm] | 機械動力[kW] | 電力概算[kW]");
+  result.scenarios.forEach(x=>lines.push(Math.round(x.load*100)+"% | "+x.dir+" | "+x.state+" | "+fmt(x.force,1)+" | "+fmt(x.motorTorque,2)+" | "+fmt(x.motorPower/1000,2)+" | "+fmt(x.electricalPower/1000,2)));
+ }
+ $("doOutput").textContent=lines.join("\n");
+ $("doStatus").textContent="計算完了："+new Date().toLocaleString("ja-JP")+" · "+(result.scenarios?result.scenarios.length+"ケース":"単一モデル");
+ return lastResult;
+}
+function renderChecklist(){
+ const saved=loadJSON(CHECKS,[]);
+ $("doChecklist").innerHTML=reviewItems.map((x,i)=>'<label class="do-check"><input type="checkbox" data-check="'+i+'" '+(saved[i]?"checked":"")+'><span>'+esc(x)+'</span></label>').join("");
+ updateProgress();
+}
+function updateProgress(){
+ const n=[...$("doChecklist").querySelectorAll("input")].filter(x=>x.checked).length;
+ $("doProgress").textContent=n+" / "+reviewItems.length+" · "+Math.round(n/reviewItems.length*100)+"%";
+}
+function collectRecord(){
+ const checks=[...$("doChecklist").querySelectorAll("input")].map(x=>x.checked);
+ return {id:"NEMU-"+Date.now(),version:"3.300",savedAt:new Date().toISOString(),mode,result:lastResult?.result||null,inputs:lastResult?.result?.values||null,objective:$("doObjective").value,material:$("doMaterial").value,operation:$("doOperation").value,standard:$("doStandard").value,assumptions:$("doAssumptions").value,checks,checkLabels:reviewItems};
+}
+function historyList(){return loadJSON(HISTORY,[]);}
+function saveRecord(){
+ const record=collectRecord();if(!record.result){$("doStatus").textContent="先に計算を実行してください。";return;}
+ const list=historyList();list.unshift(record);list.splice(20);
+ if(!saveJSON(HISTORY,list))return;
+ lastRecord=record;renderHistory();
+ $("doStatus").textContent="検討版を保存しました："+record.id;
+}
+function renderHistory(){
+ const list=historyList();
+ if(!list.length){$("doHistory").textContent="保存された検討版はありません。";return;}
+ $("doHistory").textContent=list.slice(0,8).map((x,i)=>(i+1)+". "+x.id+" · "+x.mode+" · "+new Date(x.savedAt).toLocaleString("ja-JP")+" · "+(x.objective||"目的未設定")).join("\n");
+}
+function comparePrevious(){
+ const list=historyList();if(!lastResult){$("doHistory").textContent="先に計算を実行してください。";return;}
+ const prev=list.find(x=>x.mode===mode);
+ if(!prev){$("doHistory").textContent="同じ計算モジュールの保存版がありません。";return;}
+ const now=lastResult.result.metrics,old=prev.result?.metrics||{},keys=new Set([...Object.keys(old),...Object.keys(now)]);
+ const lines=["【前回保存版との比較】",prev.id,""];
+ keys.forEach(k=>{if(typeof now[k]==="number"&&typeof old[k]==="number"){const diff=now[k]-old[k];lines.push(k+"：前回 "+fmt(old[k],5)+" → 今回 "+fmt(now[k],5)+"（差 "+fmt(diff,5)+"）");}else if(now[k]!==undefined)lines.push(k+"：今回 "+now[k]);});
+ $("doHistory").textContent=lines.join("\n");
+}
+function exportRecord(){
+ const record=collectRecord();const data={current:record,history:historyList()};
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="NEMU-Design-OS-3.300.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);
+}
+function copySummary(){
+ if(!lastResult){$("doStatus").textContent="先に計算してください。";return;}
+ const r=lastResult.result;
+ const text=["【NEMU設計検討データ】",r.title,"目的："+$("doObjective").value,"材料："+$("doMaterial").value,"運転条件："+$("doOperation").value,"規格："+$("doStandard").value,"条件："+JSON.stringify(r.values),"計算結果："+JSON.stringify(r.metrics),"前提："+r.assumptions.join("／"),"未評価・注意："+r.warnings.join("／"),"補足："+$("doAssumptions").value].join("\n");
+ if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>$("doStatus").textContent="会話用の設計条件をコピーしました").catch(()=>$("doStatus").textContent="コピーできませんでした。");
+ else $("doStatus").textContent="このブラウザではコピー機能を利用できません。";
+}
+function selfTest(){
+ const out=[],test=(name,fn)=>{try{out.push({name,ok:!!fn()});}catch(e){out.push({name,ok:false,error:e.message});}};
+ test("軸：曲げ応力の既知値",()=>Math.abs(32*100000/(Math.PI*50**3)-8.148733)<1e-5);
+ test("軸：ねじり応力の既知値",()=>Math.abs(16*50000/(Math.PI*50**3)-2.037183)<1e-5);
+ test("軸：曲げゼロなら曲げ応力ゼロ",()=>calcShaft({My:0,Mz:0,T:0,d:50,Sy:245,Kb:1,Kt:1}).metrics["曲げ応力_MPa"]===0);
+ test("はり：反力の釣合い",()=>{const r=calcBeam({P:10000,L:1000,a:400,b:40,h:80,E:205000});return Math.abs(r.metrics["左支点反力_N"]+r.metrics["右支点反力_N"]-10000)<1e-8;});
+ test("はり：中央荷重で反力が等しい",()=>{const r=calcBeam({P:10000,L:1000,a:500,b:40,h:80,E:205000});return Math.abs(r.metrics["左支点反力_N"]-5000)<1e-8;});
+ test("軸受：L10h換算",()=>Math.abs(calcBearing({C:30,P:5,n:1000}).metrics["L10h_時間"]-3600)<1e-8);
+ test("軸受：荷重2倍で寿命1/8",()=>Math.abs(calcBearing({C:30,P:10,n:1000}).metrics["L10_百万回転"]-calcBearing({C:30,P:5,n:1000}).metrics["L10_百万回転"]/8)<1e-8);
+ test("巻上機：釣合おもり質量",()=>Math.abs(calcElevator(defaultsFor("elevator")).metrics["釣合おもり質量_kg"]-1650)<1e-8);
+ test("巻上機：平衡積載で静的質量差ゼロ",()=>{const v=defaultsFor("elevator"),r=calcElevator(v);return Math.abs(r.scenarios.find(x=>Math.abs(x.load-v.beta)<1e-10&&x.dir==="上昇"&&x.state==="定速").delta)<1e-8;});
+ test("巻上機：24ケース以上を生成",()=>calcElevator(defaultsFor("elevator")).scenarios.length>=24);
+ test("巻上機：定速の上昇下降で機械動力符号反転",()=>{const r=calcElevator({...defaultsFor("elevator"),acc:0}),x=r.scenarios.find(x=>x.load===0&&x.state==="定速"&&x.dir==="上昇"),y=r.scenarios.find(x=>x.load===0&&x.state==="定速"&&x.dir==="下降");return x.motorPower*y.motorPower<0;});
+ test("巻上機：減速機効率低下で駆動電力増加",()=>{const v=defaultsFor("elevator");return calcElevator({...v,etaG:.8}).metrics["最大絶対電力概算_kW"]>calcElevator({...v,etaG:.95}).metrics["最大絶対電力概算_kW"];});
+ test("ロープ：巻付角ゼロに近づくと理論比が1へ",()=>{const r=calcTraction({mu:.2,theta:.001,T1:1000,T2:1000,D:500,d:10});return Math.abs(r.metrics["理論最大張力比"]-1)<1e-4;});
+ test("ロープ：張力比増加で余裕低下",()=>{const a=calcTraction({mu:.2,theta:180,T1:1000,T2:500,D:500,d:10}),b=calcTraction({mu:.2,theta:180,T1:1500,T2:500,D:500,d:10});return b.metrics["理論トラクション余裕比"]<a.metrics["理論トラクション余裕比"];});
+ test("入力検証：負の軸径を拒否",()=>{try{calcShaft({My:0,Mz:0,T:0,d:-1,Sy:245,Kb:1,Kt:1});return false;}catch(e){return true;}});
+ test("入力検証：はり荷重点が支点外なら拒否",()=>{try{calcBeam({P:100,L:1000,a:1100,b:40,h:80,E:205000});return false;}catch(e){return true;}});
+ test("入力検証：効率が1超なら拒否",()=>{try{calcElevator({...defaultsFor("elevator"),etaM:1.1});return false;}catch(e){return true;}});
+ $("doOutput").textContent="NEMU DESIGN OS 自己検証："+out.filter(x=>x.ok).length+"/"+out.length+" 合格\n"+out.map(x=>(x.ok?"✓ ":"✕ ")+x.name+(x.error?"："+x.error:"")).join("\n");
+ return out;
+}
+function init(){
+ const tools=document.querySelector(".tools");
+ if(tools){const b=document.createElement("button");b.id="nemuDesignOSOpen";b.type="button";b.textContent="🧭 NEMU 設計統合センター";tools.append(b);b.addEventListener("click",()=>{$("designControlCenter").classList.add("open");$("designControlCenter").setAttribute("aria-hidden","false");});}
+ $("doClose").addEventListener("click",()=>{$("designControlCenter").classList.remove("open");$("designControlCenter").setAttribute("aria-hidden","true");});
+ $("designControlCenter").addEventListener("click",e=>{if(e.target===$("designControlCenter"))$("designControlCenter").classList.remove("open");});
+ $("doNav").addEventListener("click",e=>{const b=e.target.closest("button[data-mode]");if(!b)return;mode=b.dataset.mode;renderFields();});
+ $("doCalculate").addEventListener("click",()=>{try{calculate();}catch(e){$("doOutput").textContent="計算中止："+e.message;}});
+ $("doReset").addEventListener("click",()=>{saveJSON(STORE,{mode,values:defaultsFor(mode)});renderFields();});
+ $("doChecklist").addEventListener("change",e=>{if(e.target.matches("input[data-check]")){const v=[...$("doChecklist").querySelectorAll("input")].map(x=>x.checked);saveJSON(CHECKS,v);updateProgress();}});
+ $("doSave").addEventListener("click",saveRecord);$("doCompare").addEventListener("click",comparePrevious);$("doExport").addEventListener("click",exportRecord);$("doCopy").addEventListener("click",copySummary);
+ renderFields();renderChecklist();renderHistory();
+ window.NEMU_DESIGN_OS_SELFTEST_3300=selfTest;
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
 </script>
 
