@@ -6920,6 +6920,7 @@ function handle(text){
  }catch(e){return {status:"error",reply:"計算を中止したよ。入力値または適用条件を確認してね。"+String(e.message||e)};}
 }
 function selfTest(){
+ const api=engine();
  const out=[],test=(name,fn)=>{try{if(!fn())throw Error("assertion failed");out.push({name,ok:true});}catch(e){out.push({name,ok:false,error:e.message});}};
  test("軸モード判定",()=>detectMode("シーブ軸の曲げ応力を確認したい")==="shaft");
  test("軸受モード判定",()=>detectMode("軸受寿命を計算")==="bearing");
