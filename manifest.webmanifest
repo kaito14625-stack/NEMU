@@ -1,0 +1,17 @@
+{
+  "name": "NEMU",
+  "short_name": "NEMU",
+  "start_url": "./?source=homescreen",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111b43",
+  "theme_color": "#111b43",
+  "icons": [
+    {
+      "src": "./nemu-home-icon-v2.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

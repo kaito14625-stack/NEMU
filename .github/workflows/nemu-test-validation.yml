@@ -1,0 +1,54 @@
+name: NEMU test source validation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "test346.html"
+      - "engineering.js"
+      - ".github/workflows/nemu-test-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout test source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Extract inline JavaScript
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          html = Path("test346.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, flags=re.I | re.S)
+          if not scripts:
+              raise SystemExit("No inline JavaScript found in test346.html")
+          Path("/tmp/nemu-test346.js").write_text("\n".join(scripts), encoding="utf-8")
+          print(f"Extracted {len(scripts)} inline script block(s)")
+          PY
+
+      - name: Check JavaScript syntax
+        run: node --check /tmp/nemu-test346.js
+
+      - name: Check engineering module syntax
+        run: node --check engineering.js
+
+      - name: Verify required model and recovery safeguards
+        run: |
+          grep -Fq 'const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC"' test346.html
+          grep -Fq 'function directEmpathyReply(text)' test346.html
+          grep -Fq 'requestAdapter' test346.html
+          grep -Fq 'repeated_character_noise' test346.html
+          echo "Required NEMU safeguards are present."
