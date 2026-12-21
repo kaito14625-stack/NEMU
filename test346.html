@@ -6353,7 +6353,7 @@ function render(){
   const x=read(),r=calculate(x);localStorage.setItem(key,JSON.stringify(x));
   const all=r.cases.flatMap(c=>c.rows.map(row=>({...row,f:c.f,delta:c.delta})));
   const worstT=all.reduce((a,b)=>a.absTorque>b.absTorque?a:b),worstP=all.reduce((a,b)=>a.absPower>b.absPower?a:b);
-  let html='<div class="dc-good"><b>計算完了 · 平衡率を含む荷重条件 × 上昇／下降 = '+r.cases.length*2+'ケース'</b></div>';
+  let html='<div class="dc-good"><b>計算完了 · 平衡率を含む荷重条件 × 上昇／下降 = '+r.cases.length*2+'ケース</b></div>';
   html+='<p>釣合おもり質量：<b>'+fmt(r.cw)+' kg</b>　シーブ回転数：<b>'+fmt(r.ns)+' rpm</b><br>モーター回転数：<b>'+fmt(r.nm)+' rpm</b>　ロープ速度：<b>'+fmt(x.dcRope*x.dcSpeed)+' m/s</b></p>';
   html+='<div class="dc-table-wrap"><table class="dc-table"><thead><tr><th>積載率</th><th>質量差<br>かご−釣合</th><th>方向</th><th>必要力<br>N</th><th>モーター軸<br>トルク N·m</th><th>軸動力<br>kW</th><th>電力概算<br>kW</th></tr></thead><tbody>';
   r.cases.forEach(c=>c.rows.forEach(row=>{html+='<tr><td>'+Math.round(c.f*100)+'%</td><td>'+fmt(c.delta,1)+'</td><td>'+(row.dir===1?'上昇':'下降')+'</td><td>'+fmt(row.F,1)+'</td><td>'+fmt(row.motorTorque,2)+'</td><td>'+fmt(row.shaftPower/1000,2)+'</td><td>'+fmt(row.electrical/1000,2)+'</td></tr>'; }));
@@ -6379,7 +6379,7 @@ function selfTest(){
  $("dcOutput").innerHTML='<b>統合計算モデル 自己検証</b><br>'+out.join("<br>")+'<br><br><b>'+out.filter(x=>x.startsWith("✓")).length+'/'+out.length+' 合格</b>';
 }
 function init(){
- if(!$("driveCalcPanel")||window.__NEMU_DRIVE_CALC_3200__)return;window.__NEMU_DRIVE_CALC_3190__=true;
+ if(!$("driveCalcPanel")||window.__NEMU_DRIVE_CALC_3200__)return;window.__NEMU_DRIVE_CALC_3200__=true;
  const tools=document.querySelector(".tools");
  if(tools){const b=document.createElement("button");b.id="driveCalcOpen";b.type="button";b.textContent="⚙️ 巻上機統合計算";tools.append(b);b.addEventListener("click",()=>$("driveCalcPanel").classList.add("open"));}
  $("driveCalcClose").addEventListener("click",()=>$("driveCalcPanel").classList.remove("open"));
