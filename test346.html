@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-21T14:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.185</title>
+<title>NEMU TEST · LIVING 3.186</title>
 
 <style>
 *{box-sizing:border-box}
@@ -453,7 +453,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.185</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.186</p>
 </header>
 
 <section class="character-stage">
@@ -511,7 +511,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.185 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.186 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -551,7 +551,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.185 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.186 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -790,7 +790,17 @@ const ENGINEERING_FORMULAS=[
 {id:"rectangular_i",title:"長方形断面の断面二次モーメント",equation:"I = b h³ / 12",vars:"I[m⁴], b：幅[m], h：曲げ方向の高さ[m]",conditions:"重心を通る幅方向の軸まわり。高さhの向きを取り違えない。",keys:["長方形断面二次モーメント","長方形断面の断面二次","矩形断面二次"],inputs:{b:"m",h:"m"},output:"m⁴",calc:v=>v.b*v.h**3/12},
 {id:"hollow_circle_i",title:"中空円断面の断面二次モーメント",equation:"I = π(Do⁴ − Di⁴) / 64",vars:"I[m⁴], Do：外径[m], Di：内径[m]",conditions:"同心円中空断面の重心軸まわり。Do > Di > 0。",keys:["中空円断面二次","パイプ断面二次","中空円の断面二次"],inputs:{Do:"m",Di:"m"},output:"m⁴",calc:v=>Math.PI*(v.Do**4-v.Di**4)/64},
 {id:"rectangular_z",title:"長方形断面の断面係数",equation:"Z = b h² / 6",vars:"Z[m³], b：幅[m], h：曲げ方向の高さ[m]",conditions:"長方形断面の強軸・重心曲げ。高さhの向きを確認。",keys:["長方形断面係数","矩形断面係数"],inputs:{b:"m",h:"m"},output:"m³",calc:v=>v.b*v.h**2/6},
-{id:"bearing_life_hours",title:"転がり軸受の基本定格寿命時間",equation:"L10h = (C/P)^p × 10⁶ / (60 n)",vars:"L10h[h], C・P[N], p：玉3・ころ10/3, n[rpm]",conditions:"基本定格寿命の時間換算。信頼度・潤滑・汚染・疲労限荷重等の補正を含まない。回転速度一定。",keys:["軸受寿命時間","ベアリング寿命時間","L10h"],inputs:{C:"N",P:"N",p:"1",n:"rpm"},output:"h",calc:v=>Math.pow(v.C/v.P,v.p)*1e6/(60*v.n)}
+{id:"bearing_life_hours",title:"転がり軸受の基本定格寿命時間",equation:"L10h = (C/P)^p × 10⁶ / (60 n)",vars:"L10h[h], C・P[N], p：玉3・ころ10/3, n[rpm]",conditions:"基本定格寿命の時間換算。信頼度・潤滑・汚染・疲労限荷重等の補正を含まない。回転速度一定。",keys:["軸受寿命時間","ベアリング寿命時間","L10h"],inputs:{C:"N",P:"N",p:"1",n:"rpm"},output:"h",calc:v=>Math.pow(v.C/v.P,v.p)*1e6/(60*v.n)},
+{id:"elevator_lift_power",title:"エレベーター巻上げの理想必要動力",equation:"P = m g v / η",vars:"P[W], m：有効質量差[kg], g[m/s²], v：かご速度[m/s], η：総合効率[1]",conditions:"定速・鉛直方向の有効質量差による機械動力の概算。加減速、回転慣性、ロープ・かご・釣合おもりの個別質量、摩擦、回生運転、駆動系の各効率は別途モデル化する。",keys:["エレベーター巻上げ必要動力","巻上機必要動力","エレベーター動力計算","巻上げ動力"],inputs:{m:"kg",g:"m/s²",v:"m/s",eta:"1"},output:"W",calc:v=>v.m*v.g*v.v/v.eta},
+{id:"elevator_motor_torque",title:"巻上機モーター軸トルク",equation:"T = 9550 P / n",vars:"T[N·m], P[kW], n：モーター回転数[rpm]",conditions:"モーター軸における定常機械出力からの換算。9550は単位換算近似係数。加速トルク・減速機損失・モーターの過負荷特性は別途確認。",keys:["巻上機モータートルク","エレベーターモータートルク","巻上機軸トルク","モーター軸トルク"],inputs:{P:"kW",n:"rpm"},output:"N·m",calc:v=>9550*v.P/v.n},
+{id:"elevator_sheave_speed",title:"シーブ回転数（ローピング比考慮）",equation:"n = 60 i v / (π D)",vars:"n[rpm], i：ロープ速度/かご速度比[1], v：かご速度[m/s], D：シーブピッチ径[m]",conditions:"ロープ速度=i×かご速度、ロープがシーブ上で滑らない理想条件。シーブ径は外径ではなく設計上のピッチ径を用いる。",keys:["エレベーターシーブ回転数","巻上シーブ回転数","シーブ回転数計算","ローピング比回転数"],inputs:{i:"1",v:"m/s",D:"m"},output:"rpm",calc:v=>60*v.i*v.v/(Math.PI*v.D)},
+{id:"elevator_rope_tension",title:"ロープ1本当たりの静的張力概算",equation:"T = m g / (N i)",vars:"T[N], m：支持側の質量[kg], N：ロープ本数, i：ローピング比（ロープ速度/かご速度）[1]",conditions:"理想的な均等荷重分担・静止状態の概算。ロープ自重、シーブ摩擦、動荷重、ロープ間の荷重偏り、端末効率、ローピング構成を含まない。質量mは対象側（かご側または釣合おもり側）の総質量を明示する。",keys:["エレベーターロープ張力","ロープ1本当たり張力","巻上ロープ張力","ロープ張力計算"],inputs:{m:"kg",g:"m/s²",N:"1",i:"1"},output:"N",calc:v=>v.m*v.g/(v.N*v.i)},
+{id:"elevator_traction_ratio",title:"トラクション余裕比（キャプスタン式の理論比較）",equation:"S = e^(μ θ) / (T₁/T₂)",vars:"S[1], μ：摩擦係数[1], θ：巻付角[rad], T₁：高張力側[N], T₂：低張力側[N]",conditions:"理想キャプスタン式の限界張力比に対する入力張力比の比較。S>1はこの単純モデル上で限界未満を示すだけで、法規・規格適合や実機の安全判定ではない。溝形状、摩擦状態、加減速、偏荷重、ロープ条件は別途評価。",keys:["エレベータートラクション余裕","トラクション余裕比","巻上機トラクション確認","ロープ滑り余裕"],inputs:{mu:"1",theta:"rad",T1:"N",T2:"N"},output:"1",calc:v=>Math.exp(v.mu*v.theta)/(v.T1/v.T2)},
+{id:"elevator_brake_torque",title:"制動時の必要トルク概算",equation:"T = m a r / η",vars:"T[N·m], m：等価並進質量[kg], a：必要減速度[m/s²], r：制動作用半径[m], η：伝達効率[1]",conditions:"並進等価質量に必要減速度を与える単純モデル。回転体慣性、ロープ・滑車系、ブレーキ配置、冗長制動、摩擦係数変化、熱容量、規格上の制動条件を含まない。安全装置の設計値として直接使用しない。",keys:["エレベーターブレーキ必要トルク","巻上機制動トルク","制動トルク概算","ブレーキトルク計算"],inputs:{m:"kg",a:"m/s²",r:"m",eta:"1"},output:"N·m",calc:v=>v.m*v.a*v.r/v.eta},
+{id:"elevator_acceleration_torque",title:"回転体の加速トルク",equation:"T = J α",vars:"T[N·m], J：回転慣性モーメント[kg·m²], α：角加速度[rad/s²]",conditions:"剛体回転の慣性トルク。負荷トルク・摩擦・減速機効率・複数回転体の換算慣性は含まない。",keys:["巻上機加速トルク","モーター加速トルク","回転体慣性トルク","角加速度トルク"],inputs:{J:"kg·m²",alpha:"rad/s²"},output:"N·m",calc:v=>v.J*v.alpha},
+{id:"elevator_rope_bending_ratio",title:"ロープ径に対するシーブ径比",equation:"D/d",vars:"D/d[1], D：シーブピッチ径[m], d：ロープ公称径[m]",conditions:"幾何学的な径比の算出のみ。必要径比はロープ構造・用途・適用規格・メーカー仕様で異なるため、この値だけで適否判定しない。",keys:["シーブ径ロープ径比","D/d比","ロープ径に対するシーブ径","巻上機シーブ径比"],inputs:{D:"m",d:"m"},output:"1",calc:v=>v.D/v.d},
+{id:"elevator_motor_speed",title:"減速機を介したモーター回転数",equation:"nₘ = i_g nₛ",vars:"nₘ：モーター回転数[rpm], i_g：減速比（入力/出力）[1], nₛ：シーブ回転数[rpm]",conditions:"単純な定速減速機の回転数比。減速比はモーター回転数/シーブ回転数として定義。ギヤ効率・バックラッシ・変速機構は含まない。",keys:["巻上機モーター回転数","減速機モーター回転数","シーブからモーター回転数","モーター回転数減速比"],inputs:{ig:"1",ns:"rpm"},output:"rpm",calc:v=>v.ig*v.ns}
+
 
 ];
 function parseEngineeringAssignments(source){
@@ -1032,7 +1042,16 @@ function calculateEngineeringFormula(id,values={}){
   damping_ratio:["k","m"],shaft_critical_simple:["E","I","m","L"],
   axial_deformation:["L","A","E"],rectangular_i:["b","h"],
   hollow_circle_i:["Do","Di"],rectangular_z:["b","h"],
-  bearing_life_hours:["C","P","p","n"]
+  bearing_life_hours:["C","P","p","n"],
+  elevator_lift_power:["m","g","v","eta"],
+  elevator_motor_torque:["P","n"],
+  elevator_sheave_speed:["i","v","D"],
+  elevator_rope_tension:["m","g","N","i"],
+  elevator_traction_ratio:["T1","T2","theta"],
+  elevator_brake_torque:["m","a","r","eta"],
+  elevator_acceleration_torque:["J","alpha"],
+  elevator_rope_bending_ratio:["D","d"],
+  elevator_motor_speed:["ig","ns"]
  };
  const mustPositive=positiveKeys[formula.id]||[];for(const key of mustPositive){if(!(Number(values[key])>0))throw new Error(key+" は0より大きい値を入力してください");}
  if((formula.id==="hollow_shaft_j"||formula.id==="hollow_circle_i")&&!(Number(values.Do)>Number(values.Di)))throw new Error("外径Doは内径Diより大きくしてください");
@@ -1052,6 +1071,13 @@ function calculateEngineeringFormula(id,values={}){
  if(formula.id==="damping_ratio"&&!(v.c>=0&&v.k>0&&v.m>0))throw new Error("減衰係数cは0以上、剛性kと質量mは正の値が必要です");
  if(formula.id==="rope_traction"&&!(v.mu>=0&&v.theta>0))throw new Error("摩擦係数μは0以上、巻付角θは0より大きい値が必要です");
  if(formula.id==="shaft_critical_simple"&&!(v.E>0&&v.I>0&&v.m>0&&v.L>0))throw new Error("E・I・m・Lはすべて正の値が必要です");
+ if(["elevator_lift_power","elevator_brake_torque"].includes(formula.id)&&!(v.eta>0&&v.eta<=1))throw new Error("効率ηは0より大きく1以下で入力してください");
+ if(formula.id==="elevator_traction_ratio"&&!(v.mu>=0&&v.theta>0&&v.T1>=v.T2&&v.T2>0))throw new Error("μは0以上、θは正、T1はT2以上、T2は正で入力してください");
+ if(formula.id==="elevator_rope_bending_ratio"&&!(v.D>v.d))throw new Error("シーブ径Dはロープ径dより大きい値を入力してください");
+ if(formula.id==="elevator_sheave_speed"&&!(v.i>0&&v.v>=0&&v.D>0))throw new Error("ローピング比とシーブ径は正、かご速度は0以上で入力してください");
+ if(formula.id==="elevator_rope_tension"&&!(v.N>0&&v.i>0))throw new Error("ロープ本数Nとローピング比iは正の値が必要です");
+ if(formula.id==="elevator_brake_torque"&&!(v.a>=0))throw new Error("減速度aは0以上で入力してください");
+ if(formula.id==="elevator_acceleration_torque"&&!(v.J>0))throw new Error("慣性モーメントJは正の値が必要です");
  const result=formula.calc(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,Number(v)])));if(!Number.isFinite(result))throw new Error("計算結果が有限値になりません");
  return {id:formula.id,title:formula.title,equation:formula.equation,value:result,unit:formula.output,inputs:formula.inputs,values:Object.fromEntries(Object.entries(values).map(([k,v])=>[k,Number(v)])),conditions:formula.conditions};
 }
@@ -1060,7 +1086,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.185";
+const VERSION="3.186";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2738,7 +2764,22 @@ const ENGINEERING_SELF_LEARNING_CURRICULUM=[
  "長方形断面の断面二次モーメント",
  "中空円断面の断面二次モーメント",
  "断面係数の断面形状依存",
- "軸受定格寿命の時間換算"
+ "軸受定格寿命の時間換算",
+ "エレベーター巻上機の構成と動力伝達",
+ "巻上機モーターの出力・トルク・回転数",
+ "エレベーターのローピング方式と速度比",
+ "シーブピッチ径とかご速度・回転数の関係",
+ "主索の静的張力と荷重分担",
+ "かご・釣合おもりの質量差と平衡率",
+ "巻上機の加速トルクと回転慣性",
+ "トラクション式と張力比の基礎",
+ "シーブ溝形状とロープ接触条件",
+ "ロープ径とシーブ径比D/dの意味",
+ "巻上機ブレーキの制動トルクの考え方",
+ "制動時の運動エネルギーと発熱",
+ "ギヤード巻上機の減速比と効率",
+ "ギヤレス巻上機の低速大トルク駆動",
+ "エレベーター駆動系の損失と回生運転"
 ];
 
 function seedEngineeringLearningCurriculum(){
@@ -4576,8 +4617,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.185と画面表示の同期",()=>{
-  assert(VERSION==="3.185");
+ test("バージョン3.186と画面表示の同期",()=>{
+  assert(VERSION==="3.186");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4587,8 +4628,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.185と画面表示の同期",()=>{
-  assert(VERSION==="3.185");
+ test("バージョン3.186と画面表示の同期",()=>{
+  assert(VERSION==="3.186");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -5680,6 +5721,46 @@ function runTests(){
   assert(typeof selfLearning.completed==="object");
  });
 
+ test("エレベーター巻上機の基礎公式が登録されている",()=>{
+  const ids=["elevator_lift_power","elevator_motor_torque","elevator_sheave_speed","elevator_rope_tension","elevator_traction_ratio","elevator_brake_torque","elevator_acceleration_torque","elevator_rope_bending_ratio","elevator_motor_speed"];
+  assert(ids.every(id=>ENGINEERING_FORMULAS.some(x=>x.id===id)),"巻上機公式が不足");
+ });
+ test("巻上機必要動力・モータートルクの数値確認",()=>{
+  const p=calculateEngineeringFormula("elevator_lift_power",{m:1000,g:9.80665,v:1,eta:0.8});
+  assert(Math.abs(p.value-12258.3125)<1e-6,"巻上げ動力が不一致："+p.value);
+  const t=calculateEngineeringFormula("elevator_motor_torque",{P:10,n:100});
+  assert(Math.abs(t.value-955)<1e-9,"モータートルクが不一致："+t.value);
+ });
+ test("シーブ回転数・ロープ張力の数値確認",()=>{
+  const n=calculateEngineeringFormula("elevator_sheave_speed",{i:2,v:1,D:0.5});
+  assert(Math.abs(n.value-60*2/(Math.PI*0.5))<1e-10,"シーブ回転数が不一致");
+  const t=calculateEngineeringFormula("elevator_rope_tension",{m:2000,g:9.80665,N:4,i:2});
+  assert(Math.abs(t.value-2451.6625)<1e-8,"ロープ張力が不一致："+t.value);
+ });
+ test("トラクション余裕比・ブレーキトルク・慣性トルク",()=>{
+  const traction=calculateEngineeringFormula("elevator_traction_ratio",{mu:0.2,theta:Math.PI,T1:12000,T2:8000});
+  assert(traction.value>1,"理論トラクション余裕比が不正");
+  const brake=calculateEngineeringFormula("elevator_brake_torque",{m:1000,a:1,r:0.25,eta:0.9});
+  assert(Math.abs(brake.value-277.77777777777777)<1e-9,"制動トルクが不一致");
+  const accel=calculateEngineeringFormula("elevator_acceleration_torque",{J:12,alpha:2});
+  assert(accel.value===24,"加速トルクが不一致");
+ });
+ test("巻上機公式の不正条件を拒否",()=>{
+  let rejected=0;
+  for(const [id,values] of [
+   ["elevator_lift_power",{m:1000,g:9.8,v:1,eta:0}],
+   ["elevator_traction_ratio",{mu:0.2,theta:2,T1:5000,T2:8000}],
+   ["elevator_rope_bending_ratio",{D:0.04,d:0.06}],
+   ["elevator_sheave_speed",{i:0,v:1,D:0.5}]
+  ]){try{calculateEngineeringFormula(id,values)}catch(e){rejected++;}}
+  assert(rejected===4,"不正条件の拒否数が不足："+rejected);
+ });
+ test("巻上機・駆動系の学習テーマを収録",()=>{
+  assert(ENGINEERING_SELF_LEARNING_CURRICULUM.some(x=>x.includes("巻上機モーター")));
+  assert(ENGINEERING_SELF_LEARNING_CURRICULUM.some(x=>x.includes("トラクション式")));
+  assert(ENGINEERING_SELF_LEARNING_CURRICULUM.some(x=>x.includes("ブレーキ")));
+ });
+ 
  lastReport={
   app:"NEMU",
   version:VERSION,
