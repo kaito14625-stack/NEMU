@@ -4002,7 +4002,14 @@ function runTests(){
   assert(!/\\\\frac|\\\\cdot|\\$/.test(plain),"LaTeX記法が残っている");
   assert(plain.includes("(N × t) / (k)"),"変換結果が不正："+plain);
  });
- test("教科書風の数式表記に変換",()=>{\n  const plain=toPlainText("$L_{10} = \\frac{C}{P}^{3} \\times 10^{6}$");\n  assert(plain.includes("L₁₀"),"添字が変換されない："+plain);\n  assert(plain.includes("C⁄P"),"分数が変換されない："+plain);\n  assert(plain.includes("³")&&plain.includes("⁶"),"指数が変換されない："+plain);\n  assert(!/\\\\frac|\\\\times|\\$/.test(plain),"LaTeXが残っている："+plain);\n });\n test("工学公式データベースに主要公式を登録",()=>{
+ test("教科書風の数式表記に変換",()=>{
+  const plain=toPlainText("$L_{10} = \\frac{C}{P}^{3} \\times 10^{6}$");
+  assert(plain.includes("L₁₀"),"添字が変換されない："+plain);
+  assert(plain.includes("C⁄P"),"分数が変換されない："+plain);
+  assert(plain.includes("³")&&plain.includes("⁶"),"指数が変換されない："+plain);
+  assert(!/\\\\frac|\\\\times|\\$/.test(plain),"LaTeXが残っている："+plain);
+ });
+ test("工学公式データベースに主要公式を登録",()=>{
    assert(ENGINEERING_FORMULAS.length>=20,"公式登録数が不足");
    assert(ENGINEERING_FORMULAS.some(x=>x.id==="bending_stress"),"曲げ応力式がない");
    assert(ENGINEERING_FORMULAS.some(x=>x.id==="torsion_stress"),"ねじり応力式がない");
