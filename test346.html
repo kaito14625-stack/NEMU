@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-21T14:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.181</title>
+<title>NEMU TEST · LIVING 3.182</title>
 
 <style>
 *{box-sizing:border-box}
@@ -453,7 +453,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.181</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.182</p>
 </header>
 
 <section class="character-stage">
@@ -511,7 +511,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.181 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.182 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -551,7 +551,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.181 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.182 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1051,7 +1051,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.181";
+const VERSION="3.182";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2755,7 +2755,7 @@ async function performSelfLearning(){
   $("learningStatus").textContent="本日の自律学習上限（5件）に達しました。";
   return false;
  }
- if(!selfLearning.queue.length)updateLearningCandidates();
+ if(!selfLearning.queue.length)seedLearningQueue();
  const candidate=selfLearning.queue.shift();
  if(!candidate){
   persistSelfLearning();
@@ -4562,8 +4562,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.181と画面表示の同期",()=>{
-  assert(VERSION==="3.181");
+ test("バージョン3.182と画面表示の同期",()=>{
+  assert(VERSION==="3.182");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4573,8 +4573,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.181と画面表示の同期",()=>{
-  assert(VERSION==="3.181");
+ test("バージョン3.182と画面表示の同期",()=>{
+  assert(VERSION==="3.182");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -5596,6 +5596,25 @@ function runTests(){
 
  test("学習ログ配列",()=>{
   assert(Array.isArray(selfLearning.logs));
+ });
+
+ test("自律学習キュー上限後も未学習カリキュラムを再投入",()=>{
+  const oldQueue=JSON.parse(JSON.stringify(selfLearning.queue));
+  const oldCompleted=JSON.parse(JSON.stringify(selfLearning.completed));
+  try{
+   selfLearning.queue=[];
+   selfLearning.completed={};
+   ENGINEERING_SELF_LEARNING_CURRICULUM.slice(0,40).forEach(topic=>{
+    selfLearning.completed[normalizeText(topic)]="test";
+   });
+   const added=seedEngineeringLearningCurriculum();
+   assert(added===14,"未学習14分野を再投入できていない："+added);
+   assert(selfLearning.queue.length===14,"キュー上限後の残り分野が保持されていない");
+  }finally{
+   selfLearning.queue=oldQueue;
+   selfLearning.completed=oldCompleted;
+   persistSelfLearning();
+  }
  });
 
  test("自律学習カリキュラムに機械工学の基礎分野を収録",()=>{
