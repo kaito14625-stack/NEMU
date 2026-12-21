@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.160</title>
+<title>NEMU TEST · LIVING 3.161</title>
 
 <style>
 *{box-sizing:border-box}
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.160</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.161</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.160 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.161 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.160 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.161 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -753,6 +753,35 @@ const ENGINEERING_FORMULAS=[
 ,{id:"wave_speed",title:"波の伝播速度",equation:"v = f λ",vars:"v[m/s], f[Hz], λ[m]",conditions:"周期的な波の位相速度。",keys:["波の速さ","波の速度","波長と周波数","波動"],inputs:{f:"Hz",lambda:"m"},output:"m/s",calc:v=>v.f*v.lambda}
 
 ];
+function tryAutoEngineeringCalculation(text){
+ const source=String(text||"");
+ if(!/[A-Za-z][A-Za-z0-9]*\\s*[:=]\\s*-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)/.test(source))return null;
+ const values={};
+ const assignment=/([A-Za-z][A-Za-z0-9]*)\\s*[:=]\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?)/g;
+ let match;
+ while((match=assignment.exec(source))!==null){
+  const key=match[1];
+  const value=Number(match[2]);
+  if(Number.isFinite(value))values[key]=value;
+ }
+ const candidates=findEngineeringFormulas(source,5);
+ for(const formula of candidates){
+  const required=Object.keys(formula.inputs||{});
+  if(!required.length)continue;
+  const present=required.filter(key=>Object.prototype.hasOwnProperty.call(values,key));
+  if(!present.length)continue;
+  const missing=required.filter(key=>!Object.prototype.hasOwnProperty.call(values,key));
+  if(missing.length)return {status:"missing",formula,missing};
+  try{
+   const result=calculateEngineeringFormula(formula.id,values);
+   return {status:"calculated",formula,result};
+  }catch(error){
+   return {status:"error",formula,message:String(error.message||error)};
+  }
+ }
+ return null;
+}
+
 function isEngineeringQuestion(text){return /(物理|力学|機械|工学|設計|強度|応力|ひずみ|歪み|荷重|軸|シーブ|ロープ|滑車|プーリ|ベアリング|軸受|歯車|ギヤ|モーター|モータ|振動|熱|流体|圧力|流量|摩擦|トルク|回転数|rpm|材料|材質|溶接|疲労|安全率|たわみ|撓み|剛性|寸法|公差|加工|機構|物性|公式|計算|導出|単位|ニュートン|運動方程式|運動量|角運動量|エネルギー|仕事率|仕事|運動エネルギー|位置エネルギー|重力|万有引力|加速度|速度|変位|慣性|遠心力|向心力|波動|波長|周波数|電磁|電場|磁場|電流|電圧|抵抗|オーム|熱力学|比熱|浮力|力積|電力|周期|ばね|バネ|レイノルズ|連続の式|ベルヌーイ|ダルシー|理想気体|熱伝達|音速|光速|屈折|反射|レンズ|量子|相対性|弾性|材料力学|機械力学|熱工学|流体力学)/i.test(String(text||""));}
 function findEngineeringFormulas(text,limit=3){const value=String(text||"").toLowerCase();if(!isEngineeringQuestion(value))return [];return ENGINEERING_FORMULAS.map(item=>({item,score:item.keys.reduce((n,key)=>n+(value.includes(key.toLowerCase())?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,limit).map(x=>x.item);}
 function buildEngineeringContext(text){
@@ -779,7 +808,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.160";
+const VERSION="3.161";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1856,7 +1885,15 @@ const LLM={
   ].filter(Boolean).join("\\n");
   const focusContext="【今回の発言意図】"+conversationContext.focus;
   const structuredTaskContext=buildStructuredTaskContext(text);
-  const engineeringContext=buildEngineeringContext(text);
+  const autoEngineeringCalculation=tryAutoEngineeringCalculation(text);
+  const autoCalculationContext=autoEngineeringCalculation
+   ?autoEngineeringCalculation.status==="calculated"
+    ?"\\n【端末内の数値計算エンジンによる結果】\\n公式："+autoEngineeringCalculation.result.equation+"\\n代入："+(autoEngineeringCalculation.result.substitution||"入力値を公式へ代入")+"\\n計算結果："+autoEngineeringCalculation.result.value+" "+autoEngineeringCalculation.result.unit+"\\n適用条件："+autoEngineeringCalculation.result.conditions+"\\nこの結果をそのまま鵜呑みにせず、入力値のSI単位・符号・成立条件を確認したうえで、計算過程を説明する。"
+    :autoEngineeringCalculation.status==="missing"
+     ?"\\n【数値計算の入力不足】"+autoEngineeringCalculation.formula.title+"に必要な変数："+autoEngineeringCalculation.missing.join("、")+"。不足値を推測せず、必要な値と単位を確認する。"
+     :"\\n【数値計算エラー】"+autoEngineeringCalculation.message+"。原因を説明し、入力条件を確認する。"
+   :"";
+  const engineeringContext=buildEngineeringContext(text)+autoCalculationContext;
   const sourceContext=sources.slice(0,2).map((item,i)=>{
    const freshness=knowledgeFreshnessLabel(item,text);
    return "【資料"+(i+1)+"】"+item.title+"\n"+String(item.summary||"").slice(0,650)+"\n出典："+(item.source||"不明")+(freshness?"\n"+freshness:"");
@@ -4128,8 +4165,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.160と画面表示の同期",()=>{
-  assert(VERSION==="3.160");
+ test("バージョン3.161と画面表示の同期",()=>{
+  assert(VERSION==="3.161");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4139,8 +4176,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.160と画面表示の同期",()=>{
-  assert(VERSION==="3.160");
+ test("バージョン3.161と画面表示の同期",()=>{
+  assert(VERSION==="3.161");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4202,6 +4239,14 @@ function runTests(){
   assert(denom,"ゼロ入力動力を拒否できない");
   assert(over,"効率100%超の結果を検出できない");
  });
+  test("入力されたSI変数から端末内で数値計算し、導出用の結果を返す",()=>{
+   const result=tryAutoEngineeringCalculation("ニュートンの運動方程式 m=10 a=2");
+   assert(result&&result.status==="calculated","明示された変数の数値計算が実行されない");
+   assert(result.result.value===20&&result.result.unit==="N","端末内計算結果が不正");
+   const missing=tryAutoEngineeringCalculation("軸の曲げ応力 M=100 y=0.05");
+   assert(missing&&missing.status==="missing"&&missing.missing.includes("I"),"不足変数Iを検出できない");
+   assert(LLM.reply.toString().includes("端末内の数値計算エンジン"),"計算結果がLLM回答の文脈へ渡されない");
+  });
   test("物理・工学の質問を雑談ではなく専門質問として分類",()=>{
     const cases=["ニュートンの運動法則を説明して","万有引力とは何か","電磁誘導の仕組みを教えて","熱力学第一法則について","単振動の周期を求めたい","軸受の寿命を計算したい","シーブ軸の曲げ応力を確認したい"];
     for(const q of cases){
