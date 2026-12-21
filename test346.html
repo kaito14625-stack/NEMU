@@ -896,8 +896,28 @@ function buildEngineeringContext(text){
  if(!isEngineeringQuestion(text))return "";
  const matches=findEngineeringFormulas(text,3);
  const cards=matches.map((f,i)=>(i+1)+". "+f.title+"："+f.equation+"\n変数・単位："+f.vars+"\n適用条件："+f.conditions).join("\n");
- return "【NEMU 工学支援モード】\n目的、荷重経路、境界条件、形状・材料、運転条件を整理し、支配的な物理現象と理論を選ぶ。\n回答は「既知条件→法則・公式→式の変形・導出→単位をそろえた計算→妥当性・限界→次の設計確認」の順にする。\n変数の定義とSI単位系を明示し、入力値の単位をそろえてから計算する。式の変形・導出は定義式から段階的に示す。不足情報があれば数値を作らず、結論を左右する確認事項を一つずつ尋ねる。複数解法があれば適用条件と精度を比較する。\n式と代入値を示し、次元整合を確認。安全設計では応力集中、疲労、動荷重、温度、摩耗、公差、規格・法令・社内基準を別途確認し、未確認の許容値を捏造しない。\n"+(cards?"【関連する基礎公式候補（適用条件を確認）】\n"+cards:"【公式候補】一致する式を特定できない。荷重・運動・強度・熱・流体等に分解してから選定する。");
+ return "【NEMU 工学支援モード】\n複合荷重では荷重成分と座標軸を分離し、曲げ二方向の合成、ねじり、必要に応じて軸力を別々に評価する。中実丸軸の曲げ＋ねじりでは Mb=√(My²+Mz²)、σb=32KbMb/(πd³)、τ=16KtT/(πd³)、σvm=√(σb²+3τ²)、n=Sy/σvm を用いる。単純支持はりの集中荷重Pが左支点からa、支点間隔Lなら RA=P(L−a)/L、RB=Pa/L、荷重点曲げモーメントM=Pa(L−a)/L。これらは指定したモデルの式であり、荷重位置・支持条件・断面形状が違えば適用しない。単位はSIへ統一し、応力集中係数・材料降伏強さは根拠のある入力値のみ使う。疲労・動荷重・応力集中・たわみ・軸力・規格照査を省略した場合は未評価と明記する。\n目的、荷重経路、境界条件、形状・材料、運転条件を整理し、支配的な物理現象と理論を選ぶ。\n回答は「既知条件→法則・公式→式の変形・導出→単位をそろえた計算→妥当性・限界→次の設計確認」の順にする。\n変数の定義とSI単位系を明示し、入力値の単位をそろえてから計算する。式の変形・導出は定義式から段階的に示す。不足情報があれば数値を作らず、結論を左右する確認事項を一つずつ尋ねる。複数解法があれば適用条件と精度を比較する。\n式と代入値を示し、次元整合を確認。安全設計では応力集中、疲労、動荷重、温度、摩耗、公差、規格・法令・社内基準を別途確認し、未確認の許容値を捏造しない。\n"+(cards?"【関連する基礎公式候補（適用条件を確認）】\n"+cards:"【公式候補】一致する式を特定できない。荷重・運動・強度・熱・流体等に分解してから選定する。");
 }
+
+/* 3.167: deterministic combined-load solvers; SI units only. */
+function calculateCombinedShaftStress({My=0,Mz=0,T,d,Sy,Kb=1,Kt=1}={}){
+ const v={My:Number(My),Mz:Number(Mz),T:Number(T),d:Number(d),Sy:Number(Sy),Kb:Number(Kb),Kt:Number(Kt)};
+ for(const [k,n] of Object.entries(v))if(!Number.isFinite(n))throw new Error(k+" は有限の数値で入力してください");
+ if(!(v.d>0&&v.Sy>0&&v.Kb>0&&v.Kt>0))throw new Error("直径・降伏強さ・応力集中係数は0より大きい値が必要です");
+ const Mb=Math.hypot(v.My,v.Mz);
+ const sigmaB=32*v.Kb*Mb/(Math.PI*Math.pow(v.d,3));
+ const tau=16*v.Kt*Math.abs(v.T)/(Math.PI*Math.pow(v.d,3));
+ const sigmaVM=Math.hypot(sigmaB,Math.sqrt(3)*tau);
+ return {type:"solid_round_shaft_combined_bending_torsion",Mb,sigmaB,tau,sigmaVM,Sy:v.Sy,safetyFactor:v.Sy/sigmaVM,units:{moment:"N·m",diameter:"m",stress:"Pa"},assumptions:["中実丸軸","線形弾性","断面は一様","MyとMzは直交2方向の曲げモーメント","von Mises相当応力","軸方向荷重・疲労・座屈・変位は含まない"]};
+}
+function calculateSimplySupportedPointLoad({P,L,a}={}){
+ const v={P:Number(P),L:Number(L),a:Number(a)};
+ for(const [k,n] of Object.entries(v))if(!Number.isFinite(n))throw new Error(k+" は有限の数値で入力してください");
+ if(!(v.L>0&&v.a>=0&&v.a<=v.L))throw new Error("Lは正、aは0以上L以下で入力してください");
+ const RB=v.P*v.a/v.L,RA=v.P-RB,Mload=RA*v.a;
+ return {type:"simply_supported_single_point_load",RA,RB,Mload,position:v.a,span:v.L,units:{force:"N",length:"m",moment:"N·m"},assumptions:["単純支持はり","集中荷重1点","荷重位置aは左支点Aから測定","自重・分布荷重・複数荷重は含まない"]};
+}
+
 function calculateEngineeringFormula(id,values={}){
  const formula=ENGINEERING_FORMULAS.find(x=>x.id===id);if(!formula)throw new Error("未登録の公式IDです");
  const missing=Object.keys(formula.inputs).filter(key=>values[key]===undefined||values[key]===null||String(values[key]).trim()===""||!Number.isFinite(Number(values[key])));if(missing.length)throw new Error("入力不足："+missing.join(", "));
@@ -916,7 +936,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.166";
+const VERSION="3.167";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4154,6 +4174,30 @@ function runTests(){
  const assert=(value,message)=>{
   if(!value)throw Error(message||"失敗");
  };
+
+
+ test("中実丸軸の曲げ・ねじり複合応力",()=>{
+  const r=calculateCombinedShaftStress({My:100,Mz:0,T:50,d:0.02,Sy:250e6});
+  const expectedB=32*100/(Math.PI*Math.pow(.02,3));
+  const expectedT=16*50/(Math.PI*Math.pow(.02,3));
+  assert(Math.abs(r.sigmaB-expectedB)/expectedB<1e-12,"曲げ応力が不一致");
+  assert(Math.abs(r.tau-expectedT)/expectedT<1e-12,"ねじり応力が不一致");
+  assert(Math.abs(r.sigmaVM-Math.sqrt(expectedB**2+3*expectedT**2))/r.sigmaVM<1e-12,"von Mises応力が不一致");
+  assert(r.safetyFactor>0,"安全率が正でない");
+ });
+ test("二方向曲げモーメントはベクトル合成",()=>{
+  const r=calculateCombinedShaftStress({My:3,Mz:4,T:0,d:1,Sy:100});
+  assert(Math.abs(r.Mb-5)<1e-12,"曲げモーメントの合成が不一致");
+ });
+ test("単純支持はりの集中荷重反力",()=>{
+  const r=calculateSimplySupportedPointLoad({P:1000,L:2,a:0.5});
+  assert(Math.abs(r.RA-750)<1e-12&&Math.abs(r.RB-250)<1e-12,"支点反力が不一致");
+  assert(Math.abs(r.Mload-375)<1e-12,"荷重点曲げモーメントが不一致");
+ });
+ test("単純支持はりの荷重位置範囲を検証",()=>{
+  let failed=false;try{calculateSimplySupportedPointLoad({P:100,L:2,a:3});}catch(e){failed=true;}
+  assert(failed,"スパン外の荷重位置を許可した");
+ });
 
  test("長い会話文脈は先頭と末尾を残す",()=>{
   const source="冒頭の重要情報："+ "中間の説明。".repeat(40)+"最後の結論と条件";
