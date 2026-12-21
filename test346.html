@@ -6880,7 +6880,7 @@ function convert(value,unit,mode,key){
 }
 function parse(text,mode,values){
  const source=String(text);
- const unitPattern="N·mm|N\\*mm|N·m|kN|MPa|GPa|Pa|mm/s²|mm/s^2|m/s²|m/s^2|m/s|rpm|mm|m|kg|deg|°|%|N";
+ const unitPattern="N·mm|N\\*mm|N·m|kN|MPa|GPa|Pa|mm/s²|mm/s\\^2|m/s²|m/s\\^2|m/s|rpm|mm|m|kg|deg|°|%|N";
  const re=new RegExp("([A-Za-z][A-Za-z0-9]*|[^\\s:=,，、]+)\\s*[:=]\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?)\\s*("+unitPattern+")?","g");
  const findKey=raw=>{
   if(fieldUnits[mode]?.[raw])return raw;
