@@ -5971,8 +5971,9 @@ function init(){
  });
 
  const voiceStyleSelect=$("voiceStyleSelect");
+ if(!voice.profile)voice.profile="reference";
  if(voiceStyleSelect){
-  voiceStyleSelect.value=voice.profile||"reference";
+  voiceStyleSelect.value=voice.profile;
   voiceStyleSelect.addEventListener("change",e=>{
    voice.profile=e.target.value;
    const p={reference:[1.32,.94],bright:[1.38,1.02],calm:[1.08,.88]}[voice.profile];
