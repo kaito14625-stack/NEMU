@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-21T14:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.180</title>
+<title>NEMU TEST · LIVING 3.181</title>
 
 <style>
 *{box-sizing:border-box}
@@ -453,7 +453,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.180</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.181</p>
 </header>
 
 <section class="character-stage">
@@ -511,7 +511,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.180 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.181 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -551,7 +551,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.180 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.181 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1003,21 +1003,28 @@ function calculateEngineeringFormula(id,values={}){
  const missing=Object.keys(formula.inputs).filter(key=>values[key]===undefined||values[key]===null||String(values[key]).trim()===""||!Number.isFinite(Number(values[key])));if(missing.length)throw new Error("入力不足："+missing.join(", "));
  const invalid=Object.entries(values).filter(([k,v])=>Object.prototype.hasOwnProperty.call(formula.inputs,k)&&!Number.isFinite(Number(v)));if(invalid.length)throw new Error("数値以外の入力があります");
  const positiveKeys={
-  average_power:["t"],centripetal_acceleration:["r"],buoyancy:["rho","g","V"],
-  ohm_law:["R"],wave_speed:["f","lambda"],pressure:["A"],normal_stress:["A"],
-  bending_stress:["I"],torsion_stress:["J","c"],torsion_angle:["G","J","L"],
-  shaft_power_speed:["n"],density:["V"],hydrostatic:["rho","g","h"],flow:["A"],
-  reynolds:["rho","D","mu"],centripetal:["r"],beam_deflection:["L","E","I"],
-  bearing_life:["C","P","p"],shear_stress:["A"],euler_buckling:["E","I","K","L"],
-  solid_shaft_j:["d"],hollow_shaft_j:["Do","Di"],section_modulus:["I","c"],
-  conduction:["lambda","A","L"],darcy_loss:["f","L","D","rho"],
-  pump_power:["deltaP","eta"],ideal_gas:["R","m","T","V"],solid_beam_i:["d"],
-  cantilever_deflection:["L","E","I"],udl_beam_deflection:["L","E","I"],
-  rpm_omega:["n"],natural_frequency:["k","m"],gear_ratio:["z1","z2"],
-  belt_speed:["D","n"],efficiency:["Pin"],safety_factor:["sigma"],
-  momentum:["m"],impulse:["deltaT"],miner_damage:["N1","N2"],
-  bolt_preload:["As"],spring_rate:["delta"],damping_ratio:["k","m"],
-  shaft_critical_simple:["E","I","m","L"]
+  newton:["m"],weight:["m","g"],pressure:["A"],normal_stress:["A"],
+  strain:["L"],hooke:["E"],bending_stress:["I"],torsion_stress:["J","r"],
+  torsion_angle:["L","G","J"],shaft_power_speed:["n"],spring:["k"],
+  thermal_expansion:["alpha","L"],heat:["m","c"],density:["V"],
+  hydrostatic:["rho","g"],flow:["A"],reynolds:["rho","D","mu"],
+  centripetal:["m","r"],kinetic_energy:["m"],potential_energy:["m","g"],
+  beam_deflection:["L","E","I"],bearing_life:["C","P","p"],
+  shear_stress:["A"],euler_buckling:["E","I","K","L"],
+  solid_shaft_j:["d"],hollow_shaft_j:["Do","Di"],solid_beam_i:["d"],
+  section_modulus:["I","c"],cantilever_deflection:["L","E","I"],
+  udl_beam_deflection:["L","E","I"],rotational_energy:["I"],
+  angular_dynamics:["I"],solid_cylinder_inertia:["m","r"],
+  spring_energy:["k"],natural_frequency:["k","m"],thermal_stress:["E","alpha"],
+  conduction:["lambda","A","L"],convection:["h","A"],ideal_gas:["m","R","T","V"],
+  bernoulli:["rho","g"],darcy_loss:["f","L","D","rho"],
+  pump_power:["deltaP","eta"],gear_ratio:["z1","z2"],
+  belt_speed:["D"],efficiency:["Pin"],safety_factor:["S","sigma"],
+  average_power:["t"],momentum:["m"],impulse:["deltaT"],
+  centripetal_acceleration:["r"],buoyancy:["rho","g","V"],
+  ohm_law:["R"],wave_speed:["f","lambda"],goodman:["Se","Su"],
+  miner_damage:["N1","N2"],bolt_preload:["As"],spring_rate:["delta"],
+  damping_ratio:["k","m"],shaft_critical_simple:["E","I","m","L"]
  };
  const mustPositive=positiveKeys[formula.id]||[];for(const key of mustPositive){if(!(Number(values[key])>0))throw new Error(key+" は0より大きい値を入力してください");}
  if(formula.id==="hollow_shaft_j"&&!(Number(values.Do)>Number(values.Di)))throw new Error("外径Doは内径Diより大きくしてください");
@@ -1044,7 +1051,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.180";
+const VERSION="3.181";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4555,8 +4562,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.180と画面表示の同期",()=>{
-  assert(VERSION==="3.180");
+ test("バージョン3.181と画面表示の同期",()=>{
+  assert(VERSION==="3.181");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4566,8 +4573,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.180と画面表示の同期",()=>{
-  assert(VERSION==="3.180");
+ test("バージョン3.181と画面表示の同期",()=>{
+  assert(VERSION==="3.181");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -5095,6 +5102,24 @@ function runTests(){
   assert(Math.abs(miner.value-.15)<1e-12,"マイナー則が不一致");
   const rope=calculateEngineeringFormula("rope_traction",{mu:.2,theta:Math.PI});
   assert(Math.abs(rope.value-Math.exp(.2*Math.PI))<1e-12,"オイラー摩擦式が不一致");
+ });
+
+ test("工学公式の主要な分母・物性入力をゼロから保護",()=>{
+  const cases=[
+   ["newton",{m:0,a:1}],
+   ["hooke",{E:0,epsilon:.01}],
+   ["torsion_stress",{T:10,r:.1,J:0}],
+   ["shaft_power_speed",{P:1,n:0}],
+   ["convection",{h:1,A:0,Ts:300,Tinf:290}],
+   ["ideal_gas",{m:1,R:287,T:0,V:1}],
+   ["wave_speed",{f:1,lambda:0}],
+   ["safety_factor",{S:0,sigma:1}]
+  ];
+  for(const [id,values] of cases){
+   let failed=false;
+   try{calculateEngineeringFormula(id,values);}catch(e){failed=true;}
+   assert(failed,id+" の不適切なゼロ入力を許可した");
+  }
  });
 
  test("重複キーによる入力検証の上書きを防止",()=>{
