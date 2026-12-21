@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>NEMU TEST · LIVING 3.165</title>
+<title>NEMU TEST · LIVING 3.166</title>
 
 <style>
 *{box-sizing:border-box}
@@ -427,7 +427,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.165</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.166</p>
 </header>
 
 <section class="character-stage">
@@ -485,7 +485,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.165 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.166 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -525,7 +525,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.165 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.166 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -764,7 +764,7 @@ function tryAutoEngineeringCalculation(text){
   const key=match[1],value=Number(match[2]);
   if(!Number.isFinite(value))continue;
   rawValues[key]=value;
-  const tail=source.slice(assignment.lastIndex).trimStart();
+  const tail=(source.slice(assignment.lastIndex).split(/\r?\n/,1)[0]||"").trimStart();
   const unit=unitTokens.find(token=>{
    if(!tail.startsWith(token))return false;
    const next=tail.slice(token.length,token.length+1);
@@ -868,10 +868,30 @@ function formatEngineeringCalculationResponse(calculation,sourceText){
    "※この結果は、入力された断面二次モーメント I と中立軸からの距離 y に基づく弾性曲げ応力です。断面形状・荷重条件・応力集中などを含む設計上の安全判定は別途必要です。"
   ].join("\n\n");
  }
- return "計算しました。\n\n対象公式："+r.title+"\n$$"+r.equation+"$$\n\n計算結果：\n$$"+Number(r.value).toPrecision(7)+"\\ \\mathrm{"+r.unit+"}$$\n\n適用条件："+r.conditions;
+ const latex={
+  normal_stress:"\\sigma=\\frac{F}{A}",
+  shear_stress:"\\tau=\\frac{V}{A}",
+  torsion_stress:"\\tau=\\frac{Tr}{J}",
+  torsion_angle:"\\theta=\\frac{TL}{GJ}",
+  cantilever_deflection:"\\delta=\\frac{PL^3}{3EI}",
+  beam_deflection:"\\delta=\\frac{PL^3}{48EI}",
+  udl_beam_deflection:"\\delta_{max}=\\frac{5wL^4}{384EI}",
+  euler_buckling:"P_{cr}=\\frac{\\pi^2EI}{(KL)^2}",
+  bearing_life:"L_{10}=\\left(\\frac{C}{P}\\right)^p\\times10^6",
+  section_modulus:"Z=\\frac{I}{c}",
+  solid_shaft_j:"J=\\frac{\\pi d^4}{32}",
+  hollow_shaft_j:"J=\\frac{\\pi(D_o^4-D_i^4)}{32}"
+ }[r.id]||r.equation;
+ const fmt=x=>Number(x).toLocaleString("en-US",{maximumSignificantDigits:7});
+ const inputLines=Object.entries(r.values||{}).map(([key,value])=>key+" = "+fmt(value)+" "+(r.inputs?.[key]||"")).join("\n");
+ let resultValue=fmt(r.value)+"\\ \\mathrm{"+r.unit+"}";
+ if(r.unit==="Pa")resultValue+=" = "+fmt(r.value/1e6)+"\\ \\mathrm{MPa}";
+ if(r.unit==="m")resultValue+=" = "+fmt(r.value*1000)+"\\ \\mathrm{mm}";
+ if(r.unit==="m^4")resultValue+=" = "+fmt(r.value*1e12)+"\\ \\mathrm{mm^4}";
+ return "計算しました。\n\n【対象公式】"+r.title+"\n$$"+latex+"$$\n\n【入力値（SI単位）】\n"+(inputLines||"入力値を取得できませんでした。")+"\n\n【計算結果】\n$$\\boxed{"+resultValue+"}$$\n\n【適用条件】\n"+r.conditions;
 }
 function isEngineeringQuestion(text){return /(物理|力学|機械|工学|設計|強度|応力|ひずみ|歪み|荷重|軸|シーブ|ロープ|滑車|プーリ|ベアリング|軸受|歯車|ギヤ|モーター|モータ|振動|熱|流体|圧力|流量|摩擦|トルク|回転数|rpm|材料|材質|溶接|疲労|安全率|たわみ|撓み|剛性|寸法|公差|加工|機構|物性|公式|計算|導出|単位|ニュートン|運動方程式|運動量|角運動量|エネルギー|仕事率|仕事|運動エネルギー|位置エネルギー|重力|万有引力|加速度|速度|変位|慣性|遠心力|向心力|波動|波長|周波数|電磁|電場|磁場|電流|電圧|抵抗|オーム|熱力学|比熱|浮力|力積|電力|周期|ばね|バネ|レイノルズ|連続の式|ベルヌーイ|ダルシー|理想気体|熱伝達|音速|光速|屈折|反射|レンズ|量子|相対性|弾性|材料力学|機械力学|熱工学|流体力学)/i.test(String(text||""));}
-function findEngineeringFormulas(text,limit=3){const value=String(text||"").toLowerCase();if(!isEngineeringQuestion(value))return [];return ENGINEERING_FORMULAS.map(item=>({item,score:item.keys.reduce((n,key)=>n+(value.includes(key.toLowerCase())?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,limit).map(x=>x.item);}
+function findEngineeringFormulas(text,limit=3){const value=String(text||"").toLowerCase();if(!isEngineeringQuestion(value))return [];return ENGINEERING_FORMULAS.map(item=>({item,score:item.keys.reduce((n,key)=>n+(value.includes(key.toLowerCase())?key.length*key.length:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,limit).map(x=>x.item);}
 function buildEngineeringContext(text){
  if(!isEngineeringQuestion(text))return "";
  const matches=findEngineeringFormulas(text,3);
@@ -889,14 +909,14 @@ function calculateEngineeringFormula(id,values={}){
  if(formula.id==="efficiency"&&Number(values.Pout)>Number(values.Pin))throw new Error("出力動力が入力動力を超えています。測定値・単位・損失の前提を確認してください");
  if(formula.id==="gear_ratio"&&!(Number(values.z1)>0&&Number(values.z2)>0))throw new Error("歯数は正の値を入力してください");
  const result=formula.calc(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,Number(v)])));if(!Number.isFinite(result))throw new Error("計算結果が有限値になりません");
- return {id:formula.id,title:formula.title,equation:formula.equation,value:result,unit:formula.output,inputs:formula.inputs,conditions:formula.conditions};
+ return {id:formula.id,title:formula.title,equation:formula.equation,value:result,unit:formula.output,inputs:formula.inputs,values:Object.fromEntries(Object.entries(values).map(([k,v])=>[k,Number(v)])),conditions:formula.conditions};
 }
 
 </script>
 <script>
 "use strict";
 
-const VERSION="3.165";
+const VERSION="3.166";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4256,8 +4276,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.165と画面表示の同期",()=>{
-  assert(VERSION==="3.165");
+ test("バージョン3.166と画面表示の同期",()=>{
+  assert(VERSION==="3.166");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4267,8 +4287,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.165と画面表示の同期",()=>{
-  assert(VERSION==="3.165");
+ test("バージョン3.166と画面表示の同期",()=>{
+  assert(VERSION==="3.166");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4341,6 +4361,33 @@ function runTests(){
    assert(converted&&converted.status==="calculated"&&converted.result.value===20,"mm/s²からSI単位への換算が不正");
    const invalidUnit=tryAutoEngineeringCalculation("ニュートンの運動方程式 m=10 kg a=2 km/h");
    assert(invalidUnit&&invalidUnit.status==="error","未対応単位を誤ってSI値として計算した");
+  });
+  test("主要な機械設計式を自動選択し、単位換算して計算",()=>{
+   const cases=[
+    ["ねじり応力を計算\nT=100 N·mm\nr=10 mm\nJ=100000 mm⁴","torsion_stress",10000],
+    ["軸方向の引張応力を計算\nF=10000 N\nA=100 mm²","normal_stress",100000000],
+    ["平均せん断応力を計算\nV=5000 N\nA=100 mm²","shear_stress",50000000],
+    ["片持ちはりの先端たわみを計算\nP=100 N\nL=1000 mm\nE=200 GPa\nI=1000000 mm⁴","cantilever_deflection",1/6000],
+    ["オイラー座屈荷重を計算\nE=200 GPa\nI=1000000 mm⁴\nK=1\nL=1000 mm","euler_buckling",Math.PI**2*200000],
+    ["軸受寿命を計算\nC=20 kN\nP=5 kN\np=3","bearing_life",64000000]
+   ];
+   for(const [query,id,expected] of cases){
+    const result=tryAutoEngineeringCalculation(query);
+    assert(result&&result.status==="calculated","計算失敗："+id+" / "+JSON.stringify(result));
+    assert(result.formula.id===id,"公式選択ミス："+id+" → "+result.formula.id);
+    assert(Math.abs(result.result.value-expected)<=Math.max(1e-8,Math.abs(expected)*1e-8),"数値計算ミス："+id+" / "+result.result.value);
+    const answer=formatEngineeringCalculationResponse(result,query);
+    assert(answer.includes("【計算結果】"),"計算結果の表示がない："+id);
+    assert(answer.includes("【入力値（SI単位）】"),"入力値の表示がない："+id);
+   }
+  });
+  test("似たキーワードが含まれても、より具体的な公式を優先",()=>{
+   const result=findEngineeringFormulas("片持ちはりの先端たわみを計算",5);
+   assert(result[0]&&result[0].id==="cantilever_deflection","片持ちはりのたわみを曲げ応力式と誤認した");
+  });
+  test("単位のない係数の次行を単位として誤認しない",()=>{
+   const result=tryAutoEngineeringCalculation("オイラー座屈荷重を計算\nE=200 GPa\nI=1000000 mm⁴\nK=1\nL=1000 mm");
+   assert(result&&result.status==="calculated","次行のLをKの単位と誤認した："+JSON.stringify(result));
   });
   test("曲げ応力の入力値をLLMに任せず計算結果として直接回答",()=>{
    const q="曲げ応力を計算。\nM=100 N·mm\ny=50 mm\nI=1000000 mm⁴";
