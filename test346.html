@@ -17,8 +17,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<!-- NEMU PAGES refresh trigger: 2026-12-21T14:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.189</title>
+<!-- NEMU PAGES refresh trigger: 2026-12-21T22:55:00+09:00 -->
+<title>NEMU TEST · LIVING 3.190</title>
 
 <style>
 *{box-sizing:border-box}
@@ -453,7 +453,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.189</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.190</p>
 </header>
 
 <section class="character-stage">
@@ -511,7 +511,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.189 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.190 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -551,7 +551,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.189 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.190 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1096,7 +1096,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.189";
+const VERSION="3.190";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4631,8 +4631,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.189と画面表示の同期",()=>{
-  assert(VERSION==="3.189");
+ test("バージョン3.190と画面表示の同期",()=>{
+  assert(VERSION==="3.190");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4642,8 +4642,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.189と画面表示の同期",()=>{
-  assert(VERSION==="3.189");
+ test("バージョン3.190と画面表示の同期",()=>{
+  assert(VERSION==="3.190");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -6268,5 +6268,128 @@ if(document.readyState==="loading"){
 }
 
 </script>
+
+<style>
+#driveCalcOpen{background:linear-gradient(135deg,#25a8bd,#536fe0)!important}
+#driveCalcPanel{display:none;position:fixed;inset:0;z-index:220;background:#071126f2;padding:calc(env(safe-area-inset-top) + 12px) 10px calc(env(safe-area-inset-bottom) + 12px);overflow:auto;-webkit-overflow-scrolling:touch}
+#driveCalcPanel.open{display:block}
+#driveCalcPanel .dc-wrap{max-width:720px;margin:0 auto;background:linear-gradient(160deg,#1b3765,#101d3b);border:1px solid #8ccfff66;border-radius:18px;padding:13px}
+#driveCalcPanel h2{font-size:17px;color:#c9edff;margin:0 0 5px}
+#driveCalcPanel .dc-note{font-size:10px;line-height:1.55;color:#c2d5ef;margin:6px 0 10px}
+#driveCalcPanel .dc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#driveCalcPanel label{display:block;font-size:10px;color:#d5e7ff;min-width:0}
+#driveCalcPanel input{display:block;width:100%;margin-top:3px;padding:8px;font-size:14px;border-radius:9px}
+#driveCalcPanel .dc-actions{display:flex;gap:7px;flex-wrap:wrap;margin:11px 0}
+#driveCalcPanel .dc-actions button{font-size:10px;padding:8px 11px}
+#driveCalcPanel .dc-result{font-size:10px;line-height:1.55;background:#ffffff0d;border:1px solid #ffffff24;border-radius:11px;padding:9px;margin:7px 0;overflow-wrap:anywhere}
+#driveCalcPanel .dc-table{width:100%;border-collapse:collapse;font-size:9px;margin-top:7px}
+#driveCalcPanel .dc-table th,#driveCalcPanel .dc-table td{padding:6px 4px;border-bottom:1px solid #ffffff26;text-align:right;white-space:nowrap}
+#driveCalcPanel .dc-table th:first-child,#driveCalcPanel .dc-table td:first-child{text-align:left}
+#driveCalcPanel .dc-table-wrap{overflow-x:auto}
+#driveCalcPanel .dc-good{color:#9ff0c9}#driveCalcPanel .dc-warn{color:#ffdc9c}
+@media(max-width:390px){#driveCalcPanel .dc-grid{gap:6px}#driveCalcPanel input{padding:7px 5px;font-size:13px}#driveCalcPanel .dc-table{font-size:8px}}
+</style>
+<div id="driveCalcPanel" aria-hidden="true">
+ <div class="dc-wrap">
+  <button type="button" id="driveCalcClose" style="float:right;background:#ffffff18;border:1px solid #ffffff44">閉じる</button>
+  <h2>巻上機・駆動系 統合概算</h2>
+  <div class="dc-note">かご・積載・釣合おもりの質量差から、上昇／下降の運転ケースを比較します。数値は初期設計の概算用であり、法規・規格適合や製品設計の最終判定には使用できません。</div>
+  <div class="dc-grid">
+   <label>かご質量 m₀ [kg]<input id="dcCar" type="number" min="0.001" step="any" value="1200"></label>
+   <label>定格積載 Q [kg]<input id="dcLoad" type="number" min="0" step="any" value="1000"></label>
+   <label>平衡率 β [-]<input id="dcBeta" type="number" min="0" max="1" step="any" value="0.45"></label>
+   <label>かご速度 v [m/s]<input id="dcSpeed" type="number" min="0.001" step="any" value="1.0"></label>
+   <label>ローピング比 i [-]<input id="dcRope" type="number" min="0.001" step="any" value="2"></label>
+   <label>シーブ径 D [m]<input id="dcSheave" type="number" min="0.001" step="any" value="0.5"></label>
+   <label>減速比 G = モーターrpm/シーブrpm<input id="dcGear" type="number" min="0.001" step="any" value="20"></label>
+   <label>減速機効率 ηg [-]<input id="dcGearEta" type="number" min="0.001" max="1" step="any" value="0.9"></label>
+   <label>モーター効率 ηm [-]<input id="dcMotorEta" type="number" min="0.001" max="1" step="any" value="0.9"></label>
+   <label>加速度 a [m/s²]<input id="dcAccel" type="number" min="0" step="any" value="0.5"></label>
+   <label>重力加速度 g [m/s²]<input id="dcGravity" type="number" min="0.001" step="any" value="9.80665"></label>
+  </div>
+  <div class="dc-actions">
+   <button type="button" id="dcCalculate">運転ケースを一括計算</button>
+   <button type="button" id="dcSelfTest" style="background:#ffffff20;border:1px solid #b7d9ff55">計算モデルを自己検証</button>
+   <button type="button" id="dcReset" style="background:#ffffff20;border:1px solid #b7d9ff55">初期値に戻す</button>
+  </div>
+  <div id="dcOutput" class="dc-result">入力値を確認して「運転ケースを一括計算」を押してください。</div>
+  <div class="dc-note">計算モデルの前提：ローピング比 i は「ロープ速度／かご速度」。かご側と釣合おもり側の移動速度は同じとし、加速時は移動方向と加速度方向が一致すると仮定します。ロープ質量、シーブ・モーターの回転慣性、軸受・ガイド摩擦、風圧、ロープ伸び、電気制動制御、ロープ本数ごとの荷重分担は未考慮です。効率は概算係数です。</div>
+ </div>
+</div>
+<script>
+(()=>{"use strict";
+const $=id=>document.getElementById(id);
+const ids=["dcCar","dcLoad","dcBeta","dcSpeed","dcRope","dcSheave","dcGear","dcGearEta","dcMotorEta","dcAccel","dcGravity"];
+const defaults={dcCar:1200,dcLoad:1000,dcBeta:.45,dcSpeed:1,dcRope:2,dcSheave:.5,dcGear:20,dcGearEta:.9,dcMotorEta:.9,dcAccel:.5,dcGravity:9.80665};
+const key="nemu_drive_calc_3190";
+function read(){
+ const x={};ids.forEach(id=>x[id]=Number($(id).value));
+ const positive=["dcCar","dcSpeed","dcRope","dcSheave","dcGear","dcGearEta","dcMotorEta","dcGravity"];
+ for(const id of ids){if(!Number.isFinite(x[id]))throw Error("数値を入力してください："+id);if(positive.includes(id)&&x[id]<=0)throw Error("0より大きい値が必要です："+id);}
+ if(x.dcLoad<0||x.dcAccel<0)throw Error("積載荷重と加速度は0以上にしてください。");
+ if(x.dcBeta<0||x.dcBeta>1)throw Error("平衡率 β は0～1の範囲で入力してください。");
+ if(x.dcGearEta>1||x.dcMotorEta>1)throw Error("効率は0より大きく1以下です。");
+ return x;
+}
+const fmt=(n,d=2)=>Number(n).toLocaleString("ja-JP",{maximumFractionDigits:d,minimumFractionDigits:0});
+function calculate(x){
+ const car0=x.dcCar,Q=x.dcLoad,beta=x.dcBeta,v=x.dcSpeed,i=x.dcRope,D=x.dcSheave,G=x.dcGear,eg=x.dcGearEta,em=x.dcMotorEta,a=x.dcAccel,g=x.dcGravity;
+ const cw=car0+beta*Q,r=D/2,ns=60*i*v/(Math.PI*D),nm=G*ns;
+ const cases=[0,.25,.5,.75,1].map(f=>{
+  const car=car0+Q*f,delta=car-cw,moving=car+cw;
+  const rows=[1,-1].map(dir=>{
+   const F=delta*g+dir*moving*a,signedV=dir*v;
+   const sheaveTorque=F*r/i,motorTorque=sheaveTorque/(G*eg);
+   const shaftPower=F*signedV/eg;
+   const electrical=shaftPower>=0?shaftPower/em:shaftPower*em;
+   return {dir,F,motorTorque,shaftPower,electrical,absTorque:Math.abs(motorTorque),absPower:Math.abs(shaftPower)};
+  });
+  return {f,car,delta,moving,rows};
+ });
+ return {cw,ns,nm,cases};
+}
+function render(){
+ try{
+  const x=read(),r=calculate(x);localStorage.setItem(key,JSON.stringify(x));
+  const all=r.cases.flatMap(c=>c.rows.map(row=>({...row,f:c.f,delta:c.delta})));
+  const worstT=all.reduce((a,b)=>a.absTorque>b.absTorque?a:b),worstP=all.reduce((a,b)=>a.absPower>b.absPower?a:b);
+  let html='<div class="dc-good"><b>計算完了 · 5荷重条件 × 上昇／下降 = 10ケース</b></div>';
+  html+='<p>釣合おもり質量：<b>'+fmt(r.cw)+' kg</b>　シーブ回転数：<b>'+fmt(r.ns)+' rpm</b><br>モーター回転数：<b>'+fmt(r.nm)+' rpm</b>　ロープ速度：<b>'+fmt(x.dcRope*x.dcSpeed)+' m/s</b></p>';
+  html+='<div class="dc-table-wrap"><table class="dc-table"><thead><tr><th>積載率</th><th>質量差<br>かご−釣合</th><th>方向</th><th>必要力<br>N</th><th>モーター軸<br>トルク N·m</th><th>軸動力<br>kW</th><th>電力概算<br>kW</th></tr></thead><tbody>';
+  r.cases.forEach(c=>c.rows.forEach(row=>{html+='<tr><td>'+Math.round(c.f*100)+'%</td><td>'+fmt(c.delta,1)+'</td><td>'+(row.dir===1?'上昇':'下降')+'</td><td>'+fmt(row.F,1)+'</td><td>'+fmt(row.motorTorque,2)+'</td><td>'+fmt(row.shaftPower/1000,2)+'</td><td>'+fmt(row.electrical/1000,2)+'</td></tr>'; }));
+  html+='</tbody></table></div><p><b>最大絶対トルク：</b>'+fmt(worstT.absTorque)+' N·m（積載率 '+Math.round(worstT.f*100)+'%、'+(worstT.dir===1?'上昇':'下降')+'）<br><b>最大絶対軸動力：</b>'+fmt(worstP.absPower/1000)+' kW（積載率 '+Math.round(worstP.f*100)+'%、'+(worstP.dir===1?'上昇':'下降')+'）</p>';
+  html+='<p class="dc-warn">注意：軸動力の正値はモーター駆動側、負値は回生・制動側の機械エネルギー方向を示します。電力概算は駆動側で ηm を除し、回生側では ηm を乗じた簡易値です。実機のモーター選定・ブレーキ選定値ではありません。</p>';
+  $("dcOutput").innerHTML=html;
+ }catch(e){$("dcOutput").innerHTML='<span style="color:#ff9cab">入力エラー：'+String(e.message||e)+'</span>';}
+}
+function selfTest(){
+ const out=[],d={...defaults};
+ const test=(name,fn)=>{try{out.push((fn()?"✓ ":"✕ ")+name);}catch(e){out.push("✕ "+name+"："+e.message);}};
+ test("釣合おもり質量",()=>Math.abs(calculate(d).cw-1650)<1e-9);
+ test("積載率0%の質量差",()=>Math.abs(calculate(d).cases[0].delta+450)<1e-9);
+ test("積載率50%の質量差",()=>Math.abs(calculate(d).cases[2].delta-50)<1e-9);
+ test("積載率100%の質量差",()=>Math.abs(calculate(d).cases[4].delta-550)<1e-9);
+ test("ローピング比2倍でシーブ回転数2倍",()=>Math.abs(calculate({...d,dcRope:2}).ns/calculate({...d,dcRope:1}).ns-2)<1e-10);
+ test("シーブ径2倍で回転数半分",()=>Math.abs(calculate({...d,dcSheave:1}).ns/calculate({...d,dcSheave:.5}).ns-.5)<1e-10);
+ test("減速比2倍でモーター回転数2倍",()=>Math.abs(calculate({...d,dcGear:20}).nm/calculate({...d,dcGear:10}).nm-2)<1e-10);
+ test("加速度ゼロで上昇・下降の動力符号が反転",()=>{const z=calculate({...d,dcAccel:0}).cases[0];return z.rows[0].shaftPower*z.rows[1].shaftPower<0;});
+ test("加速度ゼロで重力必要力と一致",()=>{const z=calculate({...d,dcAccel:0}).cases[4];return Math.abs(z.rows[0].F-z.delta*d.dcGravity)<1e-8;});
+ test("モーター効率低下で駆動入力電力増加",()=>calculate({...d,dcAccel:0,dcMotorEta:.8}).cases[4].rows[0].electrical>calculate({...d,dcAccel:0}).cases[4].rows[0].electrical);
+ $("dcOutput").innerHTML='<b>統合計算モデル 自己検証</b><br>'+out.join("<br>")+'<br><br><b>'+out.filter(x=>x.startsWith("✓")).length+'/'+out.length+' 合格</b>';
+}
+function init(){
+ if(!$("driveCalcPanel")||window.__NEMU_DRIVE_CALC_3190__)return;window.__NEMU_DRIVE_CALC_3190__=true;
+ const tools=document.querySelector(".tools");
+ if(tools){const b=document.createElement("button");b.id="driveCalcOpen";b.type="button";b.textContent="⚙️ 巻上機統合計算";tools.append(b);b.addEventListener("click",()=>$("driveCalcPanel").classList.add("open"));}
+ $("driveCalcClose").addEventListener("click",()=>$("driveCalcPanel").classList.remove("open"));
+ $("dcCalculate").addEventListener("click",render);$("dcSelfTest").addEventListener("click",selfTest);
+ $("dcReset").addEventListener("click",()=>{ids.forEach(id=>$(id).value=defaults[id]);render();});
+ $("driveCalcPanel").addEventListener("click",e=>{if(e.target===$("driveCalcPanel"))$("driveCalcPanel").classList.remove("open");});
+ try{const saved=JSON.parse(localStorage.getItem(key)||"null");if(saved)ids.forEach(id=>{if(Number.isFinite(saved[id]))$(id).value=saved[id];});}catch(e){}
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+})();
+</script>
+
 </body>
 </html>
