@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T12:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.400</title>
+<title>NEMU TEST · LIVING 3.500</title>
 
 <style>
 *{box-sizing:border-box}
@@ -1096,7 +1096,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.400";
+const VERSION="3.500";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2211,8 +2211,8 @@ const LLM={
      ?"\\n【数値計算の入力不足】"+autoEngineeringCalculation.formula.title+"に必要な変数："+autoEngineeringCalculation.missing.join("、")+"。不足値を推測せず、必要な値と単位を確認する。"
      :"\\n【数値計算エラー】"+autoEngineeringCalculation.message+"。原因を説明し、入力条件を確認する。"
    :"";
-  const designSession=window.NEMU_DESIGN_CONVERSATION_3400?.getContext?.();
-  const designSessionContext=designSession?"\\n【継続中の設計セッション】\\n対象："+designSession.title+"\\n確定入力値："+Object.entries(designSession.values||{}).map(([k,v])=>k+"="+v).join("、")+"\\n"+(designSession.lastResult?"直近計算結果："+Object.entries(designSession.lastResult.result?.metrics||{}).map(([k,v])=>k+"="+v).join("、")+"\\n":"")+"この設計セッションの条件を優先し、質問には設計文脈に沿って説明する。保存済み条件を勝手に変更せず、未入力値は推測しない。":"";
+  const designSession=window.NEMU_DESIGN_CONVERSATION_3500?.getContext?.();
+  const designSessionContext=designSession?"\n【継続中の設計セッション】\n対象："+designSession.title+"\n確定入力値："+Object.entries(designSession.values||{}).map(([k,v])=>k+"="+v).join("、")+"\n"+(designSession.lastResult?"直近計算結果："+Object.entries(designSession.lastResult.result?.metrics||{}).map(([k,v])=>k+"="+v).join("、")+"\n":"")+"この設計セッションの条件を優先し、質問には設計文脈に沿って説明する。保存済み条件を勝手に変更せず、未入力値は推測しない。":"";
   const engineeringContext=buildEngineeringContext(text)+autoCalculationContext+designSessionContext;
   const sourceContext=sources.slice(0,2).map((item,i)=>{
    const freshness=knowledgeFreshnessLabel(item,text);
@@ -3085,7 +3085,7 @@ async function sendMessage(){
   const directReply=directConversationReply(text);
   const empathyReply=directReply?null:directEmpathyReply(text);
   const lifeReply=(directReply||empathyReply)?null:await handleLifeCommand(text);
-  const designOSConversation=(!contextShare&&!directReply&&!empathyReply&&!lifeReply&&window.NEMU_DESIGN_CONVERSATION_3400)?window.NEMU_DESIGN_CONVERSATION_3400.handle(text):null;
+  const designOSConversation=(!contextShare&&!directReply&&!empathyReply&&!lifeReply&&window.NEMU_DESIGN_CONVERSATION_3500)?window.NEMU_DESIGN_CONVERSATION_3500.handle(text):null;
   const engineeringCalculation=(!designOSConversation&&!contextShare&&!directReply&&!empathyReply&&!lifeReply)?tryAutoEngineeringCalculation(text):null;
   if(directReply){
    reply=directReply;
@@ -4637,7 +4637,7 @@ function runTests(){
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
  test("バージョン3.190と画面表示の同期",()=>{
-  assert(VERSION==="3.400");
+  assert(VERSION==="3.500");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4648,7 +4648,7 @@ function runTests(){
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
  test("バージョン3.190と画面表示の同期",()=>{
-  assert(VERSION==="3.400");
+  assert(VERSION==="3.500");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -6744,7 +6744,7 @@ function updateProgress(){
 }
 function collectRecord(){
  const checks=[...$("doChecklist").querySelectorAll("input")].map(x=>x.checked);
- return {id:"NEMU-"+Date.now(),version:"3.400",savedAt:new Date().toISOString(),mode,result:lastResult?.result||null,inputs:lastResult?.result?.values||null,objective:$("doObjective").value,material:$("doMaterial").value,operation:$("doOperation").value,standard:$("doStandard").value,assumptions:$("doAssumptions").value,checks,checkLabels:reviewItems};
+ return {id:"NEMU-"+Date.now(),version:"3.500",savedAt:new Date().toISOString(),mode,result:lastResult?.result||null,inputs:lastResult?.result?.values||null,objective:$("doObjective").value,material:$("doMaterial").value,operation:$("doOperation").value,standard:$("doStandard").value,assumptions:$("doAssumptions").value,checks,checkLabels:reviewItems};
 }
 function historyList(){return loadJSON(HISTORY,[]);}
 function saveRecord(){
@@ -6771,7 +6771,7 @@ function comparePrevious(){
 function exportRecord(){
  const record=collectRecord();const data={current:record,history:historyList()};
  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
- const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="NEMU-Design-OS-3.400.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="NEMU-Design-OS-3.500.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);
 }
 function copySummary(){
  if(!lastResult){$("doStatus").textContent="先に計算してください。";return;}
@@ -6821,12 +6821,12 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 
 
 <script>
-/* NEMU 3.400 · Conversation-to-Design deterministic bridge (local only) */
+/* NEMU 3.500 · Conversation-to-Design deterministic bridge (local only) */
 (()=>{
 "use strict";
-if(window.__NEMU_DESIGN_CONVERSATION_3400__)return;
-window.__NEMU_DESIGN_CONVERSATION_3400__=true;
-const KEY="nemu_design_conversation_session_3400";
+if(window.__NEMU_DESIGN_CONVERSATION_3500__)return;
+window.__NEMU_DESIGN_CONVERSATION_3500__=true;
+const KEY="nemu_design_conversation_session_3500";
 const engine=()=>window.NEMU_DESIGN_ENGINE_3400;
 const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"null")||{mode:null,values:{}};}catch(e){return {mode:null,values:{}};}};
 const write=x=>{try{localStorage.setItem(KEY,JSON.stringify(x));return true;}catch(e){return false;}};
@@ -6859,8 +6859,28 @@ function detectMode(t){
  if(/軸受|ベアリング|bearing/.test(t)&&/(寿命|荷重|計算|設計|照査)/.test(t))return "bearing";
  if(/単純支持|はり|梁|ビーム/.test(t))return "beam";
  if(/巻上機|エレベーター.*(駆動|モーター|巻上)|モーター.*(容量|選定)|釣合おもり|ローピング/.test(t))return "elevator";
- if(/トラクション|ロープ.*(張力|滑り)|シーブ.*(function parse(text,mode,values){
- const source=String(text),unitPattern="N·mm|N\\s*·\\s*mm|N\\*mm|N·m|N\\s*·\\s*m|kN|MPa|GPa|Pa|mm\\/s²|mm\\/s\\^2|m\\/s²|m\\/s\\^2|m\\/s|rpm|mm|m|kg|deg|°|%|N";
+ if(/トラクション|ロープ.*(張力|滑り)|シーブ.*(ロープ|摩擦)|ロープ.*シーブ/.test(t))return "traction";
+ if(/軸.*(曲げ|ねじり|強度|応力)|曲げ.*軸|ねじり.*軸/.test(t))return "shaft";
+ return null;
+}
+function convert(value,unit,mode,key){
+ const u=unit||canonical[mode][key];
+ const factors={
+  "N·mm":{"N·mm":1,"N·m":1000},"mm":{"mm":1,"m":1000},"m":{"m":1,"mm":.001},
+  "MPa":{"MPa":1,"GPa":1000,"Pa":1e-6},"N":{"N":1,"kN":1000},"kN":{"kN":1,"N":.001},
+  "kg":{"kg":1},"m/s":{"m/s":1},"m/s²":{"m/s²":1,"m/s^2":1,"mm/s²":.001,"mm/s^2":.001},
+  "deg":{"deg":1,"°":1},"rpm":{"rpm":1},"": {"":1,"%":.01}
+ };
+ if(!u)return Number(value);
+ if(key==="beta"&&(u==="%"))return Number(value)/100;
+ if((key==="etaG"||key==="etaM")&&u==="%")return Number(value)/100;
+ const f=factors[canonical[mode][key]]?.[u];
+ if(f===undefined)throw Error(key+" の単位「"+u+"」は未対応です。"+canonical[mode][key]+"で入力してください。");
+ return Number(value)*f;
+}
+function parse(text,mode,values){
+ const source=String(text);
+ const unitPattern="N·mm|N\\*mm|N·m|kN|MPa|GPa|Pa|mm/s²|mm/s^2|m/s²|m/s^2|m/s|rpm|mm|m|kg|deg|°|%|N";
  const re=new RegExp("([A-Za-z][A-Za-z0-9]*|[^\\s:=,，、]+)\\s*[:=]\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?)\\s*("+unitPattern+")?","g");
  const findKey=raw=>{
   if(fieldUnits[mode]?.[raw])return raw;
@@ -6873,7 +6893,7 @@ function detectMode(t){
  let m,count=0;
  while((m=re.exec(source))){
   const key=findKey(m[1]);if(!key)continue;
-  let unit=(m[3]||"").replace(/\\s/g,"");
+  let unit=(m[3]||"").replace(/\s/g,"");
   if(unit==="N*mm")unit="N·mm";
   try{values[key]=convert(Number(m[2]),unit,mode,key);count++;}
   catch(e){throw Error(labels[mode][key]+"： "+e.message);}
@@ -6883,29 +6903,10 @@ function detectMode(t){
   if(single){
    const next=engine().specs[mode].fields.map(x=>x[0]).find(k=>!Object.prototype.hasOwnProperty.call(values,k));
    if(next){
-    let unit=(single[2]||"").replace(/\\s/g,"");if(unit==="N*mm")unit="N·mm";
+    let unit=(single[2]||"").replace(/\s/g,"");if(unit==="N*mm")unit="N·mm";
     values[next]=convert(Number(single[1]),unit,mode,next);count++;
    }
   }
- }
- return count;
-}
-"&&(u==="%"))return Number(value)/100;
- if((key==="etaG"||key==="etaM")&&u==="%")return Number(value)/100;
- const f=factors[canonical[mode][key]]?.[u];
- if(f===undefined)throw Error(key+" の単位「"+u+"」は未対応です。"+canonical[mode][key]+"で入力してください。");
- return Number(value)*f;
-}
-function parse(text,mode,values){
- const re=/\b([A-Za-z][A-Za-z0-9]*)\s*[:=]\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(N·mm|N\s*·\s*mm|N\*mm|N·m|N\s*·\s*m|kN|MPa|GPa|Pa|mm\/s²|mm\/s\^2|m\/s²|m\/s\^2|m\/s|rpm|mm|m|kg|deg|°|%|N)?/g;
- let m,count=0;
- while((m=re.exec(String(text)))){
-  const key=m[1],field=fieldUnits[mode]?.[key];
-  if(!field)continue;
-  let unit=(m[3]||"").replace(/\s/g,"");
-  if(unit==="N*mm")unit="N·mm";
-  if(unit==="N·mm"&&canonical[mode][key]!=="N·mm")continue;
-  values[key]=convert(Number(m[2]),unit,mode,key);count++;
  }
  return count;
 }
@@ -6959,6 +6960,7 @@ function handle(text){
 }
 function selfTest(){
  const api=engine();
+ const clearSessionForTest=()=>{try{localStorage.removeItem(KEY);}catch(e){}};
  const out=[],test=(name,fn)=>{try{if(!fn())throw Error("assertion failed");out.push({name,ok:true});}catch(e){out.push({name,ok:false,error:e.message});}};
  test("軸モード判定",()=>detectMode("シーブ軸の曲げ応力を確認したい")==="shaft");
  test("軸受モード判定",()=>detectMode("軸受寿命を計算")==="bearing");
@@ -6969,9 +6971,12 @@ function selfTest(){
  test("百分率→平衡率",()=>convert(45,"%","elevator","beta")===.45);
  test("軸計算へ必要条件を全て渡す",()=>{const v={My:100000,Mz:0,T:0,d:50,Sy:245,Kb:1,Kt:1};return api.calculate("shaft",v).metrics["曲げ応力_MPa"]>0;});
  test("軸受寿命計算",()=>Math.abs(api.calculate("bearing",{C:30,P:5,n:1000}).metrics["L10h_時間"]-3600)<1e-8);
+ test("日本語項目名から入力",()=>{const v={};return parse("摩擦係数=0.2","traction",v)===1&&v.mu===0.2;});
+ test("単独数値で次の不足項目へ入力",()=>{const v={mu:0.2};return parse("180 deg","traction",v)===1&&v.theta===180;});
+ test("トラクション選択でセッション開始",()=>{clearSessionForTest();const r=handle("トラクション");return r?.status==="missing"&&read().mode==="traction";});
  return out;
 }
-window.NEMU_DESIGN_CONVERSATION_3400={handle,selfTest,clear:()=>{try{localStorage.removeItem(KEY);}catch(e){}},read,getContext:()=>{const x=read();return x&&x.mode?{mode:x.mode,title:engine()?.specs?.[x.mode]?.title||x.mode,values:x.values||{},lastResult:x.lastResult||null}:null;}};
+window.NEMU_DESIGN_CONVERSATION_3500={handle,selfTest,clear:()=>{try{localStorage.removeItem(KEY);}catch(e){}},read,getContext:()=>{const x=read();return x&&x.mode?{mode:x.mode,title:engine()?.specs?.[x.mode]?.title||x.mode,values:x.values||{},lastResult:x.lastResult||null}:null;}};
 })();
 </script>
 </body>
