@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T12:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.500</title>
+<title>NEMU TEST · LIVING 3.610</title>
 
 <style>
 *{box-sizing:border-box}
@@ -303,14 +303,19 @@ input::placeholder,textarea::placeholder{color:#b7c9e2}
  width:40px;flex-shrink:0;padding:0;
  background:#8bbfff24;border:1px solid #b7d9ff66;font-size:16px
 }
-.tools{
- display:flex;justify-content:center;flex-wrap:wrap;
- gap:4px;padding:2px 0 4px;flex-shrink:0
-}
-.tools button{
- background:#8bbfff24;border:1px solid #b7d9ff55;
- padding:6px 8px;font-size:9px
-}
+.menu-drawer{flex-shrink:0;margin:3px 0 2px;border:1px solid #b7d9ff44;border-radius:13px;background:linear-gradient(145deg,#172d55dd,#101d3bdd);overflow:hidden}
+.menu-drawer>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;font-size:11px;font-weight:700;color:#e5f3ff;cursor:pointer}
+.menu-drawer>summary::-webkit-details-marker{display:none}
+.menu-drawer>summary:after{content:"＋";font-size:15px;color:#a9d8ff}
+.menu-drawer[open]>summary:after{content:"－"}
+.menu-drawer>summary span{font-size:8px;font-weight:400;color:#a9c2e8}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 9px 10px;max-height:34svh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.tool-category{min-width:0;border:1px solid #ffffff1c;border-radius:10px;padding:7px;background:#ffffff08}
+.tool-category h3{margin:0 0 6px;font-size:9px;color:#bfe4ff;font-weight:700}
+.tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.tools button{min-width:0;width:100%;background:#8bbfff24;border:1px solid #b7d9ff55;padding:7px 5px;font-size:9px;white-space:normal;line-height:1.25}
+.tools>.tool-category{grid-column:1/-1}
+.tools>button{grid-column:1/-1;background:#28618b;border-color:#91d6ff88}
 #resetChatButton{background:#9d405b66}
 footer{
  text-align:center;color:#a0b5d7;font-size:7px;
@@ -493,7 +498,7 @@ footer{
    <select id="voiceSelect"><option value="">自動選択</option></select>
   </div>
   <div class="setting-row"><label>声の雰囲気</label><select id="voiceStyleSelect"><option value="reference">動画参考・やわらか明るめ</option><option value="bright">明るく元気</option><option value="calm">落ち着いて優しい</option><option value="manual">手動調整</option></select></div>
-  <div style="font-size:8px;color:#c9dcff;line-height:1.5;margin:2px 0 8px">動画の声そのものを複製せず、雰囲気を参考にしたNEMU独自の読み上げ設定です。</div>
+  <div style="font-size:8px;color:#c9dcff;line-height:1.5;margin:2px 0 8px">現在はiPhone標準音声を使用します。会話内容に合わせて声の高さ・速さを変える感情表現を追加しています。動画の声そのものの再現には、本人の同意・利用許諾がある音声素材と対応する音声モデルが別途必要です。</div>
   <div class="setting-row">
    <label>声の高さ</label>
    <input id="pitchRange" type="range" min=".7" max="1.8" step=".05">
@@ -533,22 +538,20 @@ footer{
   <button id="sendButton" type="button">送信</button>
  </div>
 
- <div class="tools">
-  <button id="loadLLMButton" type="button">🧠 LLM起動</button>
-  <button id="stopLLMButton" type="button">■ 生成停止</button>
-  <button id="memoryButton" type="button">記憶</button>
-  <button id="knowledgeButton" type="button">知識</button>
-  <button id="learningButton" type="button">🌱 自律学習</button>
-  <button id="diaryButton" type="button">日記</button>
-  <button id="taskButton" type="button">生活支援</button>
-  <button id="personaButton" type="button">NEMUのこと</button>
-  <button id="brainButton" type="button">脳の状態</button>
-  <button id="studioButton" type="button">創作</button>
-  <button id="exportButton" type="button">バックアップ</button>
-  <button id="importButton" type="button">復元</button>
-  <button id="testButton" type="button">自動テスト</button>
-  <button id="resetChatButton" type="button">会話リセット</button>
- </div>
+ <details class="menu-drawer">
+  <summary>☰ メニュー・各種機能 <span>必要な機能をここに整理しました</span></summary>
+  <div class="tools" aria-label="NEMUの機能メニュー">
+   <section class="tool-category"><h3>🧠 AI・システム</h3><div class="tool-grid">
+    <button id="loadLLMButton" type="button">LLM起動</button><button id="stopLLMButton" type="button">生成停止</button><button id="brainButton" type="button">脳の状態</button><button id="testButton" type="button">自動テスト</button>
+   </div></section>
+   <section class="tool-category"><h3>📚 記憶・日常</h3><div class="tool-grid">
+    <button id="memoryButton" type="button">記憶</button><button id="knowledgeButton" type="button">知識</button><button id="learningButton" type="button">自律学習</button><button id="diaryButton" type="button">日記</button><button id="taskButton" type="button">生活支援</button><button id="personaButton" type="button">NEMUのこと</button>
+   </div></section>
+   <section class="tool-category"><h3>🎨 創作・データ管理</h3><div class="tool-grid">
+    <button id="studioButton" type="button">創作</button><button id="exportButton" type="button">バックアップ</button><button id="importButton" type="button">復元</button><button id="resetChatButton" type="button">会話リセット</button>
+   </div></section>
+  </div>
+ </details>
 
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
@@ -3680,16 +3683,18 @@ function speak(text){
    return;
   }
 
-  const u=new SpeechSynthesisUtterance(parts[index++]);
-
+  const phrase=parts[index++];
+  const u=new SpeechSynthesisUtterance(phrase);
   u.lang="ja-JP";
-  u.pitch=Number(voice.pitch)||1.2;
-  u.rate=Number(voice.rate)||.92;
+  let pitch=Number(voice.pitch)||1.2,rate=Number(voice.rate)||.92;
   u.volume=Number(voice.volume)||1;
-  if(voice.profile==="reference"){u.pitch=1.32;u.rate=.94;}
-  else if(voice.profile==="bright"){u.pitch=1.38;u.rate=1.02;}
-  else if(voice.profile==="calm"){u.pitch=1.08;u.rate=.88;}
-
+  if(voice.profile==="reference"){pitch=1.32;rate=.94;}
+  else if(voice.profile==="bright"){pitch=1.38;rate=1.02;}
+  else if(voice.profile==="calm"){pitch=1.08;rate=.88;}
+  /* 端末内の簡易感情プロソディ：会話内容に合わせて高さと速さを調整 */
+  const emotion=/(うれし|嬉し|やった|すごい|ありがとう|おめでとう|楽しみ|最高|わー|わあ|！|!)/.test(phrase)?"happy":/(悲し|つら|辛い|残念|ごめん|心配|大丈夫|泣|寂し)/.test(phrase)?"gentle":(/[？?]|どうして|なぜ|かな？|でしょうか/.test(phrase)?"curious":"neutral");
+  if(emotion==="happy"){pitch+=.12;rate+=.06;}else if(emotion==="gentle"){pitch-=.12;rate-=.08;}else if(emotion==="curious"){pitch+=.07;rate-=.02;}
+  u.pitch=Math.max(.7,Math.min(1.8,pitch));u.rate=Math.max(.7,Math.min(1.3,rate));
   if(selectedVoice)u.voice=selectedVoice;
 
   u.onend=next;
