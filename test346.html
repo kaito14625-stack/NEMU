@@ -492,6 +492,8 @@ footer{
    <label>声の種類</label>
    <select id="voiceSelect"><option value="">自動選択</option></select>
   </div>
+  <div class="setting-row"><label>声の雰囲気</label><select id="voiceStyleSelect"><option value="reference">動画参考・やわらか明るめ</option><option value="bright">明るく元気</option><option value="calm">落ち着いて優しい</option><option value="manual">手動調整</option></select></div>
+  <div style="font-size:8px;color:#c9dcff;line-height:1.5;margin:2px 0 8px">動画の声そのものを複製せず、雰囲気を参考にしたNEMU独自の読み上げ設定です。</div>
   <div class="setting-row">
    <label>声の高さ</label>
    <input id="pitchRange" type="range" min=".7" max="1.8" step=".05">
@@ -3682,6 +3684,9 @@ function speak(text){
   u.pitch=Number(voice.pitch)||1.2;
   u.rate=Number(voice.rate)||.92;
   u.volume=Number(voice.volume)||1;
+  if(voice.profile==="reference"){u.pitch=1.32;u.rate=.94;}
+  else if(voice.profile==="bright"){u.pitch=1.38;u.rate=1.02;}
+  else if(voice.profile==="calm"){u.pitch=1.08;u.rate=.88;}
 
   if(selectedVoice)u.voice=selectedVoice;
 
@@ -5963,6 +5968,18 @@ function init(){
   safeWrite(KEY.voice,voice);
  });
 
+ const voiceStyleSelect=$("voiceStyleSelect");
+ if(voiceStyleSelect){
+  voiceStyleSelect.value=voice.profile||"reference";
+  voiceStyleSelect.addEventListener("change",e=>{
+   voice.profile=e.target.value;
+   const p={reference:[1.32,.94],bright:[1.38,1.02],calm:[1.08,.88]}[voice.profile];
+   if(p){voice.pitch=p[0];voice.rate=p[1];}
+   ["pitch","rate","volume"].forEach(k=>{const r=$(k+"Range"),v=$(k+"Value");if(r&&v){r.value=voice[k];v.textContent=Number(voice[k]).toFixed(2);}});
+   safeWrite(KEY.voice,voice);
+  });
+ }
+
  ["pitch","rate","volume"].forEach(k=>{
   const range=$(k+"Range");
   const value=$(k+"Value");
@@ -5972,6 +5989,8 @@ function init(){
 
   range.addEventListener("input",e=>{
    voice[k]=Number(e.target.value);
+   voice.profile="manual";
+   if(voiceStyleSelect)voiceStyleSelect.value="manual";
    value.textContent=voice[k].toFixed(2);
    safeWrite(KEY.voice,voice);
   });
