@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-21T14:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.188</title>
+<title>NEMU TEST · LIVING 3.189</title>
 
 <style>
 *{box-sizing:border-box}
@@ -453,7 +453,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.188</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.189</p>
 </header>
 
 <section class="character-stage">
@@ -511,7 +511,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.188 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.189 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -551,7 +551,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.188 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.189 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -991,7 +991,7 @@ function formatEngineeringCalculationResponse(calculation,sourceText){
  if(r.unit==="m^4")resultValue+=" = "+fmt(r.value*1e12)+"\\ \\mathrm{mm^4}";
  return "計算しました。\n\n【対象公式】"+r.title+"\n$$"+latex+"$$\n\n【入力値（SI単位）】\n"+(inputLines||"入力値を取得できませんでした。")+"\n\n【計算結果】\n$$\\boxed{"+resultValue+"}$$\n\n【適用条件】\n"+r.conditions;
 }
-function isEngineeringQuestion(text){return /(物理|力学|機械|工学|設計|強度|応力|ひずみ|歪み|荷重|軸|シーブ|ロープ|滑車|プーリ|ベアリング|軸受|歯車|ギヤ|モーター|モータ|振動|熱|流体|圧力|流量|摩擦|トルク|回転数|rpm|材料|材質|溶接|疲労|安全率|たわみ|撓み|剛性|寸法|公差|加工|機構|物性|公式|計算|導出|単位|ニュートン|運動方程式|運動量|角運動量|エネルギー|仕事率|仕事|運動エネルギー|位置エネルギー|重力|万有引力|加速度|速度|変位|慣性|遠心力|向心力|波動|波長|周波数|電磁|電場|磁場|電流|電圧|抵抗|オーム|熱力学|比熱|浮力|力積|電力|周期|ばね|バネ|レイノルズ|連続の式|ベルヌーイ|ダルシー|理想気体|熱伝達|音速|光速|屈折|反射|レンズ|量子|相対性|弾性|材料力学|機械力学|熱工学|流体力学)/i.test(String(text||""));}
+function isEngineeringQuestion(text){return /(エレベーター|巻上機|釣合おもり|カウンターウェイト|ローピング|トラクション|物理|力学|機械|工学|設計|強度|応力|ひずみ|歪み|荷重|軸|シーブ|ロープ|滑車|プーリ|ベアリング|軸受|歯車|ギヤ|モーター|モータ|振動|熱|流体|圧力|流量|摩擦|トルク|回転数|rpm|材料|材質|溶接|疲労|安全率|たわみ|撓み|剛性|寸法|公差|加工|機構|物性|公式|計算|導出|単位|ニュートン|運動方程式|運動量|角運動量|エネルギー|仕事率|仕事|運動エネルギー|位置エネルギー|重力|万有引力|加速度|速度|変位|慣性|遠心力|向心力|波動|波長|周波数|電磁|電場|磁場|電流|電圧|抵抗|オーム|熱力学|比熱|浮力|力積|電力|周期|ばね|バネ|レイノルズ|連続の式|ベルヌーイ|ダルシー|理想気体|熱伝達|音速|光速|屈折|反射|レンズ|量子|相対性|弾性|材料力学|機械力学|熱工学|流体力学)/i.test(String(text||""));}
 function findEngineeringFormulas(text,limit=3){const value=String(text||"").toLowerCase();if(!isEngineeringQuestion(value))return [];return ENGINEERING_FORMULAS.map(item=>({item,score:item.keys.reduce((n,key)=>n+(value.includes(key.toLowerCase())?key.length*key.length:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,limit).map(x=>x.item);}
 function buildEngineeringContext(text){
  if(!isEngineeringQuestion(text))return "";
@@ -1096,7 +1096,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.188";
+const VERSION="3.189";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4631,8 +4631,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.188と画面表示の同期",()=>{
-  assert(VERSION==="3.188");
+ test("バージョン3.189と画面表示の同期",()=>{
+  assert(VERSION==="3.189");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4642,8 +4642,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.188と画面表示の同期",()=>{
-  assert(VERSION==="3.188");
+ test("バージョン3.189と画面表示の同期",()=>{
+  assert(VERSION==="3.189");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -5769,7 +5769,12 @@ function runTests(){
   ]){try{calculateEngineeringFormula(id,values)}catch(e){rejected++;}}
   assert(rejected===4,"不正条件の拒否数が不足："+rejected);
  });
- test("巻上機・駆動系の学習テーマを収録",()=>{
+ test("エレベーター巻上機の質問を工学計算ルートへ分類",()=>{
+  assert(isEngineeringQuestion("エレベーター巻上機の必要動力を計算したい"));
+  assert(isEngineeringQuestion("釣合おもりとトラクションを確認したい"));
+ });
+ 
+  test("巻上機・駆動系の学習テーマを収録",()=>{
   assert(ENGINEERING_SELF_LEARNING_CURRICULUM.some(x=>x.includes("巻上機モーター")));
   assert(ENGINEERING_SELF_LEARNING_CURRICULUM.some(x=>x.includes("トラクション式")));
   assert(ENGINEERING_SELF_LEARNING_CURRICULUM.some(x=>x.includes("ブレーキ")));
