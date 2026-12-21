@@ -7053,6 +7053,7 @@ window.NEMU_DESIGN_REVIEW_3600={plan,selfTest,read,clear:()=>localStorage.remove
 (function(){
  const previous=window.NEMU_DESIGN_REVIEW_3600;
  if(!previous?.plan)return;
+ const basePlan=previous.plan;
  const moduleMap={
   elevator:["巻上機統合計算","軸の曲げ・ねじり評価","軸受寿命・静的安全性","ブレーキ・制動評価（入力条件の確認が必要）","ロープ・シーブのトラクション評価"],
   sheave:["ロープ・シーブ基礎トラクション","シーブ径／ロープ径比","シーブ軸の曲げ・ねじり評価","ロープ曲げ疲労・溝形状の個別確認"],
@@ -7061,7 +7062,7 @@ window.NEMU_DESIGN_REVIEW_3600={plan,selfTest,read,clear:()=>localStorage.remove
   structure:["梁の反力・せん断力・曲げモーメント","断面応力・たわみ・剛性","局部応力・座屈・疲労","ボルト・溶接・接合部の確認"]
  };
  function enrich(text,session){
-  const base=previous.plan(text,session);if(!base)return base;
+  const base=basePlan(text,session);if(!base)return base;
   const t=String(text||""),domain=({ "エレベーター巻上機":"elevator","シーブ・ロープ":"sheave","軸":"shaft","軸受":"bearing","構造部材":"structure"})[base.domain]||"";
   const loadCases=[];
   if(/起動|加速|加速度/.test(t))loadCases.push("起動・加速時");
