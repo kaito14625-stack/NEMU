@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-21T14:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.172</title>
+<title>NEMU TEST · LIVING 3.173</title>
 
 <style>
 *{box-sizing:border-box}
@@ -453,7 +453,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.172</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.173</p>
 </header>
 
 <section class="character-stage">
@@ -511,7 +511,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.172 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.173 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -551,7 +551,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.172 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · LIVING 3.173 · LOCAL AI FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1007,7 +1007,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.172";
+const VERSION="3.173";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1756,26 +1756,53 @@ function findRelevantProfileMemories(query,maxItems=5){
  return selected.map(item=>item.label+"："+item.value);
 }
 
+/* 出典の数と検証状態を、要約本文と切り離して保存する。
+   単一サイトの検索結果を「検証済み」と誤表示しない。 */
+function knowledgeVerificationLabel(item){
+ const state=String(item?.verification||"");
+ const count=Math.max(0,Number(item?.evidenceCount)||0);
+ if(state==="multi_source_verified"&&count>=2)return "複数出典で照合済み";
+ if(state==="single_source")return "単一出典・独立照合なし";
+ if(state==="user_supplied")return "ユーザー提供情報・外部照合なし";
+ return "出典・検証状態未確認";
+}
+
 function saveKnowledge(item){
  if(!item||!item.title||!item.summary)return false;
 
  const key=normalizeText(item.title);
+ if(!key)return false;
  const index=knowledge.findIndex(x=>normalizeText(x.title)===key);
-
+ const rawSource=String(item.source||"").trim();
+ let safeSource="";
+ if(rawSource){
+  try{
+   const parsed=new URL(rawSource);
+   if(parsed.protocol==="https:")safeSource=parsed.href.slice(0,500);
+  }catch(e){}
+ }
+ const verification=String(item.verification||"");
+ const evidenceCount=Math.max(0,Math.min(20,Math.floor(Number(item.evidenceCount)||0)));
  const record={
-  title:String(item.title).slice(0,120),
-  summary:String(item.summary).slice(0,3000),
+  title:String(item.title).trim().slice(0,120),
+  summary:String(item.summary).trim().slice(0,3000),
   keywords:String(item.keywords||item.title).slice(0,500),
-  source:String(item.source||"").slice(0,500),
+  source:safeSource,
   sourceName:String(item.sourceName||"").slice(0,100),
+  verification:verification==="multi_source_verified"&&evidenceCount>=2
+   ?"multi_source_verified"
+   :verification==="single_source"?"single_source"
+   :verification==="user_supplied"?"user_supplied":"unverified",
+  evidenceCount,
+  sourceRetrievedAt:String(item.sourceRetrievedAt||item.retrievedAt||"").slice(0,40),
   updatedAt:date(),
-  learnedBy:item.learnedBy||"conversation"
+  learnedBy:String(item.learnedBy||"conversation").slice(0,40)
  };
 
  if(index>=0){
   const old=knowledge[index];
   if(record.summary.length<old.summary.length*.6)return false;
-  knowledge[index]=record;
+  knowledge[index]={...old,...record};
  }else{
   knowledge.unshift(record);
  }
@@ -2095,7 +2122,8 @@ const LLM={
   const engineeringContext=buildEngineeringContext(text)+autoCalculationContext;
   const sourceContext=sources.slice(0,2).map((item,i)=>{
    const freshness=knowledgeFreshnessLabel(item,text);
-   return "【資料"+(i+1)+"】"+item.title+"\n"+String(item.summary||"").slice(0,650)+"\n出典："+(item.source||"不明")+(freshness?"\n"+freshness:"");
+   const verification=knowledgeVerificationLabel(item);
+   return "【資料"+(i+1)+"】"+item.title+"\n"+String(item.summary||"").slice(0,650)+"\n出典："+(item.source||"不明")+"\n根拠状態："+verification+(freshness?"\n"+freshness:"");
   }).join("\n\n");
 
   /* 雑談では意図分類・経験検索・知識検索を重ねず、直近の会話を優先する */
@@ -2116,6 +2144,7 @@ const LLM={
    "最新のユーザー発言と直近の会話を読み、質問・依頼に直接答えてください。\n"+
    "自然で分かりやすい日本語を使い、不要な前置きや質問返しを避けてください。\n"+
    "根拠がない情報を事実として断定せず、資料に書かれた事実と推測を区別してください。\n"+
+   "単一出典の資料は独立検証済みとして扱わない。出典に記載のない数値・規格・許容値を補完しない。資料間で矛盾があれば両方を示し、判断保留とする。\n"+
    "数式はLaTeX形式を使い、分数は必ず\\frac{分子}{分母}で記述する。分子と分母は上下に配置される教科書形式で表示する。例：\\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]。式は独立した行に置き、直後に記号の意味と単位を説明する。数式をASCIIのスラッシュ分数へ置き換えない。\n"+
    "軸受寿命を L = N × t / k と表現してはならない。基本定格寿命は玉軸受L10 = (C / P)^3 × 10^6 [回転]、ころ軸受L10 = (C / P)^(10/3) × 10^6 [回転]。時間寿命はL10h = L10 / (60 × n) [時間]。Cは基本動定格荷重、Pは動等価荷重、nは回転速度[rpm]。適用条件と補正係数の有無を明示する。\n"+
    "資料が単一情報源なら独立検証済みと表現しないでください。\n"+
@@ -4455,8 +4484,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.172と画面表示の同期",()=>{
-  assert(VERSION==="3.172");
+ test("バージョン3.173と画面表示の同期",()=>{
+  assert(VERSION==="3.173");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4466,8 +4495,8 @@ function runTests(){
   assert(styles.length===1,"style要素の数が想定外");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.172と画面表示の同期",()=>{
-  assert(VERSION==="3.172");
+ test("バージョン3.173と画面表示の同期",()=>{
+  assert(VERSION==="3.173");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -4988,6 +5017,26 @@ function runTests(){
 
  test("知識記憶",()=>{
   assert(Array.isArray(knowledge));
+ });
+
+ test("知識記憶が出典検証状態を保持する",()=>{
+  assert(knowledgeVerificationLabel({verification:"single_source"})==="単一出典・独立照合なし");
+  assert(knowledgeVerificationLabel({verification:"multi_source_verified",evidenceCount:2})==="複数出典で照合済み");
+  assert(knowledgeVerificationLabel({verification:"multi_source_verified",evidenceCount:1})!=="複数出典で照合済み");
+  assert(knowledgeVerificationLabel({})==="出典・検証状態未確認");
+ });
+
+ test("知識記憶はHTTPS出典のみリンクとして保存",()=>{
+  const before=JSON.parse(JSON.stringify(knowledge));
+  try{
+   saveKnowledge({title:"NEMU_TEST_SOURCE_GUARD",summary:"test",source:"javascript:alert(1)",verification:"single_source"});
+   const saved=knowledge.find(x=>x.title==="NEMU_TEST_SOURCE_GUARD");
+   assert(saved&&saved.source==="","危険なURLが出典として保存された");
+   assert(saved.verification==="single_source","出典検証状態が失われた");
+  }finally{
+   knowledge=before;
+   safeWrite(KEY.knowledge,knowledge);
+  }
  });
 
  test("バックアップ",()=>{
