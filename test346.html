@@ -837,16 +837,20 @@ function formatEngineeringCalculationResponse(calculation,sourceText){
  const r=calculation.result;
  if(r.id==="bending_stress"){
   const readInput=key=>{
-   const re=new RegExp("(?:^|\\\\n)\\\\s*"+key+"\\\\s*[:=]\\\\s*(-?(?:\\\\d+(?:\\\\.\\\\d*)?|\\\\.\\\\d+)(?:[eE][+-]?\\\\d+)?)\\\\s*([^\\\\n]*)","i");
-   const m=String(sourceText||"").match(re);
+   const line=String(sourceText||"").split(/\r?\n/).find(x=>{
+    const m=x.match(/^\s*([A-Za-z]+)\s*[:=]/);
+    return m&&m[1].toUpperCase()===key.toUpperCase();
+   });
+   const m=line&&line.match(/^\s*[A-Za-z]+\s*[:=]\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(.*)$/);
    return m?{value:Number(m[1]),unit:m[2].trim()}:null;
   };
   const M=readInput("M"),y=readInput("y"),I=readInput("I");
   if(!M||!y||!I)return "曲げ応力の計算値は得られましたが、入力単位を整理できませんでした。M・y・Iの値と単位をそれぞれ確認してください。";
-  const mSI=M.value*(/N\\s*[·*]?\\s*mm|Nmm/i.test(M.unit)?0.001:1);
+  const mSI=M.value*(/N\s*[·*]?\s*mm|Nmm/i.test(M.unit)?0.001:1);
   const ySI=y.value*(/^mm/i.test(y.unit)?0.001:/^cm/i.test(y.unit)?0.01:1);
   const iSI=I.value*(/^mm(?:⁴|4)/i.test(I.unit)?1e-12:/^cm(?:⁴|4)/i.test(I.unit)?1e-8:1);
   const fmt=x=>Number(x).toLocaleString("en-US",{maximumSignificantDigits:8});
+  const expFmt=x=>{const p=Number(x).toExponential(6).split("e");return p[0]+"\\times10^{"+Number(p[1])+"}";};
   const pa=r.value,mpa=pa/1e6;
   return [
    "曲げ応力を計算しました。",
@@ -856,9 +860,9 @@ function formatEngineeringCalculationResponse(calculation,sourceText){
    "【SI単位への換算】",
    "$$M="+fmt(mSI)+"\\ \\mathrm{N\\cdot m}$$",
    "$$y="+fmt(ySI)+"\\ \\mathrm{m}$$",
-   "$$I="+iSI.toExponential(6)+"\\ \\mathrm{m^4}$$",
+   "$$I="+expFmt(iSI)+"\\ \\mathrm{m^4}$$",
    "【数値の代入】",
-   "$$\\sigma=\\frac{"+fmt(mSI)+"\\times"+fmt(ySI)+"}{"+iSI.toExponential(6)+"}$$",
+   "$$\\sigma=\\frac{"+fmt(mSI)+"\\times"+fmt(ySI)+"}{"+expFmt(iSI)+"}$$",
    "【計算結果】",
    "$$\\boxed{\\sigma="+fmt(pa)+"\\ \\mathrm{Pa}="+fmt(mpa)+"\\ \\mathrm{MPa}}$$",
    "※この結果は、入力された断面二次モーメント I と中立軸からの距離 y に基づく弾性曲げ応力です。断面形状・荷重条件・応力集中などを含む設計上の安全判定は別途必要です。"
