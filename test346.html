@@ -689,7 +689,7 @@ footer{
 <section class="panel" id="studioPanel">
  <div class="panel-card">
   <button class="panel-close" data-close="studioPanel" type="button">閉じる ✕</button>
-  <h2>🎨 NEMU Creative Studio · Universal Art Direction 2.9</h2>
+  <h2>🎨 NEMU Creative Studio · Scene Intelligence 3.0</h2>
   <p class="panel-text">追加モデルのダウンロードや外部AI APIを使わない軽量制作エンジンです。現在はCanvasによる手続き型描画です。写真品質の生成AIと同等の品質を保証するものではありません。</p>
   <label for="artMode" class="panel-text">描画モード</label><select id="artMode" style="width:100%;margin:5px 0 9px"><option value="auto">自動判定</option><option value="illustration">風景・イラスト</option><option value="engineering">機械工学模式図</option></select>
   <input id="artPrompt" type="text" placeholder="例：エレベーター用シーブとロープの模式図 / NEMUのキャラクター" style="width:100%">
@@ -1111,7 +1111,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.788";
+const VERSION="3.789";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -5000,6 +5000,80 @@ window.NEMU_ART_DIRECTION_3787={version:"3.787",selfTest(){
  ]);
 }};
 
+/* NEMU 3.789: scene graph, material cues, composition and trainable preference evaluator */
+function nemuScenePlan3789(prompt){
+ const raw=String(prompt||""),p=parseArtworkPrompt(raw);
+ const has=(re)=>re.test(raw);
+ const subject=p.subject||"landscape";
+ const material=has(/ガラス|透明|水晶/)? "glass":has(/金属|鋼|鉄|アルミ/)? "metal":has(/木製|木目|木の|木造/)? "wood":has(/布|ドレス|衣装|マント/)? "fabric":has(/水|海|湖|川|雨|滝/)? "water":has(/石|岩|岩肌|大理石/)? "stone":"organic";
+ const camera=has(/真上|俯瞰|上空から/)? "overhead":has(/見上げ|ローアングル/)? "low":has(/接写|マクロ|クローズアップ/)? "macro":has(/遠景|遠くから|広角|壮大/)? "wide":"eye";
+ const depth=has(/前景|手前/)? "foreground":has(/奥に|遠くに|背景に/)? "layered":"balanced";
+ const composition=p.composition|| (camera==="wide"?"wide":"center");
+ const light= p.time==="night"?"cool":p.time==="sunset"?"warm":p.time==="morning"?"soft":"natural";
+ return {subject,material,camera,depth,composition,light,style:p.style||"painterly",environment:p.environment||"unspecified",weather:p.weather||"clear",season:p.season||"unspecified",action:p.action||"still",raw};
+}
+function nemuSceneFinish3789(canvas,prompt){
+ const plan=nemuScenePlan3789(prompt),ctx=canvas.getContext("2d");if(!ctx)return canvas;
+ const w=720,h=480;let seed=2166136261;for(const c of plan.raw)seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0;
+ const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ ctx.save();ctx.setTransform(2,0,0,2,0,0);
+ // Foreground depth cues: restrained occlusion silhouettes, never across central subject.
+ if(plan.depth==="foreground"&&/森|森林|草原|山|湖|海/.test(plan.raw)){
+  ctx.globalAlpha=.13;ctx.fillStyle=plan.light==="cool"?"#17283b":"#263b35";
+  for(let i=0;i<7;i++){const x=i*118-30,y=330+rnd()*90;ctx.beginPath();ctx.ellipse(x,y,18+rnd()*18,55+rnd()*30,(rnd()-.5)*.5,0,Math.PI*2);ctx.fill();}
+ }
+ // Material-specific restrained highlights and microstructure.
+ if(plan.material==="glass"||plan.material==="metal"){
+  ctx.globalCompositeOperation="screen";
+  for(let i=0;i<32;i++){const x=80+rnd()*560,y=70+rnd()*340;ctx.strokeStyle=plan.material==="glass"?"rgba(220,245,255,.075)":"rgba(255,225,180,.065)";ctx.lineWidth=.5+rnd()*1.1;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+4+rnd()*22,y-2-rnd()*8);ctx.stroke();}
+ }else if(plan.material==="wood"||plan.material==="stone"||plan.material==="fabric"){
+  ctx.globalCompositeOperation="soft-light";
+  for(let i=0;i<55;i++){const x=rnd()*720,y=90+rnd()*330;ctx.strokeStyle="rgba(25,31,38,.045)";ctx.lineWidth=.5+rnd();ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+8,y+(rnd()-.5)*4,x+15+rnd()*20,y+(rnd()-.5)*5);ctx.stroke();}
+ }
+ // Subject-safe rim light based on lighting direction.
+ ctx.globalCompositeOperation="screen";
+ const lx=plan.light==="warm"?560:plan.light==="cool"?590:130,ly=plan.light==="warm"?100:plan.light==="cool"?80:115;
+ const rim=ctx.createRadialGradient(lx,ly,5,lx,ly,260);rim.addColorStop(0,plan.light==="warm"?"rgba(255,188,125,.065)":"rgba(186,216,255,.055)");rim.addColorStop(1,"rgba(255,255,255,0)");
+ ctx.fillStyle=rim;ctx.fillRect(0,0,w,h);
+ ctx.restore();return canvas;
+}
+function nemuTinyQualityNet3789(){
+ const key="nemu_image_quality_net_3789";
+ const features=["subjectDetail","depth","light","material","composition","anatomy","texture","palette","silhouette","coherence","background","styleMatch"];
+ const load=()=>{try{const v=JSON.parse(localStorage.getItem(key)||"null");if(v&&v.w1&&v.w2)return v;}catch(e){}return null;};
+ let model=load();
+ if(!model){
+  let seed=3789;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296-.5;};
+  model={version:"0.1",w1:Array.from({length:8},()=>Array.from({length:12},()=>rnd()*.16)),b1:Array(8).fill(0),w2:Array.from({length:8},()=>rnd()*.16),b2:0,examples:0,trained:false};
+ }
+ const sigmoid=x=>1/(1+Math.exp(-Math.max(-12,Math.min(12,x))));
+ function predict(x){const h=model.w1.map((row,i)=>Math.tanh(row.reduce((a,w,j)=>a+w*(Number(x[j])||0),model.b1[i])));return sigmoid(h.reduce((a,v,i)=>a+v*model.w2[i],model.b2));}
+ function train(x,target){
+  const h=model.w1.map((row,i)=>Math.tanh(row.reduce((a,w,j)=>a+w*(Number(x[j])||0),model.b1[i])));
+  const out=sigmoid(h.reduce((a,v,i)=>a+v*model.w2[i],model.b2)),err=out-Math.max(0,Math.min(1,target)),lr=.025;
+  for(let i=0;i<8;i++){const d=err*model.w2[i]*(1-h[i]*h[i]);for(let j=0;j<12;j++)model.w1[i][j]-=lr*d*(Number(x[j])||0);model.b1[i]-=lr*d;model.w2[i]-=lr*err*h[i];}
+  model.b2-=lr*err;model.examples++;model.trained=true;
+  try{localStorage.setItem(key,JSON.stringify(model));}catch(e){}
+  return {score:predict(x),examples:model.examples};
+ }
+ return {features,predict,train,status:()=>({version:model.version,examples:model.examples,trained:model.trained})};
+}
+const NEMU_QUALITY_NET_3789=nemuTinyQualityNet3789();
+function nemuQualityVector3789(prompt){
+ const p=nemuScenePlan3789(prompt),r=String(prompt||"");
+ return [p.subject!=="landscape"?1:.5,p.depth==="layered"||p.depth==="foreground"?1:.5,p.light!=="natural"?1:.6,p.material!=="organic"?1:.55,p.composition!=="center"?1:.65,/顔|表情|手|指|人物/.test(r)?1:.5,/水彩|油絵|筆|毛並み|鱗/.test(r)?1:.5,/色|赤い|青い|白い|黒い/.test(r)?1:.6,/横顔|輪郭|シルエット/.test(r)?1:.5,/複数|並ぶ|一緒|対峙/.test(r)?1:.5,/背景|前景|奥に/.test(r)?1:.5,p.style!=="painterly"?1:.6];
+}
+window.NEMU_IMAGE_3789={
+ version:"3.789",
+ inspect:prompt=>nemuScenePlan3789(prompt),
+ evaluate:prompt=>({features:NEMU_QUALITY_NET_3789.features,score:NEMU_QUALITY_NET_3789.predict(nemuQualityVector3789(prompt)),model:NEMU_QUALITY_NET_3789.status()}),
+ rate:(prompt,rating)=>{const target=Math.max(0,Math.min(1,Number(rating)/5));return NEMU_QUALITY_NET_3789.train(nemuQualityVector3789(prompt),target);},
+ selfTest:()=>{
+  const prompts=["夕暮れの海辺に立つ少女、風になびく髪","透明なガラスの城、月光","雨の夜を走る黒いスポーツカー","雪の森にいる白い狐","赤いドラゴンと雲上の古城","水彩画の満月と海"];
+  return prompts.map(prompt=>({prompt,plan:nemuScenePlan3789(prompt),score:NEMU_QUALITY_NET_3789.predict(nemuQualityVector3789(prompt))}));
+ }
+};
+
 function drawArtwork(prompt){
  const raw=String(prompt||"").trim();
  if(!raw)throw Error("描画内容が空です");
@@ -5015,6 +5089,7 @@ function drawArtwork(prompt){
   canvas=applyAdaptiveSceneQuality3780(canvas,raw);
  }
  canvas=applyArtDirection3787(canvas,raw);
+ canvas=nemuSceneFinish3789(canvas,raw);
  if(!canvas||canvas!==$("artCanvas"))throw Error("描画エンジンがCanvasを返しませんでした");
  return canvas;
 }
