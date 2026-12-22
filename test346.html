@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · IMAGE STUDIO 1.3 (3.730)</title>
+<title>NEMU TEST · IMAGE STUDIO 1.4 (3.740)</title>
 
 <style>
 *{box-sizing:border-box}
@@ -3090,6 +3090,41 @@ function restoreFailedDraft(input,text){
  return true;
 }
 
+/* NEMU chat-native image creation: explicit user intent only */
+function isChatImageRequest(text){
+ const t=String(text||"").trim();
+ return /(?:画像|イラスト|絵|図|アイコン|ビジュアル).{0,24}(?:作って|作成して|描いて|生成して|出して|見せて|欲しい|ほしい|お願い)|(?:作って|作成して|描いて|生成して|出力して).{0,20}(?:画像|イラスト|絵|図|アイコン)|この画像が欲しい|画像にして/.test(t);
+}
+function extractChatImagePrompt(text){
+ return String(text||"").trim()
+ .replace(/^(?:ねえ?、?|NEMU[、, ]*)/i,"")
+ .replace(/(?:の画像|画像|イラスト|絵|図|アイコン|ビジュアル)?(?:を)?(?:作って|作成して|描いて|生成して|出して|見せて|お願い|欲しい|ほしい)[！!。\s]*$/,"")
+ .replace(/^(?:この|こんな感じの|こんな)\s*/,"")
+ .trim()||String(text||"").trim();
+}
+function createChatImage(prompt){
+ const canvas=$("artCanvas");
+ if(!canvas)throw Error("画像描画キャンバスが見つかりません");
+ drawArtwork(prompt);
+ const image=canvas.toDataURL("image/png");
+ return image;
+}
+function addChatImageMessage(prompt,imageUrl){
+ const box=$("messages");if(!box)return;
+ const d=document.createElement("div");d.className="message bot";
+ const caption=document.createElement("div");caption.textContent="リクエストに合わせて画像を作成したよ。";d.append(caption);
+ const img=document.createElement("img");img.src=imageUrl;img.alt=prompt;img.loading="lazy";
+ img.style.cssText="display:block;width:100%;max-width:560px;height:auto;border-radius:14px;margin-top:9px;border:1px solid rgba(255,255,255,.18)";
+ d.append(img);
+ const actions=document.createElement("div");actions.className="feedback";
+ const save=document.createElement("button");save.type="button";save.textContent="画像を保存";
+ save.addEventListener("click",()=>{const a=document.createElement("a");a.href=imageUrl;a.download="NEMU-image-"+Date.now()+".png";a.click();});
+ const refine=document.createElement("button");refine.type="button";refine.textContent="創作画面で調整";
+ refine.addEventListener("click",()=>{$("artPrompt").value=prompt;openPanel("studioPanel");});
+ actions.append(save,refine);d.append(actions);box.append(d);
+ while(box.children.length>MAX_RENDERED_MESSAGES)box.firstElementChild?.remove();
+ box.scrollTop=box.scrollHeight;
+}
 async function sendMessage(){
  const input=$("input");
  if(!input||sending)return;
@@ -3124,6 +3159,22 @@ async function sendMessage(){
   let sources=[];
   const contextShare=isContextSharingStatement(text);
   const decision=contextShare?{research:false,reason:"context_sharing",intent:"context_share"}:decideResearch(text);
+
+  const chatImageRequest=isChatImageRequest(text);
+  if(chatImageRequest){
+   const prompt=extractChatImagePrompt(text);
+   $("searchStatus").textContent="NEMUが画像を作成しています…";
+   const imageUrl=createChatImage(prompt);
+   addChatImageMessage(prompt,imageUrl);
+   reply="画像を作成したよ。気になるところがあれば、色や構図などをトークで伝えてね。";
+   history.push({role:"bot",text:reply,date:date()});
+   history=history.slice(-240);
+   assistantCommitted=true;
+   const saved=Core.persist();
+   if(saved){try{localStorage.removeItem(PENDING_TURN_KEY)}catch(e){}}
+   if(voiceOn)speak(reply);
+   return;
+  }
 
   const directReply=directConversationReply(text);
   const memoryReply=directReply?null:directMemoryCommand(text);
@@ -7505,6 +7556,7 @@ function runTests(){
  test("音声割り込み時に発話状態を解除",()=>speak.toString().includes('event?.error==="interrupted"){finish();return;}'));
  test("音声API例外時に次の文節へ進む",()=>speak.toString().includes("Speech segment failed")&&speak.toString().includes("setTimeout(next,80)"));
  test("画像スタジオがCanvas描画とモード選択を備える",()=>typeof drawArtwork==="function"&&!!$("artCanvas")&&!!$("artMode"));
+ test("トークから画像作成を呼び出せる",()=>typeof isChatImageRequest==="function"&&isChatImageRequest("白い猫の画像を作って")&&isChatImageRequest("この画像が欲しい")&&!isChatImageRequest("画像生成の仕組みを教えて"));
  test("画像アイデア提案と参考画像検索UIを備える",()=>!!$("suggestArtButton")&&!!$("searchArtRefsButton")&&!!$("artReferenceResults")&&window.NEMU_ART_REFERENCE_3730?.selfTest?.());
  test("参考画像の検索は描画処理から独立",()=>!drawArtwork.toString().includes("commons.wikimedia.org")&&!drawArtwork.toString().includes("fetch("));
  test("画像プロンプトを主役・色・場所・時間・動作に分解",()=>window.NEMU_ARTWORK_PARSER_3720?.selfTest?.().every(x=>x.ok)===true);
@@ -7524,9 +7576,9 @@ function runTests(){
   ["Design review 3.600",()=>window.NEMU_DESIGN_REVIEW_3600?.selfTest?.()]
  ];
  suites.forEach(([name,fn])=>{try{add(name,fn());}catch(e){results.push({suite:name,name:"suite execution",ok:false,error:String(e&&e.message||e)});}});
- return {version:"IMAGE STUDIO 1.3 (3.730)",passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,total:results.length,results};
+ return {version:"IMAGE STUDIO 1.4 (3.740)",passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,total:results.length,results};
 }
-window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.3 (3.730)",runTests};
+window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.4 (3.740)",runTests};
 })();
 </script>
 
