@@ -7323,7 +7323,14 @@ function runTests(){
  const results=[];
  const add=(suite,items)=>{
   if(!Array.isArray(items)){results.push({suite,name:"テスト結果形式",ok:false,error:"配列が返されませんでした"});return;}
-  items.forEach(x=>results.push({suite,name:x.name||"unnamed",ok:!!x.ok,error:x.error||""}));
+  items.forEach((x,i)=>{
+   if(typeof x==="string"){
+    const ok=x.trim().startsWith("✓"),body=x.trim().slice(1).trim(),sep=body.indexOf("：");
+    results.push({suite,name:(sep>=0?body.slice(0,sep):body)||("test "+(i+1)),ok,error:!ok&&sep>=0?body.slice(sep+1):""});
+   }else if(x&&typeof x==="object"){
+    results.push({suite,name:x.name||("test "+(i+1)),ok:!!x.ok,error:x.error||""});
+   }else results.push({suite,name:"test "+(i+1),ok:false,error:"テスト結果の形式が不正です"});
+  });
  };
  const test=(name,fn)=>{try{results.push({suite:"FINAL backup",name,ok:!!fn()});}catch(e){results.push({suite:"FINAL backup",name,ok:false,error:String(e&&e.message||e)});}};
  test("現行NEMU TESTバックアップを受理",()=>validateBackupData({app:"NEMU TEST",history:[],memory:{likes:[],hobbies:[],facts:[],goals:[]}})===true);
@@ -7351,7 +7358,8 @@ function runTests(){
   ["Design OS 3.300",()=>window.NEMU_DESIGN_OS_SELFTEST_3300?.()],
   ["Hoisting 3.650",()=>window.NEMU_HOISTING_SYSTEM_3650?.selfTest?.()],
   ["Rotational 3.670",()=>window.NEMU_ROTATIONAL_BRAKE_3670?.selfTest?.()],
-  ["Rotational chat 3.680",()=>window.NEMU_ROTATIONAL_CHAT_3680_API?.selfTest?.()]
+  ["Rotational chat 3.680",()=>window.NEMU_ROTATIONAL_CHAT_3680_API?.selfTest?.()],
+  ["Design review 3.600",()=>window.NEMU_DESIGN_REVIEW_3600?.selfTest?.()]
  ];
  suites.forEach(([name,fn])=>{try{add(name,fn());}catch(e){results.push({suite:name,name:"suite execution",ok:false,error:String(e&&e.message||e)});}});
  return {version:"FINAL 1.0 (3.690)",passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,total:results.length,results};
