@@ -20,21 +20,12 @@ small{color:#aebddd}.note{font-size:13px}
 <body>
 <h1>NEMU IMAGE ENGINE</h1>
 <p>画像生成モデルをダウンロードする前に、iPhoneのSafariでローカルAI実行に必要な機能を確認します。<b>この検査ではモデルのダウンロードも通信による画像生成も行いません。</b></p>
-<div class="card">
-<b>次段階：Diffusers.jsモデル実行テスト</b>
-<p class="note">公式公開のDiffusers.jsプレビュー版を使い、まずモデル対応可否だけを確認します。モデル本体（約3.6GB）は、対応確認に成功してから、別ボタンを押した場合にのみ取得します。</p>
-<div style="display:grid;gap:10px">
-<button id="runtimeCheck">DreamLiteの実行対応を確認</button>
-<div id="runtimeStatus" class="note" aria-live="polite">未確認</div>
-<div id="generationPanel" hidden>
-<label for="imagePrompt">生成する画像の説明</label>
-<textarea id="imagePrompt" rows="3" style="width:100%;margin:8px 0;padding:12px;border-radius:10px;background:#101b3b;color:white;border:1px solid #526b9c">A cute white dog sitting in a field at sunset, polished anime illustration, detailed soft lighting</textarea>
-<p class="note">モデル本体は約3.6GBです。Safariの保存領域・メモリ不足や、iOS Safariとの互換性により失敗する可能性があります。ダウンロード開始前に容量確認と最終確認を行います。</p>
-<button id="generateImage" disabled>モデルを取得して画像生成テスト</button>
-<div id="generationStatus" class="note" aria-live="polite"></div>
-<img id="generatedImage" alt="生成結果" style="display:none;width:100%;border-radius:12px;margin-top:12px">
-</div>
-</div>
+<div class="card" id="modelPreflightCard">
+<b>次段階：画像生成モデル実行条件の詳細診断</b>
+<p class="note">iPhone Safariで画像生成モデルを動かすためのGPU上限・保存容量・実行機能を、実際のブラウザAPIから測定します。モデル本体のダウンロードは行いません。</p>
+<button id="runtimeCheck" type="button">画像生成エンジンの実行条件を診断</button>
+<div id="runtimeStatus" class="note" aria-live="polite" style="margin-top:12px">未診断です。上のボタンを押してください。</div>
+<div id="runtimeDetails" style="margin-top:8px"></div>
 </div>
 <div class="card">
 <b>次段階：GPU実計算テスト</b>
@@ -51,6 +42,46 @@ small{color:#aebddd}.note{font-size:13px}
 <button id="rerun">もう一度検査する</button>
 <script>
 const $=id=>document.getElementById(id);
+$("runtimeCheck").addEventListener("click",async()=>{
+ const btn=$("runtimeCheck"),status=$("runtimeStatus"),details=$("runtimeDetails");
+ btn.disabled=true;btn.textContent="診断中…";
+ status.textContent="SafariのGPU・メモリ・保存機能を実測しています。";
+ details.replaceChildren();
+ const items=[];
+ const add=(name,value,ok)=>items.push({name,value,ok});
+ add("HTTPS / Secure Context",window.isSecureContext?"有効":"無効",!!window.isSecureContext);
+ add("WebGPU API",!!navigator.gpu?"利用可能":"利用不可",!!navigator.gpu);
+ let adapter=null;
+ if(navigator.gpu){try{adapter=await navigator.gpu.requestAdapter()}catch(e){}}
+ add("GPU Adapter",adapter?"取得成功":"取得できない",!!adapter);
+ if(adapter){
+  const lim=adapter.limits||{};
+  add("最大GPUバッファ",lim.maxBufferSize?Math.round(lim.maxBufferSize/1024/1024)+" MB":"非公開",!!lim.maxBufferSize);
+  add("最大Storage Binding",lim.maxStorageBufferBindingSize?Math.round(lim.maxStorageBufferBindingSize/1024/1024)+" MB":"非公開",!!lim.maxStorageBufferBindingSize);
+  add("GPU機能数",adapter.features?.size??"非公開",true);
+ }
+ let estimate=null;
+ try{estimate=await navigator.storage?.estimate?.()}catch(e){}
+ if(estimate){
+  add("推定保存使用量",estimate.usage!=null?(estimate.usage/1024/1024).toFixed(1)+" MB":"非公開",true);
+  add("推定保存上限",estimate.quota!=null?(estimate.quota/1024/1024/1024).toFixed(2)+" GB":"非公開",true);
+  if(estimate.quota!=null&&estimate.usage!=null)add("推定残容量",((estimate.quota-estimate.usage)/1024/1024/1024).toFixed(2)+" GB",estimate.quota-estimate.usage>=4.5*1024**3);
+ }else add("Storage Estimate API","利用不可",false);
+ add("IndexedDB",!!window.indexedDB?"利用可能":"利用不可",!!window.indexedDB);
+ add("WebAssembly",!!window.WebAssembly?"利用可能":"利用不可",!!window.WebAssembly);
+ add("Worker",!!window.Worker?"利用可能":"利用不可",!!window.Worker);
+ add("SharedArrayBuffer",!!window.SharedArrayBuffer?"利用可能":"利用不可",!!window.SharedArrayBuffer);
+ for(const item of items){
+  const row=document.createElement("div");row.className="row";
+  const n=document.createElement("span");n.className="name";n.textContent=item.name;
+  const v=document.createElement("span");v.className="value "+(item.ok?"good":"warn");v.textContent=String(item.value);
+  row.append(n,v);details.append(row);
+ }
+ const gpuOK=!!adapter,storageOK=estimate?.quota!=null&&estimate?.usage!=null&&(estimate.quota-estimate.usage)>=4.5*1024**3;
+ status.innerHTML=gpuOK&&storageOK?'<strong class="good">GPUと推定保存容量の基本条件を確認しました。</strong><br>ただし、画像生成モデルの実行互換性やメモリ確保は未確認です。':'<strong class="warn">画像生成モデル導入前に解決・追加確認が必要です。</strong><br>この結果だけでモデルをダウンロードしないでください。';
+ btn.disabled=false;btn.textContent="実行条件を再診断";
+});
+
 const rows=[];
 function add(name,value,state="warn"){rows.push({name,value,state});}
 function stateText(s){return s==="good"?"利用可能":s==="bad"?"非対応・不可":"要追加検証";}
@@ -97,63 +128,6 @@ async function run(){
  const can=secure&&!!adapter;
  $("overall").innerHTML=can?'<strong class="good">WebGPUの基礎機能を確認しました。</strong><br><small>画像生成モデルの実動作テストへ進める候補端末です。</small>':'<strong class="bad">この環境ではWebGPU実行の前提を満たしていません。</strong><br><small>この結果だけで画像生成自体の可否を最終判断せず、原因を確認します。</small>';
 }
-let diffusersModule=null, dreamLiteSupported=false;
-const DREAMLITE_MODEL="carlofkl/DreamLite-mobile";
-const DIFFUSERS_CDN="https://cdn.jsdelivr.net/npm/@huggingface/diffusers@0.0.1-preview.1";
-$("runtimeCheck").addEventListener("click",async()=>{
- const btn=$("runtimeCheck"),out=$("runtimeStatus");
- btn.disabled=true;btn.textContent="ランタイムを確認中…";
- out.textContent="公式CDNからDiffusers.jsを読み込み、モデル対応を照会しています。モデル本体は取得しません。";
- try{
-  if(!navigator.gpu)throw new Error("WebGPU APIがありません");
-  diffusersModule=await import(DIFFUSERS_CDN);
-  if(!diffusersModule.DiffusionPipeline?.checkAvailability)throw new Error("公開API checkAvailability が見つかりません");
-  const result=await diffusersModule.DiffusionPipeline.checkAvailability(DREAMLITE_MODEL);
-  dreamLiteSupported=!!result?.ok;
-  if(!dreamLiteSupported)throw new Error(result?.reason||"この端末・ブラウザではモデル利用不可と判定されました");
-  out.innerHTML='<strong class="good">モデル対応確認に成功</strong><br>公式ランタイムがDreamLite Mobileを利用可能と判定しました。まだモデル本体はダウンロードしていません。';
-  $("generationPanel").hidden=false;
-  $("generateImage").disabled=false;
- }catch(e){
-  const msg=String(e?.message||e).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
-  out.innerHTML='<strong class="bad">対応確認に失敗</strong><br>'+msg+'<br>モデル本体のダウンロードは行っていません。';
-  $("generationPanel").hidden=true;
- }finally{btn.disabled=false;btn.textContent="実行対応を再確認";}
-});
-$("generateImage").addEventListener("click",async()=>{
- const btn=$("generateImage"),out=$("generationStatus"),img=$("generatedImage");
- if(!dreamLiteSupported||!diffusersModule)return;
- const prompt=$("imagePrompt").value.trim();
- if(!prompt){out.textContent="画像の説明を入力してください。";return;}
- let estimate=null;
- try{estimate=await navigator.storage?.estimate?.()}catch(e){}
- const free=estimate?.quota!=null?(estimate.quota-(estimate.usage||0)):null;
- if(free!==null&&free<4.5*1024*1024*1024){
-  out.textContent="Safariの推定残容量が4.5GB未満のため、安全のためダウンロードを中止しました。";return;
- }
- if(!confirm("DreamLite Mobileのモデル本体（約3.6GB）をダウンロードし、iPhone上で画像生成を試します。通信量と保存容量を使用します。開始しますか？"))return;
- btn.disabled=true;img.style.display="none";
- let pipe=null;
- try{
-  out.textContent="1/3 モデル本体をダウンロード・読み込み中（約3.6GB）…";
-  const {DreamLiteMobilePipeline,Generator}=diffusersModule;
-  if(!DreamLiteMobilePipeline||!Generator)throw new Error("DreamLiteの公開Pipeline APIが見つかりません");
-  pipe=await DreamLiteMobilePipeline.from_pretrained(DREAMLITE_MODEL,{device_map:"cpu"});
-  pipe.enable_model_cpu_offload();
-  out.textContent="2/3 WebGPUで画像を生成中…";
-  const result=await pipe({prompt,height:1024,width:1024,generator:new Generator().manual_seed(42)});
-  if(!result?.images?.[0]?.toBlob)throw new Error("生成結果画像を取得できません");
-  const blob=await result.images[0].toBlob();
-  img.src=URL.createObjectURL(blob);img.style.display="block";
-  out.innerHTML='<strong class="good">画像生成に成功しました。</strong><br>この結果を基にNEMU本体への統合を進められます。';
- }catch(e){
-  const msg=String(e?.message||e).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
-  out.innerHTML='<strong class="bad">画像生成に失敗しました</strong><br>'+msg+'<br>Safari互換性・GPUメモリ・モデル取得状況を切り分けます。';
- }finally{
-  try{if(pipe)await pipe.dispose()}catch(e){}
-  btn.disabled=false;
- }
-});
 async function runGpuTest(){
  const out=$("gpuResult"),btn=$("gpuTest");
  btn.disabled=true;btn.textContent="GPU計算中…";out.textContent="GPUデバイスを準備しています…";
