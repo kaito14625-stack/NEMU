@@ -689,7 +689,7 @@ footer{
 <section class="panel" id="studioPanel">
  <div class="panel-card">
   <button class="panel-close" data-close="studioPanel" type="button">閉じる ✕</button>
-  <h2>🎨 NEMU Creative Studio · Art Direction 2.8</h2>
+  <h2>🎨 NEMU Creative Studio · Universal Art Direction 2.9</h2>
   <p class="panel-text">追加モデルのダウンロードや外部AI APIを使わない軽量制作エンジンです。現在はCanvasによる手続き型描画です。写真品質の生成AIと同等の品質を保証するものではありません。</p>
   <label for="artMode" class="panel-text">描画モード</label><select id="artMode" style="width:100%;margin:5px 0 9px"><option value="auto">自動判定</option><option value="illustration">風景・イラスト</option><option value="engineering">機械工学模式図</option></select>
   <input id="artPrompt" type="text" placeholder="例：エレベーター用シーブとロープの模式図 / NEMUのキャラクター" style="width:100%">
@@ -1111,7 +1111,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.787";
+const VERSION="3.788";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -5013,8 +5013,8 @@ function drawArtwork(prompt){
   canvas=drawArtworkCore(raw);
   canvas=applyCinematicFinish(canvas,raw);
   canvas=applyAdaptiveSceneQuality3780(canvas,raw);
-  canvas=applyArtDirection3787(canvas,raw);
  }
+ canvas=applyArtDirection3787(canvas,raw);
  if(!canvas||canvas!==$("artCanvas"))throw Error("描画エンジンがCanvasを返しませんでした");
  return canvas;
 }
