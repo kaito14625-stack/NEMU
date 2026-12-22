@@ -1319,16 +1319,19 @@ let selfLearningPaused=false;
 
 const Core={
  persist(){
-  safeWrite(KEY.history,history);
-  safeWrite(KEY.memory,memory);
-  safeWrite(KEY.diary,diary);
-  safeWrite(KEY.tasks,tasks);
-  safeWrite(KEY.voice,voice);
-  safeWrite(KEY.learning,learning);
-  safeWrite(KEY.experiences,experiences);
-  safeWrite(KEY.persona,persona);
-  safeWrite(KEY.knowledge,knowledge);
-  safeWrite(KEY.selfLearning,selfLearning);
+  const writes=[
+   safeWrite(KEY.history,history),
+   safeWrite(KEY.memory,memory),
+   safeWrite(KEY.diary,diary),
+   safeWrite(KEY.tasks,tasks),
+   safeWrite(KEY.voice,voice),
+   safeWrite(KEY.learning,learning),
+   safeWrite(KEY.experiences,experiences),
+   safeWrite(KEY.persona,persona),
+   safeWrite(KEY.knowledge,knowledge),
+   safeWrite(KEY.selfLearning,selfLearning)
+  ];
+  return writes.every(Boolean);
  },
  label(){
   $("memoryLabel").textContent=
@@ -4468,7 +4471,7 @@ async function restore(e){
    };
   }
 
-  Core.persist();
+  const persisted=Core.persist();
 
   renderHistory();
   renderTasks();
@@ -4478,7 +4481,9 @@ async function restore(e){
   Core.label();
   updateStorageStatus();
 
-  alert("復元が完了しました！");
+  alert(persisted
+   ?"復元が完了しました！"
+   :"復元データは画面に反映されましたが、一部を端末内に保存できませんでした。空き容量を確認してからバックアップを取り直してください。");
 
  }catch(err){
   alert("復元できませんでした："+err.message);
