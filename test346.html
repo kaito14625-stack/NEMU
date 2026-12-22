@@ -689,7 +689,7 @@ footer{
 <section class="panel" id="studioPanel">
  <div class="panel-card">
   <button class="panel-close" data-close="studioPanel" type="button">閉じる ✕</button>
-  <h2>🎨 NEMU Creative Studio · Model-free 1.6</h2>
+  <h2>🎨 NEMU Creative Studio · Model-free 1.7</h2>
   <p class="panel-text">追加モデルのダウンロードや外部AI APIを使わない軽量制作エンジンです。現在はCanvasによる手続き型描画です。写真品質の生成AIと同等の品質を保証するものではありません。</p>
   <label for="artMode" class="panel-text">描画モード</label><select id="artMode" style="width:100%;margin:5px 0 9px"><option value="auto">自動判定</option><option value="illustration">風景・イラスト</option><option value="engineering">機械工学模式図</option></select>
   <input id="artPrompt" type="text" placeholder="例：エレベーター用シーブとロープの模式図 / NEMUのキャラクター" style="width:100%">
@@ -1111,7 +1111,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.772";
+const VERSION="3.773";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -6605,8 +6605,26 @@ function init(){
  bind("searchArtRefsButton",searchArtworkReferences);
  bind("clearArtRefsButton",clearArtworkReferences);
 
- bind("generateArtButton",()=>{
-  drawArtwork($("artPrompt").value);
+ const runNemuArtwork=()=>{
+  const field=$("artPrompt"),status=$("studioStatus"),canvas=$("artCanvas"),button=$("generateArtButton");
+  const prompt=String(field?.value||"").trim();
+  if(!prompt){if(status)status.textContent="描きたい内容を入力してください。";field?.focus();return;}
+  if(!canvas){if(status)status.textContent="画像表示領域が見つかりません。ページを再読み込みしてください。";return;}
+  if(button)button.disabled=true;
+  if(status)status.textContent="画像を描画しています…";
+  try{
+   const result=drawArtwork(prompt);
+   if(!result||result!==canvas)throw Error("描画エンジンからCanvasが返されませんでした");
+   if(status)status.textContent="画像を生成しました。1440×960 PNG · 端末内描画";
+   canvas.scrollIntoView?.({behavior:"smooth",block:"nearest"});
+  }catch(err){
+   console.error("NEMU artwork generation failed:",err);
+   if(status)status.textContent="画像生成に失敗しました："+String(err?.message||err);
+  }finally{if(button)button.disabled=false;}
+ };
+ bind("generateArtButton",runNemuArtwork);
+ $("artPrompt")?.addEventListener("keydown",e=>{
+  if(e.key==="Enter"){e.preventDefault();runNemuArtwork();}
  });
 
  bind("saveArtButton",()=>{
