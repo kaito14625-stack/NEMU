@@ -255,10 +255,36 @@ async function runImageComputeTest(){
   btn.disabled=false;btn.textContent="GPU画像処理テストを再実行";
  }
 }
+$("dreamLiteCheck").addEventListener("click",async()=>{
+ const btn=$("dreamLiteCheck"),out=$("dreamLiteResult");
+ btn.disabled=true;btn.textContent="対応確認中…";
+ out.textContent="Diffusers.jsの公式プレビューランタイムを読み込んでいます。モデル本体は取得しません。";
+ try{
+  if(!window.isSecureContext)throw new Error("HTTPSの安全なコンテキストが必要です");
+  if(!navigator.gpu)throw new Error("このブラウザではWebGPU APIが利用できません");
+  const mod=await import("https://cdn.jsdelivr.net/npm/@huggingface/diffusers@0.0.1-preview.1");
+  if(!mod.DiffusionPipeline||typeof mod.DiffusionPipeline.checkAvailability!=="function")throw new Error("公式対応確認APIが見つかりません。ライブラリのバージョンまたは配信状態を確認してください");
+  const result=await mod.DiffusionPipeline.checkAvailability("carlofkl/DreamLite-mobile");
+  if(result?.ok){
+   out.innerHTML='<strong class="good">公式APIによる対応確認に成功</strong><br>DreamLite Mobileをこの環境で利用可能と判定しました。モデル本体はまだダウンロードしていません。次に小容量・段階取得の可否を確認します。';
+  }else{
+   out.innerHTML='<strong class="warn">この環境では利用不可と判定</strong><br>'+String(result?.reason||"詳細理由は返されませんでした").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+  }
+ }catch(e){
+  out.innerHTML='<strong class="bad">対応確認を完了できませんでした</strong><br>'+String(e?.message||e).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+'<br>モデル本体のダウンロードは行っていません。';
+ }finally{btn.disabled=false;btn.textContent="DreamLiteの対応を再確認";}
+});
 $("gpuTest").addEventListener("click",runGpuTest);
 $("imageComputeTest").addEventListener("click",runImageComputeTest);
 $("rerun").addEventListener("click",run);
 run();
 </script>
+<div class="card" id="dreamLiteCard">
+<b>次段階：DreamLite Mobile 対応確認</b>
+<p class="note">公式Diffusers.jsの対応確認APIで、このSafari・GPU・モデルの組み合わせを検査します。確認だけでモデル本体はダウンロードしません。</p>
+<button id="dreamLiteCheck" type="button">DreamLiteの対応を確認する</button>
+<p id="dreamLiteResult" class="note" aria-live="polite">未確認。ボタンを押すとランタイムを読み込みます（数MB程度のプログラム通信が発生します）。</p>
+</div>
+
 </body>
 </html>
