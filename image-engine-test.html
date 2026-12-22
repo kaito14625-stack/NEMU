@@ -18,19 +18,19 @@ small{color:#aebddd}.note{font-size:13px}
 </style>
 </head>
 <body>
-<div id="nemuLiveVersion" style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · DEVICE PREFLIGHT & MEMORY RELEASE v20<br><span style="font-size:12px;font-weight:400">モデル読み込み・生成の進捗を個別表示します。</span></div>
+<div id="nemuLiveVersion" style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · AUTO PREFLIGHT & OUTPUT SAFETY v21<br><span style="font-size:12px;font-weight:400">モデル読み込み・生成の進捗を個別表示します。</span></div>
 
 <div class="card" id="dreamLiteCheckCard">
  <b>DreamLite Mobile 対応確認</b>
- <p class="note">まずボタンの反応と、iPhone Safariでの実行条件を確認します。この確認ではモデル本体（約3.6GB）はダウンロードしません。</p>
+ <p class="note">ページを開くと自動で実行環境を確認します。再確認ボタンでも実行できます。この確認ではモデル本体（約3.6GB）はダウンロードしません。</p>
  <button id="dreamLiteCheck" type="button">DreamLiteの対応を確認する</button>
- <p id="dreamLiteResult" class="note" aria-live="polite">未確認です。ボタンを押してください。</p>
+ <p id="dreamLiteResult" class="note" aria-live="polite">ページ起動時に自動確認します。モデル本体は取得しません。</p>
 </div>
 
 <h1>NEMU IMAGE ENGINE</h1>
 <div class="card" id="dreamLiteLoadCard">
  <b>DreamLite Mobile：実モデル読み込み・画像生成テスト</b>
- <p class="note">対応確認は成功しました。次はモデル本体を端末へ取得して実生成を試します。モデルは約3.6GBです。初回は大容量通信と保存領域を使用し、端末の空き容量・GPUメモリによっては失敗する可能性があります。モデルの利用はこの端末内で行い、画像生成APIへの課金はありません。</p>
+ <p class="note">実行環境の確認後、必要な場合のみモデル本体を端末へ取得して実生成を試します。モデルは約3.6GBです。初回は大容量通信と保存領域を使用し、端末の空き容量・GPUメモリによっては失敗する可能性があります。モデルの利用はこの端末内で行い、画像生成APIへの課金はありません。</p>
  <p class="note">モデルライセンス：CC BY-NC 4.0（非商用利用）。</p>
  <label style="display:flex;gap:10px;align-items:flex-start;margin:12px 0"><input id="dreamLiteConsent" type="checkbox" style="width:22px;height:22px;flex:0 0 auto"><span>約3.6GBのモデルデータをダウンロードすることを理解しました。</span></label>
  <button id="dreamLiteLoad" type="button" disabled>同意してDreamLiteを読み込む（約3.6GB）</button>
@@ -109,11 +109,12 @@ $("dreamLiteGenerate").addEventListener("click",async()=>{
   if(!images||!images.length)throw new Error("生成結果の画像が返されませんでした");
   status.textContent="画像データを変換しています…";
   const blob=await images[0].toBlob();
+  if(!(blob instanceof Blob)||blob.size===0)throw new Error("画像データが空、またはBlobに変換できませんでした");
   const url=URL.createObjectURL(blob);
-  const oldImg=$("dreamLiteGeneratedImage");if(oldImg)URL.revokeObjectURL(oldImg.src);
+  const oldImg=$("dreamLiteGeneratedImage");if(oldImg&&oldImg.src.startsWith("blob:"))URL.revokeObjectURL(oldImg.src);
   $("dreamLiteImageResult").innerHTML='<img id="dreamLiteGeneratedImage" alt="DreamLite generated image" style="display:block;width:100%;height:auto;border-radius:12px;border:1px solid #526b9c"><a id="dreamLiteSave" style="display:block;color:#9fc4ff;padding:10px 0" download="nemu-dreamlite.png">生成画像を保存</a>';
   $("dreamLiteGeneratedImage").src=url;$("dreamLiteSave").href=url;
-  status.innerHTML='<strong class="good">画像生成に成功しました。</strong><br>512×512の実生成テストに成功しました。次に解像度を上げて品質を確認します。';
+  status.innerHTML='<strong class="good">画像生成に成功しました。</strong><br>512×512の画像データを取得し、表示・保存リンクを作成しました。画像サイズ：'+(blob.size/1024).toFixed(1)+' KB';
  }catch(e){
   status.innerHTML='<strong class="bad">画像生成が停止または失敗しました</strong><br>'+safeText(e?.message||e)+'<br>最終進捗：'+safeText(lastStage)+' '+lastStep+'<br>モデルデータは削除していません。';
  }finally{
@@ -164,12 +165,14 @@ async function runDreamLiteCheck(){
   const mod=await import("https://cdn.jsdelivr.net/npm/@huggingface/diffusers@0.0.1-preview.2");
   if(!mod.DiffusionPipeline||typeof mod.DiffusionPipeline.checkAvailability!=="function")throw new Error("公式対応確認APIが見つかりません。ライブラリのバージョンまたは配信状態を確認してください");
   const result=await mod.DiffusionPipeline.checkAvailability("carlofkl/DreamLite-mobile");
-  if(result?.ok)out.innerHTML='<strong class="good">公式APIによる対応確認に成功</strong><br>WebGPUアダプター：'+info.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+'<br>'+storageText+'<br>モデル本体はまだダウンロードしていません。';
+  if(result?.ok)out.innerHTML='<strong class="good">公式APIによる対応確認に成功</strong><br>WebGPUアダプター：'+info.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+'<br>'+storageText+'<br>モデル本体はまだダウンロードしていません。<br>確認時刻：'+new Date().toLocaleString();
   else out.innerHTML='<strong class="warn">この環境では利用不可と判定</strong><br>'+String(result?.reason||"詳細理由は返されませんでした").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+'<br>'+storageText;
  }catch(e){
   out.innerHTML='<strong class="bad">対応確認を完了できませんでした</strong><br>'+String(e?.message||e).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+'<br>モデル本体のダウンロードは行っていません。';
  }finally{btn.dataset.busy="0";btn.disabled=false;btn.textContent="DreamLiteの対応を再確認";}
 }
+// 初回表示時に自動診断。モデル本体のダウンロードは行わない。
+runDreamLiteCheck();
 // ボタン自身へ直接イベントを登録。委譲イベントに依存しない。
 const dreamLiteCheckButton=$("dreamLiteCheck");
 if(dreamLiteCheckButton){
