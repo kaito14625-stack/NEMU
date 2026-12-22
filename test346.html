@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · IMAGE STUDIO 1.4 (3.740)</title>
+<title>NEMU TEST · IMAGE STUDIO 1.4 (3.741)</title>
 
 <style>
 *{box-sizing:border-box}
@@ -3100,7 +3100,8 @@ function extractChatImagePrompt(text){
  .replace(/^(?:ねえ?、?|NEMU[、, ]*)/i,"")
  .replace(/(?:の画像|画像|イラスト|絵|図|アイコン|ビジュアル)?(?:を)?(?:作って|作成して|描いて|生成して|出して|見せて|お願い|欲しい|ほしい)[！!。\s]*$/,"")
  .replace(/^(?:この|こんな感じの|こんな)\s*/,"")
- .trim()||String(text||"").trim();
+ .replace(/[のをがは、。\s]+$/,"")
+ .trim()||"NEMUのオリジナルイラスト";
 }
 function createChatImage(prompt){
  const canvas=$("artCanvas");
@@ -7576,9 +7577,9 @@ function runTests(){
   ["Design review 3.600",()=>window.NEMU_DESIGN_REVIEW_3600?.selfTest?.()]
  ];
  suites.forEach(([name,fn])=>{try{add(name,fn());}catch(e){results.push({suite:name,name:"suite execution",ok:false,error:String(e&&e.message||e)});}});
- return {version:"IMAGE STUDIO 1.4 (3.740)",passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,total:results.length,results};
+ return {version:"IMAGE STUDIO 1.4 (3.741)",passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,total:results.length,results};
 }
-window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.4 (3.740)",runTests};
+window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.4 (3.741)",runTests};
 })();
 </script>
 
