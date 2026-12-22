@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · IMAGE STUDIO 1.0 (3.700)</title>
+<title>NEMU TEST · IMAGE STUDIO 1.1 (3.710)</title>
 
 <style>
 *{box-sizing:border-box}
@@ -4262,10 +4262,31 @@ function showPersona(){
  );
 }
 
+function parseArtworkPrompt(input){
+ const raw=String(input||"").trim().slice(0,180);
+ const has=(re)=>re.test(raw);
+ const subject=has(/白い猫|黒猫|猫|ねこ|ネコ/)?"cat":has(/犬|いぬ|イヌ|子犬|柴犬/)?"dog":has(/うさぎ|ウサギ|兎/)?"rabbit":has(/人物|人|女の子|男の子|女性|男性/)?"person":null;
+ const color=has(/白い|白猫|白色/)?"white":has(/黒い|黒猫|黒色/)?"black":has(/茶色|茶トラ|茶/)?"brown":has(/灰色|グレー/)?"gray":null;
+ const environment=has(/海|浜辺|海辺|砂浜/)?"seaside":has(/森|森林|林/)?"forest":has(/山|山頂/)?"mountain":has(/街|都会|ビル/)?"city":has(/部屋|室内/)?"room":null;
+ const time=has(/夜|月夜|星空|夜空/)?"night":has(/夕日|夕焼け|夕暮れ/)?"sunset":has(/朝|朝日|日の出/)?"morning":null;
+ const action=has(/座る|座って|お座り/)?"sitting":has(/走る|走って/)?"running":has(/歩く|歩いて/)?"walking":has(/眠る|寝る|寝て/)?"sleeping":has(/飛ぶ|飛んで/)?"flying":null;
+ const composition=has(/アップ|クローズアップ|顔の/)?"close":has(/遠景|遠くから|小さく/)?"wide":has(/中央|真ん中/)?"center":null;
+ return {raw,subject,color,environment,time,action,composition,hasSubject:!!subject,hasScene:!!(environment||time)};
+}
+window.NEMU_ARTWORK_PARSER_3710={parse:parseArtworkPrompt,selfTest(){
+ const cases=[
+  ["月夜の海辺に座る白い猫","cat","seaside","night","sitting","white"],
+  ["森を走る黒い犬","dog","forest",null,"running","black"],
+  ["草原で眠るうさぎ","rabbit",null,null,"sleeping",null],
+  ["夕焼けの山","null","mountain","sunset",null,null]
+ ];
+ return cases.map(([q,subject,environment,time,action,color])=>{const p=parseArtworkPrompt(q);return {name:q,ok:(p.subject||"null")===subject&&p.environment===environment&&p.time===time&&p.action===action&&p.color===color};});
+}};
 function drawArtwork(prompt){
  const canvas=$("artCanvas"),ctx=canvas?.getContext("2d");
  if(!canvas||!ctx)throw Error("Canvasを利用できません");
  const w=canvas.width,h=canvas.height,text=String(prompt||"星空の海").trim().slice(0,180),mode=$("artMode")?.value||"auto";
+ const artSpec=parseArtworkPrompt(text);
  const technical=mode==="engineering"||(mode==="auto"&&/シーブ|滑車|ロープ|巻き上げ|巻上げ|軸受|ベアリング|軸|シャフト|梁|はり|ブレーキ|歯車|機械/.test(text));
  const mascot=/nemu|ネム|キャラクター|マスコット|ゆるキャラ/i.test(text);
  const label=(s,x,y,size=15,color="#eaf5ff",align="center")=>{ctx.fillStyle=color;ctx.font="600 "+size+"px -apple-system,sans-serif";ctx.textAlign=align;ctx.fillText(s,x,y);};
@@ -4292,7 +4313,7 @@ function drawArtwork(prompt){
   label("概念図 · 寸法/安全性を保証する設計図ではありません",360,462,11,"#ffdc9d");
  }else if(mascot){
   label("NEMU · ORIGINAL CHARACTER",360,32,13,"#8fdcff");const glow=ctx.createRadialGradient(360,225,15,360,225,190);glow.addColorStop(0,"rgba(151,222,255,.8)");glow.addColorStop(1,"rgba(75,130,255,0)");ctx.fillStyle=glow;ctx.fillRect(120,25,480,420);ctx.beginPath();ctx.ellipse(360,225,150,132,0,0,Math.PI*2);const g=ctx.createLinearGradient(230,100,480,350);g.addColorStop(0,"#fff");g.addColorStop(.55,"#a8dcff");g.addColorStop(1,"#5d8fe7");ctx.fillStyle=g;ctx.fill();ctx.strokeStyle="#e8f8ff";ctx.lineWidth=5;ctx.stroke();ctx.fillStyle="#294d85";ctx.beginPath();ctx.ellipse(315,210,10,18,0,0,Math.PI*2);ctx.ellipse(405,210,10,18,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(360,235,22,.15,Math.PI-.15);ctx.strokeStyle="#5279b5";ctx.lineWidth=5;ctx.stroke();label("NEMU",360,410,25);
- }else if(/猫|ねこ|ネコ/.test(text)){
+ }else if(artSpec.subject==="cat"){
   /* 主役を先に描く専用シーン：海辺・夜空の背景に白猫を必ず配置 */
   const sea=/海|浜辺|海辺|波/.test(text),night=/夜|月|星/.test(text);
   const sky=ctx.createLinearGradient(0,0,0,h);
@@ -4330,6 +4351,21 @@ function drawArtwork(prompt){
   ctx.strokeStyle="rgba(67,91,119,.7)";ctx.lineWidth=1.2;for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*12,292);ctx.lineTo(side*39,286);ctx.moveTo(side*12,298);ctx.lineTo(side*40,301);ctx.stroke();}
   ctx.restore();
   label("月夜の海辺に座る白い猫",w/2,458,17,"#f4f8ff");
+ }else if(artSpec.subject==="dog"||artSpec.subject==="rabbit"){
+  /* 主役を背景から分離して描く動物シーン */
+  const night=artSpec.time==="night",sea=artSpec.environment==="seaside",forest=artSpec.environment==="forest";
+  const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,night?"#08142e":"#4b9cb4");sky.addColorStop(1,forest?"#b4d58b":"#83c9d3");ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+  let seed=0;for(const ch of text)seed=(seed*31+ch.charCodeAt(0))>>>0;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  if(night){for(let i=0;i<100;i++){ctx.beginPath();ctx.arc(rnd()*w,rnd()*h*.55,1+rnd()*1.5,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill();}}
+  ctx.fillStyle=sea?"#12688b":forest?"#28684c":"#5d9862";ctx.fillRect(0,310,w,170);
+  const coat=artSpec.color==="black"?"#303746":artSpec.color==="brown"?"#a96b3d":artSpec.color==="gray"?"#aeb8c3":"#f4f5f2";
+  ctx.save();ctx.translate(360,0);ctx.fillStyle="rgba(0,0,0,.22)";ctx.beginPath();ctx.ellipse(0,421,105,14,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=coat;
+  if(artSpec.subject==="dog"){
+   ctx.beginPath();ctx.ellipse(-2,355,83,57,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(63,300,49,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(25,300,18,39,-.5,0,Math.PI*2);ctx.ellipse(100,300,18,39,.5,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(88,319,25,18,0,0,Math.PI*2);ctx.fill();ctx.fillStyle="#273247";ctx.beginPath();ctx.arc(47,293,4,0,Math.PI*2);ctx.arc(78,293,4,0,Math.PI*2);ctx.arc(111,319,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle=coat;ctx.lineWidth=16;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(-75,355);ctx.quadraticCurveTo(-126,320,-112,292);ctx.stroke();
+  }else{
+   ctx.beginPath();ctx.ellipse(0,365,57,61,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(0,278,48,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(-25,220,15,57,-.15,0,Math.PI*2);ctx.ellipse(25,220,15,57,.15,0,Math.PI*2);ctx.fill();ctx.fillStyle="#f0a7bb";ctx.beginPath();ctx.ellipse(-25,220,6,40,-.15,0,Math.PI*2);ctx.ellipse(25,220,6,40,.15,0,Math.PI*2);ctx.fill();ctx.fillStyle="#29364b";ctx.beginPath();ctx.arc(-16,278,4,0,Math.PI*2);ctx.arc(16,278,4,0,Math.PI*2);ctx.fill();ctx.fillStyle="#e99caf";ctx.beginPath();ctx.arc(0,291,5,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();label(artSpec.subject==="dog"?"犬のイラスト":"うさぎのイラスト",w/2,458,18,"#fff");
  }else{
   let seed=0;for(const ch of text)seed=(seed*31+ch.charCodeAt(0))>>>0;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
   const sea=/海|水|川|湖|波/.test(text),forest=/森|木|山|林/.test(text),flower=/桜|春|花/.test(text),sun=/夕日|夕焼け/.test(text);
@@ -7389,6 +7425,8 @@ function runTests(){
  test("音声割り込み時に発話状態を解除",()=>speak.toString().includes('event?.error==="interrupted"){finish();return;}'));
  test("音声API例外時に次の文節へ進む",()=>speak.toString().includes("Speech segment failed")&&speak.toString().includes("setTimeout(next,80)"));
  test("画像スタジオがCanvas描画とモード選択を備える",()=>typeof drawArtwork==="function"&&!!$("artCanvas")&&!!$("artMode"));
+ test("画像プロンプトを主役・色・場所・時間・動作に分解",()=>window.NEMU_ARTWORK_PARSER_3710?.selfTest?.().every(x=>x.ok)===true);
+ test("猫・犬・うさぎの主役別描画分岐を保持",()=>drawArtwork.toString().includes('artSpec.subject==="cat"')&&drawArtwork.toString().includes('artSpec.subject==="dog"')&&drawArtwork.toString().includes('artSpec.subject==="rabbit"'));
  test("画像スタジオにシーブ・軸受・ブレーキの模式図分岐がある",()=>["sheave","bearing","brake"].every(x=>drawArtwork.toString().includes(x)));
  test("画像スタジオ描画処理は外部APIへ自動送信しない",()=>!drawArtwork.toString().includes("fetch(")&&!drawArtwork.toString().includes("XMLHttpRequest"));
  test("設計レビューエンジンが利用可能",()=>typeof window.NEMU_DESIGN_REVIEW_3600?.plan==="function");
@@ -7402,9 +7440,9 @@ function runTests(){
   ["Design review 3.600",()=>window.NEMU_DESIGN_REVIEW_3600?.selfTest?.()]
  ];
  suites.forEach(([name,fn])=>{try{add(name,fn());}catch(e){results.push({suite:name,name:"suite execution",ok:false,error:String(e&&e.message||e)});}});
- return {version:"IMAGE STUDIO 1.0 (3.700)",passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,total:results.length,results};
+ return {version:"IMAGE STUDIO 1.1 (3.710)",passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,total:results.length,results};
 }
-window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.0 (3.700)",runTests};
+window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.1 (3.710)",runTests};
 })();
 </script>
 
