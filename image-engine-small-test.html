@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101b3b">
+<title>NEMU SMALL-SD DEVICE TEST</title>
+<style>
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101b3b;color:#f4f7ff}
+*{box-sizing:border-box}body{margin:0;padding:22px 16px calc(32px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}
+h1{font-size:22px;letter-spacing:.08em;margin:8px 0}p{color:#bac8e8;line-height:1.65}
+.card{background:#1a2a52;border:1px solid #526b9c;border-radius:16px;padding:16px;margin:14px 0}
+.row{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}
+.name{font-weight:600}.value{text-align:right;overflow-wrap:anywhere;max-width:60%;color:#d4e3ff}
+button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:14px 18px;font-size:15px;width:100%;margin:6px 0}
+button.secondary{background:#344b76;color:#fff}button:disabled{opacity:.45}
+.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}
+#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#d4e3ff;background:#0b1530;padding:12px;border-radius:10px;min-height:70px}
+small{color:#9fb1d4}a{color:#9fc5ff}
+</style>
+</head>
+<body>
+<h1>NEMU · SMALL-SD TEST</h1>
+<p>DreamLiteより小さいONNXモデルの実機適合性を調べる独立テストです。NEMU本体と既存のv23テストページには変更を加えません。</p>
+<div class="card">
+<strong>今回の候補：segmind/small-sd ONNX</strong>
+<div class="row"><span class="name">モデル一式</span><span class="value">約1.6GB</span></div>
+<div class="row"><span class="name">Text Encoder</span><span class="value">約246MB</span></div>
+<div class="row"><span class="name">UNet</span><span class="value">約1.16GB</span></div>
+<div class="row"><span class="name">VAE Decoder</span><span class="value">約198MB</span></div>
+<p><small>配布元：<a href="https://huggingface.co/danyalmalik/small-sd-ONNX-WebGPU" target="_blank" rel="noopener">Hugging Face model card</a></small></p>
+</div>
+<div class="card">
+<strong>端末・ブラウザ診断</strong>
+<div id="checks"></div>
+<button id="checkBtn">端末の対応状況を検査</button>
+</div>
+<div class="card">
+<strong>ONNX Runtime 読み込み検査</strong>
+<p>まずランタイムだけを読み込みます。モデル本体（約1.6GB）は、この検査ではダウンロードしません。</p>
+<button id="runtimeBtn">ONNX Runtimeを検査</button>
+<button id="stopBtn" class="secondary" disabled>検査を中止</button>
+<div id="log">未検査です。</div>
+</div>
+<div class="card">
+<strong>判定について</strong>
+<p>このページは、iPhone SafariでONNX RuntimeのGPU実行環境が利用できるかを切り分けます。ランタイム検査に成功しても、1.6GBのモデル読み込みや画像生成が成功したことにはなりません。公式のONNX Runtime対応表では、iOS SafariのWebGPU実行は現時点で未対応扱いです。CPU/WASMは対応しますが、大型拡散モデルでは実用速度・メモリを保証できません。</p>
+<p><a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime公式対応表</a></p>
+</div>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+let controller=null;
+function row(name,value,cls){return '<div class="row"><span class="name">'+name+'</span><span class="value '+(cls||'')+'">'+value+'</span></div>'}
+function add(name,value,cls){$("checks").insertAdjacentHTML("beforeend",row(name,value,cls))}
+async function diagnose(){
+ $("checks").innerHTML="";
+ const secure=window.isSecureContext;
+ add("Secure Context",secure?"利用可能":"不可",secure?"good":"bad");
+ add("WebGPU API",navigator.gpu?"検出":"未検出",navigator.gpu?"good":"bad");
+ let adapter=null;
+ if(navigator.gpu){try{adapter=await navigator.gpu.requestAdapter();}catch(e){}}
+ add("GPU Adapter",adapter?"取得成功":"取得できない",adapter?"good":"bad");
+ let features=adapter?[...adapter.features].join(", ")||"特別な機能なし":"—";
+ add("GPU Features",features,adapter?"good":"warn");
+ add("WebAssembly",typeof WebAssembly!=="undefined"?"利用可能":"不可",typeof WebAssembly!=="undefined"?"good":"bad");
+ add("SharedArrayBuffer",typeof SharedArrayBuffer!=="undefined"?"利用可能":"利用不可",typeof SharedArrayBuffer!=="undefined"?"good":"warn");
+ add("Device Memory API",navigator.deviceMemory?String(navigator.deviceMemory)+"GB（概算）":"非公開","warn");
+ if(navigator.storage&&navigator.storage.estimate){try{const s=await navigator.storage.estimate();add("Storage estimate",Math.round((s.quota||0)/1024/1024)+"MB / 使用 "+Math.round((s.usage||0)/1024/1024)+"MB","warn")}catch(e){add("Storage estimate","取得不可","warn")}}
+ add("ONNX Runtime WebGPU（iOS Safari）","公式対応表では未対応扱い","warn");
+}
+$("checkBtn").addEventListener("click",diagnose);
+$("runtimeBtn").addEventListener("click",async()=>{
+ if(controller)controller.abort();
+ controller=new AbortController();
+ $("runtimeBtn").disabled=true;$("stopBtn").disabled=false;
+ $("log").textContent="ONNX Runtime WebGPU版を読み込み中…";
+ try{
+  const src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.js";
+  await new Promise((resolve,reject)=>{
+   const s=document.createElement("script");s.src=src;s.async=true;
+   s.onload=resolve;s.onerror=()=>reject(new Error("CDNからランタイムを取得できません"));
+   controller.signal.addEventListener("abort",()=>{s.remove();reject(new DOMException("中止しました","AbortError"))},{once:true});
+   document.head.appendChild(s);
+  });
+  if(!window.ort)throw new Error("ランタイムのグローバルオブジェクトがありません");
+  $("log").textContent="ランタイム読込成功。WebGPU providerのAPIが存在します。\nこの結果はモデル実行成功を意味しません。";
+ }catch(e){$("log").textContent="検査結果: "+(e&&e.message?e.message:String(e))}
+ finally{controller=null;$("runtimeBtn").disabled=false;$("stopBtn").disabled=true}
+});
+$("stopBtn").addEventListener("click",()=>{if(controller)controller.abort()});
+diagnose().catch(e=>{$("checks").textContent="診断失敗: "+e.message});
+})();
+</script>
+</body>
+</html>
