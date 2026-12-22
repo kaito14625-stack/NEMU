@@ -889,8 +889,9 @@ function tryAutoEngineeringCalculation(text){
   "rad/s²":{"rad/s²":1,"rad/s^2":1},
   "rad":{"rad":1},
   "J":{"J":1,"kJ":1e3},
-  "W":{"W":1},
-  "K":{"K":1,"°C":1},
+  "W":{"W":1,"kW":1000},
+  /* 絶対温度Kへの換算に°Cを1:1で使うのは誤り。温度差専用の式を別途実装するまで拒否する。 */
+  "K":{"K":1},
   "1":{"1":1}
  };
  for(const formula of candidates){
