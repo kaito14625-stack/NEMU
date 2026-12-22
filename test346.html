@@ -1196,6 +1196,7 @@ let memory=safeRead(KEY.memory,{
 let diary=safeRead(KEY.diary,[]);
 let tasks=safeRead(KEY.tasks,[]);
 const ALARM_KEY="nemu_alarms_v1";
+const PENDING_TURN_KEY="nemu_pending_turn_v1";
 const WEATHER_LOCATION_KEY="nemu_weather_location";
 let alarms=safeRead(ALARM_KEY,[]);
 if(!Array.isArray(alarms))alarms=[];
@@ -3072,6 +3073,7 @@ async function sendMessage(){
  if(text===lastSubmittedText&&now-lastSubmittedAt<1800)return;
 
  sending=true;
+ safeWrite(PENDING_TURN_KEY,{text,startedAt:date(),id:uid(),state:"processing"});
  lastSubmittedText=text;
  lastSubmittedAt=now;
 
@@ -3170,6 +3172,7 @@ async function sendMessage(){
   history.push({role:"bot",text:reply,date:date()});
   history=history.slice(-240);
   assistantCommitted=true;
+  try{localStorage.removeItem(PENDING_TURN_KEY)}catch(storageError){console.warn("Pending turn cleanup failed",storageError)}
 
   remember(text,reply);
   if(!/^(こんにちは|おはよう|こんばんは|ありがとう|どうも|はい|うん)$/.test(text)){
@@ -3200,6 +3203,7 @@ async function sendMessage(){
    history=history.slice(-240);
    try{Core.persist()}catch(storageError){console.error("History save error",storageError)}
   }
+  try{localStorage.removeItem(PENDING_TURN_KEY)}catch(storageError){console.warn("Pending turn cleanup failed",storageError)}
 
  }finally{
   /* 初期処理・通信・保存のどこで失敗しても必ず解除 */
@@ -3726,10 +3730,10 @@ function speak(text){
   u.onend=()=>{if(generation===nemuVoiceGeneration)setTimeout(next,segment.pause);};
   u.onerror=event=>{
    if(generation!==nemuVoiceGeneration)return;
-   if(event?.error==="canceled"||event?.error==="interrupted")return;
+   if(event?.error==="canceled"||event?.error==="interrupted"){finish();return;}
    setTimeout(next,80);
   };
-  speechSynthesis.speak(u);
+  try{speechSynthesis.speak(u)}catch(speechError){console.warn("Speech segment failed",speechError);setTimeout(next,80)}
  }
  if(parts.length)next();else finish();
 }
@@ -5934,6 +5938,10 @@ function init(){
  setGroqStatus(getGroqWorkerUrl()?"接続先登録済み · 会話はローカル1.7Bのみ":"未設定 · ローカル1.7Bを使用します");
  if(window.__NEMU360_INIT__)return;
  window.__NEMU360_INIT__=true;
+ const interruptedTurn=safeRead(PENDING_TURN_KEY,null);
+ if(interruptedTurn&&typeof interruptedTurn.text==="string"&&interruptedTurn.text.trim()&&$("searchStatus")){
+  $("searchStatus").textContent="前回の応答は途中で中断された可能性があります。会話履歴は保存済みです。必要なら入力欄から再送してください。";
+ }
 
  setupMascot();
  /* 画面表示中に実行ランタイムを先読み。巨大なモデル重みはまだ取得しない */
