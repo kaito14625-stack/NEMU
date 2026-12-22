@@ -18,7 +18,7 @@ small{color:#aebddd}.note{font-size:13px}
 </style>
 </head>
 <body>
-<div id="nemuLiveVersion" style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · DIFFUSERS PREVIEW.2 UPDATE v19<br><span style="font-size:12px;font-weight:400">モデル読み込み・生成の進捗を個別表示します。</span></div>
+<div id="nemuLiveVersion" style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · DEVICE PREFLIGHT & MEMORY RELEASE v20<br><span style="font-size:12px;font-weight:400">モデル読み込み・生成の進捗を個別表示します。</span></div>
 
 <div class="card" id="dreamLiteCheckCard">
  <b>DreamLite Mobile 対応確認</b>
@@ -40,6 +40,7 @@ small{color:#aebddd}.note{font-size:13px}
  <textarea id="dreamLitePrompt" rows="3" style="width:100%;margin:6px 0 10px;padding:12px;border-radius:10px;background:#101b3b;color:#fff;border:1px solid #526b9c">A beautiful anime-style illustration of a girl, detailed expressive eyes, carefully rendered hair, soft cinematic lighting, polished professional digital art</textarea>
  <button id="dreamLiteGenerate" type="button" disabled>512×512で画像を生成する</button>
  <button id="dreamLiteCancelGeneration" type="button" disabled style="margin-top:8px;background:#e4b1b1">生成を中止</button>
+ <button id="dreamLiteRelease" type="button" disabled style="margin-top:8px;background:#b9c9e8">モデルを解放（保存済みデータは保持）</button>
  <div id="dreamLiteImageResult" style="margin-top:12px"></div>
  </div>
 
@@ -69,10 +70,12 @@ $("dreamLiteLoad").addEventListener("click",async()=>{
   status.textContent="モデルのGPUメモリ使用量を抑える設定を適用しています…";
   dreamLitePipe.enable_model_cpu_offload();
   dreamLiteGenerator=mod.Generator;
+  $("dreamLiteRelease").disabled=false;
   status.innerHTML='<strong class="good">モデル読み込み完了</strong><br>画像生成を実行できます。';
   $("dreamLiteGenerate").disabled=false;
  }catch(e){
   dreamLitePipe=null;dreamLiteGenerator=null;
+  $("dreamLiteRelease").disabled=true;
   status.innerHTML='<strong class="bad">モデル読み込み失敗・中止</strong><br>'+String(e?.message||e).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+'<br>通信が途中で止まった場合、キャッシュの状態はブラウザ側で管理されます。';
  }finally{
   dreamLiteAbort=null;cancel.disabled=true;load.disabled=!!dreamLitePipe;
@@ -119,6 +122,21 @@ $("dreamLiteGenerate").addEventListener("click",async()=>{
   btn.disabled=false;
  }
 });
+$("dreamLiteRelease").addEventListener("click",async()=>{
+ if(!dreamLitePipe)return;
+ const release=$("dreamLiteRelease"),status=$("dreamLiteLoadStatus");
+ release.disabled=true;$("dreamLiteGenerate").disabled=true;
+ status.textContent="GPUメモリを解放しています。ダウンロード済みモデルデータはブラウザ内に保持します…";
+ try{
+  await dreamLitePipe.dispose();
+  dreamLitePipe=null;dreamLiteGenerator=null;
+  $("dreamLiteLoad").disabled=!$("dreamLiteConsent").checked;
+  status.innerHTML='<strong class="good">モデルを解放しました。</strong><br>GPUメモリを解放し、ダウンロード済みデータはブラウザのキャッシュに残しています。再利用時は再読み込みが必要です。';
+ }catch(e){
+  status.textContent="モデル解放時のエラー："+String(e?.message||e);
+  release.disabled=false;
+ }
+});
 $("dreamLiteCancelGeneration").addEventListener("click",()=>{
  if(dreamLiteGenerationAbort){
   $("dreamLiteLoadStatus").textContent="生成中止を要求しました。現在の処理単位が終わると停止します。";
@@ -133,11 +151,21 @@ async function runDreamLiteCheck(){
  try{
   if(!window.isSecureContext)throw new Error("HTTPSの安全なコンテキストが必要です");
   if(!navigator.gpu)throw new Error("このブラウザではWebGPU APIが利用できません");
+  const adapter=await navigator.gpu.requestAdapter();
+  if(!adapter)throw new Error("WebGPUアダプターを取得できません。端末のGPUまたはブラウザ設定を確認してください");
+  const adapterInfo=adapter.info||{};
+  const info=[adapterInfo.vendor,adapterInfo.architecture,adapterInfo.device].filter(Boolean).join(" / ")||"詳細非公開";
+  let storageText="保存領域情報は取得できませんでした";
+  if(navigator.storage&&navigator.storage.estimate){
+   const estimate=await navigator.storage.estimate();
+   const gb=n=>typeof n==="number"?(n/1024/1024/1024).toFixed(2)+" GB":"不明";
+   storageText="ブラウザ保存領域："+gb(estimate.usage)+"使用 / "+gb(estimate.quota)+"上限";
+  }
   const mod=await import("https://cdn.jsdelivr.net/npm/@huggingface/diffusers@0.0.1-preview.2");
   if(!mod.DiffusionPipeline||typeof mod.DiffusionPipeline.checkAvailability!=="function")throw new Error("公式対応確認APIが見つかりません。ライブラリのバージョンまたは配信状態を確認してください");
   const result=await mod.DiffusionPipeline.checkAvailability("carlofkl/DreamLite-mobile");
-  if(result?.ok)out.innerHTML='<strong class="good">公式APIによる対応確認に成功</strong><br>DreamLite Mobileを利用可能と判定しました。モデル本体はまだダウンロードしていません。';
-  else out.innerHTML='<strong class="warn">この環境では利用不可と判定</strong><br>'+String(result?.reason||"詳細理由は返されませんでした").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+  if(result?.ok)out.innerHTML='<strong class="good">公式APIによる対応確認に成功</strong><br>WebGPUアダプター：'+info.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+'<br>'+storageText+'<br>モデル本体はまだダウンロードしていません。';
+  else out.innerHTML='<strong class="warn">この環境では利用不可と判定</strong><br>'+String(result?.reason||"詳細理由は返されませんでした").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+'<br>'+storageText;
  }catch(e){
   out.innerHTML='<strong class="bad">対応確認を完了できませんでした</strong><br>'+String(e?.message||e).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+'<br>モデル本体のダウンロードは行っていません。';
  }finally{btn.dataset.busy="0";btn.disabled=false;btn.textContent="DreamLiteの対応を再確認";}
