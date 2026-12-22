@@ -689,7 +689,7 @@ footer{
 <section class="panel" id="studioPanel">
  <div class="panel-card">
   <button class="panel-close" data-close="studioPanel" type="button">閉じる ✕</button>
-  <h2>🎨 NEMU Creative Studio · Adaptive Quality 2.2</h2>
+  <h2>🎨 NEMU Creative Studio · Adaptive Quality 2.3</h2>
   <p class="panel-text">追加モデルのダウンロードや外部AI APIを使わない軽量制作エンジンです。現在はCanvasによる手続き型描画です。写真品質の生成AIと同等の品質を保証するものではありません。</p>
   <label for="artMode" class="panel-text">描画モード</label><select id="artMode" style="width:100%;margin:5px 0 9px"><option value="auto">自動判定</option><option value="illustration">風景・イラスト</option><option value="engineering">機械工学模式図</option></select>
   <input id="artPrompt" type="text" placeholder="例：エレベーター用シーブとロープの模式図 / NEMUのキャラクター" style="width:100%">
@@ -1111,7 +1111,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.781";
+const VERSION="3.782";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4452,7 +4452,7 @@ function clearArtworkReferences(){
  $("artReferenceResults")?.replaceChildren();$("artReferenceStatus").textContent="検索結果を消去しました。";
 }
 window.NEMU_ART_REFERENCE_3730={suggest:suggestArtworkIdea,search:searchArtworkReferences,clear:clearArtworkReferences,ideas:NEMU_ART_IDEAS_3730.slice(),selfTest:()=>NEMU_ART_IDEAS_3730.length>=10&&typeof searchArtworkReferences==="function"&&typeof renderArtworkReferences==="function"};
-function drawArtwork(prompt){
+function drawArtworkCore(prompt){
  const canvas=$("artCanvas");
  if(!canvas)throw Error("Canvasを利用できません");
  /* 2x supersampling: logical 720x480, exported PNG 1440x960 */
@@ -4627,7 +4627,7 @@ function drawArtwork(prompt){
 }
 
 /* NEMU 3.771 · cinematic finishing pipeline */
-const NEMU_ARTWORK_BASE_3771=drawArtwork;
+const NEMU_ARTWORK_BASE_3771=drawArtworkCore;
 function applyCinematicFinish(canvas,prompt){
  const raw=String(prompt||"");
  const spec=parseArtworkPrompt(raw);
@@ -4668,7 +4668,7 @@ function applyCinematicFinish(canvas,prompt){
  edge.addColorStop(0,"rgba(255,255,255,1)");edge.addColorStop(1,"rgba(224,231,244,.90)");
  ctx.fillStyle=edge;ctx.fillRect(0,0,w,h);ctx.restore();return canvas;
 }
-function drawArtwork(prompt){
+function drawArtworkCinematic(prompt){
  const canvas=NEMU_ARTWORK_BASE_3771(prompt);
  return applyCinematicFinish(canvas,prompt);
 }
@@ -4684,7 +4684,7 @@ window.NEMU_CINEMATIC_FINISH_3771={version:"3.771",selfTest(){
 
 /* NEMU 3.772 · dedicated cinematic seascape renderer
    A deterministic, model-free scene compositor for the agreed quality benchmark. */
-const NEMU_ARTWORK_BASE_3772=drawArtwork;
+const NEMU_ARTWORK_BASE_3772=drawArtworkCinematic;
 function nemuDrawMoonlitSeascape3772(prompt){
  const canvas=$("artCanvas");if(!canvas)return NEMU_ARTWORK_BASE_3772(prompt);
  canvas.width=1440;canvas.height=960;
@@ -4783,7 +4783,7 @@ function nemuDrawMoonlitSeascape3772(prompt){
  $("studioStatus").textContent="NEMU 3.775：月・星空・海・灯台・猫を独立した多層レイヤーで合成しました。端末内Canvas描画であり、生成AIモデルではありません。";
  return canvas;
 }
-function drawArtwork(prompt){
+function drawArtworkSeascape(prompt){
  const raw=String(prompt||"");
  const isBenchmark=/猫|ねこ|cat/i.test(raw)&&/海|海辺|海岸|波|ocean|sea/i.test(raw)&&/月|満月|月明かり|夜|星空|moon|night/i.test(raw);
  if(isBenchmark)return nemuDrawMoonlitSeascape3772(prompt);
@@ -4802,7 +4802,7 @@ window.NEMU_SEASCAPE_3772={version:"3.775",selfTest(){
 
 /* NEMU 3.780 · adaptive scene-quality pipeline
    Shared finishing and semantic micro-detail for non-engineering artwork. */
-const NEMU_ARTWORK_BASE_3780=drawArtwork;
+const NEMU_ARTWORK_BASE_3780=drawArtworkSeascape;
 function applyAdaptiveSceneQuality3780(canvas,prompt){
  const raw=String(prompt||""),p=parseArtworkPrompt(raw);
  const mode=$("artMode")?.value||"auto";
@@ -4865,7 +4865,7 @@ function applyAdaptiveSceneQuality3780(canvas,prompt){
  ctx.restore();
  return canvas;
 }
-function drawArtwork(prompt){
+function drawArtworkAdaptive(prompt){
  const canvas=NEMU_ARTWORK_BASE_3780(prompt);
  return applyAdaptiveSceneQuality3780(canvas,prompt);
 }
@@ -4886,6 +4886,8 @@ window.NEMU_ADAPTIVE_QUALITY_3780={
   ];
  }
 };
+
+function drawArtwork(prompt){return drawArtworkAdaptive(prompt);}
 
 /* =========================================
    BACKUP / RESTORE
