@@ -3096,7 +3096,9 @@ function isChatImageRequest(text){
  return /(?:画像|イラスト|絵|図|アイコン|ビジュアル).{0,24}(?:作って|作成して|描いて|生成して|出して|見せて|欲しい|ほしい|お願い)|(?:作って|作成して|描いて|生成して|出力して).{0,20}(?:画像|イラスト|絵|図|アイコン)|この画像が欲しい|画像にして/.test(t);
 }
 function extractChatImagePrompt(text){
- return String(text||"").trim()
+ const original=String(text||"").trim();
+ if(/^(?:この画像が欲しい|この画像がほしい|画像が欲しい|画像がほしい)[！!。\s]*$/.test(original))return "NEMUのオリジナルキャラクターイラスト";
+ return original
  .replace(/^(?:ねえ?、?|NEMU[、, ]*)/i,"")
  .replace(/(?:の画像|画像|イラスト|絵|図|アイコン|ビジュアル)?(?:を)?(?:作って|作成して|描いて|生成して|出して|見せて|お願い|欲しい|ほしい)[！!。\s]*$/,"")
  .replace(/^(?:この|こんな感じの|こんな)\s*/,"")
