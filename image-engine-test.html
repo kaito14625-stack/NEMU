@@ -18,7 +18,7 @@ small{color:#aebddd}.note{font-size:13px}
 </style>
 </head>
 <body>
-<div style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · DREAMLITE LOAD TEST v13<br><span style="font-size:12px;font-weight:400">512×512画像処理テストを追加しました。</span></div>
+<div style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · GENERATION PROGRESS v14<br><span style="font-size:12px;font-weight:400">512×512画像処理テストを追加しました。</span></div>
 
 <div id="nemuLiveVersion" style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · TOUCH FIX v12<br><span style="font-size:12px;font-weight:400">更新確認用表示：この表示があれば最新版です。</span></div>
 
@@ -33,7 +33,8 @@ small{color:#aebddd}.note{font-size:13px}
  <p id="dreamLiteLoadStatus" class="note" aria-live="polite">未ダウンロード。上のチェックを入れるまで通信は開始しません。</p>
  <label for="dreamLitePrompt" class="note">生成プロンプト</label>
  <textarea id="dreamLitePrompt" rows="3" style="width:100%;margin:6px 0 10px;padding:12px;border-radius:10px;background:#101b3b;color:#fff;border:1px solid #526b9c">A beautiful anime-style illustration of a girl, detailed expressive eyes, carefully rendered hair, soft cinematic lighting, polished professional digital art</textarea>
- <button id="dreamLiteGenerate" type="button" disabled>画像を生成する</button>
+ <button id="dreamLiteGenerate" type="button" disabled>512×512で画像を生成する</button>
+ <button id="dreamLiteCancelGeneration" type="button" disabled style="margin-top:8px;background:#e4b1b1">生成を中止</button>
  <div id="dreamLiteImageResult" style="margin-top:12px"></div>
  </div>
 
@@ -310,21 +311,51 @@ $("dreamLiteLoad").addEventListener("click",async()=>{
  }
 });
 $("dreamLiteCancel").addEventListener("click",()=>{if(dreamLiteAbort){dreamLiteAbort.abort();$("dreamLiteLoadStatus").textContent="中止要求を送信しました。処理の停止を待っています。";}});
+let dreamLiteGenerationAbort=null;
 $("dreamLiteGenerate").addEventListener("click",async()=>{
  const btn=$("dreamLiteGenerate"),status=$("dreamLiteLoadStatus"),prompt=$("dreamLitePrompt").value.trim();
  if(!dreamLitePipe||!prompt||btn.disabled)return;
- btn.disabled=true;status.textContent="画像を生成中です。1024×1024・4ステップのモデルです。端末負荷が高くなる場合があります。";
+ btn.disabled=true;dreamLiteGenerationAbort=new AbortController();
+ $("dreamLiteCancelGeneration").disabled=false;
+ status.textContent="生成準備中です。まずは負荷を抑えるため512×512で動作確認します。";
+ const started=performance.now();let lastStage="準備中",lastStep=0;
+ const safeText=v=>String(v??"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+ const progress=(stage,step,total)=>{
+  lastStage=String(stage??"処理中");lastStep=Number(step)||0;
+  const elapsed=((performance.now()-started)/1000).toFixed(0);
+  status.textContent="生成中："+lastStage+(total?"（"+lastStep+"/"+total+"）":"")+" ／ "+elapsed+"秒経過。処理が進まない場合は「生成を中止」を押せます。";
+ };
  try{
-  const {images}=await dreamLitePipe({prompt,generator:new dreamLiteGenerator().manual_seed(0)});
+  const {images}=await dreamLitePipe({
+   prompt:prompt,
+   height:512,
+   width:512,
+   num_inference_steps:4,
+   generator:new dreamLiteGenerator().manual_seed(0),
+   progress_callback:progress,
+   signal:dreamLiteGenerationAbort.signal
+  });
+  if(!images||!images.length)throw new Error("生成結果の画像が返されませんでした");
+  status.textContent="画像データを変換しています…";
   const blob=await images[0].toBlob();
   const url=URL.createObjectURL(blob);
-  const old=$("dreamLiteGeneratedImage");if(old)URL.revokeObjectURL(old.src);
+  const oldImg=$("dreamLiteGeneratedImage");if(oldImg)URL.revokeObjectURL(oldImg.src);
   $("dreamLiteImageResult").innerHTML='<img id="dreamLiteGeneratedImage" alt="DreamLite generated image" style="display:block;width:100%;height:auto;border-radius:12px;border:1px solid #526b9c"><a id="dreamLiteSave" style="display:block;color:#9fc4ff;padding:10px 0" download="nemu-dreamlite.png">生成画像を保存</a>';
   $("dreamLiteGeneratedImage").src=url;$("dreamLiteSave").href=url;
-  status.innerHTML='<strong class="good">画像生成に成功しました。</strong><br>これはNEMUで実際にモデルを動かして生成した画像です。';
+  status.innerHTML='<strong class="good">画像生成に成功しました。</strong><br>512×512の実生成テストに成功しました。次に解像度を上げて品質を確認します。';
  }catch(e){
-  status.innerHTML='<strong class="bad">画像生成に失敗しました</strong><br>'+String(e?.message||e).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
- }finally{btn.disabled=false;}
+  status.innerHTML='<strong class="bad">画像生成が停止または失敗しました</strong><br>'+safeText(e?.message||e)+'<br>最終進捗：'+safeText(lastStage)+' '+lastStep+'<br>モデルデータは削除していません。';
+ }finally{
+  dreamLiteGenerationAbort=null;
+  $("dreamLiteCancelGeneration").disabled=true;
+  btn.disabled=false;
+ }
+});
+$("dreamLiteCancelGeneration").addEventListener("click",()=>{
+ if(dreamLiteGenerationAbort){
+  $("dreamLiteLoadStatus").textContent="生成中止を要求しました。現在の処理単位が終わると停止します。";
+  dreamLiteGenerationAbort.abort();
+ }
 });
 async function runDreamLiteCheck(){
  const btn=$("dreamLiteCheck"),out=$("dreamLiteResult");
