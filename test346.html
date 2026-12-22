@@ -1546,6 +1546,26 @@ function directConversationReply(text){
  return `今の日本時間は、${clock.time}だよ。今日は${clock.date}だよ。`;
 }
 
+/* 明示的な記憶指示はLLMの生成成功に依存させず、端末内へ先に保存する */
+function directMemoryCommand(text){
+ const t=String(text||"").trim();
+ const food=t.match(/好きな食べ物は\s*[「『]?(.+?)[」』]?(?:と)?(?:覚えて(?:おいて)?|記憶して)(?:ね)?[。！!]?$/);
+ if(food){
+  const value=food[1].replace(/[、。！!]+$/,"").trim();
+  if(!value||value.length>50)return "記憶する内容を確認できなかったよ。食べ物の名前をもう一度教えてね。";
+  memory.favoriteFood=value;
+  memory.likes=mergeMemoryValues(memory.likes,value,50);
+  if(!Core.persist())return "記憶の保存に失敗したよ。端末の保存領域を確認してね。";
+  Core.label();
+  return "もちろん。好きな食べ物は「"+value+"」として端末内に記憶したよ。";
+ }
+ if(/(?:私|僕|ぼく)?の?好きな食べ物は[？?。！!]*$/.test(t)||/好きな食べ物を覚えてる/.test(t)){
+  const value=String(memory.favoriteFood||((memory.likes||[]).slice(-1)[0])||"").trim();
+  return value?"好きな食べ物は「"+value+"」だよ。":"好きな食べ物は、まだ記憶していないよ。";
+ }
+ return null;
+}
+
 /* モデル生成が失敗しても、具体的な作業依頼をエラー文だけで終わらせない */
 function recoverableTaskReply(text){
  const t=String(text||"").trim();
@@ -3097,12 +3117,15 @@ async function sendMessage(){
   const decision=contextShare?{research:false,reason:"context_sharing",intent:"context_share"}:decideResearch(text);
 
   const directReply=directConversationReply(text);
-  const empathyReply=directReply?null:directEmpathyReply(text);
-  const lifeReply=(directReply||empathyReply)?null:await handleLifeCommand(text);
-  const designOSConversation=(!contextShare&&!directReply&&!empathyReply&&!lifeReply&&window.NEMU_DESIGN_CONVERSATION_3500)?window.NEMU_DESIGN_CONVERSATION_3500.handle(text):null;
+  const memoryReply=directReply?null:directMemoryCommand(text);
+  const empathyReply=(directReply||memoryReply)?null:directEmpathyReply(text);
+  const lifeReply=(directReply||memoryReply||empathyReply)?null:await handleLifeCommand(text);
+  const designOSConversation=(!contextShare&&!directReply&&!memoryReply&&!empathyReply&&!lifeReply&&window.NEMU_DESIGN_CONVERSATION_3500)?window.NEMU_DESIGN_CONVERSATION_3500.handle(text):null;
   const engineeringCalculation=(!designOSConversation&&!contextShare&&!directReply&&!empathyReply&&!lifeReply)?tryAutoEngineeringCalculation(text):null;
   if(directReply){
    reply=directReply;
+  }else if(memoryReply){
+   reply=memoryReply;
   }else if(empathyReply){
    reply=empathyReply;
   }else if(lifeReply){
@@ -3118,12 +3141,12 @@ async function sendMessage(){
    if(local.length&&local[0].score>=55)sources=local.slice(0,3);
   }
 
-  if(!contextShare&&!directReply&&!sources.length){
+  if(!contextShare&&!directReply&&!memoryReply&&!sources.length){
    const local=findKnowledge(text);
    if(local.length&&local[0].score>=30)sources=local.slice(0,3);
   }
 
-  casualConversation=!!directReply||!!empathyReply||isCasualConversation(text,sources);
+  casualConversation=!!directReply||!!memoryReply||!!empathyReply||isCasualConversation(text,sources);
   /* 外部送信は最新の質問文のみ。履歴・個人記憶・知識資料は送信しない */
   /* 通常会話は常に端末内のQwen3 1.7Bで処理。Groqへ自動送信しない */
   /* Groq未設定・失敗・無料枠超過時は、既存の1.7BローカルLLMへ戻す */
