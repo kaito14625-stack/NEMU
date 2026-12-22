@@ -7340,10 +7340,10 @@ function runTests(){
   return merged.length===0;
  });
  test("中断した会話ターンを再起動後に案内",()=>sendMessage.toString().includes("PENDING_TURN_KEY")&&init.toString().includes("前回の応答は途中で中断された可能性があります"));
- test("会話の保存成功まで中断マーカーを保持",()=>sendMessage.toString().includes("const conversationSaved=Core.persist()")&&sendMessage.toString().includes("conversation persistence incomplete"));
+ test("会話の保存成功まで中断マーカーを保持",()=>sendMessage.toString().includes("const conversationSaved=Core.persist()")&&sendMessage.toString().includes("Conversation persistence incomplete"));
  test("LLM再起動時に既存モデル保存データを削除しない",()=>LLM.load.toString().includes("保存済みモデルデータは削除していません")&&LLM.load.toString().includes("indexeddb"));
  test("音声割り込み時に発話状態を解除",()=>speak.toString().includes('event?.error==="interrupted"){finish();return;}'));
- test("音声API例外時に次の文節へ進む",()=>speak.toString().includes("speech segment failed")&&speak.toString().includes("setTimeout(next,80)"));
+ test("音声API例外時に次の文節へ進む",()=>speak.toString().includes("Speech segment failed")&&speak.toString().includes("setTimeout(next,80)"));
  test("設計レビューエンジンが利用可能",()=>typeof window.NEMU_DESIGN_REVIEW_3600?.plan==="function");
  test("機械工学の巻上機・ブレーキ計算エンジンが利用可能",()=>typeof window.NEMU_HOISTING_SYSTEM_3650?.analyze==="function"&&typeof window.NEMU_ROTATIONAL_BRAKE_3670?.brake==="function");
  const suites=[
