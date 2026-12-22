@@ -20,6 +20,13 @@ small{color:#aebddd}.note{font-size:13px}
 <body>
 <div id="nemuLiveVersion" style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · MODEL DIAGNOSTICS v15<br><span style="font-size:12px;font-weight:400">モデル読み込み・生成の進捗を個別表示します。</span></div>
 
+<div class="card" id="dreamLiteCheckCard">
+ <b>DreamLite Mobile 対応確認</b>
+ <p class="note">まずボタンの反応と、iPhone Safariでの実行条件を確認します。この確認ではモデル本体（約3.6GB）はダウンロードしません。</p>
+ <button id="dreamLiteCheck" type="button">DreamLiteの対応を確認する</button>
+ <p id="dreamLiteResult" class="note" aria-live="polite">未確認です。ボタンを押してください。</p>
+</div>
+
 <h1>NEMU IMAGE ENGINE</h1>
 <div class="card" id="dreamLiteLoadCard">
  <b>DreamLite Mobile：実モデル読み込み・画像生成テスト</b>
