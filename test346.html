@@ -689,7 +689,7 @@ footer{
 <section class="panel" id="studioPanel">
  <div class="panel-card">
   <button class="panel-close" data-close="studioPanel" type="button">閉じる ✕</button>
-  <h2>🎨 NEMU Creative Studio · Art Direction 2.5</h2>
+  <h2>🎨 NEMU Creative Studio · Semantic Scene 2.6</h2>
   <p class="panel-text">追加モデルのダウンロードや外部AI APIを使わない軽量制作エンジンです。現在はCanvasによる手続き型描画です。写真品質の生成AIと同等の品質を保証するものではありません。</p>
   <label for="artMode" class="panel-text">描画モード</label><select id="artMode" style="width:100%;margin:5px 0 9px"><option value="auto">自動判定</option><option value="illustration">風景・イラスト</option><option value="engineering">機械工学模式図</option></select>
   <input id="artPrompt" type="text" placeholder="例：エレベーター用シーブとロープの模式図 / NEMUのキャラクター" style="width:100%">
@@ -1111,7 +1111,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.784";
+const VERSION="3.785";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4371,9 +4371,9 @@ function showPersona(){
 
 function parseArtworkPrompt(input){
  const raw=String(input||"").trim().slice(0,240),has=re=>re.test(raw);
- const subject=has(/黒猫|白い猫|猫|ねこ|ネコ/)? "cat":has(/柴犬|子犬|犬|いぬ|イヌ/)? "dog":has(/うさぎ|ウサギ|兎/)? "rabbit":has(/狐|きつね|キツネ/)? "fox":has(/鹿|シカ|しか/)? "deer":has(/狼|オオカミ/)? "wolf":has(/鳥|小鳥|カラス|フクロウ|ふくろう/)? "bird":has(/馬|うま|ウマ/)? "horse":has(/竜|ドラゴン/)? "dragon":has(/蝶|ちょうちょ|チョウ/)? "butterfly":has(/灯台/)? "lighthouse":has(/船|帆船|ヨット/)? "ship":has(/城|お城|古城/)? "castle":has(/ロボット|アンドロイド/)? "robot":has(/車|自動車|スポーツカー/)? "car":has(/人物|人|女の子|男の子|女性|男性/)? "person":null;
+ const subject=has(/黒猫|白い猫|猫|ねこ|ネコ/)? "cat":has(/柴犬|子犬|犬|いぬ|イヌ/)? "dog":has(/うさぎ|ウサギ|兎/)? "rabbit":has(/狐|きつね|キツネ/)? "fox":has(/鹿|シカ|しか/)? "deer":has(/狼|オオカミ/)? "wolf":has(/鳥|小鳥|カラス|フクロウ|ふくろう/)? "bird":has(/馬|うま|ウマ/)? "horse":has(/竜|ドラゴン/)? "dragon":has(/蝶|ちょうちょ|チョウ/)? "butterfly":has(/灯台/)? "lighthouse":has(/船|帆船|ヨット/)? "ship":has(/城|お城|古城/)? "castle":has(/ロボット|アンドロイド/)? "robot":has(/車|自動車|スポーツカー/)? "car":has(/人物|人|女の子|男の子|少女|少年|女子|男子|女性|男性|青年|少女|少年|girl|boy|woman|man|person/i)? "person":null;
  const color=has(/白い|白猫|白色|銀色/)? "white":has(/黒い|黒猫|黒色/)? "black":has(/茶色|茶トラ|茶/)? "brown":has(/灰色|グレー/)? "gray":has(/赤い|赤色/)? "red":has(/青い|青色/)? "blue":null;
- const environment=has(/海|浜辺|海辺|砂浜|海岸/)? "seaside":has(/森|森林|林/)? "forest":has(/山|山頂|山脈/)? "mountain":has(/街|都会|ビル|夜景/)? "city":has(/部屋|室内|窓辺/)? "room":has(/砂漠|砂丘/)? "desert":has(/滝|渓谷/)? "waterfall":has(/草原|野原|牧草地/)? "meadow":null;
+ const environment=has(/海|浜辺|海辺|砂浜|海岸/)? "seaside":has(/森|森林|林/)? "forest":has(/山|山頂|山脈/)? "mountain":has(/街|都会|ビル|夜景/)? "city":has(/部屋|室内|窓辺/)? "room":has(/砂漠|砂丘/)? "desert":has(/滝|渓谷/)? "waterfall":has(/草原|野原|牧草地/)? "meadow":has(/道路|道路沿い|高速道路|街道|路地/)? "road":has(/雲の上|雲海|空中|天空|青空|空の上/)? "sky":has(/海中|水中|深海/)? "underwater":null;
  const time=has(/夜|月夜|星空|夜空/)? "night":has(/夕日|夕焼け|夕暮れ/)? "sunset":has(/朝|朝日|日の出/)? "morning":has(/昼|日中/)? "day":null;
  const action=has(/座る|座って|お座り/)? "sitting":has(/走る|走って/)? "running":has(/歩く|歩いて/)? "walking":has(/眠る|寝る|寝て/)? "sleeping":has(/飛ぶ|飛んで/)? "flying":has(/泳ぐ|泳いで/)? "swimming":null;
  const composition=has(/アップ|クローズアップ|顔の/)? "close":has(/遠景|遠くから|小さく|広大な/)? "wide":has(/中央|真ん中/)? "center":has(/右側|右寄り/)? "right":has(/左側|左寄り/)? "left":null;
