@@ -18,7 +18,7 @@ small{color:#aebddd}.note{font-size:13px}
 </style>
 </head>
 <body>
-<div id="nemuLiveVersion" style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · AUTO PREFLIGHT & OUTPUT SAFETY v21<br><span style="font-size:12px;font-weight:400">モデル読み込み・生成の進捗を個別表示します。</span></div>
+<div id="nemuLiveVersion" style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · PREFLIGHT-GATED MODEL LOAD & RECOVERY v22<br><span style="font-size:12px;font-weight:400">環境診断・モデル取得・生成・復旧を一元管理します。</span></div>
 
 <div class="card" id="dreamLiteCheckCard">
  <b>DreamLite Mobile 対応確認</b>
@@ -47,17 +47,17 @@ small{color:#aebddd}.note{font-size:13px}
 <p>画像生成モデルをダウンロードする前に、iPhoneのSafariでローカルAI実行に必要な機能を確認します。<b>この検査ではモデルのダウンロードも通信による画像生成も行いません。</b></p>
  <script>
 const $=id=>document.getElementById(id);
-let dreamLitePipe=null,dreamLiteGenerator=null,dreamLiteAbort=null;
-$("dreamLiteConsent").addEventListener("change",e=>{$("dreamLiteLoad").disabled=!e.target.checked||!!dreamLitePipe;});
+let dreamLitePipe=null,dreamLiteGenerator=null,dreamLiteAbort=null,dreamLiteEnvironmentReady=false,dreamLiteCheckRunning=false;
+$("dreamLiteConsent").addEventListener("change",e=>{$("dreamLiteLoad").disabled=!e.target.checked||!dreamLiteEnvironmentReady||!!dreamLitePipe||!!dreamLiteAbort;});
 $("dreamLiteLoad").addEventListener("click",async()=>{
  const status=$("dreamLiteLoadStatus"),load=$("dreamLiteLoad"),cancel=$("dreamLiteCancel");
- if(!$("dreamLiteConsent").checked||dreamLitePipe)return;
+ if(!$("dreamLiteConsent").checked||!dreamLiteEnvironmentReady||dreamLitePipe||dreamLiteAbort)return;
  load.disabled=true;cancel.disabled=false;dreamLiteAbort=new AbortController();
  status.textContent="ランタイム preview.2 を読み込み、モデルの取得を開始します。通信量は最大約3.6GBです。Safariを閉じたりページを移動したりしないでください。";
  try{
   const mod=await import("https://cdn.jsdelivr.net/npm/@huggingface/diffusers@0.0.1-preview.2");
   if(!mod.DreamLiteMobilePipeline||!mod.Generator)throw new Error("DreamLiteMobilePipelineまたはGeneratorが見つかりません");
-  const support=await mod.DreamLiteMobilePipeline.checkAvailability("carlofkl/DreamLite-mobile");
+  const support=await mod.DiffusionPipeline.checkAvailability("carlofkl/DreamLite-mobile");
   if(!support.ok)throw new Error(support.reason||"この端末ではモデルを利用できません");
   status.textContent="モデル重みを取得・キャッシュしています。初回は数GBの通信が発生します。";
   dreamLitePipe=await mod.DreamLiteMobilePipeline.from_pretrained("carlofkl/DreamLite-mobile",{
@@ -74,11 +74,13 @@ $("dreamLiteLoad").addEventListener("click",async()=>{
   status.innerHTML='<strong class="good">モデル読み込み完了</strong><br>画像生成を実行できます。';
   $("dreamLiteGenerate").disabled=false;
  }catch(e){
+  if(dreamLitePipe){try{await dreamLitePipe.dispose();}catch(_){}}
   dreamLitePipe=null;dreamLiteGenerator=null;
+  $("dreamLiteGenerate").disabled=true;
   $("dreamLiteRelease").disabled=true;
   status.innerHTML='<strong class="bad">モデル読み込み失敗・中止</strong><br>'+String(e?.message||e).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+'<br>通信が途中で止まった場合、キャッシュの状態はブラウザ側で管理されます。';
  }finally{
-  dreamLiteAbort=null;cancel.disabled=true;load.disabled=!!dreamLitePipe;
+  dreamLiteAbort=null;cancel.disabled=true;load.disabled=!$("dreamLiteConsent").checked||!dreamLiteEnvironmentReady||!!dreamLitePipe;
  }
 });
 $("dreamLiteCancel").addEventListener("click",()=>{if(dreamLiteAbort){dreamLiteAbort.abort();$("dreamLiteLoadStatus").textContent="中止要求を送信しました。処理の停止を待っています。";}});
@@ -146,7 +148,9 @@ $("dreamLiteCancelGeneration").addEventListener("click",()=>{
 });
 async function runDreamLiteCheck(){
  const btn=$("dreamLiteCheck"),out=$("dreamLiteResult");
- if(!btn||!out||btn.dataset.busy==="1")return;
+ if(!btn||!out||dreamLiteCheckRunning)return;
+ dreamLiteCheckRunning=true;dreamLiteEnvironmentReady=false;
+ $("dreamLiteLoad").disabled=true;
  btn.dataset.busy="1";btn.disabled=true;btn.textContent="対応確認中…";
  out.textContent="タップを受け付けました。公式ランタイム preview.2 を読み込んでいます。モデル本体は取得しません。";
  try{
@@ -165,11 +169,12 @@ async function runDreamLiteCheck(){
   const mod=await import("https://cdn.jsdelivr.net/npm/@huggingface/diffusers@0.0.1-preview.2");
   if(!mod.DiffusionPipeline||typeof mod.DiffusionPipeline.checkAvailability!=="function")throw new Error("公式対応確認APIが見つかりません。ライブラリのバージョンまたは配信状態を確認してください");
   const result=await mod.DiffusionPipeline.checkAvailability("carlofkl/DreamLite-mobile");
-  if(result?.ok)out.innerHTML='<strong class="good">公式APIによる対応確認に成功</strong><br>WebGPUアダプター：'+info.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+'<br>'+storageText+'<br>モデル本体はまだダウンロードしていません。<br>確認時刻：'+new Date().toLocaleString();
-  else out.innerHTML='<strong class="warn">この環境では利用不可と判定</strong><br>'+String(result?.reason||"詳細理由は返されませんでした").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+'<br>'+storageText;
+  if(result?.ok){dreamLiteEnvironmentReady=true;out.innerHTML='<strong class="good">公式APIによる対応確認に成功</strong><br>WebGPUアダプター：'+info.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+'<br>'+storageText+'<br>モデル本体はまだダウンロードしていません。<br>確認時刻：'+new Date().toLocaleString();
+  }else{dreamLiteEnvironmentReady=false;out.innerHTML='<strong class="warn">この環境では利用不可と判定</strong><br>'+String(result?.reason||"詳細理由は返されませんでした").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+'<br>'+storageText;}
  }catch(e){
+  dreamLiteEnvironmentReady=false;
   out.innerHTML='<strong class="bad">対応確認を完了できませんでした</strong><br>'+String(e?.message||e).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+'<br>モデル本体のダウンロードは行っていません。';
- }finally{btn.dataset.busy="0";btn.disabled=false;btn.textContent="DreamLiteの対応を再確認";}
+ }finally{dreamLiteCheckRunning=false;btn.dataset.busy="0";btn.disabled=false;btn.textContent="DreamLiteの対応を再確認";$("dreamLiteLoad").disabled=!$("dreamLiteConsent").checked||!dreamLiteEnvironmentReady||!!dreamLitePipe||!!dreamLiteAbort;}
 }
 // 初回表示時に自動診断。モデル本体のダウンロードは行わない。
 runDreamLiteCheck();
