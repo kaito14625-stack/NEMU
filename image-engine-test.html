@@ -21,6 +21,12 @@ small{color:#aebddd}.note{font-size:13px}
 <h1>NEMU IMAGE ENGINE</h1>
 <p>画像生成モデルをダウンロードする前に、iPhoneのSafariでローカルAI実行に必要な機能を確認します。<b>この検査ではモデルのダウンロードも通信による画像生成も行いません。</b></p>
 <div class="card">
+<b>次段階：画像生成モデル対応確認</b>
+<p class="note">軽量候補モデル DreamLite Mobile（約3.6GB）を、実際にダウンロードする前に実行環境が受け付けるか確認します。モデル本体のダウンロード・生成は行いません。確認には画像生成ランタイムの読み込みが必要です。</p>
+<button id="modelCheck">DreamLiteの対応状況を確認</button>
+<p id="modelResult" class="note" aria-live="polite">未確認</p>
+</div>
+<div class="card">
 <b>次段階：GPU実計算テスト</b>
 <p class="note">小さな計算データだけをGPUに送り、計算結果を読み戻します。画像生成モデルや大容量データはダウンロードしません。</p>
 <button id="gpuTest">GPU実行テストを開始</button>
@@ -81,6 +87,28 @@ async function run(){
  const can=secure&&!!adapter;
  $("overall").innerHTML=can?'<strong class="good">WebGPUの基礎機能を確認しました。</strong><br><small>画像生成モデルの実動作テストへ進める候補端末です。</small>':'<strong class="bad">この環境ではWebGPU実行の前提を満たしていません。</strong><br><small>この結果だけで画像生成自体の可否を最終判断せず、原因を確認します。</small>';
 }
+async function checkModelAvailability(){
+ const btn=$("modelCheck"),out=$("modelResult");
+ btn.disabled=true;btn.textContent="対応状況を確認中…";
+ out.textContent="画像生成ランタイムを読み込んでいます（モデル本体は未ダウンロード）…";
+ try{
+  const lib=await import("https://cdn.jsdelivr.net/npm/@huggingface/diffusers@0.0.1-preview.1");
+  if(!lib.DiffusionPipeline?.checkAvailability)throw new Error("checkAvailability APIを確認できません");
+  const result=await lib.DiffusionPipeline.checkAvailability("carlofkl/DreamLite-mobile");
+  if(result?.ok){
+   out.innerHTML='<strong class="good">モデル対応チェック：利用可能判定</strong><br>DreamLite Mobileの実行条件をランタイムが受け付けました。これは実際の重み読み込み・画像生成成功を保証しません。';
+  }else{
+   const reason=String(result?.reason||"詳細理由は返されませんでした").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+   out.innerHTML='<strong class="warn">モデル対応チェック：現環境では利用不可判定</strong><br>'+reason+'<br>モデル本体はダウンロードしていません。';
+  }
+ }catch(e){
+  const msg=String(e?.message||e).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+  out.innerHTML='<strong class="bad">対応確認を完了できませんでした</strong><br>'+msg+'<br>モデル本体はダウンロードしていません。';
+ }finally{
+  btn.disabled=false;btn.textContent="DreamLiteの対応状況を再確認";
+ }
+}
+$("modelCheck").addEventListener("click",checkModelAvailability);
 async function runGpuTest(){
  const out=$("gpuResult"),btn=$("gpuTest");
  btn.disabled=true;btn.textContent="GPU計算中…";out.textContent="GPUデバイスを準備しています…";
