@@ -18,6 +18,8 @@ small{color:#aebddd}.note{font-size:13px}
 </style>
 </head>
 <body>
+<div style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · GPU IMAGE TEST v9<br><span style="font-size:12px;font-weight:400">512×512画像処理テストを追加しました。</span></div>
+
 <div id="nemuLiveVersion" style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · DIAGNOSTIC v8<br><span style="font-size:12px;font-weight:400">更新確認用表示：この表示があれば最新版です。</span></div>
 
 <h1>NEMU IMAGE ENGINE</h1>
@@ -35,6 +37,13 @@ small{color:#aebddd}.note{font-size:13px}
 <button id="gpuTest">GPU実行テストを開始</button>
 <p id="gpuResult" class="note" aria-live="polite">未実行</p>
 </div>
+<div class="card" id="imageComputeCard">
+<b>次段階：GPU画像処理テスト（512×512）</b>
+<p class="note">512×512・RGBAの小さな画像データ（約4MB）をGPUへ送り、3×3近傍ぼかし処理を行って結果を読み戻します。モデルのダウンロードや外部通信はありません。追加で約12MBのGPUバッファを一時使用します。</p>
+<button id="imageComputeTest" type="button">GPU画像処理テストを開始</button>
+<p id="imageComputeResult" class="note" aria-live="polite">未実行</p>
+</div>
+
 <div class="card"><div id="overall">検査を準備しています…</div></div>
 <div class="card" id="results" aria-live="polite"></div>
 <div class="card">
@@ -170,7 +179,84 @@ async function runGpuTest(){
   btn.disabled=false;btn.textContent="GPU実行テストを再実行";
  }
 }
+async function runImageComputeTest(){
+ const btn=$("imageComputeTest"),out=$("imageComputeResult");
+ btn.disabled=true;btn.textContent="画像処理を実行中…";
+ out.textContent="GPUと画像バッファを準備しています…";
+ let device=null,buffers=[];
+ const W=512,H=512,C=4,N=W*H*C,BYTES=N*4;
+ try{
+  if(!navigator.gpu)throw new Error("WebGPU APIがありません");
+  const adapter=await navigator.gpu.requestAdapter();
+  if(!adapter)throw new Error("GPU Adapterを取得できません");
+  const lim=adapter.limits||{};
+  if((lim.maxBufferSize||0)<BYTES||(lim.maxStorageBufferBindingSize||0)<BYTES)throw new Error("GPUの最大バッファ上限が画像処理テストに足りません（約4MB/バッファが必要）");
+  device=await adapter.requestDevice();
+  const input=new Float32Array(N);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+   const p=(y*W+x)*4;
+   input[p]=x/(W-1);input[p+1]=y/(H-1);input[p+2]=((x+y)%256)/255;input[p+3]=1;
+  }
+  const src=device.createBuffer({size:BYTES,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+  const dst=device.createBuffer({size:BYTES,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
+  const read=device.createBuffer({size:BYTES,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+  buffers.push(src,dst,read);
+  device.queue.writeBuffer(src,0,input);
+  const shader=device.createShaderModule({code:
+   "@group(0) @binding(0) var<storage, read> src: array<f32>;\n"+
+   "@group(0) @binding(1) var<storage, read_write> dst: array<f32>;\n"+
+   "@compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) gid: vec3<u32>){\n"+
+   " if(gid.x>=512u || gid.y>=512u){return;}\n"+
+   " let base=(gid.y*512u+gid.x)*4u;\n"+
+   " for(var c:u32=0u;c<4u;c=c+1u){var sum:f32=0.0;\n"+
+   "  for(var oy:i32=-1;oy<=1;oy=oy+1){for(var ox:i32=-1;ox<=1;ox=ox+1){\n"+
+   "   let px=u32(clamp(i32(gid.x)+ox,0,511));let py=u32(clamp(i32(gid.y)+oy,0,511));\n"+
+   "   let idx=(py*512u+px)*4u+c;sum=sum+src[idx];\n"+
+   "  }}dst[base+c]=sum/9.0;\n"+
+   " }\n"+
+   "}\n"
+  });
+  const pipeline=device.createComputePipeline({layout:"auto",compute:{module:shader,entryPoint:"main"}});
+  const bind=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[
+   {binding:0,resource:{buffer:src}},{binding:1,resource:{buffer:dst}}
+  ]});
+  const encoder=device.createCommandEncoder();
+  const pass=encoder.beginComputePass();pass.setPipeline(pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(64,64);pass.end();
+  encoder.copyBufferToBuffer(dst,0,read,0,BYTES);
+  const t0=performance.now();
+  device.queue.submit([encoder.finish()]);
+  await device.queue.onSubmittedWorkDone();
+  await read.mapAsync(GPUMapMode.READ);
+  const result=new Float32Array(read.getMappedRange().slice(0));
+  read.unmap();
+  function expected(x,y,c){
+   let sum=0;
+   for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
+    const px=Math.max(0,Math.min(W-1,x+ox)),py=Math.max(0,Math.min(H-1,y+oy));
+    const p=(py*W+px)*4;
+    sum+=c===0?px/(W-1):c===1?py/(H-1):c===2?((px+py)%256)/255:1;
+   }
+   return sum/9;
+  }
+  const samples=[[0,0],[256,256],[511,511],[123,321]];
+  let maxError=0;
+  for(const [x,y] of samples)for(let c=0;c<4;c++){
+   const actual=result[(y*W+x)*4+c],want=expected(x,y,c);
+   maxError=Math.max(maxError,Math.abs(actual-want));
+  }
+  const ms=(performance.now()-t0).toFixed(1);
+  if(maxError>0.0001)throw new Error("GPU出力の検算に失敗しました（最大誤差 "+maxError+"）");
+  out.innerHTML='<strong class="good">GPU画像処理テスト成功</strong><br>512×512・RGBA画像（約4MB）に3×3近傍ぼかしを実行し、GPUから読み戻しました。<br>検査点：4か所×4チャンネル／最大誤差：'+maxError.toFixed(7)+'<br>GPU処理・読み戻し時間：約 '+ms+' ms<br>一時GPUバッファ：約12 MB。モデルの生成能力・速度を保証する試験ではありません。';
+ }catch(e){
+  out.innerHTML='<strong class="bad">GPU画像処理テスト失敗</strong><br>'+String(e.message||e).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+ }finally{
+  for(const b of buffers){try{b.destroy()}catch(e){}}
+  try{device?.destroy()}catch(e){}
+  btn.disabled=false;btn.textContent="GPU画像処理テストを再実行";
+ }
+}
 $("gpuTest").addEventListener("click",runGpuTest);
+$("imageComputeTest").addEventListener("click",runImageComputeTest);
 $("rerun").addEventListener("click",run);
 run();
 </script>
