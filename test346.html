@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · LIVING 3.680</title>
+<title>NEMU TEST · LIVING FINAL 1.0 (3.690)</title>
 
 <style>
 *{box-sizing:border-box}
@@ -1101,7 +1101,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.640";
+const VERSION="3.690";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4337,7 +4337,7 @@ function validateBackupData(data){
  if(!data||typeof data!=="object"||Array.isArray(data)){
   throw Error("バックアップの形式が正しくありません");
  }
- if(data.app!=="NEMU"){
+ if(data.app!=="NEMU"&&data.app!=="NEMU TEST"){
   throw Error("NEMUのバックアップではありません");
  }
  const arrayKeys=["history","diary","tasks","experiences","knowledge"];
@@ -4400,6 +4400,11 @@ async function restore(e){
   memory.facts=uniq([
    ...(memory.facts||[]),
    ...((data.memory?.facts)||[])
+  ]);
+
+  memory.goals=uniq([
+   ...(memory.goals||[]),
+   ...((data.memory?.goals)||[])
   ]);
 
   diary=[
@@ -7260,5 +7265,36 @@ base.handle=handle;
 window.NEMU_ROTATIONAL_CHAT_3680_API={handle,clear,getContext:read,selfTest(){const a=[],t=(n,f)=>{try{a.push({name:n,ok:!!f()});}catch(e){a.push({name:n,ok:false,error:e.message});}};clear();t("回転慣性開始",()=>handle("回転慣性計算").status==="missing");t("回転慣性の一括入力",()=>handle("J=2 kg·m²、角加速度=3 rad/s²、角速度=4 rad/s").status==="calculated");clear();t("ブレーキ開始",()=>handle("ブレーキ制動計算").status==="missing");t("ブレーキの一括入力",()=>handle("J=2 kg·m²、制動開始角速度=10 rad/s、制動終了角速度=0 rad/s、制動時間=5 s、有効半径=200 mm、ブレーキ数=2").status==="calculated");clear();t("通常会話を既存処理へ渡す",()=>handle("こんにちは").status==="base-fallback");clear();return a;}};
 })();
 </script>
+
+<script>
+/* NEMU LIVING FINAL 1.0 · regression entry point */
+(()=>{
+"use strict";
+if(window.NEMU_FINAL_RELEASE_3690)return;
+function runTests(){
+ const results=[];
+ const add=(suite,items)=>{
+  if(!Array.isArray(items)){results.push({suite,name:"テスト結果形式",ok:false,error:"配列が返されませんでした"});return;}
+  items.forEach(x=>results.push({suite,name:x.name||"unnamed",ok:!!x.ok,error:x.error||""}));
+ };
+ const test=(name,fn)=>{try{results.push({suite:"FINAL backup",name,ok:!!fn()});}catch(e){results.push({suite:"FINAL backup",name,ok:false,error:String(e&&e.message||e)});}};
+ test("現行NEMU TESTバックアップを受理",()=>validateBackupData({app:"NEMU TEST",history:[],memory:{likes:[],hobbies:[],facts:[],goals:[]}})===true);
+ test("旧NEMUバックアップを受理",()=>validateBackupData({app:"NEMU",history:[]})===true);
+ test("別アプリのバックアップを拒否",()=>{try{validateBackupData({app:"OTHER"});return false;}catch(e){return true;}});
+ test("配列破損バックアップを拒否",()=>{try{validateBackupData({app:"NEMU TEST",history:{}});return false;}catch(e){return true;}});
+ const suites=[
+  ["Design Lab 3.200",()=>window.NEMU_DESIGN_LAB_TESTS_3200?.()],
+  ["Design OS 3.300",()=>window.NEMU_DESIGN_OS_SELFTEST_3300?.()],
+  ["Hoisting 3.650",()=>window.NEMU_HOISTING_SYSTEM_3650?.selfTest?.()],
+  ["Rotational 3.670",()=>window.NEMU_ROTATIONAL_BRAKE_3670?.selfTest?.()],
+  ["Rotational chat 3.680",()=>window.NEMU_ROTATIONAL_CHAT_3680_API?.selfTest?.()]
+ ];
+ suites.forEach(([name,fn])=>{try{add(name,fn());}catch(e){results.push({suite:name,name:"suite execution",ok:false,error:String(e&&e.message||e)});}});
+ return {version:"FINAL 1.0 (3.690)",passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,total:results.length,results};
+}
+window.NEMU_FINAL_RELEASE_3690={version:"FINAL 1.0 (3.690)",runTests};
+})();
+</script>
+
 </body>
 </html>
