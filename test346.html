@@ -689,7 +689,7 @@ footer{
 <section class="panel" id="studioPanel">
  <div class="panel-card">
   <button class="panel-close" data-close="studioPanel" type="button">閉じる ✕</button>
-  <h2>🎨 NEMU Creative Studio · Model-free 1.8</h2>
+  <h2>🎨 NEMU Creative Studio · Model-free 1.9</h2>
   <p class="panel-text">追加モデルのダウンロードや外部AI APIを使わない軽量制作エンジンです。現在はCanvasによる手続き型描画です。写真品質の生成AIと同等の品質を保証するものではありません。</p>
   <label for="artMode" class="panel-text">描画モード</label><select id="artMode" style="width:100%;margin:5px 0 9px"><option value="auto">自動判定</option><option value="illustration">風景・イラスト</option><option value="engineering">機械工学模式図</option></select>
   <input id="artPrompt" type="text" placeholder="例：エレベーター用シーブとロープの模式図 / NEMUのキャラクター" style="width:100%">
@@ -1111,7 +1111,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.774";
+const VERSION="3.775";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4719,6 +4719,27 @@ function nemuDrawMoonlitSeascape3772(prompt){
  // Neck and head with pointed ears.
  poly([[217,370],[207,337],[220,348],[239,326],[253,348],[273,337],[281,371],[263,391],[229,391]],"#f0f4f7");
  ellipse(245,372,27,24,"#f7f7f1");
+ // Facial anatomy: visible moon-facing eye, nose, muzzle, ear interiors and whiskers.
+ // The cat is deliberately in a three-quarter profile rather than a featureless silhouette.
+ poly([[214,347],[219,340],[228,352],[222,359]],"rgba(190,151,164,.42)");
+ poly([[260,348],[269,344],[274,356],[264,358]],"rgba(190,151,164,.38)");
+ ellipse(257,369,5.1,3.6,"#26384a");
+ ellipse(258,368,1.45,2.7,"#d8e7e9");
+ ellipse(259,368,0.55,1.9,"#101b2b");
+ ellipse(269,378,2.5,1.7,"#c98f9b");
+ stroke([[266,380],[261,383],[256,382]],"rgba(90,75,83,.75)",.8);
+ stroke([[268,379],[282,375],[291,376]],"rgba(238,244,248,.78)",.65);
+ stroke([[267,382],[281,385],[290,389]],"rgba(238,244,248,.62)",.55);
+ stroke([[253,378],[239,374],[229,375]],"rgba(238,244,248,.55)",.55);
+ // Soft cheek volume and cool reflected light beneath the jaw.
+ ellipse(250,381,11,7,"rgba(255,255,255,.34)");
+ ellipse(266,387,13,5,"rgba(151,187,215,.22)");
+ // Watercolor-like pigment blooms and granulation on the sky and distant haze.
+ c.save();c.globalCompositeOperation="screen";
+ for(let i=0;i<38;i++){const x=rnd()*W,y=rnd()*250,rx=8+rnd()*34,ry=2+rnd()*9;ellipse(x,y,rx,ry,"rgba(165,193,220,"+(.012+rnd()*.025)+")")}
+ c.restore();
+ // Broken pigment washes on the water add hand-painted variation without hiding reflections.
+ for(let i=0;i<95;i++){const y=260+rnd()*205,x=rnd()*W,w=5+rnd()*27;stroke([[x,y],[x+w,y+(rnd()-.5)*2]],i%4===0?"rgba(113,157,191,.16)":"rgba(170,195,216,.07)",.4+rnd()*.8)}
  // Fur texture and rim light.
  for(let i=0;i<115;i++){const x=188+rnd()*116,y=356+rnd()*94;if(((x-248)/62)**2+((y-405)/53)**2>1.15)continue;const len=3+rnd()*10;stroke([[x,y],[x+(rnd()-.5)*3,y+len]],i%3?"rgba(255,255,255,.42)":"rgba(142,171,198,.22)",.45+rnd()*.8)}
  stroke([[214,353],[211,342],[221,350],[232,337]],"rgba(255,255,255,.9)",1.6);
@@ -4730,7 +4751,7 @@ function nemuDrawMoonlitSeascape3772(prompt){
  // Fine grain and restrained vignette finish.
  const vg=c.createRadialGradient(360,225,170,360,225,470);vg.addColorStop(0,"rgba(0,0,0,0)");vg.addColorStop(1,"rgba(1,7,19,.42)");c.fillStyle=vg;c.fillRect(0,0,W,H);
  c.setTransform(1,0,0,1,0,0);
- $("studioStatus").textContent="NEMU 3.772：月・星空・海・灯台・猫を独立した多層レイヤーで合成しました。端末内Canvas描画であり、生成AIモデルではありません。";
+ $("studioStatus").textContent="NEMU 3.775：月・星空・海・灯台・猫を独立した多層レイヤーで合成しました。端末内Canvas描画であり、生成AIモデルではありません。";
  return canvas;
 }
 function drawArtwork(prompt){
@@ -4739,7 +4760,7 @@ function drawArtwork(prompt){
  if(isBenchmark)return nemuDrawMoonlitSeascape3772(prompt);
  return applyCinematicFinish(NEMU_ARTWORK_BASE_3772(prompt),prompt);
 }
-window.NEMU_SEASCAPE_3772={version:"3.772",selfTest(){
+window.NEMU_SEASCAPE_3772={version:"3.775",selfTest(){
  const f=nemuDrawMoonlitSeascape3772.toString();
  return [
   {name:"専用シーン描画関数",ok:typeof nemuDrawMoonlitSeascape3772==="function"},
