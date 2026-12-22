@@ -3207,7 +3207,11 @@ async function sendMessage(){
     if(fallbackSaved)localStorage.removeItem(PENDING_TURN_KEY);
    }catch(storageError){console.error("History save error",storageError)}
   }else{
-   try{localStorage.removeItem(PENDING_TURN_KEY)}catch(storageError){console.warn("Pending turn cleanup failed",storageError)}
+   try{
+    const committedRecoverySaved=Core.persist();
+    if(committedRecoverySaved)localStorage.removeItem(PENDING_TURN_KEY);
+    else console.warn("Committed conversation could not be confirmed in storage; recovery marker retained");
+   }catch(storageError){console.error("Committed conversation recovery save failed",storageError)}
   }
 
  }finally{
@@ -7348,6 +7352,7 @@ function runTests(){
  });
  test("中断した会話ターンを再起動後に案内",()=>sendMessage.toString().includes("PENDING_TURN_KEY")&&init.toString().includes("前回の応答は途中で中断された可能性があります"));
  test("会話の保存成功まで中断マーカーを保持",()=>sendMessage.toString().includes("const conversationSaved=Core.persist()")&&sendMessage.toString().includes("Conversation persistence incomplete"));
+ test("返信確定後の例外でも保存確認前に中断マーカーを消さない",()=>sendMessage.toString().includes("const committedRecoverySaved=Core.persist()")&&sendMessage.toString().includes("Committed conversation could not be confirmed in storage"));
  test("LLM再起動時に既存モデル保存データを削除しない",()=>LLM.load.toString().includes("保存済みモデルデータは削除していません")&&LLM.load.toString().includes("indexeddb"));
  test("音声割り込み時に発話状態を解除",()=>speak.toString().includes('event?.error==="interrupted"){finish();return;}'));
  test("音声API例外時に次の文節へ進む",()=>speak.toString().includes("Speech segment failed")&&speak.toString().includes("setTimeout(next,80)"));
