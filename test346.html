@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · LIVING FINAL 1.0 (3.690)</title>
+<title>NEMU TEST · IMAGE STUDIO 1.0 (3.700)</title>
 
 <style>
 *{box-sizing:border-box}
@@ -556,7 +556,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · LIVING 3.640 · LOCAL AI FIRST</footer>
+<footer>NEMU TEST · IMAGE STUDIO 3.700 · LOCAL FIRST</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -690,8 +690,9 @@ footer{
  <div class="panel-card">
   <button class="panel-close" data-close="studioPanel" type="button">閉じる ✕</button>
   <h2>🎨 NEMU Creative Studio</h2>
-  <p class="panel-text">端末内Canvas描画機能です。画像生成AIモデルではありません。</p>
-  <input id="artPrompt" type="text" placeholder="例：月夜の海辺に座る白い猫" style="width:100%">
+  <p class="panel-text">端末内ローカル描画エンジンです。外部API・課金・画像送信は行いません。現在はCanvas/ベクター描画で、拡散モデル型の写真品質生成とは異なります。</p>
+  <label for="artMode" class="panel-text">描画モード</label><select id="artMode" style="width:100%;margin:5px 0 9px"><option value="auto">自動判定</option><option value="illustration">風景・イラスト</option><option value="engineering">機械工学模式図</option></select>
+  <input id="artPrompt" type="text" placeholder="例：エレベーター用シーブとロープの模式図 / NEMUのキャラクター" style="width:100%">
   <div class="panel-actions">
    <button id="generateArtButton" type="button">画像を生成</button>
    <button id="saveArtButton" type="button">PNG保存</button>
@@ -4262,73 +4263,42 @@ function showPersona(){
 }
 
 function drawArtwork(prompt){
- const canvas=$("artCanvas");
- const ctx=canvas.getContext("2d");
-
- const w=canvas.width;
- const h=canvas.height;
- const text=String(prompt||"星空の海");
-
- let seed=0;
- for(const ch of text)seed=(seed*31+ch.charCodeAt(0))>>>0;
-
- const random=()=>{
-  seed=(seed*1664525+1013904223)>>>0;
-  return seed/4294967296;
- };
-
- const ocean=/海|水|川|湖|波/.test(text);
- const forest=/森|木|山|林/.test(text);
- const flowers=/桜|春|花/.test(text);
- const sunset=/夕日|夕焼け/.test(text);
-
- const colors=ocean
-  ?["#061a3c","#087eaa","#70dff5"]
-  :forest
-   ?["#071e24","#176b55","#b4df83"]
-   :flowers
-    ?["#321a43","#a84d87","#ffd3e2"]
-    :sunset
-     ?["#401d4b","#d66c69","#ffce82"]
-     :["#101a46","#3f72b9","#b6eaff"];
-
- const g=ctx.createLinearGradient(0,0,w,h);
- g.addColorStop(0,colors[0]);
-  g.addColorStop(.58,colors[1]);
- g.addColorStop(1,colors[2]);
-
- ctx.fillStyle=g;
- ctx.fillRect(0,0,w,h);
-
- for(let i=0;i<150;i++){
-  ctx.beginPath();
-  ctx.arc(
-   random()*w,
-   random()*h*.78,
-   .4+random()*2,
-   0,Math.PI*2
-  );
-  ctx.fillStyle=`rgba(255,255,255,${.25+random()*.7})`;
-  ctx.fill();
+ const canvas=$("artCanvas"),ctx=canvas?.getContext("2d");
+ if(!canvas||!ctx)throw Error("Canvasを利用できません");
+ const w=canvas.width,h=canvas.height,text=String(prompt||"星空の海").trim().slice(0,180),mode=$("artMode")?.value||"auto";
+ const technical=mode==="engineering"||(mode==="auto"&&/シーブ|滑車|ロープ|巻き上げ|巻上げ|軸受|ベアリング|軸|シャフト|梁|はり|ブレーキ|歯車|機械/.test(text));
+ const mascot=/nemu|ネム|キャラクター|マスコット|ゆるキャラ/i.test(text);
+ const label=(s,x,y,size=15,color="#eaf5ff",align="center")=>{ctx.fillStyle=color;ctx.font="600 "+size+"px -apple-system,sans-serif";ctx.textAlign=align;ctx.fillText(s,x,y);};
+ const line=(x,y,X,Y,color="#9bdcff",width=3)=>{ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X,Y);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();};
+ const arrow=(x,y,X,Y,t)=>{line(x,y,X,Y,"#ffcf76",2);const q=Math.atan2(Y-y,X-x);ctx.beginPath();ctx.moveTo(X,Y);ctx.lineTo(X-9*Math.cos(q-.5),Y-9*Math.sin(q-.5));ctx.lineTo(X-9*Math.cos(q+.5),Y-9*Math.sin(q+.5));ctx.closePath();ctx.fillStyle="#ffcf76";ctx.fill();if(t)label(t,(x+X)/2,(y+Y)/2-10,13,"#ffe3a8");};
+ const bg=ctx.createLinearGradient(0,0,w,h);bg.addColorStop(0,"#091735");bg.addColorStop(1,"#1b3c68");ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+ ctx.strokeStyle="rgba(157,207,255,.10)";ctx.lineWidth=1;for(let x=20;x<w;x+=32)line(x,0,x,h,"rgba(157,207,255,.10)",1);for(let y=20;y<h;y+=32)line(0,y,w,y,"rgba(157,207,255,.10)",1);
+ if(technical){
+  label("NEMU · ENGINEERING CONCEPT",w/2,30,13,"#8fdcff");
+  const kind=/シーブ|滑車|ロープ|巻き上げ|巻上げ/.test(text)?"sheave":/軸受|ベアリング/.test(text)?"bearing":/ブレーキ/.test(text)?"brake":/梁|はり/.test(text)?"beam":/歯車/.test(text)?"gear":"shaft";
+  if(kind==="sheave"){
+   const cx=360,cy=225;for(const [r,col,sw] of [[116,"#c8e8ff",13],[88,"#559bd0",5],[25,"#e4f5ff",5]]){ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.strokeStyle=col;ctx.lineWidth=sw;ctx.stroke();}line(220,65,220,160,"#ffd17c",5);line(500,65,500,160,"#ffd17c",5);arrow(560,75,560,165,"ロープ張力");arrow(360,225,450,225,"D");label("シーブ・ロープ概念断面",360,385,19);label("溝形状・摩擦係数・ロープ径は未反映",360,415,12,"#b8d9f5");
+  }else if(kind==="bearing"){
+   ctx.fillStyle="#416c96";ctx.fillRect(100,190,520,70);ctx.fillStyle="#b9e0ff";ctx.fillRect(120,210,480,30);for(const x of [270,450]){ctx.beginPath();ctx.arc(x,225,70,0,Math.PI*2);ctx.strokeStyle="#e3f4ff";ctx.lineWidth=12;ctx.stroke();}label("軸受・軸の模式図",360,385,19);label("荷重・内部すきま・潤滑条件は未反映",360,415,12,"#b8d9f5");
+  }else if(kind==="beam"){
+   line(100,230,620,230,"#e4f4ff",12);for(const x of [130,590]){ctx.beginPath();ctx.moveTo(x,250);ctx.lineTo(x-28,300);ctx.lineTo(x+28,300);ctx.closePath();ctx.fillStyle="#ffc66d";ctx.fill();}arrow(360,75,360,195,"P");label("単純支持ばり・集中荷重",360,385,19);label("荷重位置・断面・支持条件は別途指定",360,415,12,"#b8d9f5");
+  }else if(kind==="brake"){
+   ctx.beginPath();ctx.arc(360,225,105,0,Math.PI*2);ctx.strokeStyle="#d8efff";ctx.lineWidth=24;ctx.stroke();ctx.beginPath();ctx.arc(360,225,45,0,Math.PI*2);ctx.fillStyle="#416c98";ctx.fill();ctx.fillStyle="#f4b86b";ctx.fillRect(190,115,45,220);ctx.fillRect(485,115,45,220);arrow(360,65,445,95,"制動トルク");label("ブレーキ概念図",360,385,19);label("摩擦材・温度・吸収エネルギーは未評価",360,415,12,"#b8d9f5");
+  }else if(kind==="gear"){
+   for(const [cx,cy,r] of [[275,225,105],[450,225,75]]){ctx.beginPath();for(let k=0;k<48;k++){const q=k*Math.PI/24,rr=k%4<2?r:r*.88;k?ctx.lineTo(cx+Math.cos(q)*rr,cy+Math.sin(q)*rr):ctx.moveTo(cx+Math.cos(q)*rr,cy+Math.sin(q)*rr);}ctx.closePath();ctx.fillStyle="#4279a9";ctx.fill();ctx.strokeStyle="#d2ecff";ctx.lineWidth=4;ctx.stroke();ctx.beginPath();ctx.arc(cx,cy,r*.23,0,Math.PI*2);ctx.fillStyle="#0b1b3a";ctx.fill();}label("歯車かみ合い概念図",360,385,19);label("歯数・モジュール・圧力角は未設計",360,415,12,"#b8d9f5");
+  }else{
+   ctx.fillStyle="#8ecbfa";ctx.fillRect(110,200,500,65);ctx.fillStyle="#d9efff";ctx.fillRect(335,175,50,115);arrow(360,75,360,165,"F");label("回転軸・荷重模式図",360,385,19);label("支持・境界条件・材料特性は未設定",360,415,12,"#b8d9f5");
+  }
+  label("概念図 · 寸法/安全性を保証する設計図ではありません",360,462,11,"#ffdc9d");
+ }else if(mascot){
+  label("NEMU · ORIGINAL CHARACTER",360,32,13,"#8fdcff");const glow=ctx.createRadialGradient(360,225,15,360,225,190);glow.addColorStop(0,"rgba(151,222,255,.8)");glow.addColorStop(1,"rgba(75,130,255,0)");ctx.fillStyle=glow;ctx.fillRect(120,25,480,420);ctx.beginPath();ctx.ellipse(360,225,150,132,0,0,Math.PI*2);const g=ctx.createLinearGradient(230,100,480,350);g.addColorStop(0,"#fff");g.addColorStop(.55,"#a8dcff");g.addColorStop(1,"#5d8fe7");ctx.fillStyle=g;ctx.fill();ctx.strokeStyle="#e8f8ff";ctx.lineWidth=5;ctx.stroke();ctx.fillStyle="#294d85";ctx.beginPath();ctx.ellipse(315,210,10,18,0,0,Math.PI*2);ctx.ellipse(405,210,10,18,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(360,235,22,.15,Math.PI-.15);ctx.strokeStyle="#5279b5";ctx.lineWidth=5;ctx.stroke();label("NEMU",360,410,25);
+ }else{
+  let seed=0;for(const ch of text)seed=(seed*31+ch.charCodeAt(0))>>>0;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  const sea=/海|水|川|湖|波/.test(text),forest=/森|木|山|林/.test(text),flower=/桜|春|花/.test(text),sun=/夕日|夕焼け/.test(text);
+  const colors=sea?["#061a3c","#087eaa","#70dff5"]:forest?["#071e24","#176b55","#b4df83"]:flower?["#321a43","#a84d87","#ffd3e2"]:sun?["#401d4b","#d66c69","#ffce82"]:["#101a46","#3f72b9","#b6eaff"];
+  const g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,colors[0]);g.addColorStop(.58,colors[1]);g.addColorStop(1,colors[2]);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);for(let i=0;i<180;i++){ctx.beginPath();ctx.arc(rnd()*w,rnd()*h*.78,.4+rnd()*2,0,Math.PI*2);ctx.fillStyle="rgba(255,255,255,"+(.25+rnd()*.7)+")";ctx.fill();}ctx.fillStyle="#091b38";ctx.beginPath();ctx.moveTo(0,h*.72);for(let x=0;x<=w;x+=8)ctx.lineTo(x,h*.72+Math.sin(x*.018+seed)*12);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.fill();label(text.slice(0,32),w/2,h-24,19,"#fff");
  }
-
- ctx.fillStyle="#091b38";
- ctx.beginPath();
- ctx.moveTo(0,h*.7);
-
- for(let x=0;x<=w;x+=8){
-  ctx.lineTo(x,h*.7+Math.sin(x*.012+seed)*9+random()*3);
- }
-
- ctx.lineTo(w,h);
- ctx.lineTo(0,h);
- ctx.fill();
-
- ctx.fillStyle="#fff";
- ctx.font="22px sans-serif";
- ctx.fillText(text.slice(0,28),24,h-22);
-
- $("studioStatus").textContent="端末内Canvasで描画しました。";
+ $("studioStatus").textContent=technical?"機械工学の模式図を端末内で描画しました。実設計図・解析結果ではありません。":mascot?"NEMUのキャラクター案を端末内で描画しました。":"端末内Canvas描画です。拡散モデル型の写真品質AI生成ではありません。";
  return canvas;
 }
 
@@ -7380,6 +7350,9 @@ function runTests(){
  test("LLM再起動時に既存モデル保存データを削除しない",()=>LLM.load.toString().includes("保存済みモデルデータは削除していません")&&LLM.load.toString().includes("indexeddb"));
  test("音声割り込み時に発話状態を解除",()=>speak.toString().includes('event?.error==="interrupted"){finish();return;}'));
  test("音声API例外時に次の文節へ進む",()=>speak.toString().includes("Speech segment failed")&&speak.toString().includes("setTimeout(next,80)"));
+ test("画像スタジオがCanvas描画とモード選択を備える",()=>typeof drawArtwork==="function"&&!!$("artCanvas")&&!!$("artMode"));
+ test("画像スタジオにシーブ・軸受・ブレーキの模式図分岐がある",()=>["sheave","bearing","brake"].every(x=>drawArtwork.toString().includes(x)));
+ test("画像スタジオ描画処理は外部APIへ自動送信しない",()=>!drawArtwork.toString().includes("fetch(")&&!drawArtwork.toString().includes("XMLHttpRequest"));
  test("設計レビューエンジンが利用可能",()=>typeof window.NEMU_DESIGN_REVIEW_3600?.plan==="function");
  test("機械工学の巻上機・ブレーキ計算エンジンが利用可能",()=>typeof window.NEMU_HOISTING_SYSTEM_3650?.analyze==="function"&&typeof window.NEMU_ROTATIONAL_BRAKE_3670?.brake==="function");
  const suites=[
@@ -7391,9 +7364,9 @@ function runTests(){
   ["Design review 3.600",()=>window.NEMU_DESIGN_REVIEW_3600?.selfTest?.()]
  ];
  suites.forEach(([name,fn])=>{try{add(name,fn());}catch(e){results.push({suite:name,name:"suite execution",ok:false,error:String(e&&e.message||e)});}});
- return {version:"FINAL 1.0 (3.690)",passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,total:results.length,results};
+ return {version:"IMAGE STUDIO 1.0 (3.700)",passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,total:results.length,results};
 }
-window.NEMU_FINAL_RELEASE_3690={version:"FINAL 1.0 (3.690)",runTests};
+window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.0 (3.700)",runTests};
 })();
 </script>
 
