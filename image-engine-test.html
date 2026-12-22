@@ -18,7 +18,7 @@ small{color:#aebddd}.note{font-size:13px}
 </style>
 </head>
 <body>
-<div id="nemuLiveVersion" style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · PREFLIGHT-GATED MODEL LOAD & RECOVERY v22<br><span style="font-size:12px;font-weight:400">環境診断・モデル取得・生成・復旧を一元管理します。</span></div>
+<div id="nemuLiveVersion" style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · FINAL MODEL PIPELINE & GENERATION HARNESS v23<br><span style="font-size:12px;font-weight:400">公式モデル形式・端末診断・生成・保存・復旧を統合しました。</span></div>
 
 <div class="card" id="dreamLiteCheckCard">
  <b>DreamLite Mobile 対応確認</b>
@@ -31,11 +31,17 @@ small{color:#aebddd}.note{font-size:13px}
 <div class="card" id="dreamLiteLoadCard">
  <b>DreamLite Mobile：実モデル読み込み・画像生成テスト</b>
  <p class="note">実行環境の確認後、必要な場合のみモデル本体を端末へ取得して実生成を試します。モデルは約3.6GBです。初回は大容量通信と保存領域を使用し、端末の空き容量・GPUメモリによっては失敗する可能性があります。モデルの利用はこの端末内で行い、画像生成APIへの課金はありません。</p>
- <p class="note">モデルライセンス：CC BY-NC 4.0（非商用利用）。</p>
+ <p class="note">モデルライセンス：CC BY-NC 4.0（非商用利用）。モデルは公式のdiffusers形式リビジョンを使用します。iPhoneのメモリ状況により1024×1024は失敗する可能性があるため、512から段階的に試してください。</p>
  <label style="display:flex;gap:10px;align-items:flex-start;margin:12px 0"><input id="dreamLiteConsent" type="checkbox" style="width:22px;height:22px;flex:0 0 auto"><span>約3.6GBのモデルデータをダウンロードすることを理解しました。</span></label>
  <button id="dreamLiteLoad" type="button" disabled>同意してDreamLiteを読み込む（約3.6GB）</button>
  <button id="dreamLiteCancel" type="button" disabled style="margin-top:8px;background:#e4b1b1">読み込みを中止</button>
  <p id="dreamLiteLoadStatus" class="note" aria-live="polite">未ダウンロード。上のチェックを入れるまで通信は開始しません。</p>
+ <label for="dreamLiteResolution" class="note">生成解像度（最初は512推奨）</label>
+ <select id="dreamLiteResolution" style="width:100%;margin:6px 0 10px;padding:12px;border-radius:10px;background:#101b3b;color:#fff;border:1px solid #526b9c">
+  <option value="512">512 × 512（負荷を抑えた動作確認）</option>
+  <option value="768">768 × 768（中解像度・負荷増加）</option>
+  <option value="1024">1024 × 1024（高解像度・メモリ負荷大）</option>
+ </select>
  <label for="dreamLitePrompt" class="note">生成プロンプト</label>
  <textarea id="dreamLitePrompt" rows="3" style="width:100%;margin:6px 0 10px;padding:12px;border-radius:10px;background:#101b3b;color:#fff;border:1px solid #526b9c">A beautiful anime-style illustration of a girl, detailed expressive eyes, carefully rendered hair, soft cinematic lighting, polished professional digital art</textarea>
  <button id="dreamLiteGenerate" type="button" disabled>512×512で画像を生成する</button>
@@ -56,11 +62,12 @@ $("dreamLiteLoad").addEventListener("click",async()=>{
  status.textContent="ランタイム preview.2 を読み込み、モデルの取得を開始します。通信量は最大約3.6GBです。Safariを閉じたりページを移動したりしないでください。";
  try{
   const mod=await import("https://cdn.jsdelivr.net/npm/@huggingface/diffusers@0.0.1-preview.2");
-  if(!mod.DreamLiteMobilePipeline||!mod.Generator)throw new Error("DreamLiteMobilePipelineまたはGeneratorが見つかりません");
+  if(!mod.DiffusionPipeline||!mod.Generator)throw new Error("DiffusionPipelineまたはGeneratorが見つかりません");
   const support=await mod.DiffusionPipeline.checkAvailability("carlofkl/DreamLite-mobile");
   if(!support.ok)throw new Error(support.reason||"この端末ではモデルを利用できません");
-  status.textContent="モデル重みを取得・キャッシュしています。初回は数GBの通信が発生します。";
-  dreamLitePipe=await mod.DreamLiteMobilePipeline.from_pretrained("carlofkl/DreamLite-mobile",{
+  status.textContent="DreamLite Mobile（diffusers形式）のモデル重みを取得・キャッシュしています。初回は数GBの通信が発生します。";
+  dreamLitePipe=await mod.DiffusionPipeline.from_pretrained("carlofkl/DreamLite-mobile",{
+   revision:"diffusers",
    device_map:"cpu",
    signal:dreamLiteAbort.signal,
    progress_callback:(stage,step,total)=>{
@@ -90,7 +97,8 @@ $("dreamLiteGenerate").addEventListener("click",async()=>{
  if(!dreamLitePipe||!prompt||btn.disabled)return;
  btn.disabled=true;dreamLiteGenerationAbort=new AbortController();
  $("dreamLiteCancelGeneration").disabled=false;
- status.textContent="生成準備中です。まずは負荷を抑えるため512×512で動作確認します。";
+ const resolution=Number($("dreamLiteResolution").value)||512;
+ status.textContent="生成準備中："+resolution+"×"+resolution+"。高解像度ほど端末メモリ負荷が増えます。";
  const started=performance.now();let lastStage="準備中",lastStep=0;
  const safeText=v=>String(v??"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
  const progress=(stage,step,total)=>{
@@ -101,8 +109,8 @@ $("dreamLiteGenerate").addEventListener("click",async()=>{
  try{
   const {images}=await dreamLitePipe({
    prompt:prompt,
-   height:512,
-   width:512,
+   height:resolution,
+   width:resolution,
    num_inference_steps:4,
    generator:new dreamLiteGenerator().manual_seed(0),
    progress_callback:progress,
@@ -116,7 +124,7 @@ $("dreamLiteGenerate").addEventListener("click",async()=>{
   const oldImg=$("dreamLiteGeneratedImage");if(oldImg&&oldImg.src.startsWith("blob:"))URL.revokeObjectURL(oldImg.src);
   $("dreamLiteImageResult").innerHTML='<img id="dreamLiteGeneratedImage" alt="DreamLite generated image" style="display:block;width:100%;height:auto;border-radius:12px;border:1px solid #526b9c"><a id="dreamLiteSave" style="display:block;color:#9fc4ff;padding:10px 0" download="nemu-dreamlite.png">生成画像を保存</a>';
   $("dreamLiteGeneratedImage").src=url;$("dreamLiteSave").href=url;
-  status.innerHTML='<strong class="good">画像生成に成功しました。</strong><br>512×512の画像データを取得し、表示・保存リンクを作成しました。画像サイズ：'+(blob.size/1024).toFixed(1)+' KB';
+  status.innerHTML='<strong class="good">画像生成に成功しました。</strong><br>'+resolution+'×'+resolution+'の画像を取得し、表示・保存リンクを作成しました。画像サイズ：'+(blob.size/1024).toFixed(1)+' KB';
  }catch(e){
   status.innerHTML='<strong class="bad">画像生成が停止または失敗しました</strong><br>'+safeText(e?.message||e)+'<br>最終進捗：'+safeText(lastStage)+' '+lastStep+'<br>モデルデータは削除していません。';
  }finally{
