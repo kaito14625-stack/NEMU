@@ -5172,7 +5172,8 @@ function drawArtwork(prompt){
   canvas=applyAdaptiveSceneQuality3780(canvas,raw);
  }
  canvas=applyArtDirection3787(canvas,raw);
- canvas=nemuSceneFinish3789(canvas,raw);\n canvas=nemuAnimeFinish3800(canvas,raw);
+ canvas=nemuSceneFinish3789(canvas,raw);
+ canvas=nemuAnimeFinish3800(canvas,raw);
  if(!canvas||canvas!==$("artCanvas"))throw Error("描画エンジンがCanvasを返しませんでした");
  return canvas;
 }
