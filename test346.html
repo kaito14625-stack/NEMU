@@ -689,7 +689,7 @@ footer{
 <section class="panel" id="studioPanel">
  <div class="panel-card">
   <button class="panel-close" data-close="studioPanel" type="button">閉じる ✕</button>
-  <h2>🎨 NEMU Creative Studio · Semantic Scene 2.6</h2>
+  <h2>🎨 NEMU Creative Studio · Scene Composition 2.7</h2>
   <p class="panel-text">追加モデルのダウンロードや外部AI APIを使わない軽量制作エンジンです。現在はCanvasによる手続き型描画です。写真品質の生成AIと同等の品質を保証するものではありません。</p>
   <label for="artMode" class="panel-text">描画モード</label><select id="artMode" style="width:100%;margin:5px 0 9px"><option value="auto">自動判定</option><option value="illustration">風景・イラスト</option><option value="engineering">機械工学模式図</option></select>
   <input id="artPrompt" type="text" placeholder="例：エレベーター用シーブとロープの模式図 / NEMUのキャラクター" style="width:100%">
@@ -1111,7 +1111,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.785";
+const VERSION="3.786";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4509,7 +4509,7 @@ function drawArtworkCore(prompt){
   $("studioStatus").textContent="NEMUの既存キャラクターを維持して描画しました。";return canvas;
  }
  const night=p.time==="night"||(!p.time&&/星空|夜空|月夜/.test(raw)),sunset=p.time==="sunset"||/夕焼け|夕暮れ|夕日/.test(raw),morning=p.time==="morning"||/朝日|日の出|朝焼け/.test(raw);
- const sea=p.environment==="seaside"||/海|浜辺|砂浜|波|灯台/.test(raw),forest=p.environment==="forest"||/森|森林|林|木々/.test(raw),mountain=p.environment==="mountain"||/山|山脈|山頂/.test(raw),city=p.environment==="city"||/街|都会|ビル|夜景/.test(raw);
+ const sea=p.environment==="seaside"||/海|浜辺|砂浜|波|灯台/.test(raw),forest=p.environment==="forest"||/森|森林|林|木々/.test(raw),mountain=p.environment==="mountain"||/山|山脈|山頂/.test(raw),city=p.environment==="city"||/街|都会|ビル|夜景/.test(raw),road=p.environment==="road"||/道路|高速道路|街道|路地/.test(raw),sky=p.environment==="sky"||/雲の上|雲海|空中|天空|青空/.test(raw);
  const winter=p.season==="winter"||p.weather==="snow"||/雪/.test(raw),spring=p.season==="spring"||/桜|春/.test(raw);
  const palette=night?["#07132f","#153e68","#315f79"]:sunset?["#47264f","#bd6473","#f6bd91"]:morning?["#5c9db9","#b8d9d5","#f5d7ad"]:winter?["#152c50","#658ba7","#d6e7ec"]:["#102d50","#3f8195","#b9d8c2"];
  ctx.fillStyle=gradient(0,h,[[0,palette[0]],[.53,palette[1]],[1,palette[2]]]);ctx.fillRect(0,0,w,h);
@@ -4523,7 +4523,7 @@ function drawArtworkCore(prompt){
  if(!night){for(let i=0;i<7;i++){const x=rnd()*w,y=70+rnd()*125,scale=.45+rnd()*.85;ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);ctx.fillStyle=sunset?"rgba(255,207,190,.16)":"rgba(239,249,255,.18)";ctx.beginPath();ctx.ellipse(0,0,48,12,0,0,Math.PI*2);ctx.ellipse(-20,-5,20,13,0,0,Math.PI*2);ctx.ellipse(15,-8,24,17,0,0,Math.PI*2);ctx.fill();ctx.restore();}}
  /* distant ridges */
  const ridge=(base,amp,color,phase)=>{ctx.beginPath();ctx.moveTo(0,h);ctx.lineTo(0,base);for(let x=0;x<=w;x+=5){const y=base-Math.max(0,Math.sin(x*.009+phase))*amp-Math.max(0,Math.sin(x*.021+phase*1.7))*amp*.24;ctx.lineTo(x,y);}ctx.lineTo(w,h);ctx.closePath();ctx.fillStyle=color;ctx.fill();};
- if(mountain||forest||!sea&&!city){ridge(330,105,"rgba(23,53,79,.65)",1.2);ridge(365,70,"rgba(17,64,76,.78)",3.1);}
+ if(mountain||forest||!sea&&!city&&!road&&!sky){ridge(330,105,"rgba(23,53,79,.65)",1.2);ridge(365,70,"rgba(17,64,76,.78)",3.1);}
  if(city){
   for(let x=0;x<w;){const bw=22+rnd()*42,bh=65+rnd()*155,y=345-bh;ctx.fillStyle=["#13263e","#1a3550","#233d59"][Math.floor(rnd()*3)];ctx.fillRect(x,y,bw,bh);for(let yy=y+12;yy<335;yy+=17)for(let xx=x+7;xx<x+bw-4;xx+=12){ctx.fillStyle=rnd()>.43?"rgba(255,211,137,.82)":"rgba(122,181,218,.18)";ctx.fillRect(xx,yy,4,6);}x+=bw+4;}
  }
@@ -4534,6 +4534,16 @@ function drawArtworkCore(prompt){
   for(let i=0;i<90;i++){const y=310+rnd()*150,x=rnd()*w,len=8+rnd()*90;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+len*.5,y-2-rnd()*3,x+len,y);ctx.strokeStyle="rgba(183,231,244,"+(.08+rnd()*.28)+")";ctx.lineWidth=.7+rnd()*2;ctx.stroke();}
   const refl=ctx.createLinearGradient(490,170,490,390);refl.addColorStop(0,"rgba(255,221,165,.38)");refl.addColorStop(1,"rgba(255,221,165,0)");ctx.fillStyle=refl;ctx.beginPath();ctx.moveTo(510,180);ctx.lineTo(570,180);ctx.lineTo(635,390);ctx.lineTo(440,390);ctx.closePath();ctx.fill();
   ctx.fillStyle="#c6a985";ctx.beginPath();ctx.moveTo(0,405);ctx.quadraticCurveTo(170,375,335,405);ctx.quadraticCurveTo(530,435,720,390);ctx.lineTo(720,480);ctx.lineTo(0,480);ctx.closePath();ctx.fill();
+ }else if(road){
+  ctx.fillStyle=gradient(305,h,[[0,"#536b79"],[1,"#111d2c"]]);ctx.fillRect(0,305,w,175);
+  path([[250,305],[470,305],[720,480],[0,480]],"#26313c");
+  line(360,315,360,480,"rgba(248,220,151,.72)",3);
+  for(let y=330;y<475;y+=34){const z=(y-315)/160;line(360-2*z,y,360+2*z,y,"rgba(255,236,183,.75)",1+z*3);}
+  line(250,305,0,480,"rgba(203,218,227,.3)",2);line(470,305,720,480,"rgba(203,218,227,.3)",2);
+  glow(360,310,100,"rgba(205,226,244,ALPHA)",.16);
+ }else if(sky){
+  ctx.fillStyle=gradient(285,h,[[0,"rgba(217,233,244,.04)"],[1,"rgba(228,239,246,.28)"]]);ctx.fillRect(0,285,w,195);
+  for(let i=0;i<18;i++){const x=rnd()*w,y=300+rnd()*150,rx=45+rnd()*90,ry=9+rnd()*19;ctx.fillStyle="rgba(238,247,252,"+(.12+rnd()*.2)+")";ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();}
  }else{
   ctx.fillStyle=gradient(315,h,[[0,forest?"#275c49":winter?"#91a9b0":"#547a62"],[1,winter?"#d9e5e7":spring?"#507a55":"#172f3b"]]);ctx.fillRect(0,315,w,165);
   for(let i=0;i<150;i++){const x=rnd()*w,y=325+rnd()*155;ctx.fillStyle=winter?"rgba(255,255,255,.45)":spring?"rgba(255,206,226,.55)":"rgba(191,216,139,.3)";ctx.beginPath();ctx.ellipse(x,y,1+rnd()*2,.6+rnd()*1.4,rnd(),0,Math.PI*2);ctx.fill();}
