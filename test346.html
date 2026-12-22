@@ -689,7 +689,7 @@ footer{
 <section class="panel" id="studioPanel">
  <div class="panel-card">
   <button class="panel-close" data-close="studioPanel" type="button">閉じる ✕</button>
-  <h2>🎨 NEMU Creative Studio · Stable Renderer 2.4</h2>
+  <h2>🎨 NEMU Creative Studio · Art Direction 2.5</h2>
   <p class="panel-text">追加モデルのダウンロードや外部AI APIを使わない軽量制作エンジンです。現在はCanvasによる手続き型描画です。写真品質の生成AIと同等の品質を保証するものではありません。</p>
   <label for="artMode" class="panel-text">描画モード</label><select id="artMode" style="width:100%;margin:5px 0 9px"><option value="auto">自動判定</option><option value="illustration">風景・イラスト</option><option value="engineering">機械工学模式図</option></select>
   <input id="artPrompt" type="text" placeholder="例：エレベーター用シーブとロープの模式図 / NEMUのキャラクター" style="width:100%">
@@ -1111,7 +1111,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.783";
+const VERSION="3.784";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4566,11 +4566,35 @@ function drawArtworkCore(prompt){
   ctx.restore();glow(cx,285,110,"rgba(185,222,255,ALPHA)",.12);
  }else if(subject==="person"){
   const cx=p.composition==="left"?260:p.composition==="right"?470:360;
-  ctx.save();ctx.translate(cx,0);ctx.fillStyle="rgba(0,0,0,.28)";ctx.beginPath();ctx.ellipse(0,426,62,10,0,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle="#17283c";ctx.beginPath();ctx.moveTo(-35,410);ctx.lineTo(-24,305);ctx.quadraticCurveTo(0,286,25,305);ctx.lineTo(39,410);ctx.closePath();ctx.fill();
-  ctx.strokeStyle="#17283c";ctx.lineWidth=19;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(-22,320);ctx.lineTo(-57,378);ctx.moveTo(22,320);ctx.lineTo(54,370);ctx.stroke();
-  ctx.strokeStyle="#d9b59b";ctx.lineWidth=13;ctx.beginPath();ctx.moveTo(-10,410);ctx.lineTo(-18,449);ctx.moveTo(13,410);ctx.lineTo(20,449);ctx.stroke();
-  ctx.fillStyle="#d9b59b";ctx.beginPath();ctx.arc(0,275,28,0,Math.PI*2);ctx.fill();ctx.fillStyle="#342b32";ctx.beginPath();ctx.arc(0,265,29,Math.PI,Math.PI*2);ctx.fill();ctx.restore();
+  const isBoy=/男の子|少年|男性/.test(raw),isAdult=/女性|男性|大人/.test(raw);
+  const hair=isBoy?"#344052":"#332a3d",skin="#edc5aa",cloth=/白い服|白 vestido|白いドレス/.test(raw)?"#e8e8e2":isBoy?"#3e6487":"#8b5878";
+  ctx.save();ctx.translate(cx,0);
+  ctx.fillStyle="rgba(0,0,0,.24)";ctx.beginPath();ctx.ellipse(0,440,66,10,0,0,Math.PI*2);ctx.fill();
+  // legs and shoes, with separated silhouette
+  ctx.strokeStyle="#28364a";ctx.lineWidth=17;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(-15,389);ctx.quadraticCurveTo(-22,418,-27,443);ctx.moveTo(15,389);ctx.quadraticCurveTo(22,418,28,443);ctx.stroke();
+  ctx.strokeStyle="#202b3b";ctx.lineWidth=10;ctx.beginPath();ctx.moveTo(-27,443);ctx.lineTo(-42,447);ctx.moveTo(28,443);ctx.lineTo(42,447);ctx.stroke();
+  // torso with shoulder and waist shaping
+  ctx.fillStyle=cloth;ctx.beginPath();ctx.moveTo(-24,300);ctx.quadraticCurveTo(-39,305,-43,337);ctx.lineTo(-32,395);ctx.quadraticCurveTo(0,407,32,395);ctx.lineTo(43,337);ctx.quadraticCurveTo(39,305,24,300);ctx.quadraticCurveTo(0,291,-24,300);ctx.closePath();ctx.fill();
+  const fabric=ctx.createLinearGradient(-40,0,42,0);fabric.addColorStop(0,"rgba(0,0,0,.22)");fabric.addColorStop(.48,"rgba(255,255,255,.18)");fabric.addColorStop(1,"rgba(0,0,0,.16)");ctx.fillStyle=fabric;ctx.fill();
+  ctx.strokeStyle="rgba(255,255,255,.28)";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-7,310);ctx.quadraticCurveTo(-2,345,-8,385);ctx.moveTo(9,311);ctx.quadraticCurveTo(14,350,8,385);ctx.stroke();
+  // arms, sleeves and hands
+  ctx.strokeStyle=cloth;ctx.lineWidth=19;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(-25,315);ctx.quadraticCurveTo(-43,337,-48,365);ctx.moveTo(25,315);ctx.quadraticCurveTo(42,337,48,365);ctx.stroke();
+  ctx.strokeStyle=skin;ctx.lineWidth=11;ctx.beginPath();ctx.moveTo(-48,365);ctx.lineTo(-52,386);ctx.moveTo(48,365);ctx.lineTo(52,386);ctx.stroke();
+  // neck and face
+  ctx.fillStyle=skin;ctx.fillRect(-8,286,16,25);ctx.beginPath();ctx.ellipse(0,263,25,32,0,0,Math.PI*2);ctx.fill();
+  // ears
+  ctx.beginPath();ctx.ellipse(-25,267,5,9,0,0,Math.PI*2);ctx.ellipse(25,267,5,9,0,0,Math.PI*2);ctx.fill();
+  // hair cap, side locks and back hair
+  ctx.fillStyle=hair;ctx.beginPath();ctx.moveTo(-25,268);ctx.quadraticCurveTo(-34,216,0,216);ctx.quadraticCurveTo(36,218,26,270);ctx.quadraticCurveTo(15,244,4,250);ctx.quadraticCurveTo(-8,239,-25,268);ctx.fill();
+  ctx.beginPath();ctx.moveTo(-23,250);ctx.quadraticCurveTo(-38,285,-26,318);ctx.quadraticCurveTo(-12,302,-15,273);ctx.fill();ctx.beginPath();ctx.moveTo(22,247);ctx.quadraticCurveTo(38,280,27,313);ctx.quadraticCurveTo(14,295,16,269);ctx.fill();
+  // eyes, nose, mouth and cheek color
+  ctx.fillStyle="#4a3942";ctx.beginPath();ctx.ellipse(-9,267,2.7,4.2,0,0,Math.PI*2);ctx.ellipse(9,267,2.7,4.2,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="rgba(125,76,78,.8)";ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-3,282);ctx.quadraticCurveTo(0,284,3,282);ctx.stroke();
+  ctx.fillStyle="rgba(238,135,145,.22)";ctx.beginPath();ctx.ellipse(-15,279,6,3,0,0,Math.PI*2);ctx.ellipse(15,279,6,3,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="#a45d68";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-4,289);ctx.quadraticCurveTo(0,293,4,289);ctx.stroke();
+  // rim light
+  ctx.strokeStyle="rgba(255,220,184,.52)";ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,263,27,-2.5,-.55);ctx.stroke();
+  ctx.restore();
  }else if(subject==="fox"||subject==="deer"||subject==="wolf"||subject==="horse"||subject==="bird"||subject==="dragon"||subject==="butterfly"||subject==="lighthouse"||subject==="ship"||subject==="castle"||subject==="robot"||subject==="car"){
   const cx=p.composition==="left"?250:p.composition==="right"?480:365;
   ctx.save();ctx.translate(cx,0);
@@ -4590,15 +4614,29 @@ function drawArtworkCore(prompt){
    if(subject==="bird"){ctx.fillStyle="#d7e5ec";ctx.beginPath();ctx.ellipse(0,by,45,28,-.2,0,Math.PI*2);ctx.fill();ctx.fillStyle="#a9bdca";ctx.beginPath();ctx.moveTo(-10,by);ctx.quadraticCurveTo(-70,by-75,-62,by+7);ctx.quadraticCurveTo(-30,by+22,-10,by);ctx.fill();ctx.fillStyle="#e9c47b";ctx.beginPath();ctx.moveTo(38,by-4);ctx.lineTo(67,by+2);ctx.lineTo(38,by+8);ctx.fill();ctx.fillStyle="#172d43";ctx.beginPath();ctx.arc(20,by-8,3,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#d7e5ec";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-8,by+24);ctx.lineTo(-12,by+48);ctx.moveTo(10,by+24);ctx.lineTo(6,by+48);ctx.stroke();}
    else{for(const side of [-1,1])for(let k=0;k<2;k++){ctx.beginPath();ctx.ellipse(side*(22+k*15),by-13+k*28,23,31,side*(.45+k*.3),0,Math.PI*2);ctx.fillStyle=k?"#e9a6c7":"#8fc7ed";ctx.fill();ctx.strokeStyle="rgba(255,255,255,.75)";ctx.lineWidth=2;ctx.stroke();}ctx.strokeStyle="#3d394c";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(0,by-23);ctx.lineTo(0,by+28);ctx.stroke();ctx.beginPath();ctx.moveTo(-2,by-20);ctx.quadraticCurveTo(-23,by-48,-29,by-42);ctx.moveTo(2,by-20);ctx.quadraticCurveTo(23,by-48,29,by-42);ctx.stroke();}
   }else if(subject==="dragon"){
-   const by=245;
-   /* stylized fantasy dragon: body, folded wings, horns, tail and glowing core */
-   ctx.fillStyle="#355b70";ctx.beginPath();ctx.ellipse(0,by+58,69,38,-.12,0,Math.PI*2);ctx.fill();
-   ctx.strokeStyle="#355b70";ctx.lineWidth=19;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(46,by+55);ctx.bezierCurveTo(115,by+90,118,by+5,157,by-5);ctx.stroke();
-   ctx.fillStyle="#527f8d";ctx.beginPath();ctx.moveTo(-18,by+32);ctx.quadraticCurveTo(-95,by-72,-135,by-47);ctx.quadraticCurveTo(-94,by+4,-75,by+58);ctx.closePath();ctx.fill();
-   ctx.beginPath();ctx.moveTo(12,by+26);ctx.quadraticCurveTo(70,by-73,116,by-52);ctx.quadraticCurveTo(84,by+9,55,by+57);ctx.closePath();ctx.fill();
-   ctx.strokeStyle="#b8d3cf";ctx.lineWidth=3;for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*12,by+25);ctx.lineTo(side*side*75,by-36);ctx.moveTo(side*12,by+25);ctx.lineTo(side*side*90,by+20);ctx.stroke();}
-   ctx.fillStyle="#527f8d";ctx.beginPath();ctx.arc(-5,by-8,38,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.moveTo(-28,by-35);ctx.lineTo(-43,by-67);ctx.lineTo(-4,by-42);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(4,by-39);ctx.lineTo(25,by-69);ctx.lineTo(29,by-31);ctx.closePath();ctx.fill();
-   ctx.fillStyle="#f6d18a";ctx.beginPath();ctx.arc(-18,by-12,4,0,Math.PI*2);ctx.fill();glow(0,by+55,60,"rgba(115,224,219,ALPHA)",.17);
+   const by=244,dragonRed=/赤い|紅|炎/.test(raw),dc=dragonRed?"#a64d4c":"#426e82",wing=dragonRed?"#713b48":"#31596f";
+   // Far wing first, with visible finger bones and membrane panels
+   ctx.fillStyle=wing;ctx.beginPath();ctx.moveTo(-22,by+20);ctx.quadraticCurveTo(-94,by-110,-160,by-92);ctx.lineTo(-126,by-22);ctx.lineTo(-148,by+8);ctx.quadraticCurveTo(-87,by+5,-62,by+70);ctx.closePath();ctx.fill();
+   ctx.strokeStyle="rgba(220,231,226,.48)";ctx.lineWidth=2;for(const q of [[-25,by+20,-150,by-88],[-25,by+20,-128,by-15],[-25,by+20,-76,by+43]]){ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.quadraticCurveTo((q[0]+q[2])/2,q[3]-15,q[2],q[3]);ctx.stroke();}
+   // Tail with pointed spade
+   ctx.strokeStyle=dc;ctx.lineWidth=17;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(47,by+57);ctx.bezierCurveTo(105,by+94,133,by+30,151,by-5);ctx.stroke();
+   ctx.fillStyle=dc;path([[142,by+1],[174,by-18],[164,by+14],[178,by+24],[145,by+25]],dc);
+   // Torso and belly plates
+   ctx.fillStyle=dc;ctx.beginPath();ctx.ellipse(0,by+54,70,39,-.12,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle=dragonRed?"#e4b0a0":"#c5d7ca";ctx.beginPath();ctx.ellipse(5,by+61,45,25,-.08,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle="rgba(63,56,60,.35)";ctx.lineWidth=1.4;for(let k=0;k<5;k++){ctx.beginPath();ctx.moveTo(-30+k*12,by+48+k*2);ctx.quadraticCurveTo(-22+k*12,by+62+k*2, -15+k*12,by+72+k*2);ctx.stroke();}
+   // Near wing, layered membrane
+   ctx.fillStyle=dragonRed?"#c36b61":"#5c8996";ctx.beginPath();ctx.moveTo(-5,by+22);ctx.quadraticCurveTo(52,by-103,126,by-80);ctx.lineTo(100,by-20);ctx.lineTo(113,by+18);ctx.quadraticCurveTo(56,by+6,45,by+65);ctx.closePath();ctx.fill();
+   ctx.strokeStyle="rgba(230,239,233,.55)";ctx.lineWidth=2.3;for(const q of [[0,by+23,120,by-77],[0,by+23,100,by-20],[0,by+23,108,by+17]]){ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.quadraticCurveTo((q[0]+q[2])/2,q[3]-12,q[2],q[3]);ctx.stroke();}
+   // Neck, head, muzzle, horns and jaw
+   ctx.strokeStyle=dc;ctx.lineWidth=29;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(-28,by+38);ctx.quadraticCurveTo(-60,by+2,-48,by-30);ctx.stroke();
+   ctx.fillStyle=dc;ctx.beginPath();ctx.arc(-52,by-34,34,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.moveTo(-76,by-49);ctx.lineTo(-92,by-88);ctx.lineTo(-58,by-61);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(-42,by-61);ctx.lineTo(-27,by-96);ctx.lineTo(-25,by-48);ctx.closePath();ctx.fill();
+   ctx.fillStyle=dragonRed?"#e4b0a0":"#d5dfd4";ctx.beginPath();ctx.ellipse(-81,by-19,25,12,-.15,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle="#f5d37d";ctx.beginPath();ctx.ellipse(-62,by-42,5,3,0,0,Math.PI*2);ctx.fill();ctx.fillStyle="#1d2734";ctx.fillRect(-64,by-45,2,6);
+   // Scales as small, low-contrast arcs and specular edges
+   ctx.strokeStyle="rgba(239,220,192,.24)";ctx.lineWidth=1;for(let row=0;row<3;row++)for(let col=0;col<9;col++){const x=-48+col*11,y=by+32+row*12;ctx.beginPath();ctx.arc(x,y,5,.1,Math.PI-.1);ctx.stroke();}
+   ctx.strokeStyle="rgba(255,222,178,.55)";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-75,by-61);ctx.quadraticCurveTo(-57,by-82,-35,by-65);ctx.stroke();
+   glow(-10,by+45,82,dragonRed?"rgba(255,116,87,ALPHA)":"rgba(115,224,219,ALPHA)",.12);
   }else if(subject==="lighthouse"){
    glow(5,170,110,"rgba(255,225,160,ALPHA)",.3);ctx.fillStyle="#eee9dc";path([[-45,405],[-28,180],[28,180],[48,405]],"#e7e2d5");ctx.fillStyle="#b95f58";ctx.fillRect(-32,245,68,19);ctx.fillRect(-38,320,80,18);ctx.fillStyle="#263b53";ctx.fillRect(-25,155,50,30);ctx.fillRect(-32,140,64,12);ctx.fillStyle="#ffe4a4";ctx.fillRect(-14,165,28,15);ctx.fillRect(-10,285,20,32);
   }else if(subject==="ship"){
