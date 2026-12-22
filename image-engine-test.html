@@ -18,12 +18,12 @@ small{color:#aebddd}.note{font-size:13px}
 </style>
 </head>
 <body>
-<div id="nemuLiveVersion" style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · MODEL DIAGNOSTICS v15<br><span style="font-size:12px;font-weight:400">モデル読み込み・生成の進捗を個別表示します。</span></div>
+<div id="nemuLiveVersion" style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · BUTTON EXECUTION FIX v18<br><span style="font-size:12px;font-weight:400">モデル読み込み・生成の進捗を個別表示します。</span></div>
 
 <div class="card" id="dreamLiteCheckCard">
  <b>DreamLite Mobile 対応確認</b>
  <p class="note">まずボタンの反応と、iPhone Safariでの実行条件を確認します。この確認ではモデル本体（約3.6GB）はダウンロードしません。</p>
- <button id="dreamLiteCheck" type="button" onclick="document.getElementById('dreamLiteResult').textContent='タップを検知しました。対応確認を開始します。'">DreamLiteの対応を確認する</button>
+ <button id="dreamLiteCheck" type="button">DreamLiteの対応を確認する</button>
  <p id="dreamLiteResult" class="note" aria-live="polite">未確認です。ボタンを押してください。</p>
 </div>
 
@@ -46,208 +46,6 @@ small{color:#aebddd}.note{font-size:13px}
 <p>画像生成モデルをダウンロードする前に、iPhoneのSafariでローカルAI実行に必要な機能を確認します。<b>この検査ではモデルのダウンロードも通信による画像生成も行いません。</b></p>
  <script>
 const $=id=>document.getElementById(id);
-$("runtimeCheck").addEventListener("click",async()=>{
- const btn=$("runtimeCheck"),status=$("runtimeStatus"),details=$("runtimeDetails");
- btn.disabled=true;btn.textContent="診断中…";
- status.textContent="SafariのGPU・メモリ・保存機能を実測しています。";
- details.replaceChildren();
- const items=[];
- const add=(name,value,ok)=>items.push({name,value,ok});
- add("HTTPS / Secure Context",window.isSecureContext?"有効":"無効",!!window.isSecureContext);
- add("WebGPU API",!!navigator.gpu?"利用可能":"利用不可",!!navigator.gpu);
- let adapter=null;
- if(navigator.gpu){try{adapter=await navigator.gpu.requestAdapter()}catch(e){}}
- add("GPU Adapter",adapter?"取得成功":"取得できない",!!adapter);
- if(adapter){
-  const lim=adapter.limits||{};
-  add("最大GPUバッファ",lim.maxBufferSize?Math.round(lim.maxBufferSize/1024/1024)+" MB":"非公開",!!lim.maxBufferSize);
-  add("最大Storage Binding",lim.maxStorageBufferBindingSize?Math.round(lim.maxStorageBufferBindingSize/1024/1024)+" MB":"非公開",!!lim.maxStorageBufferBindingSize);
-  add("GPU機能数",adapter.features?.size??"非公開",true);
- }
- let estimate=null;
- try{estimate=await navigator.storage?.estimate?.()}catch(e){}
- if(estimate){
-  add("推定保存使用量",estimate.usage!=null?(estimate.usage/1024/1024).toFixed(1)+" MB":"非公開",true);
-  add("推定保存上限",estimate.quota!=null?(estimate.quota/1024/1024/1024).toFixed(2)+" GB":"非公開",true);
-  if(estimate.quota!=null&&estimate.usage!=null)add("推定残容量",((estimate.quota-estimate.usage)/1024/1024/1024).toFixed(2)+" GB",estimate.quota-estimate.usage>=4.5*1024**3);
- }else add("Storage Estimate API","利用不可",false);
- add("IndexedDB",!!window.indexedDB?"利用可能":"利用不可",!!window.indexedDB);
- add("WebAssembly",!!window.WebAssembly?"利用可能":"利用不可",!!window.WebAssembly);
- add("Worker",!!window.Worker?"利用可能":"利用不可",!!window.Worker);
- add("SharedArrayBuffer",!!window.SharedArrayBuffer?"利用可能":"利用不可",!!window.SharedArrayBuffer);
- for(const item of items){
-  const row=document.createElement("div");row.className="row";
-  const n=document.createElement("span");n.className="name";n.textContent=item.name;
-  const v=document.createElement("span");v.className="value "+(item.ok?"good":"warn");v.textContent=String(item.value);
-  row.append(n,v);details.append(row);
- }
- const gpuOK=!!adapter,storageOK=estimate?.quota!=null&&estimate?.usage!=null&&(estimate.quota-estimate.usage)>=4.5*1024**3;
- status.innerHTML=gpuOK&&storageOK?'<strong class="good">GPUと推定保存容量の基本条件を確認しました。</strong><br>ただし、画像生成モデルの実行互換性やメモリ確保は未確認です。':'<strong class="warn">画像生成モデル導入前に解決・追加確認が必要です。</strong><br>この結果だけでモデルをダウンロードしないでください。';
- btn.disabled=false;btn.textContent="実行条件を再診断";
-});
-
-const rows=[];
-function add(name,value,state="warn"){rows.push({name,value,state});}
-function stateText(s){return s==="good"?"利用可能":s==="bad"?"非対応・不可":"要追加検証";}
-async function run(){
- rows.length=0;$("overall").textContent="端末機能を検査中…";
- const secure=window.isSecureContext;
- add("HTTPS / Secure Context",secure?"有効":"無効",secure?"good":"bad");
- const ua=navigator.userAgent||"";
- const ios=(ua.match(/OS (\d+)[._](\d+)/)||[]);
- add("OS情報",ios.length?"iOS/iPadOS "+ios[1]+"."+ios[2]:(/iPhone|iPad/.test(ua)?"iOS系端末":"UAから判定不可"),ios.length?"good":"warn");
- add("WebGPU API",!!navigator.gpu, navigator.gpu?"good":"bad");
- let adapter=null;
- if(navigator.gpu){
-  try{
-   adapter=await navigator.gpu.requestAdapter();
-   add("WebGPU Adapter",!!adapter,adapter?"good":"bad");
-   if(adapter){
-    const info=adapter.info||{};
-    add("GPU情報",[info.vendor,info.architecture,info.description].filter(Boolean).join(" / ")||"詳細非公開");
-    const f=adapter.features?Array.from(adapter.features):[];
-    add("WebGPU features",f.length?f.join(", "):"公開featureなし");
-    const lim=adapter.limits||{};
-    add("最大バッファサイズ",lim.maxBufferSize?Math.round(lim.maxBufferSize/1024/1024)+" MB":"取得不可");
-   }
-  }catch(e){add("WebGPU Adapter",String(e.message||e),"bad");}
- }else add("WebGPU Adapter","APIなし","bad");
- let gl=false;try{const c=document.createElement("canvas");gl=!!(c.getContext("webgl2")||c.getContext("webgl"));}catch(e){}
- add("WebGL fallback",gl,gl?"good":"warn");
- add("WebAssembly",typeof WebAssembly!=="undefined",typeof WebAssembly!=="undefined"?"good":"bad");
- add("SharedArrayBuffer",typeof SharedArrayBuffer!=="undefined",typeof SharedArrayBuffer!=="undefined"?"good":"warn");
- add("Cross-origin isolation",!!self.crossOriginIsolated,self.crossOriginIsolated?"good":"warn");
- add("IndexedDB",!!window.indexedDB,window.indexedDB?"good":"bad");
- add("Cache Storage",!!(navigator.storage&&"estimate" in navigator.storage),navigator.storage&&"estimate" in navigator.storage?"good":"warn");
- let estimate=null;
- try{if(navigator.storage?.estimate)estimate=await navigator.storage.estimate();}catch(e){}
- add("利用中ストレージ",estimate?((estimate.usage||0)/1024/1024).toFixed(1)+" MB":"取得不可");
- add("ストレージ上限目安",estimate?.quota?((estimate.quota||0)/1024/1024/1024).toFixed(2)+" GB":"取得不可");
- let opfs=false;try{opfs=!!(navigator.storage&&navigator.storage.getDirectory);if(opfs)await navigator.storage.getDirectory();}catch(e){opfs=false;}
- add("OPFS（ファイル保存）",opfs,opfs?"good":"warn");
- let persist=false;try{persist=!!(await navigator.storage?.persist?.());}catch(e){}
- add("永続ストレージ許可",persist?"許可済み":"未許可または未対応",persist?"good":"warn");
- add("WebGPUでの画像生成",adapter?"未検証（次段階で実測）":"現状は実行不可","warn");
- $("results").innerHTML=rows.map(r=>'<div class="row"><span class="name">'+r.name+'</span><span class="value '+r.state+'">'+String(r.value).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+'</span></div>').join("");
- const can=secure&&!!adapter;
- $("overall").innerHTML=can?'<strong class="good">WebGPUの基礎機能を確認しました。</strong><br><small>画像生成モデルの実動作テストへ進める候補端末です。</small>':'<strong class="bad">この環境ではWebGPU実行の前提を満たしていません。</strong><br><small>この結果だけで画像生成自体の可否を最終判断せず、原因を確認します。</small>';
-}
-async function runGpuTest(){
- const out=$("gpuResult"),btn=$("gpuTest");
- btn.disabled=true;btn.textContent="GPU計算中…";out.textContent="GPUデバイスを準備しています…";
- let device=null,buffers=[];
- try{
-  if(!navigator.gpu)throw new Error("WebGPU APIがありません");
-  const adapter=await navigator.gpu.requestAdapter();
-  if(!adapter)throw new Error("GPU Adapterを取得できません");
-  device=await adapter.requestDevice();
-  const count=1024,bytes=count*4;
-  const shader=device.createShaderModule({code:
-   "@group(0) @binding(0) var<storage, read_write> values: array<u32>;\n"+
-   "@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3<u32>){\n"+
-   " let i=id.x; if(i<arrayLength(&values)){values[i]=i*3u+7u;}\n}"
-  });
-  const pipeline=device.createComputePipeline({layout:"auto",compute:{module:shader,entryPoint:"main"}});
-  const data=device.createBuffer({size:bytes,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
-  const read=device.createBuffer({size:bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
-  buffers.push(data,read);
-  const bind=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:data}}]});
-  const encoder=device.createCommandEncoder();
-  const pass=encoder.beginComputePass();pass.setPipeline(pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(Math.ceil(count/64));pass.end();
-  encoder.copyBufferToBuffer(data,0,read,0,bytes);
-  const t0=performance.now();device.queue.submit([encoder.finish()]);
-  await read.mapAsync(GPUMapMode.READ);
-  const values=new Uint32Array(read.getMappedRange().slice(0));
-  const checks=[values[0]===7,values[512]===1543,values[1023]===3076];
-  read.unmap();
-  const elapsed=(performance.now()-t0).toFixed(1);
-  if(checks.every(Boolean)){
-   out.innerHTML='<strong class="good">GPU計算成功</strong><br>1024個の値をGPUで計算し、結果を読み戻しました。<br>確認値：7 / 1543 / 3076<br>送受信データ：8 KB未満・計算時間：約 '+elapsed+' ms';
-  }else throw new Error("計算結果が一致しません");
- }catch(e){
-  out.innerHTML='<strong class="bad">GPU計算テスト失敗</strong><br>'+String(e.message||e).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
- }finally{
-  for(const b of buffers){try{b.destroy()}catch(e){}}
-  try{device?.destroy()}catch(e){}
-  btn.disabled=false;btn.textContent="GPU実行テストを再実行";
- }
-}
-async function runImageComputeTest(){
- const btn=$("imageComputeTest"),out=$("imageComputeResult");
- btn.disabled=true;btn.textContent="画像処理を実行中…";
- out.textContent="GPUと画像バッファを準備しています…";
- let device=null,buffers=[];
- const W=512,H=512,C=4,N=W*H*C,BYTES=N*4;
- try{
-  if(!navigator.gpu)throw new Error("WebGPU APIがありません");
-  const adapter=await navigator.gpu.requestAdapter();
-  if(!adapter)throw new Error("GPU Adapterを取得できません");
-  const lim=adapter.limits||{};
-  if((lim.maxBufferSize||0)<BYTES||(lim.maxStorageBufferBindingSize||0)<BYTES)throw new Error("GPUの最大バッファ上限が画像処理テストに足りません（約4MB/バッファが必要）");
-  device=await adapter.requestDevice();
-  const input=new Float32Array(N);
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-   const p=(y*W+x)*4;
-   input[p]=x/(W-1);input[p+1]=y/(H-1);input[p+2]=((x+y)%256)/255;input[p+3]=1;
-  }
-  const src=device.createBuffer({size:BYTES,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
-  const dst=device.createBuffer({size:BYTES,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
-  const read=device.createBuffer({size:BYTES,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
-  buffers.push(src,dst,read);
-  device.queue.writeBuffer(src,0,input);
-  const shader=device.createShaderModule({code:
-   "@group(0) @binding(0) var<storage, read> src: array<f32>;\n"+
-   "@group(0) @binding(1) var<storage, read_write> dst: array<f32>;\n"+
-   "@compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) gid: vec3<u32>){\n"+
-   " if(gid.x>=512u || gid.y>=512u){return;}\n"+
-   " let base=(gid.y*512u+gid.x)*4u;\n"+
-   " for(var c:u32=0u;c<4u;c=c+1u){var sum:f32=0.0;\n"+
-   "  for(var oy:i32=-1;oy<=1;oy=oy+1){for(var ox:i32=-1;ox<=1;ox=ox+1){\n"+
-   "   let px=u32(clamp(i32(gid.x)+ox,0,511));let py=u32(clamp(i32(gid.y)+oy,0,511));\n"+
-   "   let idx=(py*512u+px)*4u+c;sum=sum+src[idx];\n"+
-   "  }}dst[base+c]=sum/9.0;\n"+
-   " }\n"+
-   "}\n"
-  });
-  const pipeline=device.createComputePipeline({layout:"auto",compute:{module:shader,entryPoint:"main"}});
-  const bind=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[
-   {binding:0,resource:{buffer:src}},{binding:1,resource:{buffer:dst}}
-  ]});
-  const encoder=device.createCommandEncoder();
-  const pass=encoder.beginComputePass();pass.setPipeline(pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(64,64);pass.end();
-  encoder.copyBufferToBuffer(dst,0,read,0,BYTES);
-  const t0=performance.now();
-  device.queue.submit([encoder.finish()]);
-  await device.queue.onSubmittedWorkDone();
-  await read.mapAsync(GPUMapMode.READ);
-  const result=new Float32Array(read.getMappedRange().slice(0));
-  read.unmap();
-  function expected(x,y,c){
-   let sum=0;
-   for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
-    const px=Math.max(0,Math.min(W-1,x+ox)),py=Math.max(0,Math.min(H-1,y+oy));
-    const p=(py*W+px)*4;
-    sum+=c===0?px/(W-1):c===1?py/(H-1):c===2?((px+py)%256)/255:1;
-   }
-   return sum/9;
-  }
-  const samples=[[0,0],[256,256],[511,511],[123,321]];
-  let maxError=0;
-  for(const [x,y] of samples)for(let c=0;c<4;c++){
-   const actual=result[(y*W+x)*4+c],want=expected(x,y,c);
-   maxError=Math.max(maxError,Math.abs(actual-want));
-  }
-  const ms=(performance.now()-t0).toFixed(1);
-  if(maxError>0.0001)throw new Error("GPU出力の検算に失敗しました（最大誤差 "+maxError+"）");
-  out.innerHTML='<strong class="good">GPU画像処理テスト成功</strong><br>512×512・RGBA画像（約4MB）に3×3近傍ぼかしを実行し、GPUから読み戻しました。<br>検査点：4か所×4チャンネル／最大誤差：'+maxError.toFixed(7)+'<br>GPU処理・読み戻し時間：約 '+ms+' ms<br>一時GPUバッファ：約12 MB。モデルの生成能力・速度を保証する試験ではありません。';
- }catch(e){
-  out.innerHTML='<strong class="bad">GPU画像処理テスト失敗</strong><br>'+String(e.message||e).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
- }finally{
-  for(const b of buffers){try{b.destroy()}catch(e){}}
-  try{device?.destroy()}catch(e){}
-  btn.disabled=false;btn.textContent="GPU画像処理テストを再実行";
- }
-}
 let dreamLitePipe=null,dreamLiteGenerator=null,dreamLiteAbort=null;
 $("dreamLiteConsent").addEventListener("change",e=>{$("dreamLiteLoad").disabled=!e.target.checked||!!dreamLitePipe;});
 $("dreamLiteLoad").addEventListener("click",async()=>{
@@ -351,10 +149,6 @@ if(dreamLiteCheckButton){
   runDreamLiteCheck();
  });
 }
-$("gpuTest").addEventListener("click",runGpuTest);
-$("imageComputeTest").addEventListener("click",runImageComputeTest);
-$("rerun").addEventListener("click",run);
-run();
 </script>
 
 </body>
