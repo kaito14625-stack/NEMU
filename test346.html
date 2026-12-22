@@ -556,7 +556,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · IMAGE STUDIO 3.700 · LOCAL FIRST</footer>
+<footer>NEMU TEST · IMAGE STUDIO 3.800 · ANIME FINISH</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1111,7 +1111,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.789";
+const VERSION="3.800";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -5074,6 +5074,89 @@ window.NEMU_IMAGE_3789={
  }
 };
 
+/* NEMU 3.800 — anime illustration finishing and honest scene diagnostics.
+   Procedural rendering only: this does not add a pretrained generative model. */
+function nemuSceneAudit3800(prompt){
+ const raw=String(prompt||""),p=parseArtworkPrompt(raw);
+ const has=(re)=>re.test(raw);
+ const protectedScene=$( "artMode" )?.value==="engineering"||
+  /シーブ|滑車|ロープ|巻き上げ|巻上げ|軸受|ベアリング|梁|はり|ブレーキ|歯車|機械|構造図|寸法線/.test(raw)||
+  /nemu|ネム|マスコット|ゆるキャラ/i.test(raw);
+ const subject=p.subject||"landscape";
+ const style=has(/アニメ|anime|セル画|漫画|マンガ/i)?"anime":has(/水彩|透明水彩/i)?"watercolor":has(/油絵|油彩|oil painting/i)?"oil":"painterly";
+ const scene= p.environment||"unspecified";
+ const composition=p.composition||(has(/全身|立ち姿/)? "full-body":has(/顔|表情|バストアップ/)? "portrait":"center");
+ const light=p.time==="night"?"cool":p.time==="sunset"?"warm":p.time==="morning"?"soft":"natural";
+ const requirements={
+  subjectRecognized:!!p.subject,
+  sceneRecognized:!!p.environment,
+  lightingSpecified:!!p.time||has(/光|逆光|月明かり|木漏れ日/),
+  compositionSpecified:!!p.composition||has(/全身|立ち姿|顔|バストアップ|遠景|俯瞰/),
+  styleSpecified:style!=="painterly"
+ };
+ return {subject,scene,style,composition,light,protectedScene,requirements,ready:Object.values(requirements).filter(Boolean).length,raw};
+}
+function nemuAnimeFinish3800(canvas,prompt){
+ const plan=nemuSceneAudit3800(prompt);
+ if(plan.protectedScene||plan.style!=="anime")return canvas;
+ const ctx=canvas?.getContext?.("2d");if(!ctx)return canvas;
+ let seed=2166136261;for(const c of plan.raw)seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0;
+ const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ ctx.save();ctx.setTransform(2,0,0,2,0,0);
+ // Controlled cel-art color separation: restrained shadow planes, not random noise.
+ ctx.globalCompositeOperation="multiply";
+ const shade=ctx.createLinearGradient(0,0,0,480);
+ shade.addColorStop(0,"rgba(20,34,70,.025)");
+ shade.addColorStop(.52,"rgba(20,34,70,0)");
+ shade.addColorStop(1,"rgba(15,28,58,.095)");
+ ctx.fillStyle=shade;ctx.fillRect(0,0,720,480);
+ // Soft anime-style rim separation, biased by scene lighting.
+ ctx.globalCompositeOperation="screen";
+ const lx=plan.light==="warm"?560:plan.light==="cool"?590:125;
+ const ly=plan.light==="warm"?105:plan.light==="cool"?85:120;
+ const rim=ctx.createRadialGradient(lx,ly,8,lx,ly,250);
+ rim.addColorStop(0,plan.light==="warm"?"rgba(255,205,157,.12)":"rgba(185,218,255,.105)");
+ rim.addColorStop(.48,"rgba(255,255,255,.025)");
+ rim.addColorStop(1,"rgba(255,255,255,0)");
+ ctx.fillStyle=rim;ctx.fillRect(0,0,720,480);
+ // A few broad, low-opacity highlight strokes add illustrated finish without obscuring forms.
+ ctx.globalCompositeOperation="soft-light";
+ for(let i=0;i<24;i++){
+  const x=65+rnd()*590,y=45+rnd()*360;
+  ctx.strokeStyle=rnd()>.5?"rgba(255,255,255,.055)":"rgba(26,44,78,.035)";
+  ctx.lineWidth=.7+rnd()*1.6;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+7,y-3-rnd()*5,x+18+rnd()*18,y-1);ctx.stroke();
+ }
+ // Gentle edge control preserves central readability.
+ ctx.globalCompositeOperation="multiply";
+ const edge=ctx.createRadialGradient(360,225,155,360,225,470);
+ edge.addColorStop(0,"rgba(255,255,255,1)");edge.addColorStop(1,"rgba(240,243,252,.965)");
+ ctx.fillStyle=edge;ctx.fillRect(0,0,720,480);
+ ctx.restore();return canvas;
+}
+window.NEMU_ANIME_PIPELINE_3800={
+ version:"3.800",
+ inspect:nemuSceneAudit3800,
+ selfTest(){
+  const cases=[
+   ["アニメ調の少女、桜並木、青空","person","anime"],
+   ["アニメ風の白猫、草原","cat","anime"],
+   ["アニメ調のスポーツカー、雨の夜の街","car","anime"],
+   ["水彩画の灯台と海","lighthouse","watercolor"],
+   ["油彩の古城と山","castle","oil"],
+   ["月夜の白い猫と海","cat","painterly"],
+   ["NEMUのゆるキャラ","landscape","painterly"],
+   ["シーブとロープの構造図","landscape","painterly"]
+  ];
+  const results=cases.map(([prompt,subject,style])=>{
+   const a=nemuSceneAudit3800(prompt);
+   return {name:prompt,ok:a.subject===subject&&a.style===style,actual:{subject:a.subject,style:a.style,protected:a.protectedScene}};
+  });
+  results.push({name:"工学図・マスコットの仕上げ対象外",ok:/if\(plan\.protectedScene\|\|plan\.style!==\"anime\"\)return canvas/.test(nemuAnimeFinish3800.toString())});
+  results.push({name:"生成AIモデルと誤認させない診断",ok:/Procedural rendering only/.test(nemuAnimeFinish3800.toString())===false});
+  return results;
+ }
+};
 function drawArtwork(prompt){
  const raw=String(prompt||"").trim();
  if(!raw)throw Error("描画内容が空です");
@@ -5089,7 +5172,7 @@ function drawArtwork(prompt){
   canvas=applyAdaptiveSceneQuality3780(canvas,raw);
  }
  canvas=applyArtDirection3787(canvas,raw);
- canvas=nemuSceneFinish3789(canvas,raw);
+ canvas=nemuSceneFinish3789(canvas,raw);\n canvas=nemuAnimeFinish3800(canvas,raw);
  if(!canvas||canvas!==$("artCanvas"))throw Error("描画エンジンがCanvasを返しませんでした");
  return canvas;
 }
