@@ -3172,7 +3172,6 @@ async function sendMessage(){
   history.push({role:"bot",text:reply,date:date()});
   history=history.slice(-240);
   assistantCommitted=true;
-  try{localStorage.removeItem(PENDING_TURN_KEY)}catch(storageError){console.warn("Pending turn cleanup failed",storageError)}
 
   remember(text,reply);
   if(!/^(こんにちは|おはよう|こんばんは|ありがとう|どうも|はい|うん)$/.test(text)){
@@ -3181,7 +3180,9 @@ async function sendMessage(){
   }
 
   extractLearningCandidates(text);
-  Core.persist();
+  const conversationSaved=Core.persist();
+  if(conversationSaved){try{localStorage.removeItem(PENDING_TURN_KEY)}catch(storageError){console.warn("Pending turn cleanup failed",storageError)}}
+  else console.warn("Conversation persistence incomplete; recovery marker retained");
   renderHistory();
   Core.label();
   updateStorageStatus();
@@ -3201,9 +3202,13 @@ async function sendMessage(){
    addMessage(fallback,"bot");
    history.push({role:"bot",text:fallback,date:date()});
    history=history.slice(-240);
-   try{Core.persist()}catch(storageError){console.error("History save error",storageError)}
+   try{
+    const fallbackSaved=Core.persist();
+    if(fallbackSaved)localStorage.removeItem(PENDING_TURN_KEY);
+   }catch(storageError){console.error("History save error",storageError)}
+  }else{
+   try{localStorage.removeItem(PENDING_TURN_KEY)}catch(storageError){console.warn("Pending turn cleanup failed",storageError)}
   }
-  try{localStorage.removeItem(PENDING_TURN_KEY)}catch(storageError){console.warn("Pending turn cleanup failed",storageError)}
 
  }finally{
   /* 初期処理・通信・保存のどこで失敗しても必ず解除 */
