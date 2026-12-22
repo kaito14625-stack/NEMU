@@ -23,7 +23,7 @@ small{color:#aebddd}.note{font-size:13px}
 <div class="card" id="dreamLiteCheckCard">
  <b>DreamLite Mobile 対応確認</b>
  <p class="note">まずボタンの反応と、iPhone Safariでの実行条件を確認します。この確認ではモデル本体（約3.6GB）はダウンロードしません。</p>
- <button id="dreamLiteCheck" type="button">DreamLiteの対応を確認する</button>
+ <button id="dreamLiteCheck" type="button" onclick="document.getElementById(\'dreamLiteResult\').textContent=\'タップを検知しました。対応確認を開始します。\'">DreamLiteの対応を確認する</button>
  <p id="dreamLiteResult" class="note" aria-live="polite">未確認です。ボタンを押してください。</p>
 </div>
 
@@ -344,13 +344,13 @@ async function runDreamLiteCheck(){
   out.innerHTML='<strong class="bad">対応確認を完了できませんでした</strong><br>'+String(e?.message||e).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+'<br>モデル本体のダウンロードは行っていません。';
  }finally{btn.dataset.busy="0";btn.disabled=false;btn.textContent="DreamLiteの対応を再確認";}
 }
-// キャプチャ段階で拾い、iOS Safariのタップを確実に処理する
-document.addEventListener("click",function(event){
- const btn=event.target&&event.target.closest?event.target.closest("#dreamLiteCheck"):null;
- if(!btn)return;
- event.preventDefault();
- runDreamLiteCheck();
-},true);
+// ボタン自身へ直接イベントを登録。委譲イベントに依存しない。
+const dreamLiteCheckButton=$("dreamLiteCheck");
+if(dreamLiteCheckButton){
+ dreamLiteCheckButton.addEventListener("click",function(){
+  runDreamLiteCheck();
+ });
+}
 $("gpuTest").addEventListener("click",runGpuTest);
 $("imageComputeTest").addEventListener("click",runImageComputeTest);
 $("rerun").addEventListener("click",run);
