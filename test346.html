@@ -1111,7 +1111,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.760";
+const VERSION="3.770";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4332,18 +4332,17 @@ function showPersona(){
 }
 
 function parseArtworkPrompt(input){
- const raw=String(input||"").trim().slice(0,180);
- const has=(re)=>re.test(raw);
- const subject=has(/白い猫|黒猫|猫|ねこ|ネコ/)?"cat":has(/犬|いぬ|イヌ|子犬|柴犬/)?"dog":has(/うさぎ|ウサギ|兎/)?"rabbit":has(/人物|人|女の子|男の子|女性|男性/)?"person":null;
- const color=has(/白い|白猫|白色/)?"white":has(/黒い|黒猫|黒色/)?"black":has(/茶色|茶トラ|茶/)?"brown":has(/灰色|グレー/)?"gray":null;
- const environment=has(/海|浜辺|海辺|砂浜/)?"seaside":has(/森|森林|林/)?"forest":has(/山|山頂/)?"mountain":has(/街|都会|ビル/)?"city":has(/部屋|室内/)?"room":null;
- const time=has(/夜|月夜|星空|夜空/)?"night":has(/夕日|夕焼け|夕暮れ/)?"sunset":has(/朝|朝日|日の出/)?"morning":null;
- const action=has(/座る|座って|お座り/)?"sitting":has(/走る|走って/)?"running":has(/歩く|歩いて/)?"walking":has(/眠る|寝る|寝て/)?"sleeping":has(/飛ぶ|飛んで/)?"flying":null;
- const composition=has(/アップ|クローズアップ|顔の/)?"close":has(/遠景|遠くから|小さく/)?"wide":has(/中央|真ん中/)?"center":has(/右側|右寄り/)?"right":has(/左側|左寄り/)?"left":null;
- const weather=has(/雨|雨降り/)?"rain":has(/雪|雪景色|雪降る/)?"snow":has(/霧/)?"fog":null;
- const season=has(/桜|春/)?"spring":has(/夏|新緑/)?"summer":has(/紅葉|秋/)?"autumn":has(/冬/)?"winter":null;
- const style=has(/写真|フォトリアル|実写/)?"photoreal":has(/水彩/)?"watercolor":has(/油絵/)?"oil":has(/アニメ|漫画|マンガ/)?"anime":has(/絵本/)?"storybook":null;
- const props=[];if(has(/月|満月/))props.push("moon");if(has(/星|星空/))props.push("stars");if(has(/桜|花びら/))props.push("petals");if(has(/街灯|ランタン|灯り/))props.push("light");
+ const raw=String(input||"").trim().slice(0,240),has=re=>re.test(raw);
+ const subject=has(/黒猫|白い猫|猫|ねこ|ネコ/)? "cat":has(/柴犬|子犬|犬|いぬ|イヌ/)? "dog":has(/うさぎ|ウサギ|兎/)? "rabbit":has(/狐|きつね|キツネ/)? "fox":has(/鹿|シカ|しか/)? "deer":has(/狼|オオカミ/)? "wolf":has(/鳥|小鳥|カラス|フクロウ|ふくろう/)? "bird":has(/馬|うま|ウマ/)? "horse":has(/竜|ドラゴン/)? "dragon":has(/蝶|ちょうちょ|チョウ/)? "butterfly":has(/灯台/)? "lighthouse":has(/船|帆船|ヨット/)? "ship":has(/城|お城|古城/)? "castle":has(/ロボット|アンドロイド/)? "robot":has(/車|自動車|スポーツカー/)? "car":has(/人物|人|女の子|男の子|女性|男性/)? "person":null;
+ const color=has(/白い|白猫|白色|銀色/)? "white":has(/黒い|黒猫|黒色/)? "black":has(/茶色|茶トラ|茶/)? "brown":has(/灰色|グレー/)? "gray":has(/赤い|赤色/)? "red":has(/青い|青色/)? "blue":null;
+ const environment=has(/海|浜辺|海辺|砂浜|海岸/)? "seaside":has(/森|森林|林/)? "forest":has(/山|山頂|山脈/)? "mountain":has(/街|都会|ビル|夜景/)? "city":has(/部屋|室内|窓辺/)? "room":has(/砂漠|砂丘/)? "desert":has(/滝|渓谷/)? "waterfall":has(/草原|野原|牧草地/)? "meadow":null;
+ const time=has(/夜|月夜|星空|夜空/)? "night":has(/夕日|夕焼け|夕暮れ/)? "sunset":has(/朝|朝日|日の出/)? "morning":has(/昼|日中/)? "day":null;
+ const action=has(/座る|座って|お座り/)? "sitting":has(/走る|走って/)? "running":has(/歩く|歩いて/)? "walking":has(/眠る|寝る|寝て/)? "sleeping":has(/飛ぶ|飛んで/)? "flying":has(/泳ぐ|泳いで/)? "swimming":null;
+ const composition=has(/アップ|クローズアップ|顔の/)? "close":has(/遠景|遠くから|小さく|広大な/)? "wide":has(/中央|真ん中/)? "center":has(/右側|右寄り/)? "right":has(/左側|左寄り/)? "left":null;
+ const weather=has(/雨上がり|雨|雨降り/)? "rain":has(/雪|雪景色|雪降る/)? "snow":has(/霧|霞/)? "fog":null;
+ const season=has(/桜|春/)? "spring":has(/夏|新緑/)? "summer":has(/紅葉|秋/)? "autumn":has(/冬/)? "winter":null;
+ const style=has(/写真|フォトリアル|実写|写実/)? "photoreal":has(/水彩|にじみ/)? "watercolor":has(/油絵|油彩/)? "oil":has(/アニメ|漫画|マンガ/)? "anime":has(/絵本|童話/)? "storybook":has(/浮世絵/)? "ukiyoe":null;
+ const props=[];if(has(/月|満月/))props.push("moon");if(has(/星|星空/))props.push("stars");if(has(/桜|花びら/))props.push("petals");if(has(/街灯|ランタン|灯り/))props.push("light");if(has(/虹/))props.push("rainbow");if(has(/滝| waterfall/))props.push("waterfall");if(has(/雪/))props.push("snow");
  return {raw,subject,color,environment,time,action,composition,weather,season,style,props,hasSubject:!!subject,hasScene:!!(environment||time||weather||season)};
 }
 window.NEMU_ARTWORK_PARSER_3720={parse:parseArtworkPrompt,selfTest(){
@@ -4416,9 +4415,12 @@ function clearArtworkReferences(){
 }
 window.NEMU_ART_REFERENCE_3730={suggest:suggestArtworkIdea,search:searchArtworkReferences,clear:clearArtworkReferences,ideas:NEMU_ART_IDEAS_3730.slice(),selfTest:()=>NEMU_ART_IDEAS_3730.length>=10&&typeof searchArtworkReferences==="function"&&typeof renderArtworkReferences==="function"};
 function drawArtwork(prompt){
- const canvas=$("artCanvas"),ctx=canvas?.getContext("2d",{alpha:false});
- if(!canvas||!ctx)throw Error("Canvasを利用できません");
- const w=canvas.width,h=canvas.height,raw=String(prompt||"星空の海").trim().slice(0,180),mode=$("artMode")?.value||"auto";
+ const canvas=$("artCanvas");
+ if(!canvas)throw Error("Canvasを利用できません");
+ /* 2x supersampling: logical 720x480, exported PNG 1440x960 */
+ if(canvas.width!==1440)canvas.width=1440;if(canvas.height!==960)canvas.height=960;
+ const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw Error("Canvasを利用できません");ctx.setTransform(2,0,0,2,0,0);
+ const w=720,h=480,raw=String(prompt||"星空の海").trim().slice(0,240),mode=$("artMode")?.value||"auto";
  const p=parseArtworkPrompt(raw),technical=mode==="engineering"||(mode==="auto"&&/シーブ|滑車|ロープ|巻き上げ|巻上げ|軸受|ベアリング|軸|シャフト|梁|はり|ブレーキ|歯車|機械/.test(raw));
  const mascot=/nemu|ネム|キャラクター|マスコット|ゆるキャラ/i.test(raw);
  let seed=2166136261;for(const ch of raw)seed=Math.imul(seed^ch.charCodeAt(0),16777619)>>>0;
@@ -4531,9 +4533,44 @@ function drawArtwork(prompt){
   ctx.strokeStyle="#17283c";ctx.lineWidth=19;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(-22,320);ctx.lineTo(-57,378);ctx.moveTo(22,320);ctx.lineTo(54,370);ctx.stroke();
   ctx.strokeStyle="#d9b59b";ctx.lineWidth=13;ctx.beginPath();ctx.moveTo(-10,410);ctx.lineTo(-18,449);ctx.moveTo(13,410);ctx.lineTo(20,449);ctx.stroke();
   ctx.fillStyle="#d9b59b";ctx.beginPath();ctx.arc(0,275,28,0,Math.PI*2);ctx.fill();ctx.fillStyle="#342b32";ctx.beginPath();ctx.arc(0,265,29,Math.PI,Math.PI*2);ctx.fill();ctx.restore();
+ }else if(subject==="fox"||subject==="deer"||subject==="wolf"||subject==="horse"||subject==="bird"||subject==="dragon"||subject==="butterfly"||subject==="lighthouse"||subject==="ship"||subject==="castle"||subject==="robot"||subject==="car"){
+  const cx=p.composition==="left"?250:p.composition==="right"?480:365;
+  ctx.save();ctx.translate(cx,0);
+  if(subject==="fox"||subject==="wolf"||subject==="deer"||subject==="horse"){
+   const coat=subject==="fox"?"#c97843":subject==="wolf"?"#8795a7":subject==="deer"?"#b8895d": "#76533d";
+   ctx.fillStyle=coat;ctx.beginPath();ctx.ellipse(0,356,subject==="horse"?94:75,subject==="deer"?55:64,0,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle=coat;ctx.lineWidth=subject==="horse"?18:13;ctx.lineCap="round";for(const x of [-48,-17,24,55]){ctx.beginPath();ctx.moveTo(x,385);ctx.lineTo(x+(x<0?-5:5),438);ctx.stroke();}
+   ctx.beginPath();ctx.arc(48,278,subject==="deer"?47:43,0,Math.PI*2);ctx.fill();
+   if(subject==="deer"){ctx.strokeStyle="#b8895d";ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(30,244);ctx.quadraticCurveTo(4,205,16,184);ctx.moveTo(70,244);ctx.quadraticCurveTo(95,205,82,184);ctx.stroke();ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(16,206);ctx.lineTo(-2,195);ctx.moveTo(16,206);ctx.lineTo(32,191);ctx.moveTo(82,206);ctx.lineTo(100,193);ctx.moveTo(82,206);ctx.lineTo(68,190);ctx.stroke();}
+   else{ctx.beginPath();ctx.moveTo(15,248);ctx.lineTo(7,211);ctx.lineTo(37,237);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(55,237);ctx.lineTo(83,210);ctx.lineTo(80,250);ctx.closePath();ctx.fill();}
+   ctx.fillStyle="#f0d5b6";ctx.beginPath();ctx.ellipse(72,292,28,18,0,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle="#263344";ctx.beginPath();ctx.arc(35,273,4,0,Math.PI*2);ctx.arc(59,273,4,0,Math.PI*2);ctx.fill();
+   if(subject==="fox"){ctx.fillStyle="#f4eee4";ctx.beginPath();ctx.moveTo(65,303);ctx.lineTo(119,285);ctx.lineTo(94,319);ctx.closePath();ctx.fill();}
+   for(let i=0;i<16;i++){const x=-50+rnd()*100,y=325+rnd()*55;ctx.strokeStyle="rgba(255,255,255,.18)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+5,y-3);ctx.stroke();}
+  }else if(subject==="bird"||subject==="butterfly"){
+   const bx=0,by=245;glow(bx,by,95,"rgba(190,220,255,ALPHA)",.2);
+   if(subject==="bird"){ctx.fillStyle="#d7e5ec";ctx.beginPath();ctx.ellipse(0,by,45,28,-.2,0,Math.PI*2);ctx.fill();ctx.fillStyle="#a9bdca";ctx.beginPath();ctx.moveTo(-10,by);ctx.quadraticCurveTo(-70,by-75,-62,by+7);ctx.quadraticCurveTo(-30,by+22,-10,by);ctx.fill();ctx.fillStyle="#e9c47b";ctx.beginPath();ctx.moveTo(38,by-4);ctx.lineTo(67,by+2);ctx.lineTo(38,by+8);ctx.fill();ctx.fillStyle="#172d43";ctx.beginPath();ctx.arc(20,by-8,3,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#d7e5ec";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-8,by+24);ctx.lineTo(-12,by+48);ctx.moveTo(10,by+24);ctx.lineTo(6,by+48);ctx.stroke();}
+   else{for(const side of [-1,1])for(let k=0;k<2;k++){ctx.beginPath();ctx.ellipse(side*(22+k*15),by-13+k*28,23,31,side*(.45+k*.3),0,Math.PI*2);ctx.fillStyle=k?"#e9a6c7":"#8fc7ed";ctx.fill();ctx.strokeStyle="rgba(255,255,255,.75)";ctx.lineWidth=2;ctx.stroke();}ctx.strokeStyle="#3d394c";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(0,by-23);ctx.lineTo(0,by+28);ctx.stroke();ctx.beginPath();ctx.moveTo(-2,by-20);ctx.quadraticCurveTo(-23,by-48,-29,by-42);ctx.moveTo(2,by-20);ctx.quadraticCurveTo(23,by-48,29,by-42);ctx.stroke();}
+  }else if(subject==="lighthouse"){
+   glow(5,170,110,"rgba(255,225,160,ALPHA)",.3);ctx.fillStyle="#eee9dc";path([[-45,405],[-28,180],[28,180],[48,405]],"#e7e2d5");ctx.fillStyle="#b95f58";ctx.fillRect(-32,245,68,19);ctx.fillRect(-38,320,80,18);ctx.fillStyle="#263b53";ctx.fillRect(-25,155,50,30);ctx.fillRect(-32,140,64,12);ctx.fillStyle="#ffe4a4";ctx.fillRect(-14,165,28,15);ctx.fillRect(-10,285,20,32);
+  }else if(subject==="ship"){
+   path([[-150,340],[145,340],[95,395],[-105,395]],"#342f42");ctx.fillStyle="#e8e0d0";ctx.fillRect(-25,210,12,130);ctx.fillRect(35,245,10,95);path([[-12,218],[-12,326],[-112,326]],"#f0e8d7");path([[48,252],[48,325],[125,325]],"#d6dce2");ctx.strokeStyle="#e7d7b4";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-19,210);ctx.lineTo(42,340);ctx.stroke();
+  }else if(subject==="castle"){
+   ctx.fillStyle="#9daec0";ctx.fillRect(-125,260,250,150);for(const x of [-125,-55,25,95]){ctx.fillRect(x,205,40,205);path([[x-5,205],[x+20,165],[x+45,205]],"#c1cbd5");}ctx.fillStyle="#1b2b45";for(const x of [-85,-5,75]){ctx.fillRect(x,290,24,48);path([[x-5,290],[x+12,267],[x+29,290]],"#243a56");}
+  }else if(subject==="robot"){
+   ctx.shadowColor="#8de8ff";ctx.shadowBlur=22;ctx.fillStyle="#b9d4e5";ctx.fillRect(-53,235,106,112);ctx.fillRect(-42,145,84,78);ctx.shadowBlur=0;ctx.fillStyle="#243e5d";ctx.fillRect(-28,170,17,15);ctx.fillRect(11,170,17,15);ctx.fillStyle="#6ce4f4";ctx.fillRect(-24,174,9,7);ctx.fillRect(15,174,9,7);ctx.strokeStyle="#c6e5f4";ctx.lineWidth=15;ctx.beginPath();ctx.moveTo(-52,260);ctx.lineTo(-85,325);ctx.moveTo(52,260);ctx.lineTo(85,325);ctx.stroke();ctx.fillStyle="#6ce4f4";ctx.fillRect(-28,268,56,12);
+  }else if(subject==="car"){
+   ctx.fillStyle="#263d58";ctx.beginPath();ctx.moveTo(-145,340);ctx.lineTo(-110,290);ctx.quadraticCurveTo(-70,250,-20,252);ctx.lineTo(75,260);ctx.quadraticCurveTo(115,270,138,340);ctx.closePath();ctx.fill();ctx.fillStyle="#82b7cf";ctx.beginPath();ctx.moveTo(-76,285);ctx.lineTo(-40,260);ctx.lineTo(5,262);ctx.lineTo(5,285);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(17,262);ctx.lineTo(68,268);ctx.lineTo(96,285);ctx.lineTo(17,285);ctx.closePath();ctx.fill();for(const x of [-82,82]){ctx.beginPath();ctx.arc(x,341,24,0,Math.PI*2);ctx.fillStyle="#101c2b";ctx.fill();ctx.beginPath();ctx.arc(x,341,11,0,Math.PI*2);ctx.fillStyle="#aebdca";ctx.fill();}
+  }
+  ctx.restore();
  }else if(/花|桜|ひまわり|チューリップ/.test(raw)){
   for(let i=0;i<16;i++){const x=35+rnd()*650,y=230+rnd()*190;line(x,y,x+rnd()*8-4,y+65,"#386c4e",3);for(let k=0;k<5;k++){const a=k*Math.PI*2/5;ctx.beginPath();ctx.ellipse(x+Math.cos(a)*9,y+Math.sin(a)*9,5,10,a,0,Math.PI*2);ctx.fillStyle=spring?"#ffc5dc":"#f6c86f";ctx.fill();}ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fillStyle="#f3dc91";ctx.fill();}
  }
+ /* Style-specific material treatment */
+ if(p.style==="watercolor"){ctx.save();ctx.globalCompositeOperation="multiply";for(let i=0;i<38;i++){const x=rnd()*w,y=rnd()*h,r=12+rnd()*65;const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,"rgba(105,133,153,.075)");g.addColorStop(1,"rgba(105,133,153,0)");ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);}ctx.restore();ctx.fillStyle="rgba(255,247,225,.08)";ctx.fillRect(0,0,w,h);}
+ if(p.style==="oil"){ctx.save();ctx.globalAlpha=.13;for(let i=0;i<380;i++){const x=rnd()*w,y=rnd()*h;ctx.strokeStyle=rnd()>.5?"#fff1d2":"#172b45";ctx.lineWidth=.5+rnd()*2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+3+rnd()*12,y-2+rnd()*5);ctx.stroke();}ctx.restore();}
+ if(p.style==="anime"){ctx.save();ctx.globalAlpha=.22;for(let i=0;i<26;i++){const x=rnd()*w,y=rnd()*h;ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(x,y,8+rnd()*22,1+rnd()*3,-.25,0,Math.PI*2);ctx.fill();}ctx.restore();}
+ if(p.style==="storybook"){ctx.fillStyle="rgba(255,221,173,.07)";ctx.fillRect(0,0,w,h);}
  /* foreground framing, subtle grain, vignette */
  for(let i=0;i<500;i++){const x=rnd()*w,y=rnd()*h;ctx.fillStyle="rgba(255,255,255,"+(.012+rnd()*.025)+")";ctx.fillRect(x,y,1,1);}
  const vignette=ctx.createRadialGradient(w/2,h*.48,Math.min(w,h)*.25,w/2,h*.48,Math.max(w,h)*.72);vignette.addColorStop(0,"rgba(0,0,0,0)");vignette.addColorStop(1,"rgba(2,8,22,.43)");ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);
