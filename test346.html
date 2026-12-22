@@ -2219,7 +2219,7 @@ const LLM={
   const designSession=window.NEMU_DESIGN_CONVERSATION_3500?.getContext?.();
   const designSessionContext=designSession?"\n【継続中の設計セッション】\n対象："+designSession.title+"\n確定入力値："+Object.entries(designSession.values||{}).map(([k,v])=>k+"="+v).join("、")+"\n"+(designSession.lastResult?"直近計算結果："+Object.entries(designSession.lastResult.result?.metrics||{}).map(([k,v])=>k+"="+v).join("、")+"\n":"")+"この設計セッションの条件を優先し、質問には設計文脈に沿って説明する。保存済み条件を勝手に変更せず、未入力値は推測しない。":"";
   const designReview=window.NEMU_DESIGN_REVIEW_3600?.plan?.(text,designSession);
-  const designReviewContext=designReview?"\\n【設計レビュー計画】\\n対象："+designReview.domain+"\\n確認項目："+designReview.checks.join("、")+"\\n候補計算・確認モジュール："+(designReview.moduleCandidates||[]).join("、")+"\\n運転・荷重ケース："+(designReview.loadCases||[]).join("、")+"\\nケース網羅チェック："+(designReview.caseCoverage||[]).map(x=>x.label+"："+(x.mentioned?"発言中に言及あり":"未確認")).join("／")+"\\n発言内の数値・単位："+(designReview.numericMentions||[]).join("、")+"\\n荷重成分："+(designReview.forceComponents||[]).join("、")+"\\n支持・境界条件："+(designReview.boundaryConditions||[]).join("、")+"\\n設計判定基準："+(designReview.designCriteria||[]).join("、")+"\\n設計分解手順："+(designReview.decomposition||[]).join(" → ")+"\\n入力済みカテゴリ："+(designReview.knownInputCategories||[]).join("／")+"\\n不足情報："+designReview.missing.join("、")+"\\n入力の出所管理："+(designReview.inputProvenance||[]).join("；")+"\\n次に確認すること："+designReview.nextQuestion+"\\n各モジュールの適用条件を確認し、複数ケースの最悪値を比較する。未入力値を推測・補完せず、仮定は仮定として明記する。これは検討漏れ防止用の暫定レビューであり、法規適合・安全認証・設計合否を保証しない。":"";
+  const designReviewContext=designReview?"\\n【設計レビュー計画】\\n対象："+designReview.domain+"\\n確認項目："+designReview.checks.join("、")+"\\n候補計算・確認モジュール："+(designReview.moduleCandidates||[]).join("、")+"\\n運転・荷重ケース："+(designReview.loadCases||[]).join("、")+"\\nケース網羅チェック："+(designReview.caseCoverage||[]).map(x=>x.label+"："+(x.mentioned?"発言中に言及あり":"未確認")).join("／")+"\\n発言内の数値・単位："+(designReview.numericMentions||[]).join("、")+"\\n荷重成分："+(designReview.forceComponents||[]).join("、")+"\\n支持・境界条件："+(designReview.boundaryConditions||[]).join("、")+"\\n設計判定基準："+(designReview.designCriteria||[]).join("、")+"\\n設計分解手順："+(designReview.decomposition||[]).join(" → ")+"\\n巻上機サブシステム評価："+(designReview.subsystemCoverage||[]).map(x=>x.label+"："+x.status).join("／")+"\\n入力済みカテゴリ："+(designReview.knownInputCategories||[]).join("／")+"\\n不足情報："+designReview.missing.join("、")+"\\n入力の出所管理："+(designReview.inputProvenance||[]).join("；")+"\\n次に確認すること："+designReview.nextQuestion+"\\n各モジュールの適用条件を確認し、複数ケースの最悪値を比較する。未入力値を推測・補完せず、仮定は仮定として明記する。これは検討漏れ防止用の暫定レビューであり、法規適合・安全認証・設計合否を保証しない。":"";
   const engineeringContext=buildEngineeringContext(text)+autoCalculationContext+designSessionContext+designReviewContext;
   const sourceContext=sources.slice(0,2).map((item,i)=>{
    const freshness=knowledgeFreshnessLabel(item,text);
@@ -7081,7 +7081,7 @@ window.NEMU_DESIGN_REVIEW_3600={plan,selfTest,read,clear:()=>localStorage.remove
  if(!previous?.plan)return;
  const basePlan=previous.plan;
  const moduleMap={
-  elevator:["巻上機統合計算","軸の曲げ・ねじり評価","軸受寿命・静的安全性","ブレーキ・制動評価（入力条件の確認が必要）","ロープ・シーブのトラクション評価"],
+  elevator:["巻上機統合計算","軸の曲げ・ねじり評価","軸受寿命・静的安全性","ブレーキ・制動評価（入力条件の確認が必要）","ロープ・シーブのトラクション評価","回転体・ロープの慣性負荷","モーター熱容量・運転頻度","据付・保守・非常時荷重"],
   sheave:["ロープ・シーブ基礎トラクション","シーブ径／ロープ径比","シーブ軸の曲げ・ねじり評価","ロープ曲げ疲労・溝形状の個別確認"],
   shaft:["軸の曲げ・ねじり・相当応力","軸受反力・支持条件の整理","たわみ・傾き・危険速度の確認","疲労・応力集中・段付き部の確認"],
   bearing:["玉軸受／ころ軸受の寿命式選定","動等価荷重・静的安全性","潤滑・汚染・温度・内部すきま","固定側／自由側と熱膨張の確認"],
@@ -7106,7 +7106,17 @@ window.NEMU_DESIGN_REVIEW_3600={plan,selfTest,read,clear:()=>localStorage.remove
   if(!/(起動|加速|定速|減速|制動|非常|異常)/.test(t))missing.push("運転状態ごとの荷重ケース");
   if(!/(たわみ|変位|剛性|振動|固有振動)/.test(t))missing.push("変形・剛性・振動の要求");
   const unique=[...new Set(missing)];
-  const caseLabels=domain==="elevator"?["起動・加速","定速","減速・制動","非常・異常","保守・据付"]:domain==="sheave"?["定常張力","動的張力","ロープ曲げ疲労","溝形状・摩擦状態"]:domain==="shaft"?["定常曲げ・ねじり","起動・停止過渡","疲労繰返し","たわみ・傾き","危険速度"]:domain==="bearing"?["定常荷重","起動・停止過渡","静的最大荷重","潤滑・温度","要求寿命"]:domain==="structure"?["最大荷重","繰返し荷重・疲労","変形・剛性","座屈","接合部"]:[];
+  const hoistChecks=domain==="elevator"?[
+   ["回転体慣性（モーター・シーブ・滑車）",/慣性モーメント|回転体慣性|フライホイール|J\s*=/i],
+   ["ロープ質量・分布慣性",/ロープ質量|ロープ自重|ロープ線密度|kg\s*\/\s*m/i],
+   ["ブレーキ制動トルク・熱容量",/ブレーキ容量|制動トルク|制動距離|ブレーキ熱/],
+   ["軸受損失・潤滑・温度",/軸受損失|軸受摩擦|潤滑|軸受温度/],
+   ["モーター熱容量・運転頻度",/熱容量|温度上昇|デューティ|運転頻度|始動回数/],
+   ["実ローピング・シーブ溝・トラクション",/ローピング配置|溝形状|アンダーカット|トラクション係数|摩擦係数/],
+   ["非常時・異常時の荷重定義",/非常時|異常時|地震時|緊急停止|非常停止/]
+  ].map(([label,re])=>({label,provided:re.test(t),status:re.test(t)?"記載あり・数値と根拠の確認が必要":"未確認"})):[];
+  const unassessed=hoistChecks.filter(x=>!x.provided).map(x=>x.label);
+  const caseLabels=domain==="elevator"?["起動・加速","定速","減速・制動","非常・異常","保守・据付","回転体慣性","ロープ質量・慣性","軸受損失・潤滑","ブレーキ容量","モーター熱容量"]:domain==="sheave"?["定常張力","動的張力","ロープ曲げ疲労","溝形状・摩擦状態"]:domain==="shaft"?["定常曲げ・ねじり","起動・停止過渡","疲労繰返し","たわみ・傾き","危険速度"]:domain==="bearing"?["定常荷重","起動・停止過渡","静的最大荷重","潤滑・温度","要求寿命"]:domain==="structure"?["最大荷重","繰返し荷重・疲労","変形・剛性","座屈","接合部"]:[];
   const caseCoverage=caseLabels.map(label=>({label,mentioned:loadCases.some(x=>x.includes(label.split(/[・／]/)[0])||label.includes(x.split(/[・／]/)[0]))}));
   const forceComponents=[
    ["曲げ",/(曲げ|bending|\bM[xyz]?\b)/i],
@@ -7121,7 +7131,7 @@ window.NEMU_DESIGN_REVIEW_3600={plan,selfTest,read,clear:()=>localStorage.remove
   const designCriteria=["静的強度","疲労強度","剛性・変位","振動・共振","寿命","安全率"].filter(x=>({"静的強度":/強度|降伏|応力/.test(t),"疲労強度":/疲労|繰返し|サイクル/.test(t),"剛性・変位":/たわみ|変位|剛性|傾き/.test(t),"振動・共振":/振動|共振|固有振動|危険速度/.test(t),"寿命":/寿命|時間|回数/.test(t),"安全率":/安全率|余裕率/.test(t)})[x]);
   const decomposition=["目的・要求性能","荷重経路と作用点","境界条件・支持条件","荷重ケースと組合せ","材料・形状・製造条件","限界状態と判定基準","計算結果の独立照査"];
   const numericMentions=(t.match(/[-+]?\d+(?:\.\d+)?\s*(?:N\s*[·⋅*]?\s*m|kN|MN|N|kg|t|mm|cm|m|rpm|kW|W|MPa|GPa|°C|℃|h|時間|年|回|%|rad|deg)/gi)||[]).slice(0,30);
-  return {...base,missing:unique,loadCases,knownInputCategories:known,inputProvenance:provenance,moduleCandidates:moduleMap[domain]||[],reviewVersion:"3.640",caseCoverage,numericMentions,forceComponents,boundaryConditions,designCriteria,decomposition,nextQuestion:unique.includes("荷重条件・最悪ケース")?"最も厳しい運転状態（起動・定速・制動・異常時）のうち、今回評価したい荷重条件はどれですか？":unique.includes("支持条件・拘束条件")?"軸や部材は、どの位置でどのように支持・固定されていますか？":base.nextQuestion};
+  return {...base,missing:unique,loadCases,knownInputCategories:known,inputProvenance:provenance,moduleCandidates:moduleMap[domain]||[],reviewVersion:"3.660",caseCoverage,numericMentions,forceComponents,boundaryConditions,designCriteria,decomposition,subsystemCoverage:hoistChecks,unassessed,nextQuestion:unique.includes("荷重条件・最悪ケース")?"最も厳しい運転状態（起動・定速・制動・異常時）のうち、今回評価したい荷重条件はどれですか？":unique.includes("支持条件・拘束条件")?"軸や部材は、どの位置でどのように支持・固定されていますか？":base.nextQuestion};
  }
  previous.plan=enrich;
  window.NEMU_DESIGN_REVIEW_3620={plan:enrich,selfTest:()=>[
@@ -7131,7 +7141,10 @@ window.NEMU_DESIGN_REVIEW_3600={plan,selfTest,read,clear:()=>localStorage.remove
   ["入力値の出所ルール",enrich("シーブ径とロープ張力",null)?.inputProvenance.length===4],
   ["荷重成分の分解",enrich("軸の曲げとねじりトルク",null)?.forceComponents.includes("ねじり")],
   ["境界条件の抽出",enrich("片持ち梁の曲げ応力",null)?.boundaryConditions.includes("片持ち")],
-  ["設計判定基準の抽出",enrich("軸の疲労強度とたわみ",null)?.designCriteria.includes("疲労強度")]
+  ["設計判定基準の抽出",enrich("軸の疲労強度とたわみ",null)?.designCriteria.includes("疲労強度")],
+  ["巻上機の慣性未評価検出",enrich("エレベーター巻上機の設計",null)?.unassessed.includes("回転体慣性（モーター・シーブ・滑車）")],
+  ["ブレーキ容量の確認項目",enrich("エレベーター巻上機の制動設計",null)?.subsystemCoverage.some(x=>x.label==="ブレーキ制動トルク・熱容量")],
+  ["実ローピング条件の管理",enrich("エレベーター巻上機の設計",null)?.subsystemCoverage.some(x=>x.label==="実ローピング・シーブ溝・トラクション")]
  ].map(([name,ok])=>({name,ok:!!ok}))};
 })();
 </script>
