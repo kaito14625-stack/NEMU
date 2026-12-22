@@ -23,6 +23,12 @@ small{color:#aebddd}.note{font-size:13px}
 <div class="card"><div id="overall">検査を準備しています…</div></div>
 <div class="card" id="results" aria-live="polite"></div>
 <div class="card">
+<b>次段階：GPU実計算テスト</b>
+<p class="note">小さな計算データだけをGPUに送り、計算結果を読み戻します。画像生成モデルや大容量データはダウンロードしません。</p>
+<button id="gpuTest">GPU実行テストを開始</button>
+<p id="gpuResult" class="note" aria-live="polite">未実行</p>
+</div>
+<div class="card">
 <b>この検査の意味</b>
 <p class="note">WebGPUが利用可能でも、Stable Diffusion系モデルの動作や十分な速度・メモリが保証されるわけではありません。次段階で小さな実行テストを行い、モデル導入の可否を判断します。</p>
 </div>
@@ -75,6 +81,47 @@ async function run(){
  const can=secure&&!!adapter;
  $("overall").innerHTML=can?'<strong class="good">WebGPUの基礎機能を確認しました。</strong><br><small>画像生成モデルの実動作テストへ進める候補端末です。</small>':'<strong class="bad">この環境ではWebGPU実行の前提を満たしていません。</strong><br><small>この結果だけで画像生成自体の可否を最終判断せず、原因を確認します。</small>';
 }
+async function runGpuTest(){
+ const out=$("gpuResult"),btn=$("gpuTest");
+ btn.disabled=true;btn.textContent="GPU計算中…";out.textContent="GPUデバイスを準備しています…";
+ let device=null,buffers=[];
+ try{
+  if(!navigator.gpu)throw new Error("WebGPU APIがありません");
+  const adapter=await navigator.gpu.requestAdapter();
+  if(!adapter)throw new Error("GPU Adapterを取得できません");
+  device=await adapter.requestDevice();
+  const count=1024,bytes=count*4;
+  const shader=device.createShaderModule({code:
+   "@group(0) @binding(0) var<storage, read_write> values: array<u32>;\n"+
+   "@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3<u32>){\n"+
+   " let i=id.x; if(i<arrayLength(&values)){values[i]=i*3u+7u;}\n}"
+  });
+  const pipeline=device.createComputePipeline({layout:"auto",compute:{module:shader,entryPoint:"main"}});
+  const data=device.createBuffer({size:bytes,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
+  const read=device.createBuffer({size:bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+  buffers.push(data,read);
+  const bind=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:data}}]});
+  const encoder=device.createCommandEncoder();
+  const pass=encoder.beginComputePass();pass.setPipeline(pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(Math.ceil(count/64));pass.end();
+  encoder.copyBufferToBuffer(data,0,read,0,bytes);
+  const t0=performance.now();device.queue.submit([encoder.finish()]);
+  await read.mapAsync(GPUMapMode.READ);
+  const values=new Uint32Array(read.getMappedRange().slice(0));
+  const checks=[values[0]===7,values[512]===1543,values[1023]===3076];
+  read.unmap();
+  const elapsed=(performance.now()-t0).toFixed(1);
+  if(checks.every(Boolean)){
+   out.innerHTML='<strong class="good">GPU計算成功</strong><br>1024個の値をGPUで計算し、結果を読み戻しました。<br>確認値：7 / 1543 / 3076<br>送受信データ：8 KB未満・計算時間：約 '+elapsed+' ms';
+  }else throw new Error("計算結果が一致しません");
+ }catch(e){
+  out.innerHTML='<strong class="bad">GPU計算テスト失敗</strong><br>'+String(e.message||e).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+ }finally{
+  for(const b of buffers){try{b.destroy()}catch(e){}}
+  try{device?.destroy()}catch(e){}
+  btn.disabled=false;btn.textContent="GPU実行テストを再実行";
+ }
+}
+$("gpuTest").addEventListener("click",runGpuTest);
 $("rerun").addEventListener("click",run);
 run();
 </script>
