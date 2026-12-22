@@ -6270,9 +6270,14 @@ function init(){
   },{passive:true});
  });
 
+ /* iOS Safariのタブ終了・ページ遷移時にもローカルデータを最終保存 */
+ window.addEventListener("pagehide",()=>{Core.persist();},{capture:true});
+
  /* Safariがバックグラウンドになった場合 */
  document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="hidden"){
+   /* iOS Safariがバックグラウンドへ移る直前に、会話・記憶・設定をまとめて再保存 */
+   Core.persist();
    clearTimeout(selfLearningTimer);
    clearTimeout(mascotRoamTimer);
   }else{
