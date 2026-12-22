@@ -51,6 +51,14 @@ small{color:#aebddd}.note{font-size:13px}
 <p class="note">WebGPUが利用可能でも、Stable Diffusion系モデルの動作や十分な速度・メモリが保証されるわけではありません。次段階で小さな実行テストを行い、モデル導入の可否を判断します。</p>
 </div>
 <button id="rerun">もう一度検査する</button>
+
+<div class="card" id="dreamLiteCard">
+<b>次段階：DreamLite Mobile 対応確認</b>
+<p class="note">公式Diffusers.jsの対応確認APIで、このSafari・GPU・モデルの組み合わせを検査します。確認だけでモデル本体はダウンロードしません。</p>
+<button id="dreamLiteCheck" type="button">DreamLiteの対応を確認する</button>
+<p id="dreamLiteResult" class="note" aria-live="polite">未確認。ボタンを押すとランタイムを読み込みます（数MB程度のプログラム通信が発生します）。</p>
+</div>
+
 <script>
 const $=id=>document.getElementById(id);
 $("runtimeCheck").addEventListener("click",async()=>{
@@ -279,12 +287,6 @@ $("imageComputeTest").addEventListener("click",runImageComputeTest);
 $("rerun").addEventListener("click",run);
 run();
 </script>
-<div class="card" id="dreamLiteCard">
-<b>次段階：DreamLite Mobile 対応確認</b>
-<p class="note">公式Diffusers.jsの対応確認APIで、このSafari・GPU・モデルの組み合わせを検査します。確認だけでモデル本体はダウンロードしません。</p>
-<button id="dreamLiteCheck" type="button">DreamLiteの対応を確認する</button>
-<p id="dreamLiteResult" class="note" aria-live="polite">未確認。ボタンを押すとランタイムを読み込みます（数MB程度のプログラム通信が発生します）。</p>
-</div>
 
 </body>
 </html>
