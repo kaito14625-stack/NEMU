@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · IMAGE STUDIO 1.2 (3.720)</title>
+<title>NEMU TEST · IMAGE STUDIO 1.3 (3.730)</title>
 
 <style>
 *{box-sizing:border-box}
@@ -452,7 +452,7 @@ footer{
 @media(prefers-reduced-motion:reduce){
  .character.eureka .thought-mark,.character.eureka .body{animation:none!important}
 }
-</style>
+.art-reference-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 14px}.art-reference-card{min-width:0;border:1px solid #ffffff2b;border-radius:12px;overflow:hidden;background:#0b173455}.art-reference-card img{display:block;width:100%;height:130px;object-fit:cover;background:#0b1734}.art-reference-meta{padding:8px;font-size:12px;line-height:1.45;overflow-wrap:anywhere}.art-reference-meta a{color:#9edcff;text-decoration:underline}.art-reference-title{font-weight:650;margin-bottom:5px}.art-reference-license{opacity:.85;margin:4px 0}.art-reference-use{display:block;margin-top:6px;padding:5px 7px;border-radius:8px;background:#ffffff16;color:#eaf5ff;text-align:center}@media(min-width:640px){.art-reference-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}\n</style>
 </head>
 
 <body>
@@ -695,8 +695,16 @@ footer{
   <input id="artPrompt" type="text" placeholder="例：エレベーター用シーブとロープの模式図 / NEMUのキャラクター" style="width:100%">
   <div class="panel-actions">
    <button id="generateArtButton" type="button">画像を生成</button>
+   <button id="suggestArtButton" type="button">アイデア提案</button>
    <button id="saveArtButton" type="button">PNG保存</button>
   </div>
+  <div class="panel-actions">
+   <button id="searchArtRefsButton" type="button">参考画像を検索</button>
+   <button id="clearArtRefsButton" type="button">検索結果を消去</button>
+  </div>
+  <p class="panel-text">参考画像検索は、利用条件を確認しやすいWikimedia Commonsを使用します。検索語のみ外部へ送信し、画像自体や会話履歴は送信しません。参考画像は作品に自動合成せず、別枠で表示します。</p>
+  <div id="artReferenceStatus" class="panel-text" aria-live="polite"></div>
+  <div id="artReferenceResults" class="art-reference-grid"></div>
   <canvas id="artCanvas" width="720" height="480" style="display:block;width:100%;height:auto;border-radius:14px;background:#0b1734"></canvas>
   <div id="studioStatus" class="panel-text"></div>
  </div>
@@ -4287,6 +4295,65 @@ window.NEMU_ARTWORK_PARSER_3720={parse:parseArtworkPrompt,selfTest(){
  ];
  return cases.map(([q,subject,environment,time,action,color])=>{const p=parseArtworkPrompt(q);return {name:q,ok:(p.subject||"null")===subject&&p.environment===environment&&p.time===time&&p.action===action&&p.color===color};}).concat([{name:"天候・季節・画風・小物",ok:(()=>{const p=parseArtworkPrompt("春の桜と満月、星空、水彩画");return p.season==="spring"&&p.style==="watercolor"&&p.props.includes("moon")&&p.props.includes("stars")&&p.props.includes("petals");})()}]);
 }};
+/* NEMU Creative Studio 3.730 — reference search and idea assistant */
+const NEMU_ART_IDEAS_3730=[
+ "月明かりの海辺に座る白い猫","雨上がりの森に差し込む朝日","満天の星空と静かな湖","桜が舞う春の小道","雪の森を歩く灰色のうさぎ",
+ "夕焼けに染まる山並み","青白く光るNEMUのゆるキャラクター","未来的なエレベーター機械室のコンセプト",
+ "大型シーブとロープの構造模式図","静かな夜の街と暖かな窓明かり","水彩画風の小さな灯台と海"
+];
+function suggestArtworkIdea(){
+ const pool=NEMU_ART_IDEAS_3730,prev=$("artPrompt")?.value||"";
+ let choices=pool.filter(x=>x!==prev);if(!choices.length)choices=pool;
+ const idea=choices[Math.floor(Math.random()*choices.length)];
+ $("artPrompt").value=idea;
+ $("studioStatus").textContent="アイデアを提案しました。内容を編集してから生成できます。";
+ return idea;
+}
+function cleanCommonsText(value){
+ const box=document.createElement("div");box.innerHTML=String(value||"");return (box.textContent||box.innerText||"").replace(/\\s+/g," ").trim().slice(0,260);
+}
+function renderArtworkReferences(items){
+ const root=$("artReferenceResults");if(!root)return;root.replaceChildren();
+ if(!items.length){root.textContent="一致する参考画像が見つかりませんでした。別の言葉でもう一度検索してください。";return;}
+ items.forEach(item=>{
+  const card=document.createElement("article");card.className="art-reference-card";
+  const img=document.createElement("img");img.loading="lazy";img.alt=item.title;img.referrerPolicy="no-referrer";img.src=item.thumb;
+  img.addEventListener("error",()=>{img.alt="画像を読み込めませんでした";img.removeAttribute("src");});
+  const meta=document.createElement("div");meta.className="art-reference-meta";
+  const title=document.createElement("div");title.className="art-reference-title";title.textContent=item.title;meta.append(title);
+  const credit=document.createElement("div");credit.textContent=item.artist?"作者・提供："+item.artist:"作者情報：記載なし";meta.append(credit);
+  const license=document.createElement("div");license.className="art-reference-license";license.textContent="ライセンス："+(item.license||"不明（詳細ページで要確認）");meta.append(license);
+  const link=document.createElement("a");link.href=item.page;link.target="_blank";link.rel="noopener noreferrer";link.textContent="出典・利用条件を確認";meta.append(link);
+  const use=document.createElement("button");use.type="button";use.className="art-reference-use";use.textContent="この題材をプロンプトに使う";use.addEventListener("click",()=>{$("artPrompt").value=item.searchHint||item.title.replace(/^File:/,"").replace(/\\.[^.]+$/,"").replace(/_/g," ");$("studioStatus").textContent="参考画像の題材を入力欄へ反映しました。画像そのものはコピーしていません。";});meta.append(use);
+  card.append(img,meta);root.append(card);
+ });
+}
+async function searchArtworkReferences(){
+ const query=String($("artPrompt")?.value||"").trim();
+ if(!query){$("artReferenceStatus").textContent="先に題材を入力するか、「アイデア提案」を押してください。";return;}
+ const status=$("artReferenceStatus"),button=$("searchArtRefsButton");
+ button.disabled=true;status.textContent="Wikimedia Commonsで参考画像を検索しています…";$("artReferenceResults").replaceChildren();
+ try{
+  const params=new URLSearchParams({action:"query",generator:"search",gsrsearch:query+" filetype:bitmap",gsrnamespace:"6",gsrlimit:"8",prop:"imageinfo",iiprop:"url|extmetadata",iiurlwidth:"520",iiextmetadatafilter:"LicenseShortName|Artist|Credit|UsageTerms",format:"json",origin:"*"});
+  const response=await fetch("https://commons.wikimedia.org/w/api.php?"+params.toString(),{method:"GET",mode:"cors",credentials:"omit",headers:{Accept:"application/json"}});
+  if(!response.ok)throw new Error("検索サービス応答："+response.status);
+  const data=await response.json();
+  const pages=Object.values(data.query?.pages||{});
+  const items=pages.map(p=>{
+   const info=p.imageinfo?.[0];if(!info?.thumburl||!info?.descriptionurl)return null;
+   const ext=info.extmetadata||{};
+   return {title:String(p.title||"画像").replace(/^File:/,"").replace(/_/g," "),thumb:info.thumburl,page:info.descriptionurl,license:cleanCommonsText(ext.LicenseShortName?.value||ext.UsageTerms?.value||""),artist:cleanCommonsText(ext.Artist?.value||ext.Credit?.value||""),searchHint:query};
+  }).filter(Boolean);
+  renderArtworkReferences(items);
+  status.textContent=items.length+"件の参考画像が見つかりました。画像の再利用前に各出典ページでライセンス・作者・条件を確認してください。";
+ }catch(error){
+  status.textContent="参考画像を取得できませんでした。通信環境を確認して再試行してください。詳細："+String(error?.message||error).slice(0,140);
+ }finally{button.disabled=false;}
+}
+function clearArtworkReferences(){
+ $("artReferenceResults")?.replaceChildren();$("artReferenceStatus").textContent="検索結果を消去しました。";
+}
+window.NEMU_ART_REFERENCE_3730={suggest:suggestArtworkIdea,search:searchArtworkReferences,clear:clearArtworkReferences,ideas:NEMU_ART_IDEAS_3730.slice(),selfTest:()=>NEMU_ART_IDEAS_3730.length>=10&&typeof searchArtworkReferences==="function"&&typeof renderArtworkReferences==="function"};
 function drawArtwork(prompt){
  const canvas=$("artCanvas"),ctx=canvas?.getContext("2d");
  if(!canvas||!ctx)throw Error("Canvasを利用できません");
@@ -6247,6 +6314,9 @@ function init(){
 
  /* 創作 */
  bind("studioButton",()=>openPanel("studioPanel"));
+ bind("suggestArtButton",suggestArtworkIdea);
+ bind("searchArtRefsButton",searchArtworkReferences);
+ bind("clearArtRefsButton",clearArtworkReferences);
 
  bind("generateArtButton",()=>{
   drawArtwork($("artPrompt").value);
@@ -7435,6 +7505,8 @@ function runTests(){
  test("音声割り込み時に発話状態を解除",()=>speak.toString().includes('event?.error==="interrupted"){finish();return;}'));
  test("音声API例外時に次の文節へ進む",()=>speak.toString().includes("Speech segment failed")&&speak.toString().includes("setTimeout(next,80)"));
  test("画像スタジオがCanvas描画とモード選択を備える",()=>typeof drawArtwork==="function"&&!!$("artCanvas")&&!!$("artMode"));
+ test("画像アイデア提案と参考画像検索UIを備える",()=>!!$("suggestArtButton")&&!!$("searchArtRefsButton")&&!!$("artReferenceResults")&&window.NEMU_ART_REFERENCE_3730?.selfTest?.());
+ test("参考画像の検索は描画処理から独立",()=>!drawArtwork.toString().includes("commons.wikimedia.org")&&!drawArtwork.toString().includes("fetch("));
  test("画像プロンプトを主役・色・場所・時間・動作に分解",()=>window.NEMU_ARTWORK_PARSER_3720?.selfTest?.().every(x=>x.ok)===true);
  test("画像解析が天候・季節・画風・小物を抽出",()=>window.NEMU_ARTWORK_PARSER_3720?.selfTest?.().every(x=>x.ok)===true);
  test("猫の毛色・動作・背景を描画に反映",()=>drawArtwork.toString().includes('artSpec.action==="sleeping"')&&drawArtwork.toString().includes('artSpec.color==="black"')&&drawArtwork.toString().includes('artSpec.environment==="forest"'));
@@ -7452,9 +7524,9 @@ function runTests(){
   ["Design review 3.600",()=>window.NEMU_DESIGN_REVIEW_3600?.selfTest?.()]
  ];
  suites.forEach(([name,fn])=>{try{add(name,fn());}catch(e){results.push({suite:name,name:"suite execution",ok:false,error:String(e&&e.message||e)});}});
- return {version:"IMAGE STUDIO 1.2 (3.720)",passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,total:results.length,results};
+ return {version:"IMAGE STUDIO 1.3 (3.730)",passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,total:results.length,results};
 }
-window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.2 (3.720)",runTests};
+window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.3 (3.730)",runTests};
 })();
 </script>
 
