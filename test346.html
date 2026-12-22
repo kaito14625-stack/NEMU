@@ -4292,6 +4292,44 @@ function drawArtwork(prompt){
   label("概念図 · 寸法/安全性を保証する設計図ではありません",360,462,11,"#ffdc9d");
  }else if(mascot){
   label("NEMU · ORIGINAL CHARACTER",360,32,13,"#8fdcff");const glow=ctx.createRadialGradient(360,225,15,360,225,190);glow.addColorStop(0,"rgba(151,222,255,.8)");glow.addColorStop(1,"rgba(75,130,255,0)");ctx.fillStyle=glow;ctx.fillRect(120,25,480,420);ctx.beginPath();ctx.ellipse(360,225,150,132,0,0,Math.PI*2);const g=ctx.createLinearGradient(230,100,480,350);g.addColorStop(0,"#fff");g.addColorStop(.55,"#a8dcff");g.addColorStop(1,"#5d8fe7");ctx.fillStyle=g;ctx.fill();ctx.strokeStyle="#e8f8ff";ctx.lineWidth=5;ctx.stroke();ctx.fillStyle="#294d85";ctx.beginPath();ctx.ellipse(315,210,10,18,0,0,Math.PI*2);ctx.ellipse(405,210,10,18,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(360,235,22,.15,Math.PI-.15);ctx.strokeStyle="#5279b5";ctx.lineWidth=5;ctx.stroke();label("NEMU",360,410,25);
+ }else if(/猫|ねこ|ネコ/.test(text)){
+  /* 主役を先に描く専用シーン：海辺・夜空の背景に白猫を必ず配置 */
+  const sea=/海|浜辺|海辺|波/.test(text),night=/夜|月|星/.test(text);
+  const sky=ctx.createLinearGradient(0,0,0,h);
+  sky.addColorStop(0,night?"#07132f":"#17466f");
+  sky.addColorStop(.62,night?"#164b78":"#3c9bb0");
+  sky.addColorStop(1,"#73c8d4");
+  ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+  let seed=0;for(const ch of text)seed=(seed*31+ch.charCodeAt(0))>>>0;
+  const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  for(let i=0;i<145;i++){const x=rnd()*w,y=rnd()*h*.62;ctx.beginPath();ctx.arc(x,y,.7+rnd()*1.7,0,Math.PI*2);ctx.fillStyle="rgba(255,255,255,"+(.25+rnd()*.65)+")";ctx.fill();}
+  if(night){ctx.beginPath();ctx.arc(535,105,43,0,Math.PI*2);ctx.fillStyle="#fff0c4";ctx.shadowColor="#ffe9ad";ctx.shadowBlur=24;ctx.fill();ctx.shadowBlur=0;}
+  if(sea){
+   const hy=300;const water=ctx.createLinearGradient(0,hy,0,h);water.addColorStop(0,"#176b91");water.addColorStop(1,"#071d3c");ctx.fillStyle=water;ctx.fillRect(0,hy,w,h-hy);
+   for(let i=0;i<38;i++){const x=rnd()*w,y=hy+15+rnd()*100;ctx.strokeStyle="rgba(191,239,255,"+(.12+rnd()*.32)+")";ctx.lineWidth=1+rnd()*2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+12+rnd()*48,y);ctx.stroke();}
+  }
+  /* 手前の砂浜 */
+  ctx.beginPath();ctx.moveTo(0,390);ctx.quadraticCurveTo(190,365,350,392);ctx.quadraticCurveTo(535,420,720,380);ctx.lineTo(720,480);ctx.lineTo(0,480);ctx.closePath();ctx.fillStyle="#102642";ctx.fill();
+  /* 猫の影としっぽ */
+  ctx.save();ctx.translate(355,0);
+  ctx.fillStyle="rgba(2,13,31,.48)";ctx.beginPath();ctx.ellipse(0,421,94,13,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="#f4f8ff";ctx.lineWidth=17;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(54,375);ctx.bezierCurveTo(112,367,116,315,77,316);ctx.bezierCurveTo(53,317,54,342,72,344);ctx.stroke();
+  /* 座った胴体 */
+  const fur=ctx.createLinearGradient(-55,280,55,410);fur.addColorStop(0,"#ffffff");fur.addColorStop(1,"#c9e2f5");
+  ctx.fillStyle=fur;ctx.beginPath();ctx.ellipse(0,365,59,65,-.08,0,Math.PI*2);ctx.fill();
+  /* 頭と耳 */
+  ctx.beginPath();ctx.arc(0,278,48,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.moveTo(-39,247);ctx.lineTo(-47,196);ctx.lineTo(-9,226);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(11,226);ctx.lineTo(48,194);ctx.lineTo(42,250);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#f3a9bd";ctx.beginPath();ctx.moveTo(-37,237);ctx.lineTo(-41,207);ctx.lineTo(-18,229);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(23,229);ctx.lineTo(43,207);ctx.lineTo(38,239);ctx.closePath();ctx.fill();
+  /* 顔：正面寄りで穏やかな表情 */
+  ctx.fillStyle="#243653";ctx.beginPath();ctx.ellipse(-17,278,4,7,0,0,Math.PI*2);ctx.ellipse(17,278,4,7,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#e99caf";ctx.beginPath();ctx.moveTo(-5,290);ctx.lineTo(5,290);ctx.lineTo(0,296);ctx.closePath();ctx.fill();
+  ctx.strokeStyle="#8c7182";ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(0,296);ctx.quadraticCurveTo(-7,304,-13,298);ctx.moveTo(0,296);ctx.quadraticCurveTo(7,304,13,298);ctx.stroke();
+  ctx.strokeStyle="rgba(67,91,119,.7)";ctx.lineWidth=1.2;for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*12,292);ctx.lineTo(side*39,286);ctx.moveTo(side*12,298);ctx.lineTo(side*40,301);ctx.stroke();}
+  ctx.restore();
+  label("月夜の海辺に座る白い猫",w/2,458,17,"#f4f8ff");
  }else{
   let seed=0;for(const ch of text)seed=(seed*31+ch.charCodeAt(0))>>>0;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
   const sea=/海|水|川|湖|波/.test(text),forest=/森|木|山|林/.test(text),flower=/桜|春|花/.test(text),sun=/夕日|夕焼け/.test(text);
