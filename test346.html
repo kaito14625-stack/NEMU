@@ -1329,7 +1329,8 @@ const Core={
    safeWrite(KEY.experiences,experiences),
    safeWrite(KEY.persona,persona),
    safeWrite(KEY.knowledge,knowledge),
-   safeWrite(KEY.selfLearning,selfLearning)
+   safeWrite(KEY.selfLearning,selfLearning),
+   safeWrite(ALARM_KEY,alarms)
   ];
   return writes.every(Boolean);
  },
@@ -4315,9 +4316,22 @@ function download(data,name,type="application/json"){
  setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 
-function backup(){
- Core.persist();
+function mergeAlarmBackups(current,incoming){
+ const map=new Map();
+ [...(Array.isArray(current)?current:[]),...(Array.isArray(incoming)?incoming:[])].forEach(item=>{
+  if(!item||typeof item!=="object"||Array.isArray(item)||!item.id||!validAlarmDateTime(item.date,item.time))return;
+  const timestamp=new Date(item.date+"T"+item.time+":00").getTime();
+  if(!Number.isFinite(timestamp))return;
+  const normalized={...item,id:String(item.id).slice(0,100),title:String(item.title||"NEMUアラーム").slice(0,80),date:item.date,time:item.time,timestamp,firedAt:item.firedAt?Number(item.firedAt)||Date.now():null,createdAt:Number(item.createdAt)||timestamp};
+  const old=map.get(normalized.id);
+  if(!old||Number(normalized.firedAt||0)>Number(old.firedAt||0))map.set(normalized.id,normalized);
+ });
+ return [...map.values()].sort((a,b)=>a.timestamp-b.timestamp).slice(-50);
+}
 
+function backup(){
+ const persisted=Core.persist();
+ if(!persisted)alert("一部のデータを端末内に保存できませんでした。今回のバックアップには現在画面上のデータを含めます。");
  download({
   app:"NEMU TEST",
   version:VERSION,
@@ -4326,6 +4340,7 @@ function backup(){
   memory,
   diary,
   tasks,
+  alarms,
   voice,
   learning,
   experiences,
@@ -4343,7 +4358,7 @@ function validateBackupData(data){
  if(data.app!=="NEMU"&&data.app!=="NEMU TEST"){
   throw Error("NEMUのバックアップではありません");
  }
- const arrayKeys=["history","diary","tasks","experiences","knowledge"];
+ const arrayKeys=["history","diary","tasks","alarms","experiences","knowledge"];
  for(const key of arrayKeys){
   if(data[key]!==undefined&&!Array.isArray(data[key])){
    throw Error("バックアップの"+key+"が正しい配列ではありません");
@@ -4419,6 +4434,8 @@ async function restore(e){
    ...tasks,
    ...(Array.isArray(data.tasks)?data.tasks:[])
   ].slice(-100);
+
+  alarms=mergeAlarmBackups(alarms,Array.isArray(data.alarms)?data.alarms:[]);
 
   experiences=[
    ...experiences,
@@ -7287,6 +7304,15 @@ function runTests(){
  test("旧NEMUバックアップを受理",()=>validateBackupData({app:"NEMU",history:[]})===true);
  test("別アプリのバックアップを拒否",()=>{try{validateBackupData({app:"OTHER"});return false;}catch(e){return true;}});
  test("配列破損バックアップを拒否",()=>{try{validateBackupData({app:"NEMU TEST",history:{}});return false;}catch(e){return true;}});
+ test("アラームをバックアップに含めて統合・重複排除",()=>{
+  const a={id:"alarm-1",title:"起床",date:"2027-01-01",time:"07:30",firedAt:null};
+  const merged=mergeAlarmBackups([a],[a,{...a,id:"alarm-2",title:"出勤"}]);
+  return merged.length===2&&merged.some(x=>x.id==="alarm-1")&&merged.some(x=>x.id==="alarm-2");
+ });
+ test("不正なアラーム日時を復元対象から除外",()=>{
+  const merged=mergeAlarmBackups([],[{id:"bad",date:"2027-02-30",time:"99:99"}]);
+  return merged.length===0;
+ });
  const suites=[
   ["Design Lab 3.200",()=>window.NEMU_DESIGN_LAB_TESTS_3200?.()],
   ["Design OS 3.300",()=>window.NEMU_DESIGN_OS_SELFTEST_3300?.()],
