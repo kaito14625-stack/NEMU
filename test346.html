@@ -6941,21 +6941,24 @@ function detectMode(t){
 function convert(value,unit,mode,key){
  const u=unit||canonical[mode][key];
  const factors={
-  "N·mm":{"N·mm":1,"N·m":1000},"mm":{"mm":1,"m":1000},"m":{"m":1,"mm":.001},
-  "MPa":{"MPa":1,"GPa":1000,"Pa":1e-6},"N":{"N":1,"kN":1000},"kN":{"kN":1,"N":.001},
-  "kg":{"kg":1},"m/s":{"m/s":1},"m/s²":{"m/s²":1,"m/s^2":1,"mm/s²":.001,"mm/s^2":.001},
-  "deg":{"deg":1,"°":1},"rpm":{"rpm":1},"": {"":1,"%":.01}
+  "N·mm":{"N·mm":1,"N·m":1000,"kN·m":1000000,"N·cm":10},
+  "mm":{"mm":1,"cm":10,"m":1000,"μm":.001},
+  "m":{"m":1,"cm":.01,"mm":.001,"μm":.000001},
+  "MPa":{"MPa":1,"GPa":1000,"kPa":.001,"Pa":1e-6,"bar":.1},
+  "N":{"N":1,"kN":1000},"kN":{"kN":1,"N":.001},"kg":{"kg":1},
+  "m/s":{"m/s":1,"mm/s":.001,"m/min":1/60,"km/h":1/3.6},
+  "m/s²":{"m/s²":1,"m/s^2":1,"mm/s²":.001,"mm/s^2":.001},
+  "deg":{"deg":1,"°":1,"rad":180/Math.PI},"rpm":{"rpm":1},"":{"":1,"%":.01}
  };
  if(!u)return Number(value);
- if(key==="beta"&&(u==="%"))return Number(value)/100;
- if((key==="etaG"||key==="etaM")&&u==="%")return Number(value)/100;
+ if((key==="beta"||key==="etaG"||key==="etaM")&&u==="%")return Number(value)/100;
  const f=factors[canonical[mode][key]]?.[u];
  if(f===undefined)throw Error(key+" の単位「"+u+"」は未対応です。"+canonical[mode][key]+"で入力してください。");
  return Number(value)*f;
 }
 function parse(text,mode,values){
  const source=String(text);
- const unitPattern="N·mm|N\\*mm|N·m|kN|MPa|GPa|Pa|mm/s²|mm/s\\^2|m/s²|m/s\\^2|m/s|rpm|mm|m|kg|deg|°|%|N";
+ const unitPattern="kN·m|N·cm|N·mm|N\\\\*mm|N·m|km/h|m/min|mm/s²|mm/s\\\\^2|m/s²|m/s\\\\^2|mm/s|m/s|MPa|GPa|kPa|bar|Pa|rpm|μm|cm|mm|m|kg|deg|°|rad|%|kN|N";
  const re=new RegExp("([A-Za-z][A-Za-z0-9]*|[^\\s:=,，、]+)\\s*[:=]\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?)\\s*("+unitPattern+")?","g");
  const findKey=raw=>{
   if(fieldUnits[mode]?.[raw])return raw;
@@ -7047,6 +7050,10 @@ function selfTest(){
  test("軸受モード判定",()=>detectMode("軸受寿命を計算")==="bearing");
  test("巻上機モード判定",()=>detectMode("エレベーター巻上機の必要動力")==="elevator");
  test("単位変換 N·m→N·mm",()=>convert(2,"N·m","shaft","T")===2000);
+ test("単位変換 kN·m→N·mm",()=>convert(1.5,"kN·m","shaft","T")===1500000);
+ test("単位変換 cm→mm",()=>convert(12,"cm","beam","L")===120);
+ test("単位変換 m/min→m/s",()=>Math.abs(convert(60,"m/min","elevator","v")-1)<1e-12);
+ test("単位変換 rad→deg",()=>Math.abs(convert(Math.PI,"rad","traction","theta")-180)<1e-10);
  test("単位変換 GPa→MPa",()=>convert(200,"GPa","beam","E")===200000);
  test("単位変換 mm/s²→m/s²",()=>convert(500,"mm/s²","elevator","acc")===.5);
  test("百分率→平衡率",()=>convert(45,"%","elevator","beta")===.45);
