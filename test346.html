@@ -689,7 +689,7 @@ footer{
 <section class="panel" id="studioPanel">
  <div class="panel-card">
   <button class="panel-close" data-close="studioPanel" type="button">閉じる ✕</button>
-  <h2>🎨 NEMU Creative Studio · Model-free 1.7</h2>
+  <h2>🎨 NEMU Creative Studio · Model-free 1.8</h2>
   <p class="panel-text">追加モデルのダウンロードや外部AI APIを使わない軽量制作エンジンです。現在はCanvasによる手続き型描画です。写真品質の生成AIと同等の品質を保証するものではありません。</p>
   <label for="artMode" class="panel-text">描画モード</label><select id="artMode" style="width:100%;margin:5px 0 9px"><option value="auto">自動判定</option><option value="illustration">風景・イラスト</option><option value="engineering">機械工学模式図</option></select>
   <input id="artPrompt" type="text" placeholder="例：エレベーター用シーブとロープの模式図 / NEMUのキャラクター" style="width:100%">
@@ -1111,7 +1111,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.773";
+const VERSION="3.774";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3100,7 +3100,16 @@ async function createChatImage(prompt){
 /* NEMU chat-native image creation: explicit user intent only */
 function isChatImageRequest(text){
  const t=String(text||"").trim();
- return /(?:画像|イラスト|絵|図|アイコン|ビジュアル).{0,24}(?:作って|作成して|描いて|生成して|出して|見せて|欲しい|ほしい|お願い)|(?:作って|作成して|描いて|生成して|出力して).{0,20}(?:画像|イラスト|絵|図|アイコン)|この画像が欲しい|画像にして/.test(t);
+ if(!t)return false;
+ const explicit=/(?:画像|イラスト|絵|図|アイコン|ビジュアル).{0,24}(?:作って|作成して|描いて|生成して|出して|見せて|欲しい|ほしい|お願い)|(?:作って|作成して|描いて|生成して|出力して).{0,20}(?:画像|イラスト|絵|図|アイコン)|この画像が欲しい|画像にして/.test(t);
+ if(explicit)return true;
+ /* Visual-only prompts are also valid image requests.
+    Do not let ordinary questions or failure reports enter image generation. */
+ const visualStyle=/(?:水彩画|油絵|アニメ風|絵画風|イラスト風|写真風|写実的|幻想的な|ファンタジー風|鉛筆画|版画風|ジブリ風)/.test(t);
+ const subject=/(?:猫|ねこ|犬|うさぎ|狐|鹿|狼|鳥|馬|竜|ドラゴン|人物|女の子|男の子|女性|男性|灯台|城|船|海辺|風景|山|森|街|花|宇宙|惑星)/.test(t);
+ const scene=/(?:海|海辺|海岸|星空|満月|月明かり|夜空|森|山|夕焼け|雪景色|花畑|街並み|背景|波|霧)/.test(t);
+ const isQuestionOrReport=/(?:なぜ|どうして|出ない|表示されない|できない|方法|教えて|ですか|ますか|でしょうか)/.test(t);
+ return visualStyle&&subject&&scene&&!isQuestionOrReport;
 }
 function extractChatImagePrompt(text){
  const original=String(text||"").trim();
