@@ -20,14 +20,14 @@ small{color:#aebddd}.note{font-size:13px}
 <body>
 <h1>NEMU IMAGE ENGINE</h1>
 <p>画像生成モデルをダウンロードする前に、iPhoneのSafariでローカルAI実行に必要な機能を確認します。<b>この検査ではモデルのダウンロードも通信による画像生成も行いません。</b></p>
-<div class="card"><div id="overall">検査を準備しています…</div></div>
-<div class="card" id="results" aria-live="polite"></div>
 <div class="card">
 <b>次段階：GPU実計算テスト</b>
 <p class="note">小さな計算データだけをGPUに送り、計算結果を読み戻します。画像生成モデルや大容量データはダウンロードしません。</p>
 <button id="gpuTest">GPU実行テストを開始</button>
 <p id="gpuResult" class="note" aria-live="polite">未実行</p>
 </div>
+<div class="card"><div id="overall">検査を準備しています…</div></div>
+<div class="card" id="results" aria-live="polite"></div>
 <div class="card">
 <b>この検査の意味</b>
 <p class="note">WebGPUが利用可能でも、Stable Diffusion系モデルの動作や十分な速度・メモリが保証されるわけではありません。次段階で小さな実行テストを行い、モデル導入の可否を判断します。</p>
