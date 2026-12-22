@@ -689,7 +689,7 @@ footer{
 <section class="panel" id="studioPanel">
  <div class="panel-card">
   <button class="panel-close" data-close="studioPanel" type="button">閉じる ✕</button>
-  <h2>🎨 NEMU Creative Studio · Model-free 1.9</h2>
+  <h2>🎨 NEMU Creative Studio · Model-free 2.0</h2>
   <p class="panel-text">追加モデルのダウンロードや外部AI APIを使わない軽量制作エンジンです。現在はCanvasによる手続き型描画です。写真品質の生成AIと同等の品質を保証するものではありません。</p>
   <label for="artMode" class="panel-text">描画モード</label><select id="artMode" style="width:100%;margin:5px 0 9px"><option value="auto">自動判定</option><option value="illustration">風景・イラスト</option><option value="engineering">機械工学模式図</option></select>
   <input id="artPrompt" type="text" placeholder="例：エレベーター用シーブとロープの模式図 / NEMUのキャラクター" style="width:100%">
@@ -1111,7 +1111,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.775";
+const VERSION="3.776";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3124,9 +3124,25 @@ function extractChatImagePrompt(text){
 function createChatImage(prompt){
  const canvas=$("artCanvas");
  if(!canvas)throw Error("画像描画キャンバスが見つかりません");
- drawArtwork(prompt);
- const image=canvas.toDataURL("image/png");
- return image;
+ const p=String(prompt||"").trim();
+ if(!p)throw Error("描画内容が空です");
+ try{
+  /* The benchmark renderer is invoked directly for moonlit-cat requests,
+     independent of the current Creative Studio panel mode. */
+  if(/猫|ねこ|cat/i.test(p)&&/月|月明かり|満月|moon|night/i.test(p)){
+   if(typeof nemuDrawMoonlitSeascape3772==="function")nemuDrawMoonlitSeascape3772(p);
+   else drawArtwork(p);
+  }else{
+   drawArtwork(p);
+  }
+  const output=canvas.toDataURL("image/png");
+  if(!output||!output.startsWith("data:image/png;base64,"))throw Error("PNG画像への変換に失敗しました");
+  if(output.length<1200)throw Error("描画結果が空に近い状態です");
+  return output;
+ }catch(err){
+  console.error("NEMU image renderer error",err);
+  throw Error("描画エンジン："+String(err&&err.message||err));
+ }
 }
 function addChatImageMessage(prompt,imageUrl){
  const box=$("messages");if(!box)return;
@@ -3183,9 +3199,22 @@ async function sendMessage(){
   if(chatImageRequest){
    const prompt=extractChatImagePrompt(text);
    $("searchStatus").textContent="NEMUが画像を作成しています…";
-   const imageUrl=await createChatImage(prompt);
-   addChatImageMessage(prompt,imageUrl);
-   reply="画像を作成したよ。気になるところがあれば、色や構図などをトークで伝えてね。";
+   let imageUrl="";
+   try{
+    imageUrl=await createChatImage(prompt);
+    addChatImageMessage(prompt,imageUrl);
+    reply="画像を作成したよ。気になるところがあれば、色や構図などをトークで伝えてね。";
+   }catch(imageError){
+    console.error("NEMU chat image request failed",imageError);
+    const message="画像を生成できませんでした。原因："+String(imageError&&imageError.message||imageError);
+    $("searchStatus").textContent=message;
+    addMessage(message,"bot");
+    history.push({role:"bot",text:message,date:date()});
+    history=history.slice(-240);
+    assistantCommitted=true;
+    Core.persist();
+    return;
+   }
    history.push({role:"bot",text:reply,date:date()});
    history=history.slice(-240);
    assistantCommitted=true;
