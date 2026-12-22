@@ -18,9 +18,7 @@ small{color:#aebddd}.note{font-size:13px}
 </style>
 </head>
 <body>
-<div style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · GENERATION PROGRESS v14<br><span style="font-size:12px;font-weight:400">512×512画像処理テストを追加しました。</span></div>
-
-<div id="nemuLiveVersion" style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · TOUCH FIX v12<br><span style="font-size:12px;font-weight:400">更新確認用表示：この表示があれば最新版です。</span></div>
+<div id="nemuLiveVersion" style="margin:8px 0 18px;padding:14px;border:2px solid #7fb0ff;border-radius:14px;background:#20345f;color:#fff;font:700 15px/1.6 system-ui;text-align:center">NEMU IMAGE ENGINE · MODEL DIAGNOSTICS v15<br><span style="font-size:12px;font-weight:400">モデル読み込み・生成の進捗を個別表示します。</span></div>
 
 <h1>NEMU IMAGE ENGINE</h1>
 <div class="card" id="dreamLiteLoadCard">
@@ -39,49 +37,7 @@ small{color:#aebddd}.note{font-size:13px}
  </div>
 
 <p>画像生成モデルをダウンロードする前に、iPhoneのSafariでローカルAI実行に必要な機能を確認します。<b>この検査ではモデルのダウンロードも通信による画像生成も行いません。</b></p>
- <div class="card" id="dreamLiteCard">
- <b>次段階：DreamLite Mobile 対応確認</b>
- <p class="note">公式Diffusers.jsの対応確認APIで、このSafari・GPU・モデルの組み合わせを検査します。確認だけでモデル本体はダウンロードしません。</p>
- <button id="dreamLiteCheck" type="button">DreamLiteの対応を確認する</button>
- <p id="dreamLiteResult" class="note" aria-live="polite">未確認。ボタンを押すとランタイムを読み込みます（数MB程度のプログラム通信が発生します）。</p>
- </div>
-
-<div class="card" id="modelPreflightCard">
-<b>次段階：画像生成モデル実行条件の詳細診断</b>
-<p class="note">iPhone Safariで画像生成モデルを動かすためのGPU上限・保存容量・実行機能を、実際のブラウザAPIから測定します。モデル本体のダウンロードは行いません。</p>
-<button id="runtimeCheck" type="button">画像生成エンジンの実行条件を診断</button>
-<div id="runtimeStatus" class="note" aria-live="polite" style="margin-top:12px">未診断です。上のボタンを押してください。</div>
-<div id="runtimeDetails" style="margin-top:8px"></div>
-</div>
-<div class="card">
-<b>次段階：GPU実計算テスト</b>
-<p class="note">小さな計算データだけをGPUに送り、計算結果を読み戻します。画像生成モデルや大容量データはダウンロードしません。</p>
-<button id="gpuTest">GPU実行テストを開始</button>
-<p id="gpuResult" class="note" aria-live="polite">未実行</p>
-</div>
-<div class="card" id="imageComputeCard">
-<b>次段階：GPU画像処理テスト（512×512）</b>
-<p class="note">512×512・RGBAの小さな画像データ（約4MB）をGPUへ送り、3×3近傍ぼかし処理を行って結果を読み戻します。モデルのダウンロードや外部通信はありません。追加で約12MBのGPUバッファを一時使用します。</p>
-<button id="imageComputeTest" type="button">GPU画像処理テストを開始</button>
-<p id="imageComputeResult" class="note" aria-live="polite">未実行</p>
-</div>
-
-<div class="card"><div id="overall">検査を準備しています…</div></div>
-<div class="card" id="results" aria-live="polite"></div>
-<div class="card">
-<b>この検査の意味</b>
-<p class="note">WebGPUが利用可能でも、Stable Diffusion系モデルの動作や十分な速度・メモリが保証されるわけではありません。次段階で小さな実行テストを行い、モデル導入の可否を判断します。</p>
-</div>
-<button id="rerun">もう一度検査する</button>
-
-<div class="card" id="dreamLiteCard">
-<b>次段階：DreamLite Mobile 対応確認</b>
-<p class="note">公式Diffusers.jsの対応確認APIで、このSafari・GPU・モデルの組み合わせを検査します。確認だけでモデル本体はダウンロードしません。</p>
-<button id="dreamLiteCheck" type="button">DreamLiteの対応を確認する</button>
-<p id="dreamLiteResult" class="note" aria-live="polite">未確認。ボタンを押すとランタイムを読み込みます（数MB程度のプログラム通信が発生します）。</p>
-</div>
-
-<script>
+ <script>
 const $=id=>document.getElementById(id);
 $("runtimeCheck").addEventListener("click",async()=>{
  const btn=$("runtimeCheck"),status=$("runtimeStatus"),details=$("runtimeDetails");
@@ -298,7 +254,14 @@ $("dreamLiteLoad").addEventListener("click",async()=>{
   const support=await mod.DreamLiteMobilePipeline.checkAvailability("carlofkl/DreamLite-mobile");
   if(!support.ok)throw new Error(support.reason||"この端末ではモデルを利用できません");
   status.textContent="モデル重みを取得・キャッシュしています。初回は数GBの通信が発生します。";
-  dreamLitePipe=await mod.DreamLiteMobilePipeline.from_pretrained("carlofkl/DreamLite-mobile",{device_map:"cpu",signal:dreamLiteAbort.signal});
+  dreamLitePipe=await mod.DreamLiteMobilePipeline.from_pretrained("carlofkl/DreamLite-mobile",{
+   device_map:"cpu",
+   signal:dreamLiteAbort.signal,
+   progress_callback:(stage,step,total)=>{
+    status.textContent="モデル読み込み中："+String(stage??"重み取得")+(total?"（"+step+"/"+total+"）":"")+"。初回は数GBの取得に時間がかかります。";
+   }
+  });
+  status.textContent="モデルのGPUメモリ使用量を抑える設定を適用しています…";
   dreamLitePipe.enable_model_cpu_offload();
   dreamLiteGenerator=mod.Generator;
   status.innerHTML='<strong class="good">モデル読み込み完了</strong><br>画像生成を実行できます。';
