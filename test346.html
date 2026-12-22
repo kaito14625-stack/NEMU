@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · IMAGE STUDIO 1.1 (3.710)</title>
+<title>NEMU TEST · IMAGE STUDIO 1.2 (3.720)</title>
 
 <style>
 *{box-sizing:border-box}
@@ -4270,17 +4270,22 @@ function parseArtworkPrompt(input){
  const environment=has(/海|浜辺|海辺|砂浜/)?"seaside":has(/森|森林|林/)?"forest":has(/山|山頂/)?"mountain":has(/街|都会|ビル/)?"city":has(/部屋|室内/)?"room":null;
  const time=has(/夜|月夜|星空|夜空/)?"night":has(/夕日|夕焼け|夕暮れ/)?"sunset":has(/朝|朝日|日の出/)?"morning":null;
  const action=has(/座る|座って|お座り/)?"sitting":has(/走る|走って/)?"running":has(/歩く|歩いて/)?"walking":has(/眠る|寝る|寝て/)?"sleeping":has(/飛ぶ|飛んで/)?"flying":null;
- const composition=has(/アップ|クローズアップ|顔の/)?"close":has(/遠景|遠くから|小さく/)?"wide":has(/中央|真ん中/)?"center":null;
- return {raw,subject,color,environment,time,action,composition,hasSubject:!!subject,hasScene:!!(environment||time)};
+ const composition=has(/アップ|クローズアップ|顔の/)?"close":has(/遠景|遠くから|小さく/)?"wide":has(/中央|真ん中/)?"center":has(/右側|右寄り/)?"right":has(/左側|左寄り/)?"left":null;
+ const weather=has(/雨|雨降り/)?"rain":has(/雪|雪景色|雪降る/)?"snow":has(/霧/)?"fog":null;
+ const season=has(/桜|春/)?"spring":has(/夏|新緑/)?"summer":has(/紅葉|秋/)?"autumn":has(/冬/)?"winter":null;
+ const style=has(/写真|フォトリアル|実写/)?"photoreal":has(/水彩/)?"watercolor":has(/油絵/)?"oil":has(/アニメ|漫画|マンガ/)?"anime":has(/絵本/)?"storybook":null;
+ const props=[];if(has(/月|満月/))props.push("moon");if(has(/星|星空/))props.push("stars");if(has(/桜|花びら/))props.push("petals");if(has(/街灯|ランタン|灯り/))props.push("light");
+ return {raw,subject,color,environment,time,action,composition,weather,season,style,props,hasSubject:!!subject,hasScene:!!(environment||time||weather||season)};
 }
-window.NEMU_ARTWORK_PARSER_3710={parse:parseArtworkPrompt,selfTest(){
+window.NEMU_ARTWORK_PARSER_3720={parse:parseArtworkPrompt,selfTest(){
  const cases=[
   ["月夜の海辺に座る白い猫","cat","seaside","night","sitting","white"],
   ["森を走る黒い犬","dog","forest",null,"running","black"],
   ["草原で眠るうさぎ","rabbit",null,null,"sleeping",null],
-  ["夕焼けの山","null","mountain","sunset",null,null]
+  ["夕焼けの山","null","mountain","sunset",null,null],
+  ["雪の森を歩く灰色の猫","cat","forest",null,"walking","gray"]
  ];
- return cases.map(([q,subject,environment,time,action,color])=>{const p=parseArtworkPrompt(q);return {name:q,ok:(p.subject||"null")===subject&&p.environment===environment&&p.time===time&&p.action===action&&p.color===color};});
+ return cases.map(([q,subject,environment,time,action,color])=>{const p=parseArtworkPrompt(q);return {name:q,ok:(p.subject||"null")===subject&&p.environment===environment&&p.time===time&&p.action===action&&p.color===color};}).concat([{name:"天候・季節・画風・小物",ok:(()=>{const p=parseArtworkPrompt("春の桜と満月、星空、水彩画");return p.season==="spring"&&p.style==="watercolor"&&p.props.includes("moon")&&p.props.includes("stars")&&p.props.includes("petals");})()}]);
 }};
 function drawArtwork(prompt){
  const canvas=$("artCanvas"),ctx=canvas?.getContext("2d");
@@ -4315,16 +4320,17 @@ function drawArtwork(prompt){
   label("NEMU · ORIGINAL CHARACTER",360,32,13,"#8fdcff");const glow=ctx.createRadialGradient(360,225,15,360,225,190);glow.addColorStop(0,"rgba(151,222,255,.8)");glow.addColorStop(1,"rgba(75,130,255,0)");ctx.fillStyle=glow;ctx.fillRect(120,25,480,420);ctx.beginPath();ctx.ellipse(360,225,150,132,0,0,Math.PI*2);const g=ctx.createLinearGradient(230,100,480,350);g.addColorStop(0,"#fff");g.addColorStop(.55,"#a8dcff");g.addColorStop(1,"#5d8fe7");ctx.fillStyle=g;ctx.fill();ctx.strokeStyle="#e8f8ff";ctx.lineWidth=5;ctx.stroke();ctx.fillStyle="#294d85";ctx.beginPath();ctx.ellipse(315,210,10,18,0,0,Math.PI*2);ctx.ellipse(405,210,10,18,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(360,235,22,.15,Math.PI-.15);ctx.strokeStyle="#5279b5";ctx.lineWidth=5;ctx.stroke();label("NEMU",360,410,25);
  }else if(artSpec.subject==="cat"){
   /* 主役を先に描く専用シーン：海辺・夜空の背景に白猫を必ず配置 */
-  const sea=/海|浜辺|海辺|波/.test(text),night=/夜|月|星/.test(text);
+  const sea=artSpec.environment==="seaside",forest=artSpec.environment==="forest",night=artSpec.time==="night",sunset=artSpec.time==="sunset",morning=artSpec.time==="morning";
   const sky=ctx.createLinearGradient(0,0,0,h);
-  sky.addColorStop(0,night?"#07132f":"#17466f");
-  sky.addColorStop(.62,night?"#164b78":"#3c9bb0");
-  sky.addColorStop(1,"#73c8d4");
+  sky.addColorStop(0,night?"#07132f":sunset?"#713f69":morning?"#8ac8df":"#17466f");
+  sky.addColorStop(.62,night?"#164b78":sunset?"#e58b78":morning?"#d8e9dc":"#3c9bb0");
+  sky.addColorStop(1,night?"#244c70":sunset?"#f2bd91":"#73c8d4");
   ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
   let seed=0;for(const ch of text)seed=(seed*31+ch.charCodeAt(0))>>>0;
   const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
   for(let i=0;i<145;i++){const x=rnd()*w,y=rnd()*h*.62;ctx.beginPath();ctx.arc(x,y,.7+rnd()*1.7,0,Math.PI*2);ctx.fillStyle="rgba(255,255,255,"+(.25+rnd()*.65)+")";ctx.fill();}
-  if(night){ctx.beginPath();ctx.arc(535,105,43,0,Math.PI*2);ctx.fillStyle="#fff0c4";ctx.shadowColor="#ffe9ad";ctx.shadowBlur=24;ctx.fill();ctx.shadowBlur=0;}
+  if(night||artSpec.props.includes("moon")){ctx.beginPath();ctx.arc(535,105,43,0,Math.PI*2);ctx.fillStyle="#fff0c4";ctx.shadowColor="#ffe9ad";ctx.shadowBlur=24;ctx.fill();ctx.shadowBlur=0;}
+  if(forest){ctx.fillStyle="#1c624b";for(let x=25;x<w;x+=75){ctx.beginPath();ctx.moveTo(x,185);ctx.lineTo(x-42,335);ctx.lineTo(x+42,335);ctx.closePath();ctx.fill();ctx.fillRect(x-5,330,10,65);}}
   if(sea){
    const hy=300;const water=ctx.createLinearGradient(0,hy,0,h);water.addColorStop(0,"#176b91");water.addColorStop(1,"#071d3c");ctx.fillStyle=water;ctx.fillRect(0,hy,w,h-hy);
    for(let i=0;i<38;i++){const x=rnd()*w,y=hy+15+rnd()*100;ctx.strokeStyle="rgba(191,239,255,"+(.12+rnd()*.32)+")";ctx.lineWidth=1+rnd()*2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+12+rnd()*48,y);ctx.stroke();}
@@ -4334,9 +4340,10 @@ function drawArtwork(prompt){
   /* 猫の影としっぽ */
   ctx.save();ctx.translate(355,0);
   ctx.fillStyle="rgba(2,13,31,.48)";ctx.beginPath();ctx.ellipse(0,421,94,13,0,0,Math.PI*2);ctx.fill();
-  ctx.strokeStyle="#f4f8ff";ctx.lineWidth=17;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(54,375);ctx.bezierCurveTo(112,367,116,315,77,316);ctx.bezierCurveTo(53,317,54,342,72,344);ctx.stroke();
+  const coat=artSpec.color==="black"?"#303746":artSpec.color==="brown"?"#b17a52":artSpec.color==="gray"?"#aeb8c3":"#f4f8ff";
+  ctx.strokeStyle=coat;ctx.lineWidth=17;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(54,375);ctx.bezierCurveTo(112,367,116,315,77,316);ctx.bezierCurveTo(53,317,54,342,72,344);ctx.stroke();
   /* 座った胴体 */
-  const fur=ctx.createLinearGradient(-55,280,55,410);fur.addColorStop(0,"#ffffff");fur.addColorStop(1,"#c9e2f5");
+  const fur=ctx.createLinearGradient(-55,280,55,410);fur.addColorStop(0,artSpec.color==="black"?"#687080":artSpec.color==="brown"?"#d5a27b":artSpec.color==="gray"?"#e0e5eb":"#ffffff");fur.addColorStop(1,artSpec.color==="black"?"#252c3b":artSpec.color==="brown"?"#82563d":artSpec.color==="gray"?"#aeb8c3":"#c9e2f5");
   ctx.fillStyle=fur;ctx.beginPath();ctx.ellipse(0,365,59,65,-.08,0,Math.PI*2);ctx.fill();
   /* 頭と耳 */
   ctx.beginPath();ctx.arc(0,278,48,0,Math.PI*2);ctx.fill();
@@ -4345,12 +4352,15 @@ function drawArtwork(prompt){
   ctx.fillStyle="#f3a9bd";ctx.beginPath();ctx.moveTo(-37,237);ctx.lineTo(-41,207);ctx.lineTo(-18,229);ctx.closePath();ctx.fill();
   ctx.beginPath();ctx.moveTo(23,229);ctx.lineTo(43,207);ctx.lineTo(38,239);ctx.closePath();ctx.fill();
   /* 顔：正面寄りで穏やかな表情 */
-  ctx.fillStyle="#243653";ctx.beginPath();ctx.ellipse(-17,278,4,7,0,0,Math.PI*2);ctx.ellipse(17,278,4,7,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="#243653";ctx.fillStyle="#243653";ctx.beginPath();if(artSpec.action==="sleeping"){ctx.lineWidth=3;ctx.moveTo(-25,280);ctx.quadraticCurveTo(-17,286,-9,280);ctx.moveTo(9,280);ctx.quadraticCurveTo(17,286,25,280);ctx.stroke();}else{ctx.ellipse(-17,278,4,7,0,0,Math.PI*2);ctx.ellipse(17,278,4,7,0,0,Math.PI*2);ctx.fill();}
   ctx.fillStyle="#e99caf";ctx.beginPath();ctx.moveTo(-5,290);ctx.lineTo(5,290);ctx.lineTo(0,296);ctx.closePath();ctx.fill();
   ctx.strokeStyle="#8c7182";ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(0,296);ctx.quadraticCurveTo(-7,304,-13,298);ctx.moveTo(0,296);ctx.quadraticCurveTo(7,304,13,298);ctx.stroke();
   ctx.strokeStyle="rgba(67,91,119,.7)";ctx.lineWidth=1.2;for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*12,292);ctx.lineTo(side*39,286);ctx.moveTo(side*12,298);ctx.lineTo(side*40,301);ctx.stroke();}
   ctx.restore();
-  label("月夜の海辺に座る白い猫",w/2,458,17,"#f4f8ff");
+  if(artSpec.action==="running"){ctx.strokeStyle="rgba(255,255,255,.65)";ctx.lineWidth=3;for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(215,330+k*17);ctx.lineTo(265,330+k*17);ctx.stroke();}}
+  const actionLabel=({sitting:"座る",running:"走る",walking:"歩く",sleeping:"眠る",flying:"飛ぶ"})[artSpec.action]||"たたずむ";
+  const sceneLabel=artSpec.environment==="seaside"?"海辺":artSpec.environment==="forest"?"森":artSpec.environment==="mountain"?"山":"風景";
+  label((artSpec.color==="black"?"黒":artSpec.color==="brown"?"茶色":artSpec.color==="gray"?"灰色":"白")+"い猫が"+sceneLabel+"で"+actionLabel,w/2,458,17,"#f4f8ff");
  }else if(artSpec.subject==="dog"||artSpec.subject==="rabbit"){
   /* 主役を背景から分離して描く動物シーン */
   const night=artSpec.time==="night",sea=artSpec.environment==="seaside",forest=artSpec.environment==="forest";
@@ -7425,7 +7435,9 @@ function runTests(){
  test("音声割り込み時に発話状態を解除",()=>speak.toString().includes('event?.error==="interrupted"){finish();return;}'));
  test("音声API例外時に次の文節へ進む",()=>speak.toString().includes("Speech segment failed")&&speak.toString().includes("setTimeout(next,80)"));
  test("画像スタジオがCanvas描画とモード選択を備える",()=>typeof drawArtwork==="function"&&!!$("artCanvas")&&!!$("artMode"));
- test("画像プロンプトを主役・色・場所・時間・動作に分解",()=>window.NEMU_ARTWORK_PARSER_3710?.selfTest?.().every(x=>x.ok)===true);
+ test("画像プロンプトを主役・色・場所・時間・動作に分解",()=>window.NEMU_ARTWORK_PARSER_3720?.selfTest?.().every(x=>x.ok)===true);
+ test("画像解析が天候・季節・画風・小物を抽出",()=>window.NEMU_ARTWORK_PARSER_3720?.selfTest?.().every(x=>x.ok)===true);
+ test("猫の毛色・動作・背景を描画に反映",()=>drawArtwork.toString().includes('artSpec.action==="sleeping"')&&drawArtwork.toString().includes('artSpec.color==="black"')&&drawArtwork.toString().includes('artSpec.environment==="forest"'));
  test("猫・犬・うさぎの主役別描画分岐を保持",()=>drawArtwork.toString().includes('artSpec.subject==="cat"')&&drawArtwork.toString().includes('artSpec.subject==="dog"')&&drawArtwork.toString().includes('artSpec.subject==="rabbit"'));
  test("画像スタジオにシーブ・軸受・ブレーキの模式図分岐がある",()=>["sheave","bearing","brake"].every(x=>drawArtwork.toString().includes(x)));
  test("画像スタジオ描画処理は外部APIへ自動送信しない",()=>!drawArtwork.toString().includes("fetch(")&&!drawArtwork.toString().includes("XMLHttpRequest"));
@@ -7440,9 +7452,9 @@ function runTests(){
   ["Design review 3.600",()=>window.NEMU_DESIGN_REVIEW_3600?.selfTest?.()]
  ];
  suites.forEach(([name,fn])=>{try{add(name,fn());}catch(e){results.push({suite:name,name:"suite execution",ok:false,error:String(e&&e.message||e)});}});
- return {version:"IMAGE STUDIO 1.1 (3.710)",passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,total:results.length,results};
+ return {version:"IMAGE STUDIO 1.2 (3.720)",passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,total:results.length,results};
 }
-window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.1 (3.710)",runTests};
+window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.2 (3.720)",runTests};
 })();
 </script>
 
