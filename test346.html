@@ -17,8 +17,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<!-- NEMU PAGES refresh trigger: 2026-12-22T13:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.660</title>
+<!-- NEMU PAGES refresh trigger: 2026-12-22T14:00:00+09:00 -->
+<title>NEMU TEST · LIVING 3.670</title>
 
 <style>
 *{box-sizing:border-box}
@@ -7219,5 +7219,28 @@ window.NEMU_DESIGN_REVIEW_3600={plan,selfTest,read,clear:()=>localStorage.remove
 })();
 </script>
 
+<script>
+/* NEMU 3.670 · local rotational inertia and brake calculators */
+(()=>{
+"use strict";
+if(window.NEMU_ROTATIONAL_BRAKE_3670)return;
+const num=(x,k)=>{if(x===null||x===undefined||String(x).trim()===""||!Number.isFinite(Number(x)))throw Error(k+" は有限の数値で入力してください。");return Number(x);};
+const pos=(x,k)=>{const n=num(x,k);if(n<=0)throw Error(k+" は0より大きい値が必要です。");return n;};
+function inertia(x={}){const J=pos(x.J,"J [kg·m²]"),alpha=num(x.alpha,"α [rad/s²]"),omega=num(x.omega,"ω [rad/s]");if(omega<0)throw Error("ωは0以上で入力してください。");return {title:"回転体の慣性・駆動負荷",values:{J,alpha,omega},metrics:{慣性トルク_Nm:J*alpha,回転運動エネルギー_J:.5*J*omega**2,角速度_rpm:omega*60/(2*Math.PI)},equations:["T = Jα","E = 1/2 Jω²","n = 60ω / (2π)"],assumptions:["Jは対象軸へ換算済みの合成慣性モーメント","J・α・ωは同一の回転軸基準","摩擦・負荷トルク・伝達効率は含まない"]};}
+function brake(x={}){const J=pos(x.J,"J [kg·m²]"),w0=num(x.omegaStart,"ω₀ [rad/s]"),w1=num(x.omegaEnd,"ω₁ [rad/s]"),t=pos(x.stopTime,"制動時間 t [s]"),radius=pos(x.radius,"有効半径 r [m]"),count=num(x.brakeCount,"ブレーキ数");if(w0<0||w1<0||w1>w0)throw Error("角速度は0以上、かつ制動終了角速度は開始以下にしてください。");if(!Number.isInteger(count)||count<1)throw Error("ブレーキ数は1以上の整数で入力してください。");const alpha=(w0-w1)/t,E=.5*J*(w0*w0-w1*w1),T=J*alpha,F=T/radius;return {title:"ブレーキ制動要求（理想化回転系）",values:{J,omegaStart:w0,omegaEnd:w1,stopTime:t,radius,brakeCount:count},metrics:{必要平均角減速度_rad_s2:alpha,必要制動トルク合計_Nm:T,均等分担時1台当たり_Nm:T/count,接線力合計_N:F,停止までの吸収エネルギー_J:E,平均吸収動力_W:E/t},equations:["α = (ω₀ − ω₁) / t","T = Jα","E = 1/2 J(ω₀² − ω₁²)","F = T / r","P平均 = E / t"],assumptions:["Jはブレーキ軸へ換算済み、角速度も同じ軸基準","一定角減速度による平均要求値","複数ブレーキは均等分担と仮定","機械損失・負荷トルクは含まない"],warnings:["ブレーキ選定・安全率・法規適合の判定ではありません。","熱容量の合否にはメーカー許容吸収エネルギー、制動頻度、冷却条件、温度上限が別途必要です。","非常停止は制動遅れ、摩擦変動、偏荷重、全回転体慣性を含む実機検証が必要です。"]};}
+function selfTest(){const a=[],t=(name,fn)=>{try{a.push({name,ok:!!fn()});}catch(e){a.push({name,ok:false,error:e.message});}};t("慣性トルク",()=>inertia({J:2,alpha:3,omega:4}).metrics.慣性トルク_Nm===6);t("回転エネルギー",()=>inertia({J:2,alpha:3,omega:4}).metrics.回転運動エネルギー_J===16);t("rpm換算",()=>Math.abs(inertia({J:1,alpha:0,omega:2*Math.PI}).metrics.角速度_rpm-60)<1e-10);t("負の慣性拒否",()=>{try{inertia({J:-1,alpha:1,omega:1});return false;}catch(e){return true;}});t("空欄拒否",()=>{try{inertia({J:1,alpha:"",omega:1});return false;}catch(e){return true;}});const b=()=>brake({J:2,omegaStart:10,omegaEnd:0,stopTime:5,radius:.2,brakeCount:2});t("制動トルク",()=>b().metrics.必要制動トルク合計_Nm===4);t("制動エネルギー",()=>b().metrics.停止までの吸収エネルギー_J===100);t("均等分担",()=>b().metrics.均等分担時1台当たり_Nm===2);t("角速度逆転拒否",()=>{try{brake({J:1,omegaStart:2,omegaEnd:3,stopTime:1,radius:.2,brakeCount:1});return false;}catch(e){return true;}});t("小数台数拒否",()=>{try{brake({J:1,omegaStart:2,omegaEnd:0,stopTime:1,radius:.2,brakeCount:1.5});return false;}catch(e){return true;}});t("熱容量を未評価と明記",()=>b().warnings.some(x=>x.includes("許容吸収エネルギー")));return a;}
+window.NEMU_ROTATIONAL_BRAKE_3670={version:"3.670",inertia,brake,selfTest};
+if(typeof document==="undefined")return;
+function init(){if(document.getElementById("nemu3670Panel"))return;const st=document.createElement("style");st.textContent="#nemu3670Panel{display:none;position:fixed;inset:0;z-index:400;background:#071126f5;color:#eef6ff;overflow:auto;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 16px);-webkit-overflow-scrolling:touch}#nemu3670Panel.open{display:block}#nemu3670Panel .w{max-width:680px;margin:auto;background:linear-gradient(160deg,#1b3765,#101d3b);border:1px solid #8ccfff66;border-radius:18px;padding:14px}#nemu3670Panel h2{font-size:17px}#nemu3670Panel p{font-size:11px;line-height:1.6;color:#c8dcf5}#nemu3670Panel label{display:block;font-size:11px;margin:9px 0}#nemu3670Panel input,#nemu3670Panel select{display:block;width:100%;padding:10px;margin-top:4px;border-radius:8px;font-size:15px}#nemu3670Panel .g{display:grid;grid-template-columns:1fr 1fr;gap:8px}#nemu3670Panel button{padding:9px 12px;border-radius:9px;margin:4px;background:#315d9c;color:white;border:1px solid #ffffff55}#nemu3670Output{white-space:pre-wrap;overflow-wrap:anywhere;background:#ffffff10;padding:11px;border-radius:10px;font-size:12px;line-height:1.7;margin-top:12px}@media(max-width:390px){#nemu3670Panel .g{gap:6px}}";document.head.append(st);
+const p=document.createElement("section");p.id="nemu3670Panel";p.innerHTML='<div class="w"><button id="nemu3670Close" style="float:right">閉じる</button><h2>回転慣性・ブレーキ計算 3.670</h2><p>SI単位で端末内計算。空欄をゼロや推定値として扱いません。Jと角速度は同じ対象回転軸へ換算してください。</p><label>計算内容<select id="nemu3670Mode"><option value="inertia">回転体：慣性トルク・運動エネルギー</option><option value="brake">ブレーキ：制動トルク・吸収エネルギー</option></select></label><div id="nemu3670Fields" class="g"></div><button id="nemu3670Calc">計算する</button><button id="nemu3670Clear">入力クリア</button><div id="nemu3670Output" aria-live="polite">条件を入力してください。</div></div>';document.body.append(p);
+const fields={inertia:[["J","合成慣性 J [kg·m²]"],["alpha","角加速度 α [rad/s²]"],["omega","角速度 ω [rad/s]"]],brake:[["J","制動軸換算 J [kg·m²]"],["omegaStart","制動開始 ω₀ [rad/s]"],["omegaEnd","制動終了 ω₁ [rad/s]"],["stopTime","制動時間 t [s]"],["radius","有効半径 r [m]"],["brakeCount","ブレーキ数"]]};
+const mode=p.querySelector("#nemu3670Mode"),box=p.querySelector("#nemu3670Fields"),out=p.querySelector("#nemu3670Output"),fmt=n=>Number(n).toLocaleString("ja-JP",{maximumFractionDigits:6});
+function render(){box.replaceChildren();fields[mode.value].forEach(([id,label])=>{const l=document.createElement("label"),i=document.createElement("input");l.textContent=label;i.id="nemu3670_"+id;i.type="number";i.step="any";i.inputMode="decimal";l.append(i);box.append(l);});out.textContent="条件を入力してください。";}
+mode.addEventListener("change",render);p.querySelector("#nemu3670Calc").addEventListener("click",()=>{try{const x=Object.fromEntries(fields[mode.value].map(([id])=>[id,p.querySelector("#nemu3670_"+id).value])),r=mode.value==="inertia"?inertia(x):brake(x),lines=[r.title,"","【入力値】",...Object.entries(r.values).map(([k,v])=>k+" = "+fmt(v)),"","【計算結果】",...Object.entries(r.metrics).map(([k,v])=>k+"： "+fmt(v)),"","【使用式】",...r.equations,"","【適用条件】",...r.assumptions.map(x=>"・"+x)];if(r.warnings)lines.push("","【未評価・注意】",...r.warnings.map(x=>"・"+x));out.textContent=lines.join("\n");}catch(e){out.textContent="計算中止："+e.message;}});
+p.querySelector("#nemu3670Clear").addEventListener("click",()=>{box.querySelectorAll("input").forEach(i=>i.value="");out.textContent="入力をクリアしました。";});p.querySelector("#nemu3670Close").addEventListener("click",()=>p.classList.remove("open"));p.addEventListener("click",e=>{if(e.target===p)p.classList.remove("open");});
+const b=document.createElement("button");b.type="button";b.id="nemu3670Open";b.textContent="⚙️ 回転慣性・ブレーキ計算";b.addEventListener("click",()=>p.classList.add("open"));const tools=document.querySelector(".tools");(tools||document.body).append(b);render();}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+})();
+</script>
 </body>
 </html>
