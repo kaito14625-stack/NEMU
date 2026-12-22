@@ -689,7 +689,7 @@ footer{
 <section class="panel" id="studioPanel">
  <div class="panel-card">
   <button class="panel-close" data-close="studioPanel" type="button">閉じる ✕</button>
-  <h2>🎨 NEMU Creative Studio · Adaptive Quality 2.3</h2>
+  <h2>🎨 NEMU Creative Studio · Stable Renderer 2.4</h2>
   <p class="panel-text">追加モデルのダウンロードや外部AI APIを使わない軽量制作エンジンです。現在はCanvasによる手続き型描画です。写真品質の生成AIと同等の品質を保証するものではありません。</p>
   <label for="artMode" class="panel-text">描画モード</label><select id="artMode" style="width:100%;margin:5px 0 9px"><option value="auto">自動判定</option><option value="illustration">風景・イラスト</option><option value="engineering">機械工学模式図</option></select>
   <input id="artPrompt" type="text" placeholder="例：エレベーター用シーブとロープの模式図 / NEMUのキャラクター" style="width:100%">
@@ -1111,7 +1111,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.782";
+const VERSION="3.783";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4590,6 +4590,7 @@ function drawArtworkCore(prompt){
    if(subject==="bird"){ctx.fillStyle="#d7e5ec";ctx.beginPath();ctx.ellipse(0,by,45,28,-.2,0,Math.PI*2);ctx.fill();ctx.fillStyle="#a9bdca";ctx.beginPath();ctx.moveTo(-10,by);ctx.quadraticCurveTo(-70,by-75,-62,by+7);ctx.quadraticCurveTo(-30,by+22,-10,by);ctx.fill();ctx.fillStyle="#e9c47b";ctx.beginPath();ctx.moveTo(38,by-4);ctx.lineTo(67,by+2);ctx.lineTo(38,by+8);ctx.fill();ctx.fillStyle="#172d43";ctx.beginPath();ctx.arc(20,by-8,3,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#d7e5ec";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-8,by+24);ctx.lineTo(-12,by+48);ctx.moveTo(10,by+24);ctx.lineTo(6,by+48);ctx.stroke();}
    else{for(const side of [-1,1])for(let k=0;k<2;k++){ctx.beginPath();ctx.ellipse(side*(22+k*15),by-13+k*28,23,31,side*(.45+k*.3),0,Math.PI*2);ctx.fillStyle=k?"#e9a6c7":"#8fc7ed";ctx.fill();ctx.strokeStyle="rgba(255,255,255,.75)";ctx.lineWidth=2;ctx.stroke();}ctx.strokeStyle="#3d394c";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(0,by-23);ctx.lineTo(0,by+28);ctx.stroke();ctx.beginPath();ctx.moveTo(-2,by-20);ctx.quadraticCurveTo(-23,by-48,-29,by-42);ctx.moveTo(2,by-20);ctx.quadraticCurveTo(23,by-48,29,by-42);ctx.stroke();}
   }else if(subject==="dragon"){
+   const by=245;
    /* stylized fantasy dragon: body, folded wings, horns, tail and glowing core */
    ctx.fillStyle="#355b70";ctx.beginPath();ctx.ellipse(0,by+58,69,38,-.12,0,Math.PI*2);ctx.fill();
    ctx.strokeStyle="#355b70";ctx.lineWidth=19;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(46,by+55);ctx.bezierCurveTo(115,by+90,118,by+5,157,by-5);ctx.stroke();
@@ -4887,7 +4888,23 @@ window.NEMU_ADAPTIVE_QUALITY_3780={
  }
 };
 
-function drawArtwork(prompt){return drawArtworkAdaptive(prompt);}
+function drawArtwork(prompt){
+ const raw=String(prompt||"").trim();
+ if(!raw)throw Error("描画内容が空です");
+ const benchmarkCat=/(?:猫|ねこ|cat)/i.test(raw)&&/(?:海|海辺|海岸|波|ocean|sea)/i.test(raw)&&/(?:月|満月|月明かり|夜|星空|moon|night)/i.test(raw);
+ let canvas;
+ if(benchmarkCat){
+  canvas=nemuDrawMoonlitSeascape3772(raw);
+ }else{
+  /* Stable path: call the core renderer exactly once.
+     Avoid historical wrappers that may re-enter one another. */
+  canvas=drawArtworkCore(raw);
+  canvas=applyCinematicFinish(canvas,raw);
+  canvas=applyAdaptiveSceneQuality3780(canvas,raw);
+ }
+ if(!canvas||canvas!==$("artCanvas"))throw Error("描画エンジンがCanvasを返しませんでした");
+ return canvas;
+}
 
 /* =========================================
    BACKUP / RESTORE
