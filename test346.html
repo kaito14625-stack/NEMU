@@ -17,8 +17,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./nemu-home-icon-v2.png?v=2">
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<!-- NEMU PAGES refresh trigger: 2026-12-22T14:00:00+09:00 -->
-<title>NEMU TEST · LIVING 3.670</title>
+<!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
+<title>NEMU TEST · LIVING 3.680</title>
 
 <style>
 *{box-sizing:border-box}
@@ -7240,6 +7240,24 @@ mode.addEventListener("change",render);p.querySelector("#nemu3670Calc").addEvent
 p.querySelector("#nemu3670Clear").addEventListener("click",()=>{box.querySelectorAll("input").forEach(i=>i.value="");out.textContent="入力をクリアしました。";});p.querySelector("#nemu3670Close").addEventListener("click",()=>p.classList.remove("open"));p.addEventListener("click",e=>{if(e.target===p)p.classList.remove("open");});
 const b=document.createElement("button");b.type="button";b.id="nemu3670Open";b.textContent="⚙️ 回転慣性・ブレーキ計算";b.addEventListener("click",()=>p.classList.add("open"));const tools=document.querySelector(".tools");(tools||document.body).append(b);render();}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+})();
+</script>
+<script>
+/* NEMU 3.680 · conversational entry for local rotational engineering solvers */
+(()=>{
+"use strict";
+const api=window.NEMU_ROTATIONAL_BRAKE_3670,base=window.NEMU_DESIGN_CONVERSATION_3500;if(!api||!base||window.NEMU_ROTATIONAL_CHAT_3680)return;
+window.NEMU_ROTATIONAL_CHAT_3680=true;const KEY="nemu_rotational_chat_3680";
+const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"null");}catch(e){return null;}},write=x=>{try{localStorage.setItem(KEY,JSON.stringify(x));return true;}catch(e){return false;}},clear=()=>{try{localStorage.removeItem(KEY);}catch(e){}};
+const fields={inertia:["J","alpha","omega"],brake:["J","omegaStart","omegaEnd","stopTime","radius","brakeCount"]};
+const labels={J:"合成慣性モーメント J [kg·m²]",alpha:"角加速度 α [rad/s²]",omega:"角速度 ω [rad/s または rpm]",omegaStart:"制動開始角速度 ω₀ [rad/s または rpm]",omegaEnd:"制動終了角速度 ω₁ [rad/s または rpm]",stopTime:"制動時間 t [s]",radius:"ブレーキ有効半径 r [m]",brakeCount:"ブレーキ数"};
+const aliases={"J":"J","慣性モーメント":"J","合成慣性":"J","角加速度":"alpha","α":"alpha","omega":"omega","ω":"omega","角速度":"omega","開始角速度":"omegaStart","制動開始角速度":"omegaStart","ω0":"omegaStart","ω₀":"omegaStart","終了角速度":"omegaEnd","制動終了角速度":"omegaEnd","ω1":"omegaEnd","ω₁":"omegaEnd","制動時間":"stopTime","停止時間":"stopTime","有効半径":"radius","ブレーキ有効半径":"radius","ブレーキ数":"brakeCount"};
+function assign(s,t){const re=/(J|慣性モーメント|合成慣性|角加速度|α|omega|ω₀|ω₁|ω0|ω1|角速度|開始角速度|終了角速度|制動開始角速度|制動終了角速度|制動時間|停止時間|ブレーキ有効半径|有効半径|ブレーキ数)\s*[:=：]\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(kg·m²|kg\\*m²|rad\/s²|rad\/s\^2|rad\/s|rpm|秒|s|mm|m|台)?/gi;let m,n=0;while((m=re.exec(t))){const k=aliases[m[1]];if(!k||!fields[s.mode].includes(k))continue;let v=Number(m[2]),u=m[3]||"";if(["omega","omegaStart","omegaEnd"].includes(k)){if(u==="rpm")v*=2*Math.PI/60;else if(u&&u!=="rad/s")throw Error(labels[k]+" はrad/sまたはrpmで指定してください。");}else if(k==="alpha"&&u&&u!=="rad/s²"&&u!=="rad/s^2")throw Error("角加速度はrad/s²で指定してください。");else if(k==="J"&&u&&u!=="kg·m²"&&u!=="kg*m²")throw Error("Jはkg·m²で指定してください。");else if(k==="stopTime"&&u&&u!=="s"&&u!=="秒")throw Error("制動時間は秒で指定してください。");else if(k==="radius"){if(u==="mm")v/=1000;else if(u&&u!=="m")throw Error("有効半径はmまたはmmで指定してください。");}else if(k==="brakeCount"&&u&&u!=="台")throw Error("ブレーキ数の単位は台です。");s.values[k]=v;n++;}if(!n&&/^\s*-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*(?:rad\/s|rpm|rad\/s²|rad\/s\^2|kg·m²|s|秒|mm|m)?\s*$/.test(t)){const k=fields[s.mode].find(x=>!(x in s.values));if(k){let v=parseFloat(t),u=(t.match(/(rad\/s²|rad\/s\^2|rad\/s|rpm|kg·m²|秒|s|mm|m)\s*$/)||[])[1]||"";if(["omega","omegaStart","omegaEnd"].includes(k)&&u==="rpm")v*=2*Math.PI/60;else if(k==="radius"&&u==="mm")v/=1000;s.values[k]=v;n++;}}return n;}
+function format(r){const f=n=>Number(n).toLocaleString("ja-JP",{maximumFractionDigits:6}),a=[r.title,"","【計算結果】",...Object.entries(r.metrics).map(([k,v])=>k+"： "+f(v)),"","【使用式】",...r.equations,"","【前提】",...r.assumptions.map(x=>"・"+x)];if(r.warnings)a.push("","【未評価・注意】",...r.warnings.map(x=>"・"+x));return a.join("\n");}
+const original=base.handle.bind(base);
+function handle(input){const t=String(input||"").trim();let s=read(),start=/回転慣性|回転体の慣性|慣性トルク|慣性モーメント計算/.test(t)?"inertia":/ブレーキ制動|制動トルク計算|ブレーキ計算/.test(t)?"brake":null;if(/別件|最初から|リセット/.test(t)&&s){clear();s=null;}if(start)s={mode:start,values:{}};if(!s)return original(input);try{assign(s,t);}catch(e){return {status:"error",reply:"単位を確認してください："+e.message};}if(!write(s))return {status:"error",reply:"条件を端末内に保存できませんでした。"};const missing=fields[s.mode].filter(k=>!(k in s.values));if(missing.length)return {status:"missing",reply:(s.mode==="inertia"?"回転体の慣性計算":"ブレーキ制動計算")+"を開始しました。\n受け取った値："+Object.entries(s.values).map(([k,v])=>k+"="+v).join("、")+"\n次に **"+labels[missing[0]]+"** を教えてください。単位も指定してください。未確定値は推測しません。"};try{const result=s.mode==="inertia"?api.inertia(s.values):api.brake(s.values);write({...s,lastResult:result});return {status:"calculated",reply:format(result),result};}catch(e){return {status:"error",reply:"計算を中止しました："+e.message};}}
+base.handle=handle;
+window.NEMU_ROTATIONAL_CHAT_3680_API={handle,clear,getContext:read,selfTest(){const a=[],t=(n,f)=>{try{a.push({name:n,ok:!!f()});}catch(e){a.push({name:n,ok:false,error:e.message});}};clear();t("回転慣性開始",()=>handle("回転慣性計算").status==="missing");t("回転慣性の一括入力",()=>handle("J=2 kg·m²、角加速度=3 rad/s²、角速度=4 rad/s").status==="calculated");clear();t("ブレーキ開始",()=>handle("ブレーキ制動計算").status==="missing");t("ブレーキの一括入力",()=>handle("J=2 kg·m²、制動開始角速度=10 rad/s、制動終了角速度=0 rad/s、制動時間=5 s、有効半径=200 mm、ブレーキ数=2").status==="calculated");clear();t("通常会話を既存処理へ渡す",()=>handle("こんにちは").status==="base-fallback");clear();return a;}};
 })();
 </script>
 </body>
