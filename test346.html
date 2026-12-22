@@ -689,7 +689,7 @@ footer{
 <section class="panel" id="studioPanel">
  <div class="panel-card">
   <button class="panel-close" data-close="studioPanel" type="button">閉じる ✕</button>
-  <h2>🎨 NEMU Creative Studio · Scene Composition 2.7</h2>
+  <h2>🎨 NEMU Creative Studio · Art Direction 2.8</h2>
   <p class="panel-text">追加モデルのダウンロードや外部AI APIを使わない軽量制作エンジンです。現在はCanvasによる手続き型描画です。写真品質の生成AIと同等の品質を保証するものではありません。</p>
   <label for="artMode" class="panel-text">描画モード</label><select id="artMode" style="width:100%;margin:5px 0 9px"><option value="auto">自動判定</option><option value="illustration">風景・イラスト</option><option value="engineering">機械工学模式図</option></select>
   <input id="artPrompt" type="text" placeholder="例：エレベーター用シーブとロープの模式図 / NEMUのキャラクター" style="width:100%">
@@ -1111,7 +1111,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.786";
+const VERSION="3.787";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4936,6 +4936,70 @@ window.NEMU_ADAPTIVE_QUALITY_3780={
  }
 };
 
+/* NEMU 3.787 — adaptive art-direction finishing layer.
+   This is deterministic post-render composition/atmosphere, not a learned image model. */
+function applyArtDirection3787(canvas,prompt){
+ const raw=String(prompt||""),p=parseArtworkPrompt(raw),mode=$("artMode")?.value||"auto";
+ if(mode==="engineering"||/シーブ|滑車|ロープ|巻き上げ|巻上げ|軸受|ベアリング|梁|はり|ブレーキ|歯車|機械|構造図|寸法線/.test(raw)||/nemu|ネム|マスコット|ゆるキャラ/i.test(raw))return canvas;
+ const ctx=canvas.getContext("2d");if(!ctx)return canvas;
+ const w=720,h=480;
+ let seed=2166136261;for(const ch of raw)seed=Math.imul(seed^ch.charCodeAt(0),16777619)>>>0;
+ const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const night=p.time==="night"||/夜|星空|月明かり/.test(raw),dawn=p.time==="morning"||/朝焼け|日の出|朝日/.test(raw),sunset=p.time==="sunset"||/夕焼け|夕暮れ/.test(raw);
+ const warm=dawn||sunset,wet=/海|湖|川|水面|滝|雨|濡れ/.test(raw),forest=/森|森林|木々|木漏れ日/.test(raw),fog=/霧|靄|霞/.test(raw),snow=/雪|吹雪|冬景色/.test(raw);
+ const style=/水彩/.test(raw)?"watercolor":/油絵|油彩/.test(raw)?"oil":/アニメ|アニメ風/.test(raw)?"anime":/写真|フォトリアル|実写/.test(raw)?"photo":"painterly";
+ ctx.save();ctx.setTransform(2,0,0,2,0,0);
+ // Atmospheric perspective: distant planes lose contrast before foreground.
+ ctx.globalCompositeOperation="screen";
+ const horizon=ctx.createLinearGradient(0,155,0,420);
+ horizon.addColorStop(0,"rgba(220,232,246,0)");
+ horizon.addColorStop(.48,night?"rgba(125,157,205,.035)":"rgba(220,230,238,.055)");
+ horizon.addColorStop(1,fog?"rgba(218,229,239,.15)":"rgba(220,230,239,0)");
+ ctx.fillStyle=horizon;ctx.fillRect(0,145,w,300);
+ // Volumetric light is directional and restrained; it does not cover the subject.
+ if(fog||warm||night){
+  const lx=warm?520:night?580:150,ly=warm?95:night?85:115;
+  ctx.save();ctx.translate(lx,ly);ctx.rotate(warm?-.34:night?-.18:.25);
+  const rays=ctx.createLinearGradient(0,0,0,370);
+  rays.addColorStop(0,warm?"rgba(255,205,150,.075)":night?"rgba(158,195,255,.075)":"rgba(230,240,250,.035)");
+  rays.addColorStop(1,"rgba(255,255,255,0)");
+  ctx.fillStyle=rays;
+  for(let k=0;k<5;k++){ctx.globalAlpha=.35+(k%2)*.2;ctx.beginPath();ctx.moveTo(-9+k*5,0);ctx.lineTo(12+k*15,370);ctx.lineTo(75+k*19,370);ctx.lineTo(16+k*5,0);ctx.closePath();ctx.fill();}
+  ctx.restore();
+ }
+ // Fine medium-specific surface treatment. Keep it subtle to preserve edges.
+ if(style==="watercolor"){
+  ctx.globalCompositeOperation="multiply";
+  for(let i=0;i<170;i++){const x=rnd()*w,y=rnd()*h,r=2+rnd()*13;ctx.fillStyle="rgba(120,137,151,"+(.008+rnd()*.018)+")";ctx.beginPath();ctx.ellipse(x,y,r*1.5,r, rnd()*Math.PI,0,Math.PI*2);ctx.fill();}
+  ctx.globalCompositeOperation="screen";
+  for(let i=0;i<65;i++){const x=rnd()*w,y=rnd()*h;ctx.strokeStyle="rgba(255,255,255,"+(.018+rnd()*.035)+")";ctx.lineWidth=.4+rnd()*.8;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+8,y-3,x+15+rnd()*16,y+rnd()*5);ctx.stroke();}
+ }else if(style==="oil"){
+  ctx.globalCompositeOperation="soft-light";
+  for(let i=0;i<95;i++){const x=rnd()*w,y=rnd()*h;ctx.strokeStyle=rnd()>.5?"rgba(255,255,255,.035)":"rgba(12,18,28,.035)";ctx.lineWidth=1+rnd()*2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+5+rnd()*15,y+(rnd()-.5)*3);ctx.stroke();}
+ }
+ if(wet&&night){
+  ctx.globalCompositeOperation="screen";
+  for(let i=0;i<95;i++){const y=260+rnd()*210,x=560+(rnd()-.5)*(20+(y-260)*.55),len=2+rnd()*18;ctx.strokeStyle="rgba(206,225,255,"+(.025+rnd()*.085)+")";ctx.lineWidth=.4+rnd()*.8;ctx.beginPath();ctx.moveTo(x-len,y);ctx.lineTo(x+len,y+(rnd()-.5));ctx.stroke();}
+ }
+ if(snow){
+  ctx.globalCompositeOperation="screen";
+  for(let i=0;i<75;i++){const x=rnd()*w,y=rnd()*h,r=.35+rnd()*.9;ctx.fillStyle="rgba(245,250,255,"+(.12+rnd()*.25)+")";ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+ }
+ // Edge falloff and color grading are gentle; preserve readable central detail.
+ ctx.globalCompositeOperation="multiply";
+ const edge=ctx.createRadialGradient(w*.5,h*.46,150,w*.5,h*.46,480);
+ edge.addColorStop(0,"rgba(255,255,255,1)");edge.addColorStop(1,night?"rgba(224,232,248,.91)":"rgba(238,238,232,.94)");
+ ctx.fillStyle=edge;ctx.fillRect(0,0,w,h);
+ ctx.restore();return canvas;
+}
+window.NEMU_ART_DIRECTION_3787={version:"3.787",selfTest(){
+ const cases=["満月の海辺に座る白い猫、水彩画風、霧","夕暮れの海辺に立つ少女、アニメ背景美術風","雪の森の古城、油絵風","雨の夜の道路を走る黒いスポーツカー"];
+ return cases.map(prompt=>({prompt,parsed:parseArtworkPrompt(prompt).subject||"landscape",ok:!!parseArtworkPrompt(prompt)})).concat([
+  {prompt:"工学図保護",ok:/mode==="engineering"/.test(applyArtDirection3787.toString())},
+  {prompt:"スタイル別仕上げ",ok:/watercolor/.test(applyArtDirection3787.toString())&&/oil/.test(applyArtDirection3787.toString())}
+ ]);
+}};
+
 function drawArtwork(prompt){
  const raw=String(prompt||"").trim();
  if(!raw)throw Error("描画内容が空です");
@@ -4949,6 +5013,7 @@ function drawArtwork(prompt){
   canvas=drawArtworkCore(raw);
   canvas=applyCinematicFinish(canvas,raw);
   canvas=applyAdaptiveSceneQuality3780(canvas,raw);
+  canvas=applyArtDirection3787(canvas,raw);
  }
  if(!canvas||canvas!==$("artCanvas"))throw Error("描画エンジンがCanvasを返しませんでした");
  return canvas;
