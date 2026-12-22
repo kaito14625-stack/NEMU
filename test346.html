@@ -7012,7 +7012,7 @@ function handle(text){
  if(!api)return null;
  let session=read();
  const hasAssignments=/(?:[A-Za-z][A-Za-z0-9]*|[^\s:=,，、]+)\s*[:=]\s*-?(?:\d+(?:\.\d*)?|\.\d+)/.test(t);
- const numericOnly=/^\s*-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*(?:N·mm|N·m|kN|MPa|GPa|Pa|mm|m|kg|m\/s|m\/s²|mm\/s²|rpm|deg|°|%)?\s*$/.test(t);
+ const numericOnly=/^\s*-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*(?:kN·m|N·cm|N·mm|N·m|km\/h|m\/min|mm\/s²|m\/s²|mm\/s|m\/s|MPa|GPa|kPa|bar|Pa|rpm|μm|cm|mm|m|kg|rad|deg|°|%|kN|N)?\s*$/.test(t);
  const explicitChoice=/^\s*(トラクション|シーブ軸強度|軸強度)\s*$/.exec(t);
  const chosenMode=explicitChoice?(explicitChoice[1]==="トラクション"?"traction":"shaft"):null;
  const mode=detectMode(t)||chosenMode||((session.mode&&(hasAssignments||numericOnly||/未定|わからない|不明|まだ決まっていない/.test(t)))?session.mode:null);
