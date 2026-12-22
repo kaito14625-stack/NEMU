@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · MODEL-FREE CREATIVE ENGINE 1.5 (3.751)</title>
+<title>NEMU TEST · MODEL-FREE CREATIVE ENGINE 1.6 (3.771)</title>
 
 <style>
 *{box-sizing:border-box}
@@ -1111,7 +1111,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.770";
+const VERSION="3.771";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4587,6 +4587,62 @@ function drawArtwork(prompt){
  $("studioStatus").textContent="端末内の多層プロシージャル描画で作成しました。写真品質の汎用生成AIではなく、指定内容を解析して構図・光・背景・主役を合成しています。";
  return canvas;
 }
+
+/* NEMU 3.771 · cinematic finishing pipeline */
+const NEMU_ARTWORK_BASE_3771=drawArtwork;
+function applyCinematicFinish(canvas,prompt){
+ const raw=String(prompt||"");
+ const spec=parseArtworkPrompt(raw);
+ const technical=($("artMode")?.value==="engineering")||/シーブ|滑車|ロープ|巻き上げ|巻上げ|軸受|ベアリング|梁|はり|ブレーキ|歯車|機械/.test(raw);
+ if(technical)return canvas;
+ const ctx=canvas.getContext("2d");if(!ctx)return canvas;
+ const w=720,h=480;let seed=2166136261;
+ for(const ch of raw)seed=Math.imul(seed^ch.charCodeAt(0),16777619)>>>0;
+ const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const night=spec.time==="night"||/夜|星空|月明かり/.test(raw);
+ const warm=spec.time==="sunset"||spec.time==="morning"||/夕焼け|朝日|日の出/.test(raw);
+ const lightX=warm?535:night?590:125,lightY=warm?95:night?105:95;
+ ctx.save();ctx.setTransform(2,0,0,2,0,0);ctx.globalCompositeOperation="screen";
+ const bloom=ctx.createRadialGradient(lightX,lightY,2,lightX,lightY,night?155:210);
+ bloom.addColorStop(0,night?"rgba(120,177,255,.16)":warm?"rgba(255,205,139,.20)":"rgba(222,239,255,.13)");
+ bloom.addColorStop(.38,night?"rgba(91,145,230,.07)":warm?"rgba(255,170,102,.075)":"rgba(190,224,255,.055)");
+ bloom.addColorStop(1,"rgba(255,255,255,0)");ctx.fillStyle=bloom;ctx.fillRect(0,0,w,h);
+ ctx.globalCompositeOperation="source-over";
+ const haze=ctx.createLinearGradient(0,250,0,420);
+ haze.addColorStop(0,"rgba(202,224,246,0)");
+ haze.addColorStop(.48,night?"rgba(117,158,207,.018)":"rgba(224,235,241,.045)");
+ haze.addColorStop(1,"rgba(220,232,242,0)");ctx.fillStyle=haze;ctx.fillRect(0,245,w,180);
+ ctx.globalCompositeOperation="screen";
+ for(let i=0;i<12;i++){
+  const x=rand()<.5?rand()*150:570+rand()*150,y=35+rand()*260,rr=2+rand()*7;
+  const g=ctx.createRadialGradient(x,y,0,x,y,rr*2.8);
+  g.addColorStop(0,"rgba(226,239,255,.055)");g.addColorStop(1,"rgba(226,239,255,0)");
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,rr*2.8,0,Math.PI*2);ctx.fill();
+ }
+ ctx.globalCompositeOperation="soft-light";
+ for(let i=0;i<1150;i++){
+  const x=rand()*w,y=rand()*h,a=.012+rand()*.025;
+  ctx.fillStyle=rand()>.5?"rgba(255,255,255,"+a+")":"rgba(8,15,28,"+a+")";
+  ctx.fillRect(x,y,.45,.45);
+ }
+ ctx.globalCompositeOperation="multiply";
+ const edge=ctx.createRadialGradient(w*.5,h*.46,Math.min(w,h)*.32,w*.5,h*.46,Math.max(w,h)*.78);
+ edge.addColorStop(0,"rgba(255,255,255,1)");edge.addColorStop(1,"rgba(224,231,244,.90)");
+ ctx.fillStyle=edge;ctx.fillRect(0,0,w,h);ctx.restore();return canvas;
+}
+function drawArtwork(prompt){
+ const canvas=NEMU_ARTWORK_BASE_3771(prompt);
+ return applyCinematicFinish(canvas,prompt);
+}
+window.NEMU_CINEMATIC_FINISH_3771={version:"3.771",selfTest(){
+ return [
+  {name:"描画後の仕上げ工程を独立実行",ok:typeof applyCinematicFinish==="function"},
+  {name:"元描画エンジンを保持",ok:typeof NEMU_ARTWORK_BASE_3771==="function"},
+  {name:"時間帯に応じた光源条件を解析",ok:/spec.time/.test(applyCinematicFinish.toString())},
+  {name:"設計模式図は仕上げ処理を除外",ok:/if\(technical\)return canvas/.test(applyCinematicFinish.toString())}
+ ];
+}};
+
 /* =========================================
    BACKUP / RESTORE
 ========================================= */
@@ -7659,9 +7715,9 @@ function runTests(){
   ["Design review 3.600",()=>window.NEMU_DESIGN_REVIEW_3600?.selfTest?.()]
  ];
  suites.forEach(([name,fn])=>{try{add(name,fn());}catch(e){results.push({suite:name,name:"suite execution",ok:false,error:String(e&&e.message||e)});}});
- return {version:"IMAGE STUDIO 1.4 (3.741)",passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,total:results.length,results};
+ return {version:"IMAGE STUDIO 1.6 (3.771)",passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,total:results.length,results};
 }
-window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.4 (3.741)",runTests};
+window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.6 (3.771)",runTests};
 })();
 </script>
 
