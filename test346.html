@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · LOCAL IMAGE AI 1.5 (3.750)</title>
+<title>NEMU TEST · MODEL-FREE CREATIVE ENGINE 1.5 (3.751)</title>
 
 <style>
 *{box-sizing:border-box}
@@ -689,14 +689,8 @@ footer{
 <section class="panel" id="studioPanel">
  <div class="panel-card">
   <button class="panel-close" data-close="studioPanel" type="button">閉じる ✕</button>
-  <h2>🎨 NEMU Creative Studio · Local Image AI 1.5</h2>
-  <p class="panel-text">高品質画像生成AIを端末内WebGPUで動かす実験機能を追加。初回のみモデル約3.6GBをダウンロードします。生成プロンプト・画像は端末内で処理し、外部AI APIへ送信しません。モデルと実行ライブラリの取得にはHugging Face / jsDelivrへ接続します。</p>
-  <div class="panel-actions">
-   <button id="loadImageAIButton" type="button">ローカル画像AIを準備（初回 約3.6GB）</button>
-   <button id="unloadImageAIButton" type="button">AIメモリを解放</button>
-  </div>
-  <div id="imageAIStatus" class="panel-text" aria-live="polite">画像AI：未ロード。初回ダウンロードはボタンを押したときだけ開始します。</div>
-  <p class="panel-text">初期モデル：DreamLite Mobile（4ステップ・1024×1024）。モデル利用条件はCC BY-NC 4.0（非商用）。SafariのWebGPU・メモリ・保存容量には制約があり、iPhoneでの安定動作は実機検証が必要です。</p>
+  <h2>🎨 NEMU Creative Studio · Model-free 1.5</h2>
+  <p class="panel-text">追加モデルのダウンロードや外部AI APIを使わない軽量制作エンジンです。現在はCanvasによる手続き型描画です。写真品質の生成AIと同等の品質を保証するものではありません。</p>
   <label for="artMode" class="panel-text">描画モード</label><select id="artMode" style="width:100%;margin:5px 0 9px"><option value="auto">自動判定</option><option value="illustration">風景・イラスト</option><option value="engineering">機械工学模式図</option></select>
   <input id="artPrompt" type="text" placeholder="例：エレベーター用シーブとロープの模式図 / NEMUのキャラクター" style="width:100%">
   <div class="panel-actions">
@@ -1117,7 +1111,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.750";
+const VERSION="3.751";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3096,83 +3090,13 @@ function restoreFailedDraft(input,text){
  return true;
 }
 
-/* NEMU Local Image AI 3.750
- * Diffusers.js + DreamLite Mobile. Model download is explicit, inference stays on-device.
- * The prompt is never sent to an inference API.
- */
-const NEMU_IMAGE_AI_MODEL_ID_3750="carlofkl/DreamLite-mobile";
-const NEMU_IMAGE_AI_LIBRARY_URL_3750="https://cdn.jsdelivr.net/npm/@huggingface/diffusers@0.0.1-preview.1";
-let NEMU_IMAGE_AI_MODULE_3750=null;
-let NEMU_IMAGE_AI_PIPELINE_3750=null;
-let NEMU_IMAGE_AI_LOADING_3750=null;
-function setImageAIStatus3750(message){
- const el=$("imageAIStatus");
- if(el)el.textContent=String(message||"");
-}
-async function prepareNemuImageAI3750(){
- if(NEMU_IMAGE_AI_PIPELINE_3750)return NEMU_IMAGE_AI_PIPELINE_3750;
- if(NEMU_IMAGE_AI_LOADING_3750)return NEMU_IMAGE_AI_LOADING_3750;
- const task=(async()=>{
-  if(!window.isSecureContext)throw Error("安全なHTTPS接続が必要です。");
-  if(!navigator.gpu)throw Error("このブラウザではWebGPUを利用できません。iOS 26以降のSafariで再確認してください。");
-  setImageAIStatus3750("WebGPUアダプターを確認しています…");
-  const adapter=await navigator.gpu.requestAdapter();
-  if(!adapter)throw Error("GPUアダプターを取得できません。");
-  setImageAIStatus3750("画像生成エンジンを読み込んでいます…");
-  if(!NEMU_IMAGE_AI_MODULE_3750)NEMU_IMAGE_AI_MODULE_3750=await import(NEMU_IMAGE_AI_LIBRARY_URL_3750);
-  const {DiffusionPipeline,DreamLiteMobilePipeline}=NEMU_IMAGE_AI_MODULE_3750;
-  if(!DiffusionPipeline?.checkAvailability||!DreamLiteMobilePipeline?.from_pretrained)throw Error("画像生成ライブラリの必要機能を確認できません。");
-  setImageAIStatus3750("iPhoneのGPU互換性を確認しています…");
-  const support=await DiffusionPipeline.checkAvailability(NEMU_IMAGE_AI_MODEL_ID_3750);
-  if(!support?.ok)throw Error(support?.reason||"この端末・ブラウザは選択モデルに対応していません。");
-  setImageAIStatus3750("DreamLite Mobileを取得しています。初回は約3.6GB必要です。Wi-Fi接続を推奨します…");
-  const pipe=await DreamLiteMobilePipeline.from_pretrained(NEMU_IMAGE_AI_MODEL_ID_3750,{device_map:"cpu"});
-  if(typeof pipe.enable_model_cpu_offload==="function")await pipe.enable_model_cpu_offload();
-  NEMU_IMAGE_AI_PIPELINE_3750=pipe;
-  setImageAIStatus3750("画像AI：準備完了。会話から画像を依頼できます。");
-  return pipe;
- })();
- NEMU_IMAGE_AI_LOADING_3750=task;
- try{return await task;}
- catch(error){
-  setImageAIStatus3750("画像AIの準備に失敗しました："+String(error?.message||error).slice(0,260)+"。Safariの保存容量・WebGPU対応・通信を確認してください。");
-  throw error;
- }finally{NEMU_IMAGE_AI_LOADING_3750=null;}
-}
-async function releaseNemuImageAI3750(){
- const pipe=NEMU_IMAGE_AI_PIPELINE_3750;
- NEMU_IMAGE_AI_PIPELINE_3750=null;
- if(pipe&&typeof pipe.dispose==="function")await pipe.dispose();
- setImageAIStatus3750("画像AIのGPUメモリを解放しました。モデルデータはブラウザ側のキャッシュに残ります。");
-}
-function buildNemuImagePrompt3750(prompt){
- const p=String(prompt||"").trim().slice(0,900);
- return p+"。高品質な完成イラスト。主題を明確に、自然で整合した構図、精密な形状、豊かな質感、繊細な光と影、奥行きのある背景、自然な色彩。";
-}
+/* Model-free chat image rendering: no model download or inference API. */
 async function createChatImage(prompt){
- const pipe=NEMU_IMAGE_AI_PIPELINE_3750;
- if(!pipe)throw Error("ローカル画像AIが未準備です。Creative Studioで「ローカル画像AIを準備」を実行してください。");
- setImageAIStatus3750("画像を生成しています…");
- const {Generator}=NEMU_IMAGE_AI_MODULE_3750;
- const seed=Math.floor(Math.random()*2147483647);
- const result=await pipe({prompt:buildNemuImagePrompt3750(prompt),generator:new Generator().manual_seed(seed)});
- const image=result?.images?.[0];
- if(!image||typeof image.toBlob!=="function")throw Error("画像生成結果を取得できませんでした。");
- const blob=await image.toBlob();
- if(!blob||!blob.size)throw Error("生成画像が空でした。");
- const url=URL.createObjectURL(blob);
+ drawArtwork(prompt);
  const canvas=$("artCanvas");
- if(canvas){
-  const bitmap=await createImageBitmap(blob);
-  canvas.width=bitmap.width;canvas.height=bitmap.height;
-  const ctx=canvas.getContext("2d");
-  if(ctx)ctx.drawImage(bitmap,0,0);
-  if(typeof bitmap.close==="function")bitmap.close();
- }
- setImageAIStatus3750("画像AI：生成完了。画像を表示しました。");
- return url;
+ if(!canvas)throw Error("画像キャンバスを利用できません");
+ return canvas.toDataURL("image/png");
 }
-
 /* NEMU chat-native image creation: explicit user intent only */
 function isChatImageRequest(text){
  const t=String(text||"").trim();
@@ -3250,15 +3174,6 @@ async function sendMessage(){
   if(chatImageRequest){
    const prompt=extractChatImagePrompt(text);
    $("searchStatus").textContent="NEMUが画像を作成しています…";
-   if(!NEMU_IMAGE_AI_PIPELINE_3750){
-    openPanel("studioPanel");
-    reply="高品質な画像生成AIはまだ準備中だよ。創作画面の「ローカル画像AIを準備」を一度実行してね。初回は約3.6GBのモデルをダウンロードするので、Wi-Fi接続と十分な空き容量が必要だよ。準備後はトークから直接生成できるよ。";
-    addMessage(reply,"bot");
-    history.push({role:"bot",text:reply,date:date()});
-    history=history.slice(-240);assistantCommitted=true;
-    const saved=Core.persist();if(saved){try{localStorage.removeItem(PENDING_TURN_KEY)}catch(e){}}
-    return;
-   }
    const imageUrl=await createChatImage(prompt);
    addChatImageMessage(prompt,imageUrl);
    reply="画像を作成したよ。気になるところがあれば、色や構図などをトークで伝えてね。";
@@ -4441,7 +4356,7 @@ window.NEMU_ARTWORK_PARSER_3720={parse:parseArtworkPrompt,selfTest(){
  ];
  return cases.map(([q,subject,environment,time,action,color])=>{const p=parseArtworkPrompt(q);return {name:q,ok:(p.subject||"null")===subject&&p.environment===environment&&p.time===time&&p.action===action&&p.color===color};}).concat([{name:"天候・季節・画風・小物",ok:(()=>{const p=parseArtworkPrompt("春の桜と満月、星空、水彩画");return p.season==="spring"&&p.style==="watercolor"&&p.props.includes("moon")&&p.props.includes("stars")&&p.props.includes("petals");})()}]);
 }};
-/* NEMU Creative Studio 3.750 — local diffusion image AI integration */
+/* NEMU Creative Studio 3.751 — model-free procedural rendering */
 const NEMU_ART_IDEAS_3730=[
  "月明かりの海辺に座る白い猫","雨上がりの森に差し込む朝日","満天の星空と静かな湖","桜が舞う春の小道","雪の森を歩く灰色のうさぎ",
  "夕焼けに染まる山並み","青白く光るNEMUのゆるキャラクター","未来的なエレベーター機械室のコンセプト",
@@ -6464,31 +6379,8 @@ function init(){
  bind("searchArtRefsButton",searchArtworkReferences);
  bind("clearArtRefsButton",clearArtworkReferences);
 
- bind("loadImageAIButton",async()=>{
-  if(NEMU_IMAGE_AI_PIPELINE_3750){setImageAIStatus3750("画像AI：準備完了。");return;}
-  if(!confirm("初回は約3.6GBのモデルをダウンロードします。通信量と端末の空き容量を確認してください。生成プロンプトや画像は端末内で処理します。準備を開始しますか？"))return;
-  const button=$("loadImageAIButton");if(button)button.disabled=true;
-  try{await prepareNemuImageAI3750();}
-  catch(error){console.error("NEMU image AI load failed",error);}
-  finally{if(button)button.disabled=false;}
- });
- bind("unloadImageAIButton",async()=>{
-  const button=$("unloadImageAIButton");if(button)button.disabled=true;
-  try{await releaseNemuImageAI3750();}
-  catch(error){setImageAIStatus3750("メモリ解放時のエラー："+String(error?.message||error));}
-  finally{if(button)button.disabled=false;}
- });
- bind("generateArtButton",async()=>{
-  const prompt=$("artPrompt").value;
-  if(NEMU_IMAGE_AI_PIPELINE_3750){
-   const button=$("generateArtButton");if(button)button.disabled=true;
-   try{const url=await createChatImage(prompt);URL.revokeObjectURL(url);}
-   catch(error){setImageAIStatus3750("生成できませんでした："+String(error?.message||error).slice(0,220));}
-   finally{if(button)button.disabled=false;}
-  }else{
-   drawArtwork(prompt);
-   $("studioStatus").textContent="簡易Canvasプレビューです。高品質なAI生成には上の「ローカル画像AIを準備」を実行してください。";
-  }
+ bind("generateArtButton",()=>{
+  drawArtwork($("artPrompt").value);
  });
 
  bind("saveArtButton",()=>{
@@ -7674,8 +7566,6 @@ function runTests(){
  test("音声割り込み時に発話状態を解除",()=>speak.toString().includes('event?.error==="interrupted"){finish();return;}'));
  test("音声API例外時に次の文節へ進む",()=>speak.toString().includes("Speech segment failed")&&speak.toString().includes("setTimeout(next,80)"));
  test("画像スタジオがCanvas描画とモード選択を備える",()=>typeof drawArtwork==="function"&&!!$("artCanvas")&&!!$("artMode"));
- test("ローカル画像AIが明示操作でのみロードされる",()=>typeof prepareNemuImageAI3750==="function"&&typeof releaseNemuImageAI3750==="function"&&NEMU_IMAGE_AI_MODEL_ID_3750==="carlofkl/DreamLite-mobile");
- test("チャット画像生成はCanvasではなくローカル拡散モデルを使用",()=>createChatImage.toString().includes("NEMU_IMAGE_AI_PIPELINE_3750")&&createChatImage.toString().includes("pipe({prompt:buildNemuImagePrompt3750"));
  test("トークから画像作成を呼び出せる",()=>typeof isChatImageRequest==="function"&&isChatImageRequest("白い猫の画像を作って")&&isChatImageRequest("この画像が欲しい")&&!isChatImageRequest("画像生成の仕組みを教えて"));
  test("画像アイデア提案と参考画像検索UIを備える",()=>!!$("suggestArtButton")&&!!$("searchArtRefsButton")&&!!$("artReferenceResults")&&window.NEMU_ART_REFERENCE_3730?.selfTest?.());
  test("参考画像の検索は描画処理から独立",()=>!drawArtwork.toString().includes("commons.wikimedia.org")&&!drawArtwork.toString().includes("fetch("));
