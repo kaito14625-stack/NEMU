@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101b3b">
+<title>NEMU IMAGE ENGINE CHECK</title>
+<style>
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101b3b;color:#f4f7ff}
+*{box-sizing:border-box}body{margin:0;padding:24px 16px calc(32px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}
+h1{font-size:22px;letter-spacing:.12em;margin:8px 0}p{color:#bac8e8;line-height:1.65}
+.card{background:#1a2a52;border:1px solid #526b9c;border-radius:16px;padding:16px;margin:14px 0}
+.row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #40557d}
+.row:last-child{border:0}.name{font-weight:600}.value{text-align:right;overflow-wrap:anywhere;max-width:58%;color:#d4e3ff}
+.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}
+button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 18px;font-size:15px;width:100%}
+small{color:#aebddd}.note{font-size:13px}
+</style>
+</head>
+<body>
+<h1>NEMU IMAGE ENGINE</h1>
+<p>画像生成モデルをダウンロードする前に、iPhoneのSafariでローカルAI実行に必要な機能を確認します。<b>この検査ではモデルのダウンロードも通信による画像生成も行いません。</b></p>
+<div class="card"><div id="overall">検査を準備しています…</div></div>
+<div class="card" id="results" aria-live="polite"></div>
+<div class="card">
+<b>この検査の意味</b>
+<p class="note">WebGPUが利用可能でも、Stable Diffusion系モデルの動作や十分な速度・メモリが保証されるわけではありません。次段階で小さな実行テストを行い、モデル導入の可否を判断します。</p>
+</div>
+<button id="rerun">もう一度検査する</button>
+<script>
+const $=id=>document.getElementById(id);
+const rows=[];
+function add(name,value,state="warn"){rows.push({name,value,state});}
+function stateText(s){return s==="good"?"利用可能":s==="bad"?"非対応・不可":"要追加検証";}
+async function run(){
+ rows.length=0;$("overall").textContent="端末機能を検査中…";
+ const secure=window.isSecureContext;
+ add("HTTPS / Secure Context",secure?"有効":"無効",secure?"good":"bad");
+ const ua=navigator.userAgent||"";
+ const ios=(ua.match(/OS (\d+)[._](\d+)/)||[]);
+ add("OS情報",ios.length?"iOS/iPadOS "+ios[1]+"."+ios[2]:(/iPhone|iPad/.test(ua)?"iOS系端末":"UAから判定不可"),ios.length?"good":"warn");
+ add("WebGPU API",!!navigator.gpu, navigator.gpu?"good":"bad");
+ let adapter=null;
+ if(navigator.gpu){
+  try{
+   adapter=await navigator.gpu.requestAdapter();
+   add("WebGPU Adapter",!!adapter,adapter?"good":"bad");
+   if(adapter){
+    const info=adapter.info||{};
+    add("GPU情報",[info.vendor,info.architecture,info.description].filter(Boolean).join(" / ")||"詳細非公開");
+    const f=adapter.features?Array.from(adapter.features):[];
+    add("WebGPU features",f.length?f.join(", "):"公開featureなし");
+    const lim=adapter.limits||{};
+    add("最大バッファサイズ",lim.maxBufferSize?Math.round(lim.maxBufferSize/1024/1024)+" MB":"取得不可");
+   }
+  }catch(e){add("WebGPU Adapter",String(e.message||e),"bad");}
+ }else add("WebGPU Adapter","APIなし","bad");
+ let gl=false;try{const c=document.createElement("canvas");gl=!!(c.getContext("webgl2")||c.getContext("webgl"));}catch(e){}
+ add("WebGL fallback",gl,gl?"good":"warn");
+ add("WebAssembly",typeof WebAssembly!=="undefined",typeof WebAssembly!=="undefined"?"good":"bad");
+ add("SharedArrayBuffer",typeof SharedArrayBuffer!=="undefined",typeof SharedArrayBuffer!=="undefined"?"good":"warn");
+ add("Cross-origin isolation",!!self.crossOriginIsolated,self.crossOriginIsolated?"good":"warn");
+ add("IndexedDB",!!window.indexedDB,window.indexedDB?"good":"bad");
+ add("Cache Storage",!!(navigator.storage&&"estimate" in navigator.storage),navigator.storage&&"estimate" in navigator.storage?"good":"warn");
+ let estimate=null;
+ try{if(navigator.storage?.estimate)estimate=await navigator.storage.estimate();}catch(e){}
+ add("利用中ストレージ",estimate?((estimate.usage||0)/1024/1024).toFixed(1)+" MB":"取得不可");
+ add("ストレージ上限目安",estimate?.quota?((estimate.quota||0)/1024/1024/1024).toFixed(2)+" GB":"取得不可");
+ let opfs=false;try{opfs=!!(navigator.storage&&navigator.storage.getDirectory);if(opfs)await navigator.storage.getDirectory();}catch(e){opfs=false;}
+ add("OPFS（ファイル保存）",opfs,opfs?"good":"warn");
+ let persist=false;try{persist=!!(await navigator.storage?.persist?.());}catch(e){}
+ add("永続ストレージ許可",persist?"許可済み":"未許可または未対応",persist?"good":"warn");
+ add("WebGPUでの画像生成",adapter?"未検証（次段階で実測）":"現状は実行不可","warn");
+ $("results").innerHTML=rows.map(r=>'<div class="row"><span class="name">'+r.name+'</span><span class="value '+r.state+'">'+String(r.value).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+'</span></div>').join("");
+ const can=secure&&!!adapter;
+ $("overall").innerHTML=can?'<strong class="good">WebGPUの基礎機能を確認しました。</strong><br><small>画像生成モデルの実動作テストへ進める候補端末です。</small>':'<strong class="bad">この環境ではWebGPU実行の前提を満たしていません。</strong><br><small>この結果だけで画像生成自体の可否を最終判断せず、原因を確認します。</small>';
+}
+$("rerun").addEventListener("click",run);
+run();
+</script>
+</body>
+</html>
