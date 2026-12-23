@@ -41,7 +41,7 @@ small,.muted{color:#9fb1d4;font-size:12px}a{color:#9fc5ff}
 <p>Hugging Faceのファイル一覧APIから、重みをダウンロードせずにモデル構成・各ファイル容量・Tokenizer・設定ファイル・外部データの有無を調べます。</p>
 <div id="inventoryStatus" class="muted">自動検査中…</div>
 <div id="inventoryRows"></div>
-<div id="manifestPath" class="muted">manifestからモデルパスを確認中…</div>
+<div id="manifestPath" class="muted">配布ファイル一覧からText Encoderの実在パスを確認中…</div>
 </div>
 <div class="card">
 <strong>第1段階：モデルファイルのサイズ確認</strong>
@@ -76,20 +76,32 @@ function item(k,v,c){const d=document.createElement("div");d.className="row";con
 async function resolveModelManifest(){
  const out=$("manifestPath");
  try{
-  const r=await fetch(ROOT+"manifest.json",{cache:"no-store"});
-  if(!r.ok)throw new Error("manifest HTTP "+r.status);
-  const m=await r.json();
-  if(typeof m.textEncoder!=="string"||!m.textEncoder)throw new Error("manifestにtextEncoderのパスがありません");
-  MODEL=new URL(m.textEncoder,ROOT).toString();
-  out.textContent="manifest確認成功：Text Encoder = "+m.textEncoder;
+  // manifestの未知のキー名を決め打ちしない。HFのvariant treeを実データ源として
+  // text_encoder配下のONNXグラフを列挙し、その実在パスだけを採用する。
+  const r=await fetch(TREE,{cache:"no-store"});
+  if(!r.ok)throw new Error("model tree HTTP "+r.status);
+  const entries=await r.json();
+  if(!Array.isArray(entries))throw new Error("model treeの形式が想定外です");
+  const files=entries.filter(x=>x.type==="file"||x.size!==undefined);
+  const candidates=files.filter(x=>{
+   const p=String(x.path||"").toLowerCase();
+   return p.startsWith("text_encoder/")&&/\\.onnx$/.test(p);
+  });
+  if(!candidates.length)throw new Error("text_encoder配下にONNXグラフが見つかりません");
+  candidates.sort((a,b)=>(Number(a.size)||0)-(Number(b.size)||0));
+  const selected=candidates[0];
+  const relative=String(selected.path);
+  MODEL=new URL(relative,ROOT).toString();
+  out.textContent="配布一覧から実在確認：Text Encoder = "+relative+"（"+(Number(selected.size)/1048576).toFixed(1)+" MiB）";
   out.className="good";$("preflightBtn").disabled=false;
-  log("MANIFEST OK: Text Encoder path = "+m.textEncoder);
-  if(m.opset&&m.opset.textEncoder)log("Text Encoder opset: "+m.opset.textEncoder);
+  log("MODEL PATH RESOLVED FROM HF TREE: "+relative);
+  log("TEXT ENCODER GRAPH SIZE: "+selected.size+" bytes");
+  if(candidates.length>1)log("TEXT ENCODER ONNX candidates: "+candidates.map(x=>x.path).join(", "));
   return true;
  }catch(e){
-  MODEL=null;out.textContent='manifest確認失敗：'+e.message+'。誤った固定パスでのダウンロードを防止しました。';
+  MODEL=null;out.textContent='モデル構成の確認失敗：'+e.message+'。推測したパスでのダウンロードは行いません。';
   out.className="bad";$("preflightBtn").disabled=true;$("sessionBtn").disabled=true;
-  log("MANIFEST FAILED: "+e.message);return false;
+  log("MODEL PATH RESOLUTION FAILED: "+e.message);return false;
  }
 }
 async function inventoryCheck(){
@@ -126,7 +138,7 @@ async function inventoryCheck(){
 async function networkPreflight(){
  const out=$("networkStatus");const results=[];
  await resolveModelManifest();
- if(!MODEL){out.textContent="manifestからモデルパスを取得できないため、モデル通信検査を停止しました。";out.className="bad";return;}
+ if(!MODEL){out.textContent="配布ファイル一覧からText Encoderの実在パスを確認できないため、モデル通信検査を停止しました。";out.className="bad";return;}
  async function check(label,url,method="HEAD",headers={}){
   let r=null,controller=null,timer=null;
   try{
@@ -159,7 +171,7 @@ async function diagnose(){
 $("preflightBtn").addEventListener("click",async()=>{
  $("preflightBtn").disabled=true;$("sessionBtn").disabled=true;$("preflightStatus").textContent="配布ファイルを確認中…";reset("Text EncoderのHEAD確認中…");
  try{
-  if(!MODEL)throw new Error("manifestからモデルパスを確定できていません");
+  if(!MODEL)throw new Error("配布ファイル一覧からモデルパスを確定できていません");
   const r=await fetch(MODEL,{method:"HEAD",cache:"no-store"});
   if(!r.ok)throw new Error("HTTP "+r.status);
   const len=Number(r.headers.get("content-length")||0);modelBytes=len;
