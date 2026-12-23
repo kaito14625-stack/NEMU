@@ -1196,7 +1196,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.847",
+  version:"3.854",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -1221,6 +1221,10 @@ async function runOrtInference(){
  try{await window.__NEMU_IMAGE_PREFLIGHT_READY__;}catch(preflightError){log('プリフライト結果の待機失敗: '+(preflightError?.message||String(preflightError)));}
  status.textContent='ONNX Runtime Webを読み込み中…';
  const add=(name,value,cls='')=>{const d=document.createElement('div');d.className='row';const x=document.createElement('span'),y=document.createElement('span');x.textContent=name;y.className='value '+cls;y.textContent=value;d.append(x,y);rows.append(d);};
+  const adapterContract=window.__NEMU_IMAGE_PREFLIGHT__?.adapterContract;
+  const adapterContractOK=window.__NEMU_IMAGE_PREFLIGHT__?.adapterContractOK===true;
+  add('拡散アダプター契約テスト',adapterContract?adapterContract.passed+'/'+adapterContract.total+' 成功':'未取得',adapterContractOK?'good':'bad');
+  if(!adapterContractOK)throw Error('diffusion-adapter-contract-selftest-failed');
  try{
   const ort=await import('https://esm.run/onnxruntime-web@1.22.0/wasm');
   ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
@@ -1486,7 +1490,7 @@ async function runOrtInference(){
  }catch(e){add('ONNX Runtime実推論','失敗: '+(e?.message||String(e)),'bad');status.textContent='失敗：'+(e?.message||String(e));publishImageEngineReport(status.textContent,true);log('ONNX Runtime error: '+(e?.stack||e));}
  finally{button.disabled=false;}
 }
-window.__NEMU_IMAGE_PREFLIGHT_READY__=Promise.all([runModelPreflight(),Promise.resolve(runLatentSchedulerTest()),Promise.resolve(runIntegratedPipelineTest()),Promise.resolve(runTiledDecodeAndMemoryPlan()),Promise.resolve(runModelPackageAudit())]).then(([preflight,scheduler,pipeline,tiling,modelPackage])=>{window.__NEMU_IMAGE_PREFLIGHT__={...preflight,scheduler,pipeline,tiling,modelPackage};window.__NEMU_IMAGE_PIPELINE__=pipeline;window.__NEMU_IMAGE_TILING__=tiling;window.__NEMU_MODEL_PACKAGE_AUDIT__=modelPackage;return window.__NEMU_IMAGE_PREFLIGHT__;}).catch(err=>{log('プリフライト/統合パイプライン検査: '+err.message);throw err;});
+window.__NEMU_IMAGE_PREFLIGHT_READY__=Promise.all([runModelPreflight(),Promise.resolve(runLatentSchedulerTest()),Promise.resolve(runIntegratedPipelineTest()),Promise.resolve(runTiledDecodeAndMemoryPlan()),Promise.resolve(runModelPackageAudit()),window.__NEMU_ORT_DIFFUSION_ADAPTER_SELFTEST__()]).then(([preflight,scheduler,pipeline,tiling,modelPackage,adapterContract])=>{const adapterContractOK=!!adapterContract&&adapterContract.failed===0&&adapterContract.total===7;window.__NEMU_IMAGE_PREFLIGHT__={...preflight,scheduler,pipeline,tiling,modelPackage,adapterContract,adapterContractOK};window.__NEMU_IMAGE_PIPELINE__=pipeline;window.__NEMU_IMAGE_TILING__=tiling;window.__NEMU_MODEL_PACKAGE_AUDIT__=modelPackage;if(!adapterContractOK)log('ORT拡散アダプター契約テスト失敗: '+JSON.stringify(adapterContract));return window.__NEMU_IMAGE_PREFLIGHT__;}).catch(err=>{log('プリフライト/統合パイプライン検査: '+err.message);throw err;});
 $('runOrt').addEventListener('click',runOrtInference);$('run').addEventListener('click',run);setTimeout(()=>{if(!$('runOrt').disabled&&$('ortStatus').textContent.startsWith('未実行'))runOrtInference().catch(e=>{log('自動ONNX検証失敗: '+e.message);});},1800);$('runTop').addEventListener('click',()=>{ $('topStatus').textContent='テスト実行中…';run().then(()=>{$('topStatus').textContent='診断結果を下の一覧で確認してください。'}).catch(err=>{$('topStatus').textContent='失敗: '+err.message})});run().catch(e=>{$('status').textContent='診断エラー: '+e.message;$('run').disabled=false;log(e.stack||e.message)});
 })();
 </script></body></html>
