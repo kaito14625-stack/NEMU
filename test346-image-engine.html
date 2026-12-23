@@ -308,6 +308,36 @@ window.__NEMU_CREATE_ORT_SESSION_WITH_EXTERNAL_DATA__=createOrtSessionWithExtern
 
 
 
+async function executeBoundedTensorLifecycle(items,adapters,options={}){
+ const fail=(reason,completed=0)=>({ok:false,status:'failed',reason,completed,loadedBytes:0,released:0,batches:0});
+ if(!Array.isArray(items)||!items.length||!adapters||typeof adapters.load!=='function'||typeof adapters.run!=='function'||typeof adapters.release!=='function')return fail('tensor-lifecycle-adapters-invalid');
+ const budget=Number.isSafeInteger(options.memoryBudgetBytes)?options.memoryBudgetBytes:67108864;
+ const reserve=Number.isSafeInteger(options.reservedBytes)?options.reservedBytes:8388608;
+ const maxBatch=Number.isSafeInteger(options.maxBatchItems)?Math.max(1,Math.min(64,options.maxBatchItems)):4;
+ if(budget<=0||reserve<0||reserve>=budget)return fail('tensor-lifecycle-budget-invalid');
+ const available=budget-reserve,seen=new Set();let completed=0,loadedBytes=0,released=0,batches=0;
+ const signal=options.signal;
+ const check=()=>{if(signal&&signal.aborted)throw Error('tensor-lifecycle-cancelled');};
+ for(const item of items){if(!item||typeof item.id!=='string'||!item.id||seen.has(item.id)||!Number.isSafeInteger(item.bytes)||item.bytes<0)return fail('tensor-lifecycle-item-invalid');seen.add(item.id);if(item.bytes>available)return fail('tensor-lifecycle-item-exceeds-budget:'+item.id);}
+ try{
+  for(let start=0;start<items.length;){
+   check();const batch=[];let batchBytes=0;
+   while(start<items.length&&batch.length<maxBatch){const item=items[start];if(batch.length&&batchBytes+item.bytes>available)break;batch.push(item);batchBytes+=item.bytes;start++;}
+   if(!batch.length)return fail('tensor-lifecycle-no-progress',completed);
+   const loaded=[];
+   try{
+    for(const item of batch){check();const value=await adapters.load(item,{signal});if(value===null||value===undefined)throw Error('tensor-lifecycle-load-empty:'+item.id);loaded.push({item,value});loadedBytes+=item.bytes;}
+    check();await adapters.run(loaded.map(x=>({id:x.item.id,value:x.value})),{batchIndex:batches,signal});
+    completed+=batch.length;batches++;
+    if(typeof options.onProgress==='function'){try{options.onProgress({completed,total:items.length,batches,loadedBytes});}catch(e){}}
+   }finally{
+    for(let i=loaded.length-1;i>=0;i--){try{await adapters.release(loaded[i].value,loaded[i].item);released++;}catch(e){if(!options.ignoreReleaseErrors)throw Error('tensor-lifecycle-release-failed:'+loaded[i].item.id);}}
+   }
+  }
+  return {ok:true,status:'completed',completed,total:items.length,loadedBytes,released,batches,memoryBudgetBytes:budget,reservedBytes:reserve,confidence:'bounded-batch-lifecycle',warning:'Adapter-owned copies and runtime-internal buffers are outside this lifecycle budget.'};
+ }catch(e){return {ok:false,status:'failed',reason:e?.message||String(e),completed,loadedBytes,released,batches};}
+}
+window.__NEMU_BOUNDED_TENSOR_LIFECYCLE__=executeBoundedTensorLifecycle;
 function planOnnxTensorLiveness(nodes,tensors,options={}){
  const fail=reason=>({ok:false,status:'invalid',reason,steps:[],peakBytes:0});
  if(!Array.isArray(nodes)||!nodes.length||!Array.isArray(tensors))return fail('liveness-input-invalid');
@@ -942,7 +972,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.843",
+  version:"3.844",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
