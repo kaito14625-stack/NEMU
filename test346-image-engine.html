@@ -693,18 +693,21 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
    if(meta[stage]===undefined){add('adapter-metadata-missing',stage+' metadata is missing');continue;}
    const m=meta[stage];
    if(!m||typeof m!=='object'||m.dtype!=='float32')add('adapter-dtype-invalid',stage+' must declare float32 dtype');
-   for(const key of ['inputShape','outputShape'])if(m[key]!==undefined&&(!Array.isArray(m[key])||!m[key].length||m[key].some(v=>!Number.isSafeInteger(v)||v<1)))add('adapter-'+key.toLowerCase()+'-invalid',stage+' '+key+' is invalid');
+   for(const key of ['inputShape','outputShape','inputConditioningShape'])if(m[key]!==undefined&&(!Array.isArray(m[key])||!m[key].length||m[key].length>8||m[key].some(v=>!Number.isSafeInteger(v)||v<1)))add('adapter-'+key.toLowerCase()+'-invalid',stage+' '+key+' is invalid');
+   for(const key of ['inputShape','outputShape','inputConditioningShape'])if(Array.isArray(m[key])){const n=m[key].reduce((a,b)=>a*b,1);if(!Number.isSafeInteger(n)||!Number.isSafeInteger(n*4))add('adapter-shape-overflow',stage+' '+key+' exceeds safe tensor size');}
   }
-  let latentElements=0,latentBytes=0,conditioningBytes=0;
+  let latentElements=0,latentBytes=0,conditioningElements=0,conditioningBytes=0;
+  const safeElements=dims=>{if(!Array.isArray(dims)||!dims.length||dims.some(v=>!Number.isSafeInteger(v)||v<1))return null;let n=1;for(const d of dims){n*=d;if(!Number.isSafeInteger(n))return null;}return n;};
   if(shape&&shape.length===4&&shape.every(v=>Number.isSafeInteger(v)&&v>0)){
-   latentElements=shape.reduce((a,b)=>a*b,1);
-   latentBytes=latentElements*4;
-   if(!Number.isSafeInteger(latentBytes))add('latent-size-overflow','latent tensor byte size overflow');
+   const n=safeElements(shape);
+   if(n===null||!Number.isSafeInteger(n*4))add('latent-size-overflow','latent tensor byte size overflow');
+   else{latentElements=n;latentBytes=n*4;}
   }
   const condShape=meta.encodeText?.outputShape;
-  if(Array.isArray(condShape)&&condShape.every(v=>Number.isSafeInteger(v)&&v>0)){
-   conditioningBytes=condShape.reduce((a,b)=>a*b,1)*4;
-   if(!Number.isSafeInteger(conditioningBytes))add('conditioning-size-overflow','conditioning tensor byte size overflow');
+  if(condShape!==undefined){
+   const n=safeElements(condShape);
+   if(n===null||!Number.isSafeInteger(n*4))add('conditioning-size-overflow','conditioning tensor byte size overflow');
+   else{conditioningElements=n;conditioningBytes=n*4;}
   }
   const peakEstimate=latentBytes*3+conditioningBytes;
   if(!Number.isSafeInteger(peakEstimate))add('memory-estimate-overflow','peak memory estimate overflow');
@@ -716,10 +719,13 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
    const latentStages=['createLatents','predictNoise','schedulerStep'];
    for(const stage of latentStages){compatible(stage,shape);const output=meta[stage]?.outputShape;if(output&&!same(output,shape))add('stage-output-shape-mismatch',stage+' output shape does not preserve latent shape');}
    const condOut=meta.encodeText?.outputShape,noiseIn=meta.predictNoise?.inputConditioningShape;
+   if(noiseIn&&!condOut)add('conditioning-metadata-missing','encodeText outputShape is required when predictNoise declares inputConditioningShape');
    if(noiseIn&&condOut&&!same(noiseIn,condOut))add('conditioning-shape-mismatch','predictNoise conditioning shape does not match encodeText output');
    compatible('decodeLatents',shape);
+   const decodeOut=meta.decodeLatents?.outputShape;
+   if(decodeOut&&decodeOut.length!==4)add('decoder-output-rank-invalid','decodeLatents outputShape must declare a rank-4 image tensor');
   }
-  return {ok:issues.length===0,status:issues.length?'blocked':'ready',issues,plan:{steps,latentShape:shape,latentBytes,conditioningBytes,estimatedPeakTrackedBytes:peakEstimate,memoryBudgetBytes:budget,stages:stages.map(name=>({name,declared:!!meta[name]})),warning:'Estimate covers declared Float32Array tensors only; ONNX Runtime, WASM, adapter workspaces and decoded image buffers are excluded.'}};
+  return {ok:issues.length===0,status:issues.length?'blocked':'ready',issues,plan:{steps,latentShape:shape,latentElements,latentBytes,conditioningElements,conditioningBytes,estimatedPeakTrackedBytes:peakEstimate,memoryBudgetBytes:budget,stages:stages.map(name=>({name,declared:!!meta[name],dtype:meta[name]?.dtype||null,inputShape:meta[name]?.inputShape||null,outputShape:meta[name]?.outputShape||null})),warning:'Estimate covers declared Float32Array tensors only; ONNX Runtime, WASM, adapter workspaces and decoded image buffers are excluded.'}};
  }
  window.__NEMU_LATENT_DIFFUSION_PREFLIGHT__=prepareLatentDiffusionExecution;
  function createLatentDiffusionExecutionController(adapters,options={}){
