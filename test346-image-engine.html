@@ -115,7 +115,7 @@ $('decision').textContent=decision;$('decision').className=compute?'good':'bad';
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.812",
+  version:"3.813",
   timestamp:new Date().toISOString(),
   status:String(statusText||""),
   failed:!!failed,
@@ -282,6 +282,59 @@ async function runOrtInference(){
    add('GroupNormalization','未対応または失敗: '+(groupError?.message||String(groupError)),'bad');
    log('ONNX GroupNormalization error: '+(groupError?.stack||groupError));
   }
+
+  let condOK=false,condErr=Infinity,condActual=[];
+  try{
+   const textVec=[0.5,-1],features=[1,2,3,4,2,1,0,-1];
+   const nodes=[
+    node2(['Text','TW'],'P','MatMul'),
+    node2(['P','TB'],'PB','Add'),
+    node2(['PB'],'E','Tanh'),
+    node2(['E','shape'],'C','Reshape'),
+    node2(['C','one'],'S','Add'),
+    node2(['X','S'],'M','Mul'),
+    node2(['M','C'],'Y','Add')
+   ];
+   const graph=[
+    ...nodes.map(n=>fb(1,n)),...fb(2,s('nemu_text_conditioned_feature_modulation')),
+    ...[tdata('TW',[2,4],[1,0,0,1,1,1,-1,1]),tdata('TB',[4],[0,0,0,0]),tdata('shape',[4],[1,1,2,2]),tdata('one',[1],[1])].map(t=>fb(5,t)),
+    ...[vi('Text',[1,2]),vi('X',[1,2,2,2])].map(x=>fb(11,x)),
+    ...[vi('Y',[1,2,2,2])].map(x=>fb(12,x))
+   ];
+   const model=new Uint8Array([...fv(1,8),...fb(7,graph),...fb(8,fv(2,13))]);
+   const sess=await ort.InferenceSession.create(model,{executionProviders:['wasm']});
+   const out=await sess.run({Text:new ort.Tensor('float32',Float32Array.from(textVec),[1,2]),X:new ort.Tensor('float32',Float32Array.from(features),[1,2,2,2])});
+   condActual=Array.from(out.Y.data);
+   const emb=[0.5,-1,-0.5,-1.5].map(x=>Math.tanh(x));
+   const expected=features.map((x,i)=>x*(1+emb[i%4])+emb[i%4]);
+   condErr=Math.max(...condActual.map((x,i)=>Math.abs(x-expected[i])));
+   condOK=condActual.length===8&&condErr<0.00002;
+   add('Text条件付け統合',condOK?'WASM成功':'値不一致',condOK?'good':'bad');
+   add('Text条件付け誤差','最大 '+condErr,'');
+   await sess.release();
+  }catch(err){add('Text条件付け統合','失敗 '+(err?.message||String(err)),'bad');log('Text conditioning: '+(err?.stack||err));}
+
+  let vaeOK=false,vaeErr=Infinity,vaeActual=[];
+  try{
+   const attrs=[{name:'kernel_shape',values:[2,2]},{name:'strides',values:[2,2]}].map(x=>[...fb(1,s(x.name)),...x.values.flatMap(v=>fv(7,v)),...fv(20,7)]);
+   const nodes=[node2(['Z','W','B'],'U','ConvTranspose',attrs),node2(['U'],'Y','Tanh')];
+   const graph=[
+    ...nodes.map(n=>fb(1,n)),...fb(2,s('nemu_vae_upsample_primitive')),
+    ...[tdata('W',[1,1,2,2],[1,0,0,1]),tdata('B',[1],[0])].map(t=>fb(5,t)),
+    ...[vi('Z',[1,1,2,2])].map(x=>fb(11,x)),
+    ...[vi('Y',[1,1,4,4])].map(x=>fb(12,x))
+   ];
+   const model=new Uint8Array([...fv(1,8),...fb(7,graph),...fb(8,fv(2,13))]);
+   const sess=await ort.InferenceSession.create(model,{executionProviders:['wasm']});
+   const out=await sess.run({Z:new ort.Tensor('float32',Float32Array.from([1,2,3,4]),[1,1,2,2])});
+   vaeActual=Array.from(out.Y.data);
+   const expected=[1,0,0,0,0,1,0,0,0,0,2,0,0,0,0,2].map(x=>Math.tanh(x));
+   vaeErr=Math.max(...vaeActual.map((x,i)=>Math.abs(x-expected[i])));
+   vaeOK=vaeActual.length===16&&vaeErr<0.00002;
+   add('VAEデコーダー拡大演算',vaeOK?'WASM成功 2×2→4×4':'値不一致',vaeOK?'good':'bad');
+   add('VAE拡大誤差','最大 '+vaeErr,'');
+   await sess.release();
+  }catch(err){add('VAEデコーダー拡大演算','失敗 '+(err?.message||String(err)),'bad');log('VAE primitive: '+(err?.stack||err));}
   status.textContent=(ok?'成功：InstanceNormalization':'失敗：InstanceNormalization')+' / '+(attOK?'Attention成功':'Attention失敗')+' / '+(blockOK?'U-Net残差ブロック成功':'U-Net残差ブロック失敗')+' / '+(groupOK?'GroupNorm成功':'GroupNorm失敗')+'。実際の画像生成モデル推論はまだ未実装です。';
   publishImageEngineReport(status.textContent,!ok||!attOK||!blockOK||!groupOK);
   await session.release();
