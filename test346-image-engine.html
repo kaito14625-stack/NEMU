@@ -581,7 +581,7 @@ async function loadVerifiedModelPackage(manifest,bufferMap,loader,options={}){
   if(manifest.shards.length===0||manifest.shards.length>maxShards||manifest.tensors.length===0||manifest.tensors.length>maxTensors)throw Error('manifest-count-limit');
   let declaredTotal=0;for(const sh of manifest.shards){if(!sh||!Number.isSafeInteger(sh.sizeBytes)||sh.sizeBytes<=0||sh.sizeBytes>maxShardBytes)throw Error('shard-size-limit');declaredTotal+=sh.sizeBytes;if(!Number.isSafeInteger(declaredTotal)||declaredTotal>maxTotalBytes)throw Error('manifest-total-size-limit');}
   token=activeLoader.begin();const shardIds=new Set(),tensorNames=new Set(),verified=[];
-  for(const shard of manifest.shards){checkCancelled();if(!shard||typeof shard.id!=='string'||shardIds.has(shard.id)||!Number.isSafeInteger(shard.sizeBytes)||shard.sizeBytes<0)throw Error('invalid-shard-metadata');shardIds.add(shard.id);const payload=bufferMap[shard.id];const isBlob=typeof Blob!=='undefined'&&payload instanceof Blob&&Array.isArray(shard.chunks);const progress=typeof options.onProgress==='function'?v=>{try{options.onProgress({...v,shardId:shard.id});}catch(e){}}:undefined;const result=isBlob?await verifyModelShardChunks(payload,shard,Number.isSafeInteger(options.chunkBudgetBytes)?options.chunkBudgetBytes:1048576,progress):await verifyModelShardBytes(payload,shard);checkCancelled();if(!result.ok)throw Error('shard-'+shard.id+':'+result.reason);verified.push({id:shard.id,byteLength:result.byteLength??result.bytesProcessed,hashVerified:isBlob?false:result.hashVerified,chunkHashesVerified:isBlob,shardHashVerified:isBlob?false:result.hashVerified,chunked:isBlob});}
+  for(const shard of manifest.shards){checkCancelled();if(!shard||typeof shard.id!=='string'||shardIds.has(shard.id)||!Number.isSafeInteger(shard.sizeBytes)||shard.sizeBytes<0)throw Error('invalid-shard-metadata');shardIds.add(shard.id);const payload=bufferMap[shard.id];const isBlob=typeof Blob!=='undefined'&&payload instanceof Blob&&Array.isArray(shard.chunks);const progress=typeof options.onProgress==='function'?v=>{try{options.onProgress({...v,shardId:shard.id});}catch(e){}}:undefined;const result=isBlob?await verifyModelShardChunks(payload,shard,Number.isSafeInteger(options.chunkBudgetBytes)?options.chunkBudgetBytes:1048576,progress,signal):await verifyModelShardBytes(payload,shard);checkCancelled();if(!result.ok)throw Error(result.reason==='cancelled'?'model-load-cancelled':'shard-'+shard.id+':'+result.reason);verified.push({id:shard.id,byteLength:result.byteLength??result.bytesProcessed,hashVerified:isBlob?false:result.hashVerified,chunkHashesVerified:isBlob,shardHashVerified:isBlob?false:result.hashVerified,chunked:isBlob});}
   for(const tensor of manifest.tensors){if(!tensor||typeof tensor.name!=='string'||tensorNames.has(tensor.name)||!shardIds.has(tensor.shardId)||!Number.isSafeInteger(tensor.offsetBytes)||!Number.isSafeInteger(tensor.lengthBytes)||tensor.offsetBytes<0||tensor.lengthBytes<0)throw Error('invalid-tensor-metadata');tensorNames.add(tensor.name);const shard=manifest.shards.find(x=>x.id===tensor.shardId),expected=bytesFor(tensor.dtype,tensor.shape),align={float32:4,float16:2,int32:4,int64:8}[tensor.dtype]||1;const end=tensor.offsetBytes+tensor.lengthBytes;if(!safePath(shard.file)||expected===null||tensor.lengthBytes!==expected||tensor.offsetBytes%align!==0||!Number.isSafeInteger(end)||end>shard.sizeBytes)throw Error('tensor-out-of-bounds-or-shape-mismatch');}
   for(let i=0;i<manifest.tensors.length;i++)for(let j=i+1;j<manifest.tensors.length;j++){const x=manifest.tensors[i],y=manifest.tensors[j];if(x.shardId===y.shardId&&x.offsetBytes<y.offsetBytes+y.lengthBytes&&y.offsetBytes<x.offsetBytes+x.lengthBytes)throw Error('tensor-overlap');}
   checkCancelled();if(!activeLoader.verify(token))throw Error('loader-token-invalid');checkCancelled();if(!activeLoader.ready(token))throw Error('loader-ready-transition-failed');
@@ -590,8 +590,10 @@ async function loadVerifiedModelPackage(manifest,bufferMap,loader,options={}){
 }
 window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
 
- async function verifyModelShardChunks(blob,shard,budgetBytes=1048576,onProgress){
-  const fail=reason=>({ok:false,reason,verifiedChunks:0,bytesProcessed:0,peakChunkBytes:0,downloadedBytes:0,synthetic:true});
+ async function verifyModelShardChunks(blob,shard,budgetBytes=1048576,onProgress,signal){
+  const fail=(reason,extra={})=>({ok:false,reason,verifiedChunks:0,bytesProcessed:0,peakChunkBytes:0,downloadedBytes:0,synthetic:true,...extra});
+  const checkCancelled=()=>!!(signal&&signal.aborted);
+  if(checkCancelled())return fail('cancelled');
   if(!blob||typeof blob.slice!=='function'||!Number.isSafeInteger(blob.size))return fail('invalid-blob');
   if(!shard||!Number.isSafeInteger(shard.sizeBytes)||shard.sizeBytes<0||blob.size!==shard.sizeBytes||!Array.isArray(shard.chunks))return fail('shard-size-or-chunks-invalid');
   if(!Number.isSafeInteger(budgetBytes)||budgetBytes<=0)return fail('invalid-memory-budget');
@@ -599,24 +601,31 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   if(shard.sizeBytes===0&&shard.chunks.length!==0)return fail('empty-shard-has-chunks');
   if(shard.sizeBytes>0&&shard.chunks.length===0)return fail('missing-chunks');
   for(let i=0;i<shard.chunks.length;i++){
+   if(checkCancelled())return fail('cancelled',{verifiedChunks:verified.length,bytesProcessed:processed,peakChunkBytes:peak});
    const part=shard.chunks[i];
    if(!part||!Number.isSafeInteger(part.offsetBytes)||!Number.isSafeInteger(part.lengthBytes)||part.offsetBytes!==cursor||part.lengthBytes<=0||part.lengthBytes>budgetBytes||!validHash(part.sha256))return fail('chunk-layout-invalid-'+i);
    const end=part.offsetBytes+part.lengthBytes;
    if(!Number.isSafeInteger(end)||end>shard.sizeBytes)return fail('chunk-out-of-bounds-'+i);
-   let bytes;
-   try{bytes=new Uint8Array(await blob.slice(part.offsetBytes,end).arrayBuffer());}catch(e){return fail('chunk-read-failed-'+i);}
-   if(bytes.byteLength!==part.lengthBytes)return fail('chunk-short-read-'+i);
-   peak=Math.max(peak,bytes.byteLength);
-   let actual;
-   try{const digest=await crypto.subtle.digest('SHA-256',bytes);actual=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');}catch(e){return fail('chunk-digest-failed-'+i);}
-   if(actual!==part.sha256.toLowerCase())return {...fail('chunk-hash-mismatch-'+i),verifiedChunks:verified.length,bytesProcessed:processed,peakChunkBytes:peak};
-   verified.push({index:i,offsetBytes:part.offsetBytes,lengthBytes:part.lengthBytes,sha256:actual});
-   cursor=end;processed+=bytes.byteLength;
-   if(typeof onProgress==='function'){try{onProgress({verifiedChunks:verified.length,totalChunks:shard.chunks.length,bytesProcessed:processed,totalBytes:shard.sizeBytes});}catch(e){}}
+   let bytes=null;
+   try{
+    try{bytes=new Uint8Array(await blob.slice(part.offsetBytes,end).arrayBuffer());}catch(e){return fail('chunk-read-failed-'+i);}
+    if(checkCancelled())return fail('cancelled',{verifiedChunks:verified.length,bytesProcessed:processed,peakChunkBytes:peak});
+    if(bytes.byteLength!==part.lengthBytes)return fail('chunk-short-read-'+i);
+    peak=Math.max(peak,bytes.byteLength);
+    let actual;
+    try{const digest=await crypto.subtle.digest('SHA-256',bytes);actual=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');}catch(e){return fail('chunk-digest-failed-'+i);}
+    if(checkCancelled())return fail('cancelled',{verifiedChunks:verified.length,bytesProcessed:processed,peakChunkBytes:peak});
+    if(actual!==part.sha256.toLowerCase())return fail('chunk-hash-mismatch-'+i,{verifiedChunks:verified.length,bytesProcessed:processed,peakChunkBytes:peak});
+    verified.push({index:i,offsetBytes:part.offsetBytes,lengthBytes:part.lengthBytes,sha256:actual});
+    cursor=end;processed+=bytes.byteLength;
+    if(typeof onProgress==='function'){try{onProgress({verifiedChunks:verified.length,totalChunks:shard.chunks.length,bytesProcessed:processed,totalBytes:shard.sizeBytes});}catch(e){}}
+   }finally{if(bytes)bytes.fill(0);}
   }
-  if(cursor!==shard.sizeBytes)return {...fail('chunk-coverage-incomplete'),verifiedChunks:verified.length,bytesProcessed:processed,peakChunkBytes:peak};
+  if(checkCancelled())return fail('cancelled',{verifiedChunks:verified.length,bytesProcessed:processed,peakChunkBytes:peak});
+  if(cursor!==shard.sizeBytes)return fail('chunk-coverage-incomplete',{verifiedChunks:verified.length,bytesProcessed:processed,peakChunkBytes:peak});
   return {ok:true,reason:'verified',verifiedChunks:verified.length,totalChunks:shard.chunks.length,bytesProcessed:processed,totalBytes:shard.sizeBytes,peakChunkBytes:peak,verified,downloadedBytes:0,assembledShard:false,synthetic:true};
  }
+
  const chunkFixture=new Blob([new Uint8Array([1,2,3])]);
  const chunkManifest={id:'fixture-chunks',sizeBytes:3,chunks:[
   {offsetBytes:0,lengthBytes:2,sha256:'a12871fee210fb8619291eaea194581cbd2531e4b23759d225f6806923f63222'},
@@ -628,6 +637,18 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
  const chunkGap=await verifyModelShardChunks(chunkFixture,{...chunkManifest,chunks:[chunkManifest.chunks[1]]},2);
  const chunkBudget=await verifyModelShardChunks(chunkFixture,chunkManifest,1);
  const chunkTests=chunkGood.ok&&chunkGood.verifiedChunks===2&&chunkGood.bytesProcessed===3&&chunkGood.peakChunkBytes<=2&&chunkProgress.length===2&&!chunkCorrupt.ok&&chunkCorrupt.reason.startsWith('chunk-hash-mismatch')&&!chunkGap.ok&&!chunkBudget.ok;
+
+ const verifyAbortState={aborted:false},verifyAbortBacking=new Uint8Array([1,2]);
+ const verifyAbortBlob={size:3,slice:()=>({arrayBuffer:async()=>{verifyAbortState.aborted=true;return verifyAbortBacking.buffer;}})};
+ const verifyAbort=await verifyModelShardChunks(verifyAbortBlob,chunkManifest,2,undefined,verifyAbortState);
+ const chunkVerifyAbortOK=!verifyAbort.ok&&verifyAbort.reason==='cancelled'&&verifyAbortBacking.every(v=>v===0);
+ const verifyScrubA=new Uint8Array([1,2]),verifyScrubB=new Uint8Array([3]);let verifyScrubIndex=0;
+ const verifyScrubBlob={size:3,slice:()=>({arrayBuffer:async()=>((verifyScrubIndex++===0?verifyScrubA:verifyScrubB).buffer)})};
+ const verifyScrub=await verifyModelShardChunks(verifyScrubBlob,chunkManifest,2);
+ const chunkVerifyScrubOK=verifyScrub.ok&&verifyScrubA.every(v=>v===0)&&verifyScrubB.every(v=>v===0);
+ add('Shard検証中キャンセル',chunkVerifyAbortOK?'中断検知・一時バッファ消去':'失敗',chunkVerifyAbortOK?'good':'bad');
+ add('Shard検証バッファ消去',chunkVerifyScrubOK?'検証後に各チャンクを消去':'失敗',chunkVerifyScrubOK?'good':'bad');
+
 
  async function* iterateVerifiedTensorChunks(blob,shard,tensor,budgetBytes=1048576,signal){
   const checkCancelled=()=>{if(signal&&signal.aborted)throw Error('tensor-read-cancelled');};
@@ -1259,7 +1280,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.859",
+  version:"3.860",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
