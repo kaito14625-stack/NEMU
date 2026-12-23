@@ -49,6 +49,11 @@ small,.muted{color:#9fb1d4;font-size:12px}a{color:#9fc5ff}
 <button id="cancelBtn" class="secondary" disabled>処理を中止</button>
 <p id="sessionStatus" class="muted" role="status">事前確認が必要です。</p>
 </div>
+<div class="card">
+<strong>第0段階：通信・WASM事前検査</strong>
+<p>モデル本体全体は取得せず、モデル配布先とONNX RuntimeのWASM実行ファイルにブラウザからアクセスできるかを少量通信で確認します。</p>
+<div id="networkStatus" class="muted">自動検査中…</div>
+</div>
 <div class="card"><strong>検査ログ</strong><div id="log">診断を開始します。</div></div>
 <script>
 (function(){
@@ -56,10 +61,27 @@ small,.muted{color:#9fb1d4;font-size:12px}a{color:#9fc5ff}
 const $=id=>document.getElementById(id);
 const ROOT="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/resolve/main/tiny-sd-web-q4f16/";
 const MODEL=ROOT+"text_encoder/model.onnx";
+const WASM="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm";
 let activeController=null,session=null,modelBytes=0;
 function log(s){$("log").textContent+="\n"+s}
 function reset(s){$("log").textContent=s}
 function item(k,v,c){const d=document.createElement("div");d.className="row";const a=document.createElement("span");a.className="name";a.textContent=k;const b=document.createElement("span");b.className="value "+(c||"");b.textContent=v;d.append(a,b);$("diagnostics").append(d)}
+async function networkPreflight(){
+ const out=$("networkStatus");const results=[];
+ async function check(label,url,method="HEAD",headers={}){
+  try{
+   const r=await fetch(url,{method,headers,cache:"no-store"});
+   const v=label+": HTTP "+r.status+" "+r.statusText+"; type="+(r.headers.get("content-type")||"unknown")+"; length="+(r.headers.get("content-length")||"unknown");
+   results.push(v);log(v);
+   if(!r.ok)throw new Error(label+" HTTP "+r.status);
+   return true;
+  }catch(e){const v=label+": FETCH ERROR "+(e.message||e);results.push(v);log(v);return false}
+ }
+ const a=await check("ORT WASM HEAD",WASM);
+ const b=await check("MODEL RANGE GET",MODEL,"GET",{"Range":"bytes=0-63"});
+ out.textContent=(a&&b)?"通信検査成功。モデル・WASM配布先へブラウザから接続可能です。":"通信検査に問題があります。ログに失敗箇所を表示しました。";
+ out.className=(a&&b)?"good":"bad";
+}
 async function diagnose(){
  $("diagnostics").replaceChildren();
  item("Secure Context",window.isSecureContext?"利用可能":"不可",window.isSecureContext?"good":"bad");
@@ -125,6 +147,7 @@ $("sessionBtn").addEventListener("click",async()=>{
 });
 $("cancelBtn").addEventListener("click",()=>{if(activeController)activeController.abort();$("sessionStatus").textContent="中止要求を送信しました。"});
 diagnose().catch(e=>{$("diagStatus").textContent="診断失敗: "+e.message});
+networkPreflight().catch(e=>{$("networkStatus").textContent="通信検査失敗: "+e.message});
 })();
 </script>
 </body></html>
