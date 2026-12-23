@@ -735,10 +735,10 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   const memoryBudget=Number.isSafeInteger(options.memoryBudgetBytes)?options.memoryBudgetBytes:134217728;
   if(maxSteps<1||maxSteps>1000||!Number.isSafeInteger(memoryBudget)||memoryBudget<1024)return fail('diffusion-limits-invalid');
   const adapterMetadata=options.adapterMetadata||adapters.metadata||{};
-  const shapeLength=shape=>Array.isArray(shape)&&shape.length>0&&shape.every(v=>Number.isSafeInteger(v)&&v>0)?shape.reduce((a,b)=>a*b,1):null;
+  const shapeLength=shape=>{if(!Array.isArray(shape)||!shape.length||!shape.every(v=>Number.isSafeInteger(v)&&v>0))return null;let n=1;for(const d of shape){n*=d;if(!Number.isSafeInteger(n))return null;}return n;};
   const expectedLength=stage=>shapeLength(adapterMetadata[stage]?.outputShape);
   const requirePreflight=options.requirePreflight===true;
-  const isTensor=x=>x instanceof Float32Array&&x.length>0&&x.length*4<=memoryBudget&&Array.from(x).every(Number.isFinite);
+  const isTensor=x=>{if(!(x instanceof Float32Array)||x.length===0||!Number.isSafeInteger(x.byteLength)||x.byteLength>memoryBudget)return false;for(let i=0;i<x.length;i++)if(!Number.isFinite(x[i]))return false;return true;};
   return async function execute(request={}){
    const steps=Number.isSafeInteger(request.steps)?request.steps:20;
    const prompt=typeof request.prompt==='string'?request.prompt.trim():'';
