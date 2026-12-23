@@ -78,7 +78,7 @@ $("preflightBtn").addEventListener("click",async()=>{
   const len=Number(r.headers.get("content-length")||0);modelBytes=len;
   log("HTTP "+r.status+" · "+(len?((len/1048576).toFixed(1)+"MB"):"サイズ非公開"));
   log("Content-Type: "+(r.headers.get("content-type")||"不明"));
-  $("preflightStatus").textContent="ファイルにアクセス可能。"+(len?"推定 "+(len/1048576).toFixed(1)+"MB":"容量は取得できませんでした")。replace("。replace","。replace");
+  $("preflightStatus").textContent="ファイルにアクセス可能。"+(len?"推定 "+(len/1048576).toFixed(1)+"MB":"容量は取得できませんでした");
   $("sessionBtn").disabled=false;
  }catch(e){log("事前確認失敗: "+e.message);$("preflightStatus").textContent="事前確認失敗: "+e.message}
  finally{$("preflightBtn").disabled=false}
