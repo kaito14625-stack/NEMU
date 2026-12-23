@@ -41,6 +41,7 @@ small,.muted{color:#9fb1d4;font-size:12px}a{color:#9fc5ff}
 <p>Hugging Faceのファイル一覧APIから、重みをダウンロードせずにモデル構成・各ファイル容量・Tokenizer・設定ファイル・外部データの有無を調べます。</p>
 <div id="inventoryStatus" class="muted">自動検査中…</div>
 <div id="inventoryRows"></div>
+<div id="manifestPath" class="muted">manifestからモデルパスを確認中…</div>
 </div>
 <div class="card">
 <strong>第1段階：モデルファイルのサイズ確認</strong>
@@ -66,13 +67,31 @@ small,.muted{color:#9fb1d4;font-size:12px}a{color:#9fc5ff}
 "use strict";
 const $=id=>document.getElementById(id);
 const ROOT="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/resolve/main/tiny-sd-web-q4f16/";
-const MODEL=ROOT+"text_encoder/model.onnx";
 const WASM="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm";
 const TREE="https://huggingface.co/api/models/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16?recursive=true&expand=false";
-let activeController=null,session=null,modelBytes=0;
+let activeController=null,session=null,modelBytes=0,MODEL=null;
 function log(s){$("log").textContent+="\n"+s}
 function reset(s){$("log").textContent=s}
 function item(k,v,c){const d=document.createElement("div");d.className="row";const a=document.createElement("span");a.className="name";a.textContent=k;const b=document.createElement("span");b.className="value "+(c||"");b.textContent=v;d.append(a,b);$("diagnostics").append(d)}
+async function resolveModelManifest(){
+ const out=$("manifestPath");
+ try{
+  const r=await fetch(ROOT+"manifest.json",{cache:"no-store"});
+  if(!r.ok)throw new Error("manifest HTTP "+r.status);
+  const m=await r.json();
+  if(typeof m.textEncoder!=="string"||!m.textEncoder)throw new Error("manifestにtextEncoderのパスがありません");
+  MODEL=new URL(m.textEncoder,ROOT).toString();
+  out.textContent="manifest確認成功：Text Encoder = "+m.textEncoder;
+  out.className="good";$("preflightBtn").disabled=false;
+  log("MANIFEST OK: Text Encoder path = "+m.textEncoder);
+  if(m.opset&&m.opset.textEncoder)log("Text Encoder opset: "+m.opset.textEncoder);
+  return true;
+ }catch(e){
+  MODEL=null;out.textContent='manifest確認失敗：'+e.message+'。誤った固定パスでのダウンロードを防止しました。';
+  out.className="bad";$("preflightBtn").disabled=true;$("sessionBtn").disabled=true;
+  log("MANIFEST FAILED: "+e.message);return false;
+ }
+}
 async function inventoryCheck(){
  const status=$("inventoryStatus"),rows=$("inventoryRows");
  try{
@@ -138,6 +157,7 @@ async function diagnose(){
 $("preflightBtn").addEventListener("click",async()=>{
  $("preflightBtn").disabled=true;$("sessionBtn").disabled=true;$("preflightStatus").textContent="配布ファイルを確認中…";reset("Text EncoderのHEAD確認中…");
  try{
+  if(!MODEL)throw new Error("manifestからモデルパスを確定できていません");
   const r=await fetch(MODEL,{method:"HEAD",cache:"no-store"});
   if(!r.ok)throw new Error("HTTP "+r.status);
   const len=Number(r.headers.get("content-length")||0);modelBytes=len;
@@ -170,7 +190,7 @@ $("sessionBtn").addEventListener("click",async()=>{
   log("WASM threads=1（iPhoneのメモリ負荷を抑制）");
   log("ORT verbose diagnostics enabled");
   log("モデルURLをONNX Runtimeへ直接渡します（余分なArrayBuffer複製を回避）…");
-  log("MODEL URL: "+MODEL);
+  log("MODEL URL (manifest-derived): "+MODEL);
   log("ONNXセッションをWASMで作成します…");
   session=await ort.InferenceSession.create(MODEL,{executionProviders:["wasm"],graphOptimizationLevel:"all"});
   log("SESSION CREATE SUCCESS");
@@ -190,6 +210,7 @@ $("sessionBtn").addEventListener("click",async()=>{
 });
 $("cancelBtn").addEventListener("click",()=>{$("sessionStatus").textContent="ONNX Runtime内部のモデル取得は中断APIがないため、このページを閉じて処理を終了してください。"});
 diagnose().catch(e=>{$("diagStatus").textContent="診断失敗: "+e.message});
+resolveModelManifest();
 networkPreflight().catch(e=>{$("networkStatus").textContent="通信検査失敗: "+e.message});
 inventoryCheck();
 })();
