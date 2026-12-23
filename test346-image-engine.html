@@ -9,7 +9,7 @@
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
 <div class="card"><strong>実行方式の判定</strong><div id="decision" class="warn">診断待ち</div><p>重要：Safari 26自体はWebGPUを搭載していますが、ONNX Runtime Webの公式対応表ではSafari iOSのWebGPU Execution Providerは未対応扱いです。ブラウザがWebGPUを検出しただけでは、ONNXモデルが実行できる証明になりません。WASMは対応していますが、iPhoneのメモリ上限・モデル読み込み時の複製・演算速度が別の制約になります。</p></div>
 <div class="card"><strong>ONNX Runtime 実推論テスト（モデル重みなし）</strong><p>ONNX Runtime WebでInstanceNormalization・Scaled Dot-Product Attention・U-Net残差ブロックをWASM推論します。ページ表示後に自動実行し、演算グラフの実行と数値照合を行います。画像生成モデルのダウンロードはありません。</p><button id="runOrt">ONNX Runtimeの実推論を検証</button><p id="ortStatus" role="status">未実行。ボタンを押すと開始します。</p><div id="ortRows"></div></div>
-<div class="card"><strong>モデル導入前プリフライト（ダウンロードなし）</strong><p>モデル構成・概算メモリ・ブラウザ保存領域を確認します。モデルファイルは取得しません。</p><div id="preflightRows"></div><p id="preflightStatus" role="status">自動検査待ち</p></div><div class="card"><strong>潜在スケジューラ統合テスト</strong><p>20段の反復更新、潜在テンソル形状、有限値と再現性を検証します。合成ノイズによる数値試験です。</p><div id="schedulerRows"></div><p id="schedulerStatus" role="status">自動検査待ち</p></div><div class="card"><strong>合成エンドツーエンド・データフロー</strong><p>Text条件付けから20段の潜在更新、デコーダー形状までを同一データ系列で接続します。合成計算であり、学習済みモデルによる画像生成ではありません。</p><div id="pipelineRows"></div><p id="pipelineStatus" role="status">自動検査待ち</p></div><div class="card"><strong>タイルデコード・メモリ計画</strong><p>512×512出力を分割する際の境界被覆、重複幅、段階デコード時のメモリ概算を検証します。数値は仮定構成であり、実モデルの実測ではありません。</p><div id="tilingRows"></div><p id="tilingStatus" role="status">自動検査待ち</p></div><div class="card"><strong>検査ログ</strong><div id="log">初期化完了。モデル重みは取得していません。</div></div>
+<div class="card"><strong>モデル導入前プリフライト（ダウンロードなし）</strong><p>モデル構成・概算メモリ・ブラウザ保存領域を確認します。モデルファイルは取得しません。</p><div id="preflightRows"></div><p id="preflightStatus" role="status">自動検査待ち</p></div><div class="card"><strong>潜在スケジューラ統合テスト</strong><p>20段の反復更新、潜在テンソル形状、有限値と再現性を検証します。合成ノイズによる数値試験です。</p><div id="schedulerRows"></div><p id="schedulerStatus" role="status">自動検査待ち</p></div><div class="card"><strong>合成エンドツーエンド・データフロー</strong><p>Text条件付けから20段の潜在更新、デコーダー形状までを同一データ系列で接続します。合成計算であり、学習済みモデルによる画像生成ではありません。</p><div id="pipelineRows"></div><p id="pipelineStatus" role="status">自動検査待ち</p></div><div class="card"><strong>タイルデコード・メモリ計画</strong><p>512×512出力を分割する際の境界被覆、重複幅、段階デコード時のメモリ概算を検証します。数値は仮定構成であり、実モデルの実測ではありません。</p><div id="tilingRows"></div><p id="tilingStatus" role="status">自動検査待ち</p></div><div class="card"><strong>モデルパッケージ・重み検査</strong><p>実モデル導入前の安全検査です。ファイル取得やモデル重みのダウンロードは行わず、マニフェスト・テンソル範囲・分割配置・ハッシュ形式のみを検査します。</p><div id="packageRows"></div><p id="packageStatus" role="status">自動検査待ち</p></div><div class="card"><strong>検査ログ</strong><div id="log">初期化完了。モデル重みは取得していません。</div></div>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id);const log=s=>$('log').textContent+='\\n'+s;const row=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);$('rows').append(d)};
 async function run(){const btn=$('run');btn.disabled=true;$('rows').replaceChildren();$('log').textContent='診断開始（モデル通信なし）';$('status').textContent='検査中…';let gpu=false,gpuDevice=false,webgl=false,wasm=false,sab=false,compute=false,fp16=false,quota=null;
@@ -211,10 +211,273 @@ function runTiledDecodeAndMemoryPlan(){
  return {ok,imageSize:image,tileSize:tile,overlap,tilesPerAxis:unique.length,tileCount,gapPixels:gaps,minOverlap,perTileRGBMB,estimatedPeakMB,assumptions:{channels,sides,bytesPerElement:2,activationCopies:3},synthetic:true,learnedWeights:false};
 }
 
+
+function runModelPackageAudit(){
+ const host=$('packageRows'),status=$('packageStatus');host.replaceChildren();
+ const add=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);host.append(d);};
+ const validHash=x=>typeof x==='string'&&new RegExp('^[a-f0-9]{64}
+ const report={
+  app:"NEMU TEST IMAGE ENGINE",
+  version:"3.818",
+  timestamp:new Date().toISOString(),
+  runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
+  preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
+  pipeline:window.__NEMU_IMAGE_PIPELINE__||null,
+  tiling:window.__NEMU_IMAGE_TILING__||null,
+  modelPackage:window.__NEMU_MODEL_PACKAGE_AUDIT__||null,
+  status:String(statusText||""),
+  failed:!!failed,
+  rows:Array.from(document.querySelectorAll("#ortRows .row")).map(row=>({
+   name:row.children[0]?.textContent||"",
+   value:row.children[1]?.textContent||"",
+   state:row.children[1]?.className||""
+  }))
+ };
+ try{window.parent.postMessage({type:"NEMU_IMAGE_ENGINE_REPORT",report},location.origin);}catch(e){console.warn("Image engine report bridge failed",e);}
+}
+async function runOrtInference(){
+ const button=$('runOrt'),status=$('ortStatus'),rows=$('ortRows');
+ button.disabled=true;rows.replaceChildren();status.textContent='プリフライト完了待ち…';
+ try{await window.__NEMU_IMAGE_PREFLIGHT_READY__;}catch(preflightError){log('プリフライト結果の待機失敗: '+(preflightError?.message||String(preflightError)));}
+ status.textContent='ONNX Runtime Webを読み込み中…';
+ const add=(name,value,cls='')=>{const d=document.createElement('div');d.className='row';const x=document.createElement('span'),y=document.createElement('span');x.textContent=name;y.className='value '+cls;y.textContent=value;d.append(x,y);rows.append(d);};
+ try{
+  const ort=await import('https://esm.run/onnxruntime-web@1.22.0/wasm');
+  ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
+  ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;
+  add('ランタイム',ort.env.versions?.common||'ロード成功','good');
+  const enc=new TextEncoder(),varint=n=>{const a=[];let x=Number(n);while(x>127){a.push((x&127)|128);x=Math.floor(x/128);}a.push(x);return a;};
+  const fv=(id,n)=>[...varint(id*8),...varint(n)],fb=(id,v)=>[...varint(id*8+2),...varint(v.length),...v],s=v=>[...enc.encode(v)];
+  const f32=(id,v)=>{const a=new Uint8Array(4);new DataView(a.buffer).setFloat32(0,v,true);return [...varint(id*8+5),...a];};
+  const vi=(name,dims)=>{const shape=dims.map(d=>fb(1,fv(1,d))).flat(),tensor=[...fv(1,1),...fb(2,shape)];return [...fb(1,s(name)),...fb(2,fb(1,tensor))];};
+  const tensor=(name,value)=>{const raw=new Uint8Array(4);new DataView(raw.buffer).setFloat32(0,value,true);return [...fv(1,1),...fv(2,1),...fb(8,s(name)),...fb(9,[...raw])];};
+  const node=[...fb(1,s('x')),...fb(1,s('scale')),...fb(1,s('bias')),...fb(2,s('y')),...fb(4,s('InstanceNormalization')),...f32(5,1e-5)];
+  const graph=[...fb(1,node),...fb(2,s('nemu_instance_norm')),...fb(5,tensor('scale',2)),...fb(5,tensor('bias',0.5)),...fb(11,vi('x',[1,1,2,2])),...fb(12,vi('y',[1,1,2,2]))];
+  const model=new Uint8Array([...fv(1,8),...fb(7,graph),...fb(8,fv(2,13))]);
+  const session=await ort.InferenceSession.create(model,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+  add('ONNXセッション','作成成功','good');
+  const inputValues=new Float32Array([-1,1,3,5]),input=new ort.Tensor('float32',inputValues,[1,1,2,2]);
+  const output=await session.run({x:input}),actual=Array.from(output.y.data),mean=2,variance=5,expected=inputValues.map(v=>2*((v-mean)/Math.sqrt(variance+1e-5))+0.5);
+  const maxError=Math.max(...actual.map((v,i)=>Math.abs(v-expected[i]))),ok=actual.length===4&&maxError<1e-5;
+  add('演算グラフ','InstanceNormalization（2×2空間）','good');
+  add('WASM実推論',ok?'成功':'値不一致',ok?'good':'bad');
+  add('出力照合',JSON.stringify(actual)+' / 最大誤差 '+maxError,ok?'good':'bad');
+  add('モデルサイズ',model.byteLength+' bytes（正規化モデル）','');
+  status.textContent=ok?'成功：InstanceNormalizationを含むONNXモデルをWASMで推論できました。画像生成モデルの推論はまだ未実装です。':'失敗：期待値と一致しません。検査ログを確認してください。';
+  log('ONNX Runtime WASM InstanceNormalization: '+(ok?'PASS':'FAIL')+' / output='+JSON.stringify(actual)+' / maxError='+maxError+' / modelBytes='+model.byteLength);
+
+  const tdata=(name,dims,values)=>{const raw=new Uint8Array(values.length*4),dv=new DataView(raw.buffer);values.forEach((v,i)=>dv.setFloat32(i*4,v,true));return [...dims.flatMap(d=>fv(1,d)),...fv(2,1),...fb(8,s(name)),...fb(9,[...raw])];};
+  const attrInt=(name,value)=>[...fb(1,s(name)),...fv(3,value),...fv(20,2)];
+  const node2=(inputs,output,op,attrs=[])=>[...inputs.flatMap(v=>fb(1,s(v))),...fb(2,s(output)),...fb(4,s(op)),...attrs.map(a=>fb(5,a)).flat()];
+  const q=[1,0,0,1],kt=[0,2,1,0],v=[2,4,6,8],scale=1/Math.sqrt(2);
+  const attNodes=[
+   node2(['Q','Kt'],'scores','MatMul'),
+   node2(['scores','scale'],'scaled','Mul'),
+   node2(['scaled'],'probabilities','Softmax',[attrInt('axis',2)]),
+   node2(['probabilities','V'],'Y','MatMul')
+  ];
+  const attGraph=[
+   ...attNodes.map(n=>fb(1,n)),...fb(2,s('nemu_scaled_dot_product_attention')),
+   ...[tdata('scale',[1],[scale]),tdata('Q',[1,2,2],q),tdata('Kt',[1,2,2],kt),tdata('V',[1,2,2],v)].map(t=>fb(5,t)),
+   ...[vi('Q',[1,2,2]),vi('Kt',[1,2,2]),vi('V',[1,2,2])].map(x=>fb(11,x)),
+   ...[vi('Y',[1,2,2])].map(x=>fb(12,x))
+  ];
+  const attModel=new Uint8Array([...fv(1,8),...fb(7,attGraph),...fb(8,fv(2,13))]);
+  const attSession=await ort.InferenceSession.create(attModel,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+  const attOut=await attSession.run({Q:new ort.Tensor('float32',Float32Array.from(q),[1,2,2]),Kt:new ort.Tensor('float32',Float32Array.from(kt),[1,2,2]),V:new ort.Tensor('float32',Float32Array.from(v),[1,2,2])});
+  const attActual=Array.from(attOut.Y.data);
+  const ex=Math.exp(scale),ey=Math.exp(0),den=ex+ey,p0=ex/den,p1=ey/den;
+  const attExpected=[p0*2+p1*6,p0*4+p1*8,p1*2+p0*6,p1*4+p0*8];
+  const attErr=Math.max(...attActual.map((x,i)=>Math.abs(x-attExpected[i]))),attOK=attActual.length===4&&attErr<1e-5;
+  add('Attention演算','MatMul → Scale → Softmax → MatMul','good');
+  add('Attention WASM実推論',attOK?'成功':'値不一致',attOK?'good':'bad');
+  add('Attention出力照合',JSON.stringify(attActual)+' / 最大誤差 '+attErr,attOK?'good':'bad');
+  add('Attentionモデルサイズ',attModel.byteLength+' bytes（重みなしの演算グラフ）','');
+  log('ONNX Runtime WASM scaled dot-product attention: '+(attOK?'PASS':'FAIL')+' / output='+JSON.stringify(attActual)+' / maxError='+attErr);
+
+  await attSession.release();
+
+  /* U-Net residual block: Conv → InstanceNorm → SiLU → Conv → InstanceNorm → Add → SiLU */
+  const blockAttrFloat=(name,value)=>[...fb(1,s(name)),...f32(5,value),...fv(20,1)];
+  const convAttrs=[{name:'kernel_shape',values:[3,3]},{name:'pads',values:[1,1,1,1]}].map(x=>[...fb(1,s(x.name)),...x.values.flatMap(v=>fv(8,v)),...fv(20,7)]);
+  const blockNodes=[
+   node2(['X','W','B'],'c1','Conv',convAttrs),
+   node2(['c1','gamma','beta'],'n1','InstanceNormalization',[blockAttrFloat('epsilon',1e-5)]),
+   node2(['n1'],'sig1','Sigmoid'),
+   node2(['n1','sig1'],'a1','Mul'),
+   node2(['a1','W','B'],'c2','Conv',convAttrs),
+   node2(['c2','gamma','beta'],'n2','InstanceNormalization',[blockAttrFloat('epsilon',1e-5)]),
+   node2(['n2','X'],'res','Add'),
+   node2(['res'],'sig2','Sigmoid'),
+   node2(['res','sig2'],'Y','Mul')
+  ];
+  const blockInput=[1,2,3,4,2,1,0,-1];
+  const blockGraph=[
+   ...blockNodes.map(n=>fb(1,n)),...fb(2,s('nemu_unet_residual_block')),
+   ...[
+    tdata('W',[2,2,3,3],[0,0,0,0,1,0,0,0,0, 0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0, 0,0,0,0,1,0,0,0,0]),
+    tdata('B',[2],[0,0]),
+    tdata('gamma',[2],[1,1]),
+    tdata('beta',[2],[0,0])
+   ].map(t=>fb(5,t)),
+   ...[vi('X',[1,2,2,2])].map(x=>fb(11,x)),
+   ...[vi('Y',[1,2,2,2])].map(x=>fb(12,x))
+  ];
+  const blockModel=new Uint8Array([...fv(1,8),...fb(7,blockGraph),...fb(8,fv(2,13))]);
+  const blockSession=await ort.InferenceSession.create(blockModel,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+  const blockOut=await blockSession.run({X:new ort.Tensor('float32',Float32Array.from(blockInput),[1,2,2,2])});
+  const blockActual=Array.from(blockOut.Y.data);
+  const normalize=(values)=>{
+   const result=[];
+   for(let ch=0;ch<2;ch++){
+    const part=values.slice(ch*4,ch*4+4),mean=part.reduce((a,b)=>a+b,0)/4;
+    const variance=part.reduce((a,b)=>a+(b-mean)*(b-mean),0)/4;
+    for(const value of part)result.push((value-mean)/Math.sqrt(variance+1e-5));
+   }
+   return result;
+  };
+  const silu=values=>values.map(x=>x/(1+Math.exp(-x)));
+  const firstNorm=normalize(blockInput);
+  const firstAct=silu(firstNorm);
+  const secondNorm=normalize(firstAct);
+  const residual=secondNorm.map((x,i)=>x+blockInput[i]);
+  const blockExpected=silu(residual);
+  const blockErr=Math.max(...blockActual.map((x,i)=>Math.abs(x-blockExpected[i])));
+  const blockOK=blockActual.length===8&&blockErr<2e-4;
+  add('U-Net残差ブロック','Conv → InstanceNorm → SiLU → Conv → InstanceNorm → Residual Add → SiLU','good');
+  add('U-Netブロック WASM実推論',blockOK?'成功':'値不一致',blockOK?'good':'bad');
+  add('U-Netブロック出力照合',JSON.stringify(blockActual)+' / 最大誤差 '+blockErr,blockOK?'good':'bad');
+  add('U-Netブロックモデルサイズ',blockModel.byteLength+' bytes（合成重み・小型検証用）','');
+  log('ONNX WASM U-Net residual block: '+(blockOK?'PASS':'FAIL')+' / maxError='+blockErr+' / output='+JSON.stringify(blockActual));
+  await blockSession.release();
+
+  /* GroupNormalization: diffusion U-Netで一般的なチャネルグループ正規化 */
+  let groupOK=false,groupErr=Infinity,groupActual=[];
+  try{
+   const groupInput=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16];
+   const groupScale=[1,1.2,0.8,1.1],groupBias=[0.1,-0.2,0.3,0];
+   const groupAttrFloat=(name,value)=>[...fb(1,s(name)),...f32(5,value),...fv(20,1)];
+   const groupNodes=[node2(['GX','GS','GB'],'GY','GroupNormalization',[attrInt('num_groups',2),groupAttrFloat('epsilon',1e-5)])];
+   const groupGraph=[
+    ...groupNodes.map(n=>fb(1,n)),...fb(2,s('nemu_group_normalization')),
+    ...[
+     tdata('GS',[4],groupScale),tdata('GB',[4],groupBias)
+    ].map(t=>fb(5,t)),
+    ...[vi('GX',[1,4,2,2])].map(x=>fb(11,x)),
+    ...[vi('GY',[1,4,2,2])].map(x=>fb(12,x))
+   ];
+   const groupModel=new Uint8Array([...fv(1,8),...fb(7,groupGraph),...fb(8,fv(2,18))]);
+   const groupSession=await ort.InferenceSession.create(groupModel,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+   const groupOut=await groupSession.run({GX:new ort.Tensor('float32',Float32Array.from(groupInput),[1,4,2,2])});
+   groupActual=Array.from(groupOut.GY.data);
+   const groupExpected=new Array(16);
+   for(let g=0;g<2;g++){
+    const start=g*8,part=groupInput.slice(start,start+8);
+    const mean=part.reduce((a,b)=>a+b,0)/8;
+    const variance=part.reduce((a,b)=>a+(b-mean)*(b-mean),0)/8;
+    for(let ch=0;ch<2;ch++)for(let k=0;k<4;k++){
+     const idx=start+ch*4+k;
+     groupExpected[idx]=(groupInput[idx]-mean)/Math.sqrt(variance+1e-5)*groupScale[g*2+ch]+groupBias[g*2+ch];
+    }
+   }
+   groupErr=Math.max(...groupActual.map((x,i)=>Math.abs(x-groupExpected[i])));
+   groupOK=groupActual.length===16&&groupErr<2e-4;
+   add('GroupNormalization','2グループ・4チャネル・2×2空間','good');
+   add('GroupNorm WASM実推論',groupOK?'成功':'値不一致',groupOK?'good':'bad');
+   add('GroupNorm出力照合',JSON.stringify(groupActual)+' / 最大誤差 '+groupErr,groupOK?'good':'bad');
+   add('GroupNormモデルサイズ',groupModel.byteLength+' bytes（合成重み）','');
+   log('ONNX WASM GroupNormalization: '+(groupOK?'PASS':'FAIL')+' / maxError='+groupErr+' / output='+JSON.stringify(groupActual));
+   await groupSession.release();
+  }catch(groupError){
+   add('GroupNormalization','未対応または失敗: '+(groupError?.message||String(groupError)),'bad');
+   log('ONNX GroupNormalization error: '+(groupError?.stack||groupError));
+  }
+
+  let condOK=false,condErr=Infinity,condActual=[];
+  try{
+   const tint64=(name,dims,values)=>{const raw=new Uint8Array(values.length*8),dv=new DataView(raw.buffer);values.forEach((v,i)=>dv.setBigInt64(i*8,BigInt(v),true));return [...dims.flatMap(d=>fv(1,d)),...fv(2,7),...fb(8,s(name)),...fb(9,[...raw])];};
+   const textVec=[0.5,-1],features=[1,2,3,4,2,1,0,-1];
+   const nodes=[
+    node2(['Text','TW'],'P','MatMul'),
+    node2(['P','TB'],'PB','Add'),
+    node2(['PB'],'E','Tanh'),
+    node2(['E','shape'],'C','Reshape'),
+    node2(['C','one'],'S','Add'),
+    node2(['X','S'],'M','Mul'),
+    node2(['M','C'],'Y','Add')
+   ];
+   const graph=[
+    ...nodes.map(n=>fb(1,n)),...fb(2,s('nemu_text_conditioned_feature_modulation')),
+    ...[tdata('TW',[2,4],[1,0,0,1,1,1,-1,1]),tdata('TB',[4],[0,0,0,0]),tint64('shape',[4],[1,1,2,2]),tdata('one',[1],[1])].map(t=>fb(5,t)),
+    ...[vi('Text',[1,2]),vi('X',[1,2,2,2])].map(x=>fb(11,x)),
+    ...[vi('Y',[1,2,2,2])].map(x=>fb(12,x))
+   ];
+   const model=new Uint8Array([...fv(1,8),...fb(7,graph),...fb(8,fv(2,13))]);
+   const sess=await ort.InferenceSession.create(model,{executionProviders:['wasm']});
+   const out=await sess.run({Text:new ort.Tensor('float32',Float32Array.from(textVec),[1,2]),X:new ort.Tensor('float32',Float32Array.from(features),[1,2,2,2])});
+   condActual=Array.from(out.Y.data);
+   const emb=[0.5,-1,-0.5,-1.5].map(x=>Math.tanh(x));
+   const expected=features.map((x,i)=>x*(1+emb[i%4])+emb[i%4]);
+   condErr=Math.max(...condActual.map((x,i)=>Math.abs(x-expected[i])));
+   condOK=condActual.length===8&&condErr<0.00002;
+   add('Text条件付け統合',condOK?'WASM成功':'値不一致',condOK?'good':'bad');
+   add('Text条件付け誤差','最大 '+condErr,'');
+   await sess.release();
+  }catch(err){add('Text条件付け統合','失敗 '+(err?.message||String(err)),'bad');log('Text conditioning: '+(err?.stack||err));}
+
+  let vaeOK=false,vaeErr=Infinity,vaeActual=[];
+  try{
+   const attrs=[{name:'kernel_shape',values:[2,2]},{name:'strides',values:[2,2]}].map(x=>[...fb(1,s(x.name)),...x.values.flatMap(v=>fv(7,v)),...fv(20,7)]);
+   const nodes=[node2(['Z','W','B'],'U','ConvTranspose',attrs),node2(['U'],'Y','Tanh')];
+   const graph=[
+    ...nodes.map(n=>fb(1,n)),...fb(2,s('nemu_vae_upsample_primitive')),
+    ...[tdata('W',[1,1,2,2],[1,0,0,1]),tdata('B',[1],[0])].map(t=>fb(5,t)),
+    ...[vi('Z',[1,1,2,2])].map(x=>fb(11,x)),
+    ...[vi('Y',[1,1,4,4])].map(x=>fb(12,x))
+   ];
+   const model=new Uint8Array([...fv(1,8),...fb(7,graph),...fb(8,fv(2,13))]);
+   const sess=await ort.InferenceSession.create(model,{executionProviders:['wasm']});
+   const out=await sess.run({Z:new ort.Tensor('float32',Float32Array.from([1,2,3,4]),[1,1,2,2])});
+   vaeActual=Array.from(out.Y.data);
+   const expected=[1,0,0,0,0,1,0,0,0,0,2,0,0,0,0,2].map(x=>Math.tanh(x));
+   vaeErr=Math.max(...vaeActual.map((x,i)=>Math.abs(x-expected[i])));
+   vaeOK=vaeActual.length===16&&vaeErr<0.00002;
+   add('VAEデコーダー拡大演算',vaeOK?'WASM成功 2×2→4×4':'値不一致',vaeOK?'good':'bad');
+   add('VAE拡大誤差','最大 '+vaeErr,'');
+   await sess.release();
+  }catch(err){add('VAEデコーダー拡大演算','失敗 '+(err?.message||String(err)),'bad');log('VAE primitive: '+(err?.stack||err));}
+  status.textContent=(ok?'成功：InstanceNormalization':'失敗：InstanceNormalization')+' / '+(attOK?'Attention成功':'Attention失敗')+' / '+(blockOK?'U-Net残差ブロック成功':'U-Net残差ブロック失敗')+' / '+(groupOK?'GroupNorm成功':'GroupNorm失敗')+'。実際の画像生成モデル推論はまだ未実装です。';
+  publishImageEngineReport(status.textContent,!ok||!attOK||!blockOK||!groupOK||!condOK||!vaeOK);
+  await session.release();
+
+ }catch(e){add('ONNX Runtime実推論','失敗: '+(e?.message||String(e)),'bad');status.textContent='失敗：'+(e?.message||String(e));publishImageEngineReport(status.textContent,true);log('ONNX Runtime error: '+(e?.stack||e));}
+ finally{button.disabled=false;}
+}
+window.__NEMU_IMAGE_PREFLIGHT_READY__=Promise.all([runModelPreflight(),Promise.resolve(runLatentSchedulerTest()),Promise.resolve(runIntegratedPipelineTest()),Promise.resolve(runTiledDecodeAndMemoryPlan()),Promise.resolve(runModelPackageAudit())]).then(([preflight,scheduler,pipeline,tiling,modelPackage])=>{window.__NEMU_IMAGE_PREFLIGHT__={...preflight,scheduler,pipeline,tiling,modelPackage};window.__NEMU_IMAGE_PIPELINE__=pipeline;window.__NEMU_IMAGE_TILING__=tiling;window.__NEMU_MODEL_PACKAGE_AUDIT__=modelPackage;return window.__NEMU_IMAGE_PREFLIGHT__;}).catch(err=>{log('プリフライト/統合パイプライン検査: '+err.message);throw err;});
+$('runOrt').addEventListener('click',runOrtInference);$('run').addEventListener('click',run);setTimeout(()=>{if(!$('runOrt').disabled&&$('ortStatus').textContent.startsWith('未実行'))runOrtInference().catch(e=>{log('自動ONNX検証失敗: '+e.message);});},1800);$('runTop').addEventListener('click',()=>{ $('topStatus').textContent='テスト実行中…';run().then(()=>{$('topStatus').textContent='診断結果を下の一覧で確認してください。'}).catch(err=>{$('topStatus').textContent='失敗: '+err.message})});run().catch(e=>{$('status').textContent='診断エラー: '+e.message;$('run').disabled=false;log(e.stack||e.message)});
+})();
+</script></body></html>,'i').test(x);
+ const bytesFor=(dtype,shape)=>{const size={float32:4,float16:2,int8:1,uint8:1,int32:4,int64:8}[dtype];if(!size||!Array.isArray(shape)||!shape.length||shape.some(n=>!Number.isSafeInteger(n)||n<=0))return null;const count=shape.reduce((a,b)=>a*b,1),bytes=count*size;return Number.isSafeInteger(bytes)?bytes:null;};
+ const sample={schema:'nemu.model.package.v1',modelId:'nemu-placeholder-untrained',revision:'0.0.0-placeholder',shards:[{id:'shard-0001',file:'weights-0001.bin',sizeBytes:4096,sha256:'a'.repeat(64)}],tensors:[{name:'placeholder.weight',shardId:'shard-0001',dtype:'float16',shape:[16,16],offsetBytes:0,lengthBytes:512}]};
+ const ids=sample.shards.map(x=>x.id),uniqueShardIds=new Set(ids).size===ids.length,shardMap=new Map(sample.shards.map(x=>[x.id,x]));
+ const shardValid=sample.shards.every(x=>typeof x.file==='string'&&!x.file.includes('..')&&!x.file.startsWith('/')&&Number.isSafeInteger(x.sizeBytes)&&x.sizeBytes>0&&validHash(x.sha256));
+ const tensorValid=sample.tensors.every(x=>{const shard=shardMap.get(x.shardId),expected=bytesFor(x.dtype,x.shape);return !!shard&&expected!==null&&Number.isSafeInteger(x.offsetBytes)&&x.offsetBytes>=0&&Number.isSafeInteger(x.lengthBytes)&&x.lengthBytes===expected&&x.offsetBytes+x.lengthBytes<=shard.sizeBytes;});
+ const noOverlap=sample.tensors.every((x,i)=>sample.tensors.every((y,j)=>i===j||x.shardId!==y.shardId||x.offsetBytes+x.lengthBytes<=y.offsetBytes||y.offsetBytes+y.lengthBytes<=x.offsetBytes));
+ const schemaOK=sample.schema==='nemu.model.package.v1'&&/^nemu-[a-z0-9-]+$/.test(sample.modelId)&&sample.revision.includes('placeholder'),ok=schemaOK&&uniqueShardIds&&shardValid&&tensorValid&&noOverlap;
+ const totalBytes=sample.shards.reduce((n,x)=>n+x.sizeBytes,0);
+ add('パッケージ形式',schemaOK?'schema・ID・revision OK':'不正',schemaOK?'good':'bad');
+ add('Shard検査',uniqueShardIds&&shardValid?'一意ID・安全な相対パス・SHA-256形式 OK':'不正',uniqueShardIds&&shardValid?'good':'bad');
+ add('Tensor配置',tensorValid&&noOverlap?'dtype・shape・offset・境界・重複なし':'不正',tensorValid&&noOverlap?'good':'bad');
+ add('検査サンプル容量',totalBytes+' bytes（架空データ）','');
+ add('ファイル取得・重み読込','0 bytes / 未実行','good');
+ add('SHA-256実照合','未実施（ファイルを取得していない）','warn');
+ status.textContent=ok?'モデルパッケージ構造検査成功（架空マニフェスト）':'モデルパッケージ構造検査失敗';
+ return {ok,schemaOK,uniqueShardIds,shardValid,tensorValid,noOverlap,totalBytes,downloadedBytes:0,hashVerified:false,actualModelWeights:false,synthetic:true,checks:['schema','shard-id','safe-relative-path','sha256-format','tensor-byte-length','shard-boundary','overlap']};
+}
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.817",
+  version:"3.818",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
