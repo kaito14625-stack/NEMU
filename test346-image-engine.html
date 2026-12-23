@@ -169,9 +169,63 @@ async function runOrtInference(){
   add('Attention出力照合',JSON.stringify(attActual)+' / 最大誤差 '+attErr,attOK?'good':'bad');
   add('Attentionモデルサイズ',attModel.byteLength+' bytes（重みなしの演算グラフ）','');
   log('ONNX Runtime WASM scaled dot-product attention: '+(attOK?'PASS':'FAIL')+' / output='+JSON.stringify(attActual)+' / maxError='+attErr);
-  status.textContent=(ok?'成功：InstanceNormalization':'失敗：InstanceNormalization')+' / '+(attOK?'Attention演算も成功':'Attention演算は失敗')+'。実際の画像生成モデル推論はまだ未実装です。';
+  status.textContent=(ok?'成功：InstanceNormalization':'失敗：InstanceNormalization')+' / '+(attOK?'Attention演算成功':'Attention演算失敗')+' / '+(blockOK?'U-Net残差ブロック成功':'U-Net残差ブロック失敗')+'。実際の画像生成モデル推論はまだ未実装です。';
   await attSession.release();
+
+  /* U-Net residual block: Conv → InstanceNorm → SiLU → Conv → InstanceNorm → Add → SiLU */
+  const blockAttrFloat=(name,value)=>[...fb(1,s(name)),...f32(5,value),...fv(20,1)];
+  const blockNodes=[
+   node2(['X','W','B'],'c1','Conv'),
+   node2(['c1','gamma','beta'],'n1','InstanceNormalization',[blockAttrFloat('epsilon',1e-5)]),
+   node2(['n1'],'sig1','Sigmoid'),
+   node2(['n1','sig1'],'a1','Mul'),
+   node2(['a1','W','B'],'c2','Conv'),
+   node2(['c2','gamma','beta'],'n2','InstanceNormalization',[blockAttrFloat('epsilon',1e-5)]),
+   node2(['n2','X'],'res','Add'),
+   node2(['res'],'sig2','Sigmoid'),
+   node2(['res','sig2'],'Y','Mul')
+  ];
+  const blockInput=[1,2,3,4,2,1,0,-1];
+  const blockGraph=[
+   ...blockNodes.map(n=>fb(1,n)),...fb(2,s('nemu_unet_residual_block')),
+   ...[
+    tdata('W',[2,2,1,1],[1,0,0,1]),
+    tdata('B',[2],[0,0]),
+    tdata('gamma',[2],[1,1]),
+    tdata('beta',[2],[0,0])
+   ].map(t=>fb(5,t)),
+   ...[vi('X',[1,2,2,2])].map(x=>fb(11,x)),
+   ...[vi('Y',[1,2,2,2])].map(x=>fb(12,x))
+  ];
+  const blockModel=new Uint8Array([...fv(1,8),...fb(7,blockGraph),...fb(8,fv(2,13))]);
+  const blockSession=await ort.InferenceSession.create(blockModel,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+  const blockOut=await blockSession.run({X:new ort.Tensor('float32',Float32Array.from(blockInput),[1,2,2,2])});
+  const blockActual=Array.from(blockOut.Y.data);
+  const normalize=(values)=>{
+   const result=[];
+   for(let ch=0;ch<2;ch++){
+    const part=values.slice(ch*4,ch*4+4),mean=part.reduce((a,b)=>a+b,0)/4;
+    const variance=part.reduce((a,b)=>a+(b-mean)*(b-mean),0)/4;
+    for(const value of part)result.push((value-mean)/Math.sqrt(variance+1e-5));
+   }
+   return result;
+  };
+  const silu=values=>values.map(x=>x/(1+Math.exp(-x)));
+  const firstNorm=normalize(blockInput);
+  const firstAct=silu(firstNorm);
+  const secondNorm=normalize(firstAct);
+  const residual=secondNorm.map((x,i)=>x+blockInput[i]);
+  const blockExpected=silu(residual);
+  const blockErr=Math.max(...blockActual.map((x,i)=>Math.abs(x-blockExpected[i])));
+  const blockOK=blockActual.length===8&&blockErr<2e-4;
+  add('U-Net残差ブロック','Conv → InstanceNorm → SiLU → Conv → InstanceNorm → Residual Add → SiLU','good');
+  add('U-Netブロック WASM実推論',blockOK?'成功':'値不一致',blockOK?'good':'bad');
+  add('U-Netブロック出力照合',JSON.stringify(blockActual)+' / 最大誤差 '+blockErr,blockOK?'good':'bad');
+  add('U-Netブロックモデルサイズ',blockModel.byteLength+' bytes（合成重み・小型検証用）','');
+  log('ONNX WASM U-Net residual block: '+(blockOK?'PASS':'FAIL')+' / maxError='+blockErr+' / output='+JSON.stringify(blockActual));
+  await blockSession.release();
   await session.release();
+
  }catch(e){add('ONNX Runtime実推論','失敗: '+(e?.message||String(e)),'bad');status.textContent='失敗：'+(e?.message||String(e));log('ONNX Runtime error: '+(e?.stack||e));}
  finally{button.disabled=false;}
 }
