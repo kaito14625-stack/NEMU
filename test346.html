@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · MODEL-FREE CREATIVE ENGINE 1.6 (3.847)</title>
+<title>NEMU TEST · MODEL-FREE CREATIVE ENGINE 1.6 (3.848)</title>
 
 <style>
 *{box-sizing:border-box}
@@ -458,7 +458,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.847</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.848</p>
 </header>
 
 <section class="character-stage">
@@ -556,7 +556,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · IMAGE STUDIO 3.847 · ANIME FINISH</footer>
+<footer>NEMU TEST · IMAGE STUDIO 3.848 · ANIME FINISH</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -711,8 +711,8 @@ footer{
    <details id="nemuAiImageEngineTest">
     <summary style="cursor:pointer;font-weight:700;padding:8px 0">🧪 AI画像生成エンジンの接続・モデル読込検証</summary>
     <p class="panel-text">端末内で動作する小型モデルの実行環境を段階検証します。現段階では実画像生成の成功は確認できていません。モデル本体は自動ダウンロードされず、下の画面で明示的に操作した場合のみText Encoderを読み込みます。推定容量・通信量・端末メモリを確認してから実行してください。</p>
-    <iframe title="NEMU TEST 画像生成エンジン検証" src="./test346-image-engine.html?v=20261224-69" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:100%;height:min(78svh,760px);border:1px solid #8bbfff66;border-radius:14px;background:#101b3b"></iframe>
-    <p class="panel-text"><a href="./test346-image-engine.html?v=20261224-69" target="_blank" rel="noopener" style="color:#b9ddff">GPU計算・反復テンソルテストを直接開く</a></p>
+    <iframe title="NEMU TEST 画像生成エンジン検証" src="./test346-image-engine.html?v=20261224-70" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:100%;height:min(78svh,760px);border:1px solid #8bbfff66;border-radius:14px;background:#101b3b"></iframe>
+    <p class="panel-text"><a href="./test346-image-engine.html?v=20261224-70" target="_blank" rel="noopener" style="color:#b9ddff">GPU計算・反復テンソルテストを直接開く</a></p>
    </details>
   </div>
  </div>
@@ -1119,7 +1119,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.847";
+const VERSION="3.848";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -5114,7 +5114,7 @@ window.NEMU_IMAGE_3789={
  }
 };
 
-/* NEMU 3.847 — anime illustration finishing and honest scene diagnostics.
+/* NEMU 3.848 — anime illustration finishing and honest scene diagnostics.
    Procedural rendering only: this does not add a pretrained generative model. */
 function nemuSceneAudit3800(prompt){
  const raw=String(prompt||""),p=parseArtworkPrompt(raw);
@@ -5175,7 +5175,7 @@ function nemuAnimeFinish3800(canvas,prompt){
  ctx.restore();return canvas;
 }
 window.NEMU_ANIME_PIPELINE_3800={
- version:"3.847",
+ version:"3.848",
  inspect:nemuSceneAudit3800,
  selfTest(){
   const cases=[
@@ -7298,7 +7298,7 @@ function init(){
 }
 
 /* =========================================
-   AUTONOMOUS REGRESSION MONITOR 3.847
+   AUTONOMOUS REGRESSION MONITOR 3.848
    起動時・復帰時・定期的に既存回帰テストを自動実行する。
    モデル重みの取得や外部送信は行わない。
 ========================================= */
@@ -7338,7 +7338,7 @@ function startImageEngineBackgroundValidation(){
  if(window.__NEMU_IMAGE_ENGINE_BG__)return;
  const frame=document.createElement("iframe");
  frame.title="NEMU TEST 画像生成エンジン自動検証";
- frame.src="./test346-image-engine.html?v=20261224-69";
+ frame.src="./test346-image-engine.html?v=20261224-70";
  frame.setAttribute("aria-hidden","true");
  frame.tabIndex=-1;
  frame.style.cssText="position:fixed;left:-20px;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none;border:0;z-index:-1";
