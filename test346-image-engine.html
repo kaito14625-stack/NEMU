@@ -212,31 +212,65 @@ function runTiledDecodeAndMemoryPlan(){
 }
 
 
-function runModelPackageAudit(){
+async function runModelPackageAudit(){
  const host=$('packageRows'),status=$('packageStatus');host.replaceChildren();
  const add=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);host.append(d);};
- const validHash=x=>typeof x==='string'&&x.length===64&&Array.from(x).every(c=>'0123456789abcdefABCDEF'.includes(c));
- const bytesFor=(dtype,shape)=>{const size={float32:4,float16:2,int8:1,uint8:1,int32:4,int64:8}[dtype];if(!size||!Array.isArray(shape)||!shape.length||shape.some(n=>!Number.isSafeInteger(n)||n<=0))return null;const count=shape.reduce((a,b)=>a*b,1),bytes=count*size;return Number.isSafeInteger(bytes)?bytes:null;};
+ const validHash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/i.test(x);
+ const safePath=x=>typeof x==='string'&&x.length>0&&!x.startsWith('/')&&!x.startsWith('\\\\')&&!/^[a-z][a-z0-9+.-]*:/i.test(x)&&!x.split(/[\\\\/]/).some(p=>p==='..'||p==='.'||p==='');
+ const bytesFor=(dtype,shape)=>{const size={float32:4,float16:2,int8:1,uint8:1,int32:4,int64:8}[dtype];if(!size||!Array.isArray(shape)||!shape.length||shape.some(n=>!Number.isSafeInteger(n)||n<=0))return null;let count=1;for(const n of shape){if(count>Number.MAX_SAFE_INTEGER/n)return null;count*=n;}const bytes=count*size;return Number.isSafeInteger(bytes)?bytes:null;};
  const sample={schema:'nemu.model.package.v1',modelId:'nemu-placeholder-untrained',revision:'0.0.0-placeholder',shards:[{id:'shard-0001',file:'weights-0001.bin',sizeBytes:4096,sha256:'a'.repeat(64)}],tensors:[{name:'placeholder.weight',shardId:'shard-0001',dtype:'float16',shape:[16,16],offsetBytes:0,lengthBytes:512}]};
  const ids=sample.shards.map(x=>x.id),uniqueShardIds=new Set(ids).size===ids.length,shardMap=new Map(sample.shards.map(x=>[x.id,x]));
- const shardValid=sample.shards.every(x=>typeof x.file==='string'&&!x.file.includes('..')&&!x.file.startsWith('/')&&Number.isSafeInteger(x.sizeBytes)&&x.sizeBytes>0&&validHash(x.sha256));
- const tensorValid=sample.tensors.every(x=>{const shard=shardMap.get(x.shardId),expected=bytesFor(x.dtype,x.shape);return !!shard&&expected!==null&&Number.isSafeInteger(x.offsetBytes)&&x.offsetBytes>=0&&Number.isSafeInteger(x.lengthBytes)&&x.lengthBytes===expected&&x.offsetBytes+x.lengthBytes<=shard.sizeBytes;});
+ const shardValid=sample.shards.every(x=>typeof x.id==='string'&&x.id.length>0&&safePath(x.file)&&Number.isSafeInteger(x.sizeBytes)&&x.sizeBytes>0&&validHash(x.sha256));
+ const tensorNames=sample.tensors.map(x=>x.name),uniqueTensorNames=new Set(tensorNames).size===tensorNames.length;
+ const tensorValid=sample.tensors.every(x=>{const shard=shardMap.get(x.shardId),expected=bytesFor(x.dtype,x.shape),end=x.offsetBytes+x.lengthBytes;return !!shard&&expected!==null&&Number.isSafeInteger(x.offsetBytes)&&x.offsetBytes>=0&&Number.isSafeInteger(x.lengthBytes)&&x.lengthBytes===expected&&Number.isSafeInteger(end)&&x.offsetBytes%({float32:4,float16:2,int32:4,int64:8}[x.dtype]||1)===0&&end<=shard.sizeBytes;});
  const noOverlap=sample.tensors.every((x,i)=>sample.tensors.every((y,j)=>i===j||x.shardId!==y.shardId||x.offsetBytes+x.lengthBytes<=y.offsetBytes||y.offsetBytes+y.lengthBytes<=x.offsetBytes));
- const schemaOK=sample.schema==='nemu.model.package.v1'&&sample.modelId.startsWith('nemu-')&&sample.revision.includes('placeholder'),ok=schemaOK&&uniqueShardIds&&shardValid&&tensorValid&&noOverlap;
+ const schemaOK=sample.schema==='nemu.model.package.v1'&&sample.modelId.startsWith('nemu-')&&sample.revision.includes('placeholder'),structureOK=schemaOK&&uniqueShardIds&&shardValid&&uniqueTensorNames&&tensorValid&&noOverlap;
+ const fixture=new Uint8Array([1,2,3]),expectedFixtureHash='039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81';
+ let hashAvailable=!!(globalThis.crypto&&crypto.subtle&&typeof crypto.subtle.digest==='function'),fixtureHash='',hashVerified=false,hashError='';
+ if(hashAvailable){try{const digest=await crypto.subtle.digest('SHA-256',fixture);fixtureHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');hashVerified=fixtureHash===expectedFixtureHash;}catch(e){hashError=String(e&&e.message||e);}}
  const totalBytes=sample.shards.reduce((n,x)=>n+x.sizeBytes,0);
+ const ok=structureOK&&(!hashAvailable||hashVerified);
  add('パッケージ形式',schemaOK?'schema・ID・revision OK':'不正',schemaOK?'good':'bad');
- add('Shard検査',uniqueShardIds&&shardValid?'一意ID・安全な相対パス・SHA-256形式 OK':'不正',uniqueShardIds&&shardValid?'good':'bad');
- add('Tensor配置',tensorValid&&noOverlap?'dtype・shape・offset・境界・重複なし':'不正',tensorValid&&noOverlap?'good':'bad');
+ add('Shard検査',uniqueShardIds&&shardValid?'一意ID・安全パス・SHA形式 OK':'不正',uniqueShardIds&&shardValid?'good':'bad');
+ add('Tensor配置',uniqueTensorNames&&tensorValid&&noOverlap?'一意名・dtype・整列・範囲・重複なし':'不正',uniqueTensorNames&&tensorValid&&noOverlap?'good':'bad');
+ add('SHA-256既知値照合',hashAvailable?(hashVerified?'[1,2,3] の既知SHA-256一致':'不一致'):'Web Crypto利用不可',hashAvailable?(hashVerified?'good':'bad'):'warn');
  add('検査サンプル容量',totalBytes+' bytes（架空データ）','');
  add('ファイル取得・重み読込','0 bytes / 未実行','good');
- add('SHA-256実照合','未実施（ファイルを取得していない）','warn');
- status.textContent=ok?'モデルパッケージ構造検査成功（架空マニフェスト）':'モデルパッケージ構造検査失敗';
- return {ok,schemaOK,uniqueShardIds,shardValid,tensorValid,noOverlap,totalBytes,downloadedBytes:0,hashVerified:false,actualModelWeights:false,synthetic:true,checks:['schema','shard-id','safe-relative-path','sha256-format','tensor-byte-length','shard-boundary','overlap']};
+ add('実モデル重みハッシュ','未実施（モデル未取得）','warn');
+ status.textContent=ok?'パッケージ構造・SHA-256検証器テスト成功（架空データ）':'検証器テストに要確認項目あり';
+ const loader=window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
+ const loaderTests=loader.selfTest();
+ const memoryPlan=planModelChunks(96*1048576,32*1048576);
+ add('ローダー状態遷移',loaderTests.ok?'検証→確認済み→準備完了／失敗・取消を確認':'状態遷移テスト失敗',loaderTests.ok?'good':'bad');
+ add('メモリ段階処理','最大 '+memoryPlan.chunkBytes/1048576+' MB/chunk・総量 '+memoryPlan.totalChunks+' chunk','');
+ const finalOK=ok&&loaderTests.ok&&memoryPlan.ok;
+ return {ok:finalOK,structureOK,schemaOK,uniqueShardIds,shardValid,uniqueTensorNames,tensorValid,noOverlap,totalBytes,downloadedBytes:0,hashAvailable,hashVerified,fixtureHash,expectedFixtureHash,hashError,actualModelWeights:false,synthetic:true,loader:{ok:loaderTests.ok,states:loaderTests.states},memoryPlan,checks:['schema','shard-id','safe-relative-path','sha256-format','tensor-name-unique','tensor-byte-length','alignment','safe-integer-range','shard-boundary','overlap','sha256-known-vector','loader-state-machine','chunk-memory-plan']};
 }
+function createNemuModelLoader(){
+ const allowed={idle:['validating'],validating:['verified','failed','cancelled'],verified:['ready','failed','cancelled'],ready:['idle'],failed:['idle','validating'],cancelled:['idle','validating']};
+ let state='idle',generation=0,reason='';
+ const transition=next=>{if(!allowed[state]||!allowed[state].includes(next))throw Error('invalid loader transition: '+state+' -> '+next);state=next;return state;};
+ const begin=()=>{if(state==='failed'||state==='cancelled')transition('idle');if(state!=='idle')throw Error('loader is busy');generation++;reason='';transition('validating');return generation;};
+ const verify=token=>{if(token!==generation||state!=='validating')return false;transition('verified');return true;};
+ const ready=token=>{if(token!==generation||state!=='verified')return false;transition('ready');return true;};
+ const fail=(token,message)=>{if(token!==generation||!['validating','verified'].includes(state))return false;reason=String(message||'failed');transition('failed');return true;};
+ const cancel=()=>{if(!['validating','verified'].includes(state))return false;generation++;reason='cancelled';transition('cancelled');return true;};
+ const reset=()=>{if(state!=='idle')transition('idle');reason='';return state;};
+ const selfTest=()=>{const l=createNemuModelLoader();let ok=true;const states=[];try{const t=l.begin();states.push(l.state);ok=ok&&l.verify(t);states.push(l.state);ok=ok&&l.ready(t);states.push(l.state);l.reset();const t2=l.begin();l.cancel();states.push(l.state);ok=ok&& !l.verify(t2);l.reset();const t3=l.begin();l.fail(t3,'fixture');states.push(l.state);ok=ok&&l.state==='failed';}catch(e){ok=false;}return {ok,states};};
+ return {begin,verify,ready,fail,cancel,reset,selfTest,get state(){return state;},get reason(){return reason;},get generation(){return generation;}};
+}
+function planModelChunks(totalBytes,budgetBytes){
+ const valid=Number.isSafeInteger(totalBytes)&&totalBytes>=0&&Number.isSafeInteger(budgetBytes)&&budgetBytes>0;
+ if(!valid)return {ok:false,totalBytes,budgetBytes,totalChunks:0,chunks:[]};
+ const chunkBytes=Math.min(budgetBytes,Math.max(1,totalBytes)),totalChunks=Math.ceil(totalBytes/chunkBytes),chunks=[];
+ for(let offset=0;offset<totalBytes;offset+=chunkBytes)chunks.push({offsetBytes:offset,lengthBytes:Math.min(chunkBytes,totalBytes-offset)});
+ return {ok:chunks.reduce((n,x)=>n+x.lengthBytes,0)===totalBytes&&chunks.every((x,i)=>x.lengthBytes<=budgetBytes&&(i===0||chunks[i-1].offsetBytes+chunks[i-1].lengthBytes===x.offsetBytes)),totalBytes,budgetBytes,chunkBytes,totalChunks,chunks,downloadedBytes:0,synthetic:true};
+}
+window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.818",
+  version:"3.819",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
