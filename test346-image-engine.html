@@ -9,7 +9,7 @@
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
 <div class="card"><strong>実行方式の判定</strong><div id="decision" class="warn">診断待ち</div><p>重要：Safari 26自体はWebGPUを搭載していますが、ONNX Runtime Webの公式対応表ではSafari iOSのWebGPU Execution Providerは未対応扱いです。ブラウザがWebGPUを検出しただけでは、ONNXモデルが実行できる証明になりません。WASMは対応していますが、iPhoneのメモリ上限・モデル読み込み時の複製・演算速度が別の制約になります。</p></div>
 <div class="card"><strong>ONNX Runtime 実推論テスト（モデル重みなし）</strong><p>ONNX Runtime WebでInstanceNormalization・Scaled Dot-Product Attention・U-Net残差ブロックをWASM推論します。ページ表示後に自動実行し、演算グラフの実行と数値照合を行います。画像生成モデルのダウンロードはありません。</p><button id="runOrt">ONNX Runtimeの実推論を検証</button><p id="ortStatus" role="status">未実行。ボタンを押すと開始します。</p><div id="ortRows"></div></div>
-<div class="card"><strong>モデル導入前プリフライト（ダウンロードなし）</strong><p>モデル構成・概算メモリ・ブラウザ保存領域を確認します。モデルファイルは取得しません。</p><div id="preflightRows"></div><p id="preflightStatus" role="status">自動検査待ち</p></div><div class="card"><strong>潜在スケジューラ統合テスト</strong><p>20段の反復更新、潜在テンソル形状、有限値と再現性を検証します。合成ノイズによる数値試験です。</p><div id="schedulerRows"></div><p id="schedulerStatus" role="status">自動検査待ち</p></div><div class="card"><strong>合成エンドツーエンド・データフロー</strong><p>Text条件付けから20段の潜在更新、デコーダー形状までを同一データ系列で接続します。合成計算であり、学習済みモデルによる画像生成ではありません。</p><div id="pipelineRows"></div><p id="pipelineStatus" role="status">自動検査待ち</p></div><div class="card"><strong>検査ログ</strong><div id="log">初期化完了。モデル重みは取得していません。</div></div>
+<div class="card"><strong>モデル導入前プリフライト（ダウンロードなし）</strong><p>モデル構成・概算メモリ・ブラウザ保存領域を確認します。モデルファイルは取得しません。</p><div id="preflightRows"></div><p id="preflightStatus" role="status">自動検査待ち</p></div><div class="card"><strong>潜在スケジューラ統合テスト</strong><p>20段の反復更新、潜在テンソル形状、有限値と再現性を検証します。合成ノイズによる数値試験です。</p><div id="schedulerRows"></div><p id="schedulerStatus" role="status">自動検査待ち</p></div><div class="card"><strong>合成エンドツーエンド・データフロー</strong><p>Text条件付けから20段の潜在更新、デコーダー形状までを同一データ系列で接続します。合成計算であり、学習済みモデルによる画像生成ではありません。</p><div id="pipelineRows"></div><p id="pipelineStatus" role="status">自動検査待ち</p></div><div class="card"><strong>タイルデコード・メモリ計画</strong><p>512×512出力を分割する際の境界被覆、重複幅、段階デコード時のメモリ概算を検証します。数値は仮定構成であり、実モデルの実測ではありません。</p><div id="tilingRows"></div><p id="tilingStatus" role="status">自動検査待ち</p></div><div class="card"><strong>検査ログ</strong><div id="log">初期化完了。モデル重みは取得していません。</div></div>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id);const log=s=>$('log').textContent+='\\n'+s;const row=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);$('rows').append(d)};
 async function run(){const btn=$('run');btn.disabled=true;$('rows').replaceChildren();$('log').textContent='診断開始（モデル通信なし）';$('status').textContent='検査中…';let gpu=false,gpuDevice=false,webgl=false,wasm=false,sab=false,compute=false,fp16=false,quota=null;
@@ -182,13 +182,43 @@ function runIntegratedPipelineTest(){
  return {ok,steps:20,latentCount:a.latent.length,outputShape:[1,1,4,4],repeatError,promptDelta,synthetic:true,learnedWeights:false};
 }
 
+
+function runTiledDecodeAndMemoryPlan(){
+ const host=$('tilingRows'),status=$('tilingStatus');host.replaceChildren();
+ const add=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);host.append(d);};
+ const image=512,tile=128,overlap=16,step=tile-overlap;
+ const starts=[];for(let x=0;x<image-tile;x+=step)starts.push(x);starts.push(image-tile);
+ const unique=[...new Set(starts)].sort((a,b)=>a-b);
+ const coverage=new Uint8Array(image);
+ for(const x of unique)for(let p=x;p<Math.min(image,x+tile);p++)coverage[p]++;
+ const gaps=coverage.reduce((n,v)=>n+(v===0?1:0),0),minOverlap=Math.min(...unique.slice(1).map((x,i)=>unique[i]+tile-x));
+ const tileCount=unique.length*unique.length,pixels=tile*tile;
+ const channels=[320,640,1280,1280],sides=[64,32,16,8];
+ const featureElements=channels.reduce((n,ch,i)=>n+ch*sides[i]*sides[i],0);
+ const fp16ActivationMB=featureElements*2*3/1048576;
+ const attentionScratchMB=1280*16*16*3*2/1048576;
+ const estimatedPeakMB=Math.ceil((fp16ActivationMB+attentionScratchMB)*10)/10;
+ const perTileRGBMB=pixels*3*2/1048576;
+ const ok=gaps===0&&minOverlap>=overlap&&unique.length>=2&&Number.isFinite(estimatedPeakMB)&&estimatedPeakMB>0;
+ add('512×512分割計画',unique.length+'×'+unique.length+' = '+tileCount+'タイル',ok?'good':'bad');
+ add('境界カバレッジ',gaps===0?'全画素を被覆':'未被覆 '+gaps+'画素',gaps===0?'good':'bad');
+ add('タイル重複','指定 '+overlap+' px / 実際の最小 '+minOverlap+' px',minOverlap>=overlap?'good':'bad');
+ add('1タイルRGB出力メモリ',perTileRGBMB.toFixed(3)+' MB（FP16仮定）','');
+ add('U-Net活性メモリ概算',estimatedPeakMB.toFixed(1)+' MB（仮定構成・FP16）','warn');
+ add('段階処理方針','タイル単位でデコードし、全画像を一括保持しない設計','');
+ add('端末空き容量判定','未実施（ブラウザから本体空き容量を確定できない）','warn');
+ status.textContent=ok?'タイル分割・メモリ計画の数値検証成功（実モデル推論ではない）':'タイル計画検証失敗';
+ return {ok,imageSize:image,tileSize:tile,overlap,tilesPerAxis:unique.length,tileCount,gapPixels:gaps,minOverlap,perTileRGBMB,estimatedPeakMB,assumptions:{channels,sides,bytesPerElement:2,activationCopies:3},synthetic:true,learnedWeights:false};
+}
+
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.815",
+  version:"3.816",
   timestamp:new Date().toISOString(),
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
   pipeline:window.__NEMU_IMAGE_PIPELINE__||null,
+  tiling:window.__NEMU_IMAGE_TILING__||null,
   status:String(statusText||""),
   failed:!!failed,
   rows:Array.from(document.querySelectorAll("#ortRows .row")).map(row=>({
@@ -417,7 +447,7 @@ async function runOrtInference(){
  }catch(e){add('ONNX Runtime実推論','失敗: '+(e?.message||String(e)),'bad');status.textContent='失敗：'+(e?.message||String(e));publishImageEngineReport(status.textContent,true);log('ONNX Runtime error: '+(e?.stack||e));}
  finally{button.disabled=false;}
 }
-window.__NEMU_IMAGE_PREFLIGHT_READY__=Promise.all([runModelPreflight(),Promise.resolve(runLatentSchedulerTest()),Promise.resolve(runIntegratedPipelineTest())]).then(([preflight,scheduler,pipeline])=>{window.__NEMU_IMAGE_PREFLIGHT__={...preflight,scheduler,pipeline};window.__NEMU_IMAGE_PIPELINE__=pipeline;return window.__NEMU_IMAGE_PREFLIGHT__;}).catch(err=>{log('プリフライト/統合パイプライン検査: '+err.message);throw err;});
+window.__NEMU_IMAGE_PREFLIGHT_READY__=Promise.all([runModelPreflight(),Promise.resolve(runLatentSchedulerTest()),Promise.resolve(runIntegratedPipelineTest()),Promise.resolve(runTiledDecodeAndMemoryPlan())]).then(([preflight,scheduler,pipeline,tiling])=>{window.__NEMU_IMAGE_PREFLIGHT__={...preflight,scheduler,pipeline,tiling};window.__NEMU_IMAGE_PIPELINE__=pipeline;window.__NEMU_IMAGE_TILING__=tiling;return window.__NEMU_IMAGE_PREFLIGHT__;}).catch(err=>{log('プリフライト/統合パイプライン検査: '+err.message);throw err;});
 $('runOrt').addEventListener('click',runOrtInference);$('run').addEventListener('click',run);setTimeout(()=>{if(!$('runOrt').disabled&&$('ortStatus').textContent.startsWith('未実行'))runOrtInference().catch(e=>{log('自動ONNX検証失敗: '+e.message);});},1800);$('runTop').addEventListener('click',()=>{ $('topStatus').textContent='テスト実行中…';run().then(()=>{$('topStatus').textContent='診断結果を下の一覧で確認してください。'}).catch(err=>{$('topStatus').textContent='失敗: '+err.message})});run().catch(e=>{$('status').textContent='診断エラー: '+e.message;$('run').disabled=false;log(e.stack||e.message)});
 })();
 </script></body></html>
