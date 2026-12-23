@@ -592,6 +592,33 @@ function safeModelPath(path){return typeof path==='string'&&path.length>0&&!path
 function modelTensorBytes(dtype,shape){const size={float32:4,float16:2,int8:1,uint8:1,int32:4,int64:8}[dtype];if(!size||!Array.isArray(shape)||!shape.length||shape.some(n=>!Number.isSafeInteger(n)||n<=0))return null;let n=1;for(const d of shape){if(n>Number.MAX_SAFE_INTEGER/d)return null;n*=d;}const bytes=n*size;return Number.isSafeInteger(bytes)?bytes:null;}
 window.__NEMU_MODEL_INFERENCE_CONTRACT__=validateModelPackageForInference;
 
+function preflightModelShardPayloads(shards,bufferMap,chunkBudgetBytes){
+ const fail=reason=>({ok:false,reason,checked:0,totalBytes:0,blobShards:0,bufferShards:0});
+ if(!Array.isArray(shards)||!bufferMap||typeof bufferMap!=='object'||!Number.isSafeInteger(chunkBudgetBytes)||chunkBudgetBytes<=0)return fail('payload-preflight-contract-invalid');
+ let totalBytes=0,blobShards=0,bufferShards=0;
+ for(const shard of shards){
+  if(!shard||typeof shard.id!=='string'||!Object.prototype.hasOwnProperty.call(bufferMap,shard.id))return fail('shard-payload-missing');
+  const payload=bufferMap[shard.id];
+  if(typeof Blob!=='undefined'&&payload instanceof Blob){
+   if(payload.size!==shard.sizeBytes||!Array.isArray(shard.chunks)||shard.chunks.length===0)return fail('blob-payload-contract-invalid-'+shard.id);
+   let cursor=0;
+   for(const part of shard.chunks){
+    if(!part||!Number.isSafeInteger(part.offsetBytes)||!Number.isSafeInteger(part.lengthBytes)||part.offsetBytes!==cursor||part.lengthBytes<=0||part.lengthBytes>chunkBudgetBytes||!validHash(part.sha256))return fail('blob-chunk-preflight-invalid-'+shard.id);
+    cursor+=part.lengthBytes;if(!Number.isSafeInteger(cursor)||cursor>shard.sizeBytes)return fail('blob-chunk-preflight-overflow-'+shard.id);
+   }
+   if(cursor!==shard.sizeBytes)return fail('blob-chunk-preflight-coverage-'+shard.id);
+   blobShards++;
+  }else{
+   const size=payload instanceof ArrayBuffer?payload.byteLength:ArrayBuffer.isView(payload)?payload.byteLength:-1;
+   if(size!==shard.sizeBytes)return fail('buffer-payload-contract-invalid-'+shard.id);
+   bufferShards++;
+  }
+  totalBytes+=shard.sizeBytes;if(!Number.isSafeInteger(totalBytes))return fail('payload-preflight-total-overflow');
+ }
+ return {ok:true,checked:shards.length,totalBytes,blobShards,bufferShards,manifestOrderPreserved:true,chunkBudgetBytes};
+}
+window.__NEMU_MODEL_PAYLOAD_PREFLIGHT__=preflightModelShardPayloads;
+
 async function loadVerifiedModelPackage(manifest,bufferMap,loader,options={}){
  const activeLoader=loader||window.__NEMU_MODEL_LOADER__||createNemuModelLoader();let token;
  const signal=options.signal;
@@ -620,6 +647,7 @@ async function loadVerifiedModelPackage(manifest,bufferMap,loader,options={}){
    tensorNames.add(tensor.name);
   }
   const rangeIndex=validateTensorRangeIndex(manifest.tensors);if(!rangeIndex.ok)throw Error(rangeIndex.reason);
+  const payloadPreflight=preflightModelShardPayloads(manifest.shards,bufferMap,chunkBudgetBytes);if(!payloadPreflight.ok)throw Error(payloadPreflight.reason);
   checkCancelled();
   token=activeLoader.begin();const verified=[];
   for(const shard of manifest.shards){
@@ -633,7 +661,7 @@ async function loadVerifiedModelPackage(manifest,bufferMap,loader,options={}){
    verified.push({id:shard.id,byteLength:result.byteLength??result.bytesProcessed,hashVerified:isBlob?false:result.hashVerified,chunkHashesVerified:isBlob,shardHashVerified:isBlob?false:result.hashVerified,chunked:isBlob,order:verified.length});
   }
   checkCancelled();if(!activeLoader.verify(token))throw Error('loader-token-invalid');checkCancelled();if(!activeLoader.ready(token))throw Error('loader-ready-transition-failed');
-  return {ok:true,state:activeLoader.state,verifiedShards:verified,verifiedBytes:verified.reduce((n,x)=>n+x.byteLength,0),declaredBytes:declaredTotal,chunkBudgetBytes,downloadedBytes:0,signatureVerified:signatureCheck.verified,signatureBindings:signatureCheck.bindings,integrityScope:verified.some(x=>x.chunked)?'per-chunk-only':'whole-shard',validationBeforePayloadRead:true,manifestOrderPreserved:true,actualModelWeights:false,synthetic:true};
+  return {ok:true,state:activeLoader.state,verifiedShards:verified,verifiedBytes:verified.reduce((n,x)=>n+x.byteLength,0),declaredBytes:declaredTotal,chunkBudgetBytes,downloadedBytes:0,signatureVerified:signatureCheck.verified,signatureBindings:signatureCheck.bindings,integrityScope:verified.some(x=>x.chunked)?'per-chunk-only':'whole-shard',validationBeforePayloadRead:true,payloadPreflightComplete:true,payloadPreflightChecked:payloadPreflight.checked,payloadPreflightBlobShards:payloadPreflight.blobShards,payloadPreflightBufferShards:payloadPreflight.bufferShards,manifestOrderPreserved:true,actualModelWeights:false,synthetic:true};
  }catch(e){const message=String(e&&e.message||e);if(token!==undefined){if(message==='model-load-cancelled'&&activeLoader.generation===token)activeLoader.cancel();else activeLoader.fail(token,message);}return {ok:false,state:activeLoader.state,reason:message,verifiedShards:[],verifiedBytes:0,downloadedBytes:0,actualModelWeights:false,synthetic:true};}
 }
 window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
@@ -1328,7 +1356,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.862",
+  version:"3.863",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
