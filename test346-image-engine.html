@@ -682,22 +682,18 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   if(prompt.length>12000)add('prompt-too-long','prompt exceeds 12000 characters');
   const steps=Number.isSafeInteger(request.steps)?request.steps:20;
   const maxSteps=Number.isSafeInteger(options.maxSteps)?options.maxSteps:100;
-  if(options.requirePreflight===true){
-   const plan=prepareLatentDiffusionExecution(request,options.adapterMetadata||adapters.metadata||{},{maxSteps,memoryBudgetBytes:memoryBudget});
-   if(!plan.ok)return {...fail('diffusion-preflight-blocked'),preflight:plan};
-  }
   if(steps<1||steps>maxSteps)add('step-count-invalid','steps is outside the configured limit');
   const shape=Array.isArray(request.shape)?request.shape.slice():null;
   if(!shape||shape.length!==4||shape.some(v=>!Number.isSafeInteger(v)||v<1))add('latent-shape-invalid','latent shape must be positive NCHW [batch,channels,height,width]');
   const budget=Number.isSafeInteger(options.memoryBudgetBytes)?options.memoryBudgetBytes:134217728;
   if(budget<1024)add('memory-budget-invalid','memory budget must be at least 1024 bytes');
   const meta=adapterMetadata&&typeof adapterMetadata==='object'?adapterMetadata:{};
+  const stages=['encodeText','createLatents','predictNoise','schedulerStep','decodeLatents'];
   for(const stage of stages){
    if(meta[stage]===undefined){add('adapter-metadata-missing',stage+' metadata is missing');continue;}
    const m=meta[stage];
    if(!m||typeof m!=='object'||m.dtype!=='float32')add('adapter-dtype-invalid',stage+' must declare float32 dtype');
-   if(m.inputShape!==undefined&&(!Array.isArray(m.inputShape)||m.inputShape.some(v=>!Number.isSafeInteger(v)||v<1)))add('adapter-input-shape-invalid',stage+' inputShape is invalid');
-   if(m.outputShape!==undefined&&(!Array.isArray(m.outputShape)||m.outputShape.some(v=>!Number.isSafeInteger(v)||v<1)))add('adapter-output-shape-invalid',stage+' outputShape is invalid');
+   for(const key of ['inputShape','outputShape'])if(m[key]!==undefined&&(!Array.isArray(m[key])||!m[key].length||m[key].some(v=>!Number.isSafeInteger(v)||v<1)))add('adapter-'+key.toLowerCase()+'-invalid',stage+' '+key+' is invalid');
   }
   let latentElements=0,latentBytes=0,conditioningBytes=0;
   if(shape&&shape.length===4&&shape.every(v=>Number.isSafeInteger(v)&&v>0)){
@@ -713,9 +709,15 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   const peakEstimate=latentBytes*3+conditioningBytes;
   if(!Number.isSafeInteger(peakEstimate))add('memory-estimate-overflow','peak memory estimate overflow');
   else if(peakEstimate>budget)add('memory-budget-exceeded','estimated tracked tensors exceed memory budget');
-  const compatible=(stage,expected)=>{const got=meta[stage]?.inputShape;if(!got)return; if(got.length!==expected.length||got.some((v,i)=>v!==expected[i]))add('stage-shape-mismatch',stage+' input shape does not match pipeline shape');};
-  if(shape&&shape.length===4&&shape.every(v=>Number.isSafeInteger(v)&&v>0)){
-   compatible('predictNoise',shape);compatible('schedulerStep',shape);
+  const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
+  const compatible=(stage,expected)=>{const got=meta[stage]?.inputShape;if(got&&!same(got,expected))add('stage-shape-mismatch',stage+' input shape does not match upstream output');};
+  const latentValid=shape&&shape.length===4&&shape.every(v=>Number.isSafeInteger(v)&&v>0);
+  if(latentValid){
+   const latentStages=['createLatents','predictNoise','schedulerStep'];
+   for(const stage of latentStages){compatible(stage,shape);const output=meta[stage]?.outputShape;if(output&&!same(output,shape))add('stage-output-shape-mismatch',stage+' output shape does not preserve latent shape');}
+   const condOut=meta.encodeText?.outputShape,noiseIn=meta.predictNoise?.inputConditioningShape;
+   if(noiseIn&&condOut&&!same(noiseIn,condOut))add('conditioning-shape-mismatch','predictNoise conditioning shape does not match encodeText output');
+   compatible('decodeLatents',shape);
   }
   return {ok:issues.length===0,status:issues.length?'blocked':'ready',issues,plan:{steps,latentShape:shape,latentBytes,conditioningBytes,estimatedPeakTrackedBytes:peakEstimate,memoryBudgetBytes:budget,stages:stages.map(name=>({name,declared:!!meta[name]})),warning:'Estimate covers declared Float32Array tensors only; ONNX Runtime, WASM, adapter workspaces and decoded image buffers are excluded.'}};
  }
@@ -726,11 +728,19 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   const maxSteps=Number.isSafeInteger(options.maxSteps)?options.maxSteps:100;
   const memoryBudget=Number.isSafeInteger(options.memoryBudgetBytes)?options.memoryBudgetBytes:134217728;
   if(maxSteps<1||maxSteps>1000||!Number.isSafeInteger(memoryBudget)||memoryBudget<1024)return fail('diffusion-limits-invalid');
+  const adapterMetadata=options.adapterMetadata||adapters.metadata||{};
+  const shapeLength=shape=>Array.isArray(shape)&&shape.length>0&&shape.every(v=>Number.isSafeInteger(v)&&v>0)?shape.reduce((a,b)=>a*b,1):null;
+  const expectedLength=stage=>shapeLength(adapterMetadata[stage]?.outputShape);
+  const requirePreflight=options.requirePreflight===true;
   const isTensor=x=>x instanceof Float32Array&&x.length>0&&x.length*4<=memoryBudget&&Array.from(x).every(Number.isFinite);
   return async function execute(request={}){
    const steps=Number.isSafeInteger(request.steps)?request.steps:20;
    const prompt=typeof request.prompt==='string'?request.prompt.trim():'';
    if(!prompt||prompt.length>12000||steps<1||steps>maxSteps)return fail('diffusion-request-invalid');
+   if(requirePreflight){
+    const preflight=prepareLatentDiffusionExecution(request,adapterMetadata,{maxSteps,memoryBudgetBytes:memoryBudget});
+    if(!preflight.ok)return {...fail('diffusion-preflight-blocked'),preflight};
+   }
    if(request.signal?.aborted)return {...fail('diffusion-cancelled'),status:'cancelled'};
    const state={completedSteps:0,totalSteps:steps,phase:'conditioning'};
    const progress=phase=>{state.phase=phase;if(typeof options.onProgress==='function'){try{options.onProgress({...state});}catch(e){}}};
@@ -742,17 +752,21 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
    const overBudget=()=>activeBytes>memoryBudget;
    try{
     check();conditioning=track(await adapters.encodeText(prompt,{signal:request.signal}));
-    if(!isTensor(conditioning))throw Error('diffusion-conditioning-invalid');
+    const condExpected=expectedLength('encodeText');
+    if(!isTensor(conditioning)||(condExpected!==null&&conditioning.length!==condExpected))throw Error('diffusion-conditioning-invalid');
     check();latents=track(await adapters.createLatents({seed:Number.isSafeInteger(request.seed)?request.seed:0,shape:request.shape,signal:request.signal}));
-    if(!isTensor(latents))throw Error('diffusion-latents-invalid');
+    const latentExpected=expectedLength('createLatents');
+    if(!isTensor(latents)||(latentExpected!==null&&latents.length!==latentExpected))throw Error('diffusion-latents-invalid');
     if(overBudget())throw Error('diffusion-memory-budget-exceeded');
     progress('denoising');
     for(let index=0;index<steps;index++){
      check();noise=track(await adapters.predictNoise({latents,conditioning,timestep:steps-index-1,index,totalSteps:steps,signal:request.signal}));
-     if(!isTensor(noise)||noise.length!==latents.length)throw Error('diffusion-noise-shape-or-value-invalid');
+     const noiseExpected=expectedLength('predictNoise');
+     if(!isTensor(noise)||noise.length!==latents.length||(noiseExpected!==null&&noise.length!==noiseExpected))throw Error('diffusion-noise-shape-or-value-invalid');
      if(overBudget())throw Error('diffusion-memory-budget-exceeded');
      check();nextLatents=track(await adapters.schedulerStep({latents,noise,timestep:steps-index-1,index,totalSteps:steps,signal:request.signal}));
-     if(!isTensor(nextLatents)||nextLatents.length!==latents.length||nextLatents===latents||nextLatents===noise||nextLatents===conditioning)throw Error('diffusion-scheduler-output-invalid');
+     const schedulerExpected=expectedLength('schedulerStep');
+     if(!isTensor(nextLatents)||nextLatents.length!==latents.length||(schedulerExpected!==null&&nextLatents.length!==schedulerExpected)||nextLatents===latents||nextLatents===noise||nextLatents===conditioning)throw Error('diffusion-scheduler-output-invalid');
      if(overBudget())throw Error('diffusion-memory-budget-exceeded');
      wipe(latents);wipe(noise);latents=nextLatents;nextLatents=null;noise=null;
      state.completedSteps=index+1;progress('denoising');
