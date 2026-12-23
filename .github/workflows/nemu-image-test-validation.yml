@@ -1,0 +1,50 @@
+name: NEMU image integration test validation
+
+on:
+  push:
+    branches:
+      - nemu-image-integration-test
+    paths:
+      - "image-engine-small-inference-test.html"
+      - "nemu-test-image.html"
+      - ".github/workflows/nemu-image-test-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Extract and syntax-check image test JavaScript
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("image-engine-small-inference-test.html")
+          html = path.read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\\b[^>]*>(.*?)</script\\s*>", html, flags=re.I | re.S)
+          if not scripts:
+              raise SystemExit("No inline JavaScript found")
+          Path("/tmp/nemu-image-test.js").write_text("\\n".join(scripts), encoding="utf-8")
+          print(f"Extracted {len(scripts)} inline script block(s)")
+          PY
+          node --check /tmp/nemu-image-test.js
+
+      - name: Verify safe model-loading gates
+        run: |
+          grep -Fq 'Range' image-engine-small-inference-test.html
+          grep -Fq 'MODEL PATH RESOLVED FROM HF TREE' image-engine-small-inference-test.html
+          grep -Fq '推測したパスでのダウンロードは行いません' image-engine-small-inference-test.html
+          grep -Fq 'sessionBtn' image-engine-small-inference-test.html
+          echo "Image test safety gates are present."
