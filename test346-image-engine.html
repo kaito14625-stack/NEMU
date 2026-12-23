@@ -485,6 +485,15 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   else throw Error('tensor-dtype-unsupported');
   return {dtype,shape:shape.slice(),data};
  }
+ function validateTensorValues(dtype,data,errorPrefix){
+  if(dtype==='float32'){
+   for(let i=0;i<data.length;i++)if(!Number.isFinite(data[i]))throw Error(errorPrefix+'-non-finite-value');
+  }else if(dtype==='float16'){
+   for(let i=0;i<data.length;i++)if((data[i]&0x7c00)===0x7c00)throw Error(errorPrefix+'-non-finite-value');
+  }else if(dtype==='bool'){
+   for(let i=0;i<data.length;i++)if(data[i]!==0&&data[i]!==1)throw Error(errorPrefix+'-bool-value-invalid');
+  }
+ }
  function createOrtInputsFromVerifiedTensors(ort,session,inputSpecs,tensorMap,maxTensorBytes=67108864){
   if(!ort||typeof ort.Tensor!=='function'||!session||!Array.isArray(session.inputNames)||!Array.isArray(inputSpecs)||!tensorMap||typeof tensorMap!=='object')throw Error('ort-input-contract-invalid');
   if(!Number.isSafeInteger(maxTensorBytes)||maxTensorBytes<=0)throw Error('ort-input-memory-limit');
@@ -500,6 +509,7 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
    if(spec.dtype&&spec.dtype!==t.dtype)throw Error('ort-input-dtype-mismatch-'+spec.name);
    const typedArrayOK={float32:t.data instanceof Float32Array,float16:t.data instanceof Uint16Array,int8:t.data instanceof Int8Array,uint8:t.data instanceof Uint8Array,int32:t.data instanceof Int32Array,int64:typeof BigInt64Array==='function'&&t.data instanceof BigInt64Array}[t.dtype]===true;
    if(!typedArrayOK)throw Error('ort-input-data-type-mismatch-'+spec.name);
+   validateTensorValues(t.dtype,t.data,'ort-input-'+spec.name);
    if(!Array.isArray(spec.shape)||spec.shape.length!==t.shape.length||spec.shape.some((n,i)=>n!==t.shape[i]))throw Error('ort-input-shape-mismatch-'+spec.name);
    inputs[spec.name]=new ort.Tensor(t.dtype,t.data,t.shape);
   }
@@ -564,6 +574,7 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
    totalOutputBytes+=shapeBytes;if(!Number.isSafeInteger(totalOutputBytes)||totalOutputBytes>maxOutputBytes)throw Error('ort-output-total-memory-limit');
    const typedOK={float32:value.data instanceof Float32Array,float16:value.data instanceof Uint16Array,int8:value.data instanceof Int8Array,uint8:value.data instanceof Uint8Array,int32:value.data instanceof Int32Array,int64:typeof BigInt64Array==='function'&&value.data instanceof BigInt64Array,bool:value.data instanceof Uint8Array}[value.type]===true;
    if(!typedOK)throw Error('ort-output-data-type-mismatch-'+spec.name);
+   validateTensorValues(value.type,value.data,'ort-output-'+spec.name);
    normalized[spec.name]={type:value.type,dims:value.dims.slice(),data:value.data,byteLength:shapeBytes};
   }
   return normalized;
@@ -584,6 +595,16 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
  try{validateOrtOutputs(mockOutputSession,{image_latent:{type:'float32',dims:[1,2,2],data:new Uint8Array(16)}},outputSpecs);}catch(e){outputWrongTypedArrayRejected=String(e.message).includes('ort-output-data-type-mismatch');}
  try{validateOrtOutputs({outputNames:['a','b']},{a:{type:'float32',dims:[2],data:new Float32Array([1,2])},b:{type:'float32',dims:[2],data:new Float32Array([3,4])}},[{name:'a',dtype:'float32',shape:[2]},{name:'b',dtype:'float32',shape:[2]}],12);}catch(e){outputAggregateBudgetRejected=String(e.message).includes('ort-output-total-memory-limit');}
  add('ONNX出力の型・合計容量検査',outputWrongTypedArrayRejected&&outputAggregateBudgetRejected?'型偽装と複数出力の合計超過を拒否':'失敗',outputWrongTypedArrayRejected&&outputAggregateBudgetRejected?'good':'bad');
+ let outputNonFiniteRejected=false,outputHalfNonFiniteRejected=false,outputBoolValueRejected=false;
+ try{validateOrtOutputs(mockOutputSession,{image_latent:{type:'float32',dims:[1,2,2],data:new Float32Array([0,1,NaN,3])}},outputSpecs);}catch(e){outputNonFiniteRejected=String(e.message).includes('ort-output-image_latent-non-finite-value');}
+ try{validateOrtOutputs({outputNames:['mask']},{mask:{type:'float16',dims:[1],data:new Uint16Array([0x7c00])}},[{name:'mask',dtype:'float16',shape:[1]}]);}catch(e){outputHalfNonFiniteRejected=String(e.message).includes('ort-output-mask-non-finite-value');}
+ try{validateOrtOutputs({outputNames:['mask']},{mask:{type:'bool',dims:[1],data:new Uint8Array([2])}},[{name:'mask',dtype:'bool',shape:[1]}]);}catch(e){outputBoolValueRejected=String(e.message).includes('ort-output-mask-bool-value-invalid');}
+ let inputNonFiniteRejected=false,inputHalfNonFiniteRejected=false;
+ try{createOrtInputsFromVerifiedTensors(mockOrt,mockSession,[{name:'x',tensorName:'fixture.nan',dtype:'float32',shape:[2]}],{'fixture.nan':{dtype:'float32',shape:[2],data:new Float32Array([1,NaN])}});}catch(e){inputNonFiniteRejected=String(e.message).includes('ort-input-x-non-finite-value');}
+ try{createOrtInputsFromVerifiedTensors(mockOrt,mockSession,[{name:'x',tensorName:'fixture.half',dtype:'float16',shape:[2]}],{'fixture.half':{dtype:'float16',shape:[2],data:new Uint16Array([0x3c00,0x7e00])}});}catch(e){inputHalfNonFiniteRejected=String(e.message).includes('ort-input-x-non-finite-value');}
+ const finiteValueChecksOK=outputNonFiniteRejected&&outputHalfNonFiniteRejected&&outputBoolValueRejected&&inputNonFiniteRejected&&inputHalfNonFiniteRejected;
+ add('テンソル値の健全性検査',finiteValueChecksOK?'NaN・±Infinity・不正boolを入力／出力で拒否':'失敗',finiteValueChecksOK?'good':'bad');
+
  let inputAggregateBudgetRejected=false;
  try{createOrtInputsFromVerifiedTensors(mockOrt,{inputNames:['a','b']},[{name:'a',tensorName:'fixture.f32',shape:[2]},{name:'b',tensorName:'fixture.f32',shape:[2]}],{'fixture.f32':floatDecoded},12);}catch(e){inputAggregateBudgetRejected=String(e.message).includes('ort-input-total-memory-limit');}
  add('ONNX入力の合計容量検査',inputAggregateBudgetRejected?'複数入力の合計上限超過を拒否':'失敗',inputAggregateBudgetRejected?'good':'bad');
@@ -673,7 +694,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.833",
+  version:"3.834",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
