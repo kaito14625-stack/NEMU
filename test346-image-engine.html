@@ -6,7 +6,7 @@
 <h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算と12段階の反復テンソル演算を実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・反復テンソルテストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
-<div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・反復テンソルテストを実行（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」と「反復テンソル演算（12段）」の両方に成功と表示されるか確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
+<div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・画像テンソルテストを実行（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」の3項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
 <div class="card"><strong>実行方式の判定</strong><div id="decision" class="warn">診断待ち</div><p>重要：Safari 26自体はWebGPUを搭載していますが、ONNX Runtime Webの公式対応表ではSafari iOSのWebGPU Execution Providerは未対応扱いです。ブラウザがWebGPUを検出しただけでは、ONNXモデルが実行できる証明になりません。WASMは対応していますが、iPhoneのメモリ上限・モデル読み込み時の複製・演算速度が別の制約になります。</p></div>
 <div class="card"><strong>検査ログ</strong><div id="log">初期化完了。モデル重みは取得していません。</div></div>
 <script>
@@ -38,6 +38,27 @@ if(ok){
  const multiOK=maxErr<0.00002;rb.unmap();a.destroy();b.destroy();c.destroy();rb.destroy();
  row('反復テンソル演算（12段）',multiOK?'実行・照合成功':'誤差超過（最大 '+maxErr.toExponential(2)+'）',multiOK?'good':'bad');
  log('Iterative tensor pipeline: 16,384要素 × 12段 / max error='+maxErr);
+}
+if(ok){
+ const w=64,h=64,count=w*h,bytes=count*4;
+ const input=new Float32Array(count),kernel=new Float32Array([-1,0,1,-2,0,2,-1,0,1]);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)input[y*w+x]=Math.fround(((x*13+y*7)%251)/250);
+ const ib=device.createBuffer({size:bytes,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+ const kb=device.createBuffer({size:36,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+ const ob=device.createBuffer({size:bytes,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
+ const readback=device.createBuffer({size:bytes,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+ device.queue.writeBuffer(ib,0,input);device.queue.writeBuffer(kb,0,kernel);
+ const convCode='@group(0) @binding(0) var<storage,read> src:array<f32>; @group(0) @binding(1) var<storage,read> ker:array<f32>; @group(0) @binding(2) var<storage,read_write> dst:array<f32>; @compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) gid:vec3<u32>){let x=i32(gid.x);let y=i32(gid.y);if(x<64 && y<64){var sum:f32=0.0;for(var ky:i32=-1;ky<=1;ky=ky+1){for(var kx:i32=-1;kx<=1;kx=kx+1){let sx=x+kx;let sy=y+ky;if(sx>=0 && sx<64 && sy>=0 && sy<64){let ki=u32((ky+1)*3+(kx+1));sum=sum+src[u32(sy*64+sx)]*ker[ki];}}}dst[u32(y*64+x)]=max(sum,0.0);}}';
+ const cm=device.createShaderModule({code:convCode}),cinfo=await cm.getCompilationInfo();
+ if(cinfo.messages.some(m=>m.type==='error'))throw new Error(cinfo.messages.map(m=>m.message).join(';'));
+ const cp=device.createComputePipeline({layout:'auto',compute:{module:cm,entryPoint:'main'}});
+ const cb=device.createBindGroup({layout:cp.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:ib}},{binding:1,resource:{buffer:kb}},{binding:2,resource:{buffer:ob}}]});
+ const enc2=device.createCommandEncoder(),pass2=enc2.beginComputePass();pass2.setPipeline(cp);pass2.setBindGroup(0,cb);pass2.dispatchWorkgroups(8,8);pass2.end();enc2.copyBufferToBuffer(ob,0,readback,0,bytes);device.queue.submit([enc2.finish()]);
+ await readback.mapAsync(GPUMapMode.READ);const gpuOut=new Float32Array(readback.getMappedRange());let convErr=0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let sum=0;for(let ky=-1;ky<=1;ky++)for(let kx=-1;kx<=1;kx++){const sx=x+kx,sy=y+ky;if(sx>=0&&sx<w&&sy>=0&&sy<h)sum+=input[sy*w+sx]*kernel[(ky+1)*3+(kx+1)];}const ref=Math.max(sum,0);convErr=Math.max(convErr,Math.abs(gpuOut[y*w+x]-ref));}
+ const convOK=convErr<0.0001;readback.unmap();ib.destroy();kb.destroy();ob.destroy();readback.destroy();
+ row('画像テンソル演算（3×3畳み込み）',convOK?'実行・照合成功':'誤差超過（最大 '+convErr.toExponential(2)+'）',convOK?'good':'bad');
+ log('Image tensor convolution: 64×64 / ReLU / max error='+convErr);
 }
 }catch(e){row('WebGPU計算シェーダー','失敗: '+e.message,'bad');log('Compute error: '+e.message)}device.destroy?.();}else row('GPUアダプター','取得不可','bad');}else row('GPUアダプター','取得不可','bad');}else row('WebGPU API','未検出','bad');}catch(e){row('WebGPU初期化',e.message,'bad');log('WebGPU: '+e.name+' '+e.message)}
 row('WebAssembly',wasm?'利用可能':'利用不可',wasm?'good':'bad');row('WebGL',webgl?'利用可能':'利用不可',webgl?'good':'warn');row('SharedArrayBuffer',sab?'利用可能':'利用不可',sab?'good':'warn');row('Secure Context',isSecureContext?'HTTPS':'非HTTPS',isSecureContext?'good':'bad');
