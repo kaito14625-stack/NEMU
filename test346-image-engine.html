@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101b3b">
+<title>NEMU · Tiny-SD Inference Gate</title>
+<style>
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#101b3b;color:#f4f7ff}
+*{box-sizing:border-box}body{margin:0;padding:22px 16px calc(32px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}
+h1{font-size:22px;letter-spacing:.04em;margin:8px 0}p{color:#bac8e8;line-height:1.65}
+.card{background:#1a2a52;border:1px solid #526b9c;border-radius:16px;padding:16px;margin:14px 0}
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}
+.name{font-weight:600}.value{text-align:right;overflow-wrap:anywhere;max-width:62%;color:#d4e3ff}
+button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:14px 18px;font-size:15px;width:100%;margin:6px 0}
+button.secondary{background:#344b76;color:#fff}button:disabled{opacity:.45}
+.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}
+#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#d4e3ff;background:#0b1530;padding:12px;border-radius:10px;min-height:110px}
+small,.muted{color:#9fb1d4;font-size:12px}a{color:#9fc5ff}
+</style>
+</head>
+<body>
+<h1>NEMU · TINY-SD INFERENCE GATE</h1>
+<p>小型画像生成モデルの実行可否を段階検証します。NEMU本体・DreamLiteページには変更を加えません。モデルは外部AI APIに送らず、ブラウザ内で処理します。</p>
+<div class="card">
+<strong>今回の対象</strong>
+<div class="row"><span class="name">モデル</span><span class="value">Tiny-SD Q4F16</span></div>
+<div class="row"><span class="name">総容量</span><span class="value">約707MB（モデル一式）</span></div>
+<div class="row"><span class="name">最初の検証</span><span class="value">Text EncoderのONNXセッション作成</span></div>
+<div class="row"><span class="name">実行方式</span><span class="value">WASM / CPU</span></div>
+<p class="muted">このモデルはWebGPU向けに公開されていますが、iOS SafariのONNX Runtime WebではWebGPUが非対応です。まずWASMで最初のモデル部品がロード可能か確認します。WASMは対応表上利用可能ですが、モデル固有の演算子・メモリ要件は別途検証が必要です。</p>
+<p><a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">モデル配布元</a> · <a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime対応表</a></p>
+</div>
+<div class="card">
+<strong>事前診断</strong>
+<div id="diagnostics"></div>
+<p id="diagStatus" class="muted" role="status">自動検査中…</p>
+</div>
+<div class="card">
+<strong>モデル構成の自動棚卸し</strong>
+<p>Hugging Faceのファイル一覧APIから、重みをダウンロードせずにモデル構成・各ファイル容量・Tokenizer・設定ファイル・外部データの有無を調べます。</p>
+<div id="inventoryStatus" class="muted">自動検査中…</div>
+<div id="inventoryRows"></div>
+<div id="manifestPath" class="muted">配布ファイル一覧からText Encoderの実在パスを確認中…</div>
+</div>
+<div class="card">
+<strong>第1段階：モデルファイルのサイズ確認</strong>
+<p>モデル本体はまだダウンロードしません。Text Encoderの配布ファイルにアクセスできるか、サイズを取得します。</p>
+<button id="preflightBtn">モデルファイルを事前確認</button>
+<p id="preflightStatus" class="muted" role="status">未検査</p>
+</div>
+<div class="card">
+<strong>第2段階：実モデルのセッション作成</strong>
+<p>事前確認後に実行できます。押すとText EncoderのONNXファイルをダウンロードし、WASMでセッションを作成します。処理中に中止する場合はページを閉じてください（Safariのメモリ保護のため）。ファイル容量が大きい場合があり、通信量とiPhoneのメモリを消費します。途中で失敗しても、ほかのモデル部品はダウンロードしません。</p>
+<button id="sessionBtn" disabled>Text Encoderを読み込み、実行環境を検証</button>
+<button id="cancelBtn" class="secondary" disabled>読み込みを中止する場合はページを閉じる</button>
+<p id="sessionStatus" class="muted" role="status">事前確認が必要です。</p>
+</div>
+<div class="card">
+<strong>第0段階：通信・WASM事前検査</strong>
+<p>モデル本体全体は取得せず、モデル配布先とONNX RuntimeのWASM実行ファイルにブラウザからアクセスできるかを少量通信で確認します。</p>
+<div id="networkStatus" class="muted">自動検査中…</div>
+</div>
+<div class="card"><strong>検査ログ</strong><div id="log">診断を開始します。</div></div>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const ROOT="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/resolve/main/tiny-sd-web-q4f16/";
+const WASM="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm";
+const TREE="https://huggingface.co/api/models/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16?recursive=true&expand=false";
+let activeController=null,session=null,modelBytes=0,MODEL=null;
+function log(s){$("log").textContent+="\n"+s}
+function reset(s){$("log").textContent=s}
+function item(k,v,c){const d=document.createElement("div");d.className="row";const a=document.createElement("span");a.className="name";a.textContent=k;const b=document.createElement("span");b.className="value "+(c||"");b.textContent=v;d.append(a,b);$("diagnostics").append(d)}
+async function resolveModelManifest(){
+ const out=$("manifestPath");
+ try{
+  // manifestの未知のキー名を決め打ちしない。HFのvariant treeを実データ源として
+  // text_encoder配下のONNXグラフを列挙し、その実在パスだけを採用する。
+  const r=await fetch(TREE,{cache:"no-store"});
+  if(!r.ok)throw new Error("model tree HTTP "+r.status);
+  const entries=await r.json();
+  if(!Array.isArray(entries))throw new Error("model treeの形式が想定外です");
+  const files=entries.filter(x=>x.type==="file"||x.size!==undefined);
+  const candidates=files.filter(x=>{
+   const p=String(x.path||"").toLowerCase();
+   return p.startsWith("text_encoder/")&&/\.onnx$/.test(p);
+  });
+  if(!candidates.length)throw new Error("text_encoder配下にONNXグラフが見つかりません");
+  candidates.sort((a,b)=>(Number(a.size)||0)-(Number(b.size)||0));
+  const selected=candidates[0];
+  const relative=String(selected.path);
+  MODEL=new URL(relative,ROOT).toString();
+  out.textContent="配布一覧から実在確認：Text Encoder = "+relative+"（"+(Number(selected.size)/1048576).toFixed(1)+" MiB）";
+  out.className="good";$("preflightBtn").disabled=false;
+  log("MODEL PATH RESOLVED FROM HF TREE: "+relative);
+  log("TEXT ENCODER GRAPH SIZE: "+selected.size+" bytes");
+  if(candidates.length>1)log("TEXT ENCODER ONNX candidates: "+candidates.map(x=>x.path).join(", "));
+  return true;
+ }catch(e){
+  MODEL=null;out.textContent='モデル構成の確認失敗：'+e.message+'。推測したパスでのダウンロードは行いません。';
+  out.className="bad";$("preflightBtn").disabled=true;$("sessionBtn").disabled=true;
+  log("MODEL PATH RESOLUTION FAILED: "+e.message);return false;
+ }
+}
+async function inventoryCheck(){
+ const status=$("inventoryStatus"),rows=$("inventoryRows");
+ try{
+  const r=await fetch(TREE,{cache:"no-store"});
+  if(!r.ok)throw new Error("Hugging Face API HTTP "+r.status);
+  const data=await r.json();
+  if(!Array.isArray(data))throw new Error("ファイル一覧の形式が想定外です");
+  const files=data.filter(x=>x.type==="file"||x.size!==undefined);
+  const total=files.reduce((n,x)=>n+(Number(x.size)||0),0);
+  const groups=["text_encoder","unet","vae_decoder","vae_encoder","tokenizer","scheduler"];
+  const found=groups.map(g=>({name:g,files:files.filter(x=>(x.path||"").startsWith(g+"/"))}));
+  rows.replaceChildren();
+  const add=(k,v)=>{
+   const d=document.createElement("div");d.className="row";
+   const a=document.createElement("span");a.className="name";a.textContent=k;
+   const b=document.createElement("span");b.className="value";b.textContent=v;d.append(a,b);rows.append(d);
+  };
+  add("取得ファイル数",String(files.length));
+  add("一覧上の合計容量",(total/1073741824).toFixed(3)+" GiB");
+  for(const g of found)add(g.name,g.files.length?g.files.length+"ファイル / "+(g.files.reduce((n,x)=>n+(Number(x.size)||0),0)/1048576).toFixed(1)+" MiB":"見つかりません");
+  const external=files.filter(x=>/\.onnx(_data.*)?$/i.test(x.path||""));
+  add("ONNX関連ファイル",String(external.length));
+  const named=files.filter(x=>/manifest|tokenizer|scheduler|config|vocab|merges/i.test(x.path||""));
+  add("設定・Tokenizer関連",String(named.length)+"ファイル");
+  for(const x of named.slice(0,12))add(x.path||"unknown",((Number(x.size)||0)/1024).toFixed(1)+" KiB");
+  status.textContent="構成一覧取得成功。モデル重みのダウンロードは行っていません。";
+  status.className="good";
+  log("INVENTORY OK: "+files.length+" files; total "+total+" bytes");
+  for(const x of files.filter(x=>/\.onnx_data/i.test(x.path||"")))log("EXTERNAL DATA: "+x.path+" ("+x.size+" bytes)");
+ }catch(e){status.textContent="構成一覧の取得失敗: "+e.message;status.className="bad";log("INVENTORY FAILED: "+e.message)}
+}
+async function networkPreflight(){
+ const out=$("networkStatus");const results=[];
+ await resolveModelManifest();
+ if(!MODEL){out.textContent="配布ファイル一覧からText Encoderの実在パスを確認できないため、モデル通信検査を停止しました。";out.className="bad";return;}
+ async function check(label,url,method="HEAD",headers={}){
+  let r=null,controller=null,timer=null;
+  try{
+   controller=new AbortController();
+   timer=setTimeout(()=>controller.abort(),12000);
+   r=await fetch(url,{method,headers,cache:"no-store",signal:controller.signal});
+   const v=label+": HTTP "+r.status+" "+r.statusText+"; type="+(r.headers.get("content-type")||"unknown")+"; length="+(r.headers.get("content-length")||"unknown")+"; range="+(r.headers.get("content-range")||"none");
+   results.push(v);log(v);
+   if(!r.ok)throw new Error(label+" HTTP "+r.status);
+   if(method==="GET"&&r.body){if(r.status===206){const bytes=await r.arrayBuffer();log(label+": received "+bytes.byteLength+" bytes; signature="+Array.from(new Uint8Array(bytes.slice(0,8))).map(x=>x.toString(16).padStart(2,"0")).join(" "));}else{await r.body.cancel();log(label+": server ignored Range; body canceled to avoid large download");}}
+   return method!=="GET"||r.status===206;
+  }catch(e){if(r?.body)try{await r.body.cancel()}catch(_){}const v=label+": FETCH ERROR "+(e.name==="AbortError"?"timeout":e.message||e);results.push(v);log(v);return false}
+  finally{if(timer)clearTimeout(timer);}
+ }
+ const a=await check("ORT WASM HEAD",WASM);
+ const b=await check("MODEL RANGE GET",MODEL,"GET",{"Range":"bytes=0-63"});
+ out.textContent=(a&&b)?"通信検査成功。WASMとモデルの部分取得に対応しています。": "通信検査に問題があります。ログにHTTP状態・Range対応・タイムアウトを表示しました。";
+ out.className=(a&&b)?"good":"bad";
+}
+async function diagnose(){
+ $("diagnostics").replaceChildren();
+ item("Secure Context",window.isSecureContext?"利用可能":"不可",window.isSecureContext?"good":"bad");
+ item("WebAssembly",typeof WebAssembly!=="undefined"?"利用可能":"不可",typeof WebAssembly!=="undefined"?"good":"bad");
+ item("WebGL",(()=>{try{const c=document.createElement("canvas");return c.getContext("webgl2")||c.getContext("webgl")?"取得可能":"取得不可"}catch(e){return "取得不可"}})(),"warn");
+ item("WebGPU",navigator.gpu?"検出（ORT iOS Safariは非対応）":"未検出","warn");
+ item("SharedArrayBuffer",typeof SharedArrayBuffer!=="undefined"?"利用可能":"利用不可","warn");
+ if(navigator.storage?.estimate){try{const s=await navigator.storage.estimate();item("保存領域の空き",Math.max(0,Math.round(((s.quota||0)-(s.usage||0))/1048576))+"MB（推定）","warn")}catch(e){item("保存領域","取得不可","warn")}}
+ $("diagStatus").textContent="端末診断完了。WASMが利用可能なら次の事前確認へ進めます。";
+}
+$("preflightBtn").addEventListener("click",async()=>{
+ $("preflightBtn").disabled=true;$("sessionBtn").disabled=true;$("preflightStatus").textContent="配布ファイルを確認中…";reset("Text EncoderのHEAD確認中…");
+ try{
+  if(!MODEL)throw new Error("配布ファイル一覧からモデルパスを確定できていません");
+  const r=await fetch(MODEL,{method:"HEAD",cache:"no-store"});
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  const len=Number(r.headers.get("content-length")||0);modelBytes=len;
+  log("HTTP "+r.status+" · "+(len?((len/1048576).toFixed(1)+"MB"):"サイズ非公開"));
+  log("Content-Type: "+(r.headers.get("content-type")||"不明"));
+  $("preflightStatus").textContent="ファイルにアクセス可能。"+(len?"推定 "+(len/1048576).toFixed(1)+"MB":"容量は取得できませんでした");
+  $("sessionBtn").disabled=false;
+ }catch(e){log("事前確認失敗: "+e.message);$("preflightStatus").textContent="事前確認失敗: "+e.message}
+ finally{$("preflightBtn").disabled=false}
+});
+$("sessionBtn").addEventListener("click",async()=>{
+ if(!window.isSecureContext||typeof WebAssembly==="undefined"){ $("sessionStatus").textContent="この端末環境ではWASM実行条件を満たしません。";return}
+ $("sessionBtn").disabled=true;$("preflightBtn").disabled=true;$("cancelBtn").disabled=false;
+ activeController=new AbortController();reset("ONNX Runtimeを読み込みます…");$("sessionStatus").textContent="モデルを読み込み中。Safariを閉じずにお待ちください。";
+ try{
+  if(!window.ort){
+   await new Promise((resolve,reject)=>{
+    const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.min.js";s.async=true;
+    s.onload=resolve;s.onerror=()=>reject(new Error("ONNX Runtime CDN読み込み失敗"));
+    activeController.signal.addEventListener("abort",()=>{s.remove();reject(new DOMException("中止しました","AbortError"))},{once:true});
+    document.head.append(s);
+   });
+  }
+  const ort=window.ort;if(!ort?.InferenceSession)throw new Error("InferenceSession APIがありません");
+  ort.env.wasm.numThreads=1;
+  ort.env.logLevel="verbose";
+  ort.env.wasm.wasmPaths="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
+  log("ONNX Runtime "+(ort.version||"API")+" ready");
+  log("WASM binary path pinned to matching 1.31.1 CDN");
+  log("WASM threads=1（iPhoneのメモリ負荷を抑制）");
+  log("ORT verbose diagnostics enabled");
+  log("モデルURLをONNX Runtimeへ直接渡します（余分なArrayBuffer複製を回避）…");
+  log("MODEL URL (manifest-derived): "+MODEL);
+  log("ONNXセッションをWASMで作成します…");
+  session=await ort.InferenceSession.create(MODEL,{executionProviders:["wasm"],graphOptimizationLevel:"all"});
+  log("SESSION CREATE SUCCESS");
+  log("inputs: "+session.inputNames.join(", "));
+  log("outputs: "+session.outputNames.join(", "));
+  $("sessionStatus").textContent="セッション作成成功。モデル部品のロードに成功しました。まだ画像生成推論は未実施です。";
+ }catch(e){
+  const msg=e?.message||String(e);log("SESSION FAILED: "+msg);
+  if(e?.name)log("ERROR NAME: "+e.name);
+  if(e?.stack)log("ERROR STACK: "+String(e.stack).slice(0,1800));
+  if(e?.cause)log("ERROR CAUSE: "+String(e.cause));
+  if(e?.code)log("ERROR CODE: "+String(e.code));
+  $("sessionStatus").textContent="セッション作成失敗: "+msg;
+ }finally{
+  activeController=null;$("sessionBtn").disabled=false;$("preflightBtn").disabled=false;$("cancelBtn").disabled=true;
+ }
+});
+$("cancelBtn").addEventListener("click",()=>{$("sessionStatus").textContent="ONNX Runtime内部のモデル取得は中断APIがないため、このページを閉じて処理を終了してください。"});
+diagnose().catch(e=>{$("diagStatus").textContent="診断失敗: "+e.message});
+networkPreflight().catch(e=>{$("networkStatus").textContent="通信検査失敗: "+e.message});
+inventoryCheck();
+})();
+</script>
+</body></html>
