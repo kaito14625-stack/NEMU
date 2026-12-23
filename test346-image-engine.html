@@ -239,13 +239,41 @@ async function runModelPackageAudit(){
  add('ファイル取得・重み読込','0 bytes / 未実行','good');
  add('実モデル重みハッシュ','未実施（モデル未取得）','warn');
  status.textContent=ok?'パッケージ構造・SHA-256検証器テスト成功（架空データ）':'検証器テストに要確認項目あり';
- const loader=window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
+ const loader=async function verifyModelShardBytes(input,expected){
+ const bytes=input instanceof ArrayBuffer?new Uint8Array(input):ArrayBuffer.isView(input)?new Uint8Array(input.buffer,input.byteOffset,input.byteLength):null;
+ if(!bytes) return {ok:false,reason:'invalid-buffer',byteLength:0,hashVerified:false};
+ if(!expected||!Number.isSafeInteger(expected.sizeBytes)||expected.sizeBytes<0||bytes.byteLength!==expected.sizeBytes)return {ok:false,reason:'size-mismatch',byteLength:bytes.byteLength,hashVerified:false};
+ if(!expected.sha256||! /^[a-f0-9]{64}$/i.test(expected.sha256))return {ok:false,reason:'invalid-expected-hash',byteLength:bytes.byteLength,hashVerified:false};
+ if(!globalThis.crypto||!crypto.subtle||typeof crypto.subtle.digest!=='function')return {ok:false,reason:'sha256-unavailable',byteLength:bytes.byteLength,hashVerified:false};
+ try{const digest=await crypto.subtle.digest('SHA-256',bytes);const actual=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');return {ok:actual===expected.sha256.toLowerCase(),reason:actual===expected.sha256.toLowerCase()?'verified':'hash-mismatch',byteLength:bytes.byteLength,actualHash:actual,expectedHash:expected.sha256.toLowerCase(),hashVerified:actual===expected.sha256.toLowerCase()};}catch(e){return {ok:false,reason:'digest-error',byteLength:bytes.byteLength,error:String(e&&e.message||e),hashVerified:false};}
+}
+async function loadVerifiedModelPackage(manifest,bufferMap,loader){
+ const activeLoader=loader||window.__NEMU_MODEL_LOADER__||createNemuModelLoader();let token;
+ try{
+  if(!manifest||manifest.schema!=='nemu.model.package.v1'||!Array.isArray(manifest.shards)||!Array.isArray(manifest.tensors)||!bufferMap||typeof bufferMap!=='object')throw Error('invalid-manifest');
+  token=activeLoader.begin();const shardIds=new Set(),tensorNames=new Set(),verified=[];
+  for(const shard of manifest.shards){if(!shard||typeof shard.id!=='string'||shardIds.has(shard.id)||!Number.isSafeInteger(shard.sizeBytes)||shard.sizeBytes<0)throw Error('invalid-shard-metadata');shardIds.add(shard.id);const result=await verifyModelShardBytes(bufferMap[shard.id],shard);if(!result.ok)throw Error('shard-'+shard.id+':'+result.reason);verified.push({id:shard.id,byteLength:result.byteLength,hashVerified:result.hashVerified});}
+  for(const tensor of manifest.tensors){if(!tensor||typeof tensor.name!=='string'||tensorNames.has(tensor.name)||!shardIds.has(tensor.shardId)||!Number.isSafeInteger(tensor.offsetBytes)||!Number.isSafeInteger(tensor.lengthBytes)||tensor.offsetBytes<0||tensor.lengthBytes<0)throw Error('invalid-tensor-metadata');tensorNames.add(tensor.name);const shard=manifest.shards.find(x=>x.id===tensor.shardId);const end=tensor.offsetBytes+tensor.lengthBytes;if(!Number.isSafeInteger(end)||end>shard.sizeBytes)throw Error('tensor-out-of-bounds');}
+  if(!activeLoader.verify(token))throw Error('loader-token-invalid');if(!activeLoader.ready(token))throw Error('loader-ready-transition-failed');
+  return {ok:true,state:activeLoader.state,verifiedShards:verified,verifiedBytes:verified.reduce((n,x)=>n+x.byteLength,0),downloadedBytes:0,actualModelWeights:false,synthetic:true};
+ }catch(e){if(token!==undefined)activeLoader.fail(token,e&&e.message||String(e));return {ok:false,state:activeLoader.state,reason:String(e&&e.message||e),verifiedShards:[],verifiedBytes:0,downloadedBytes:0,actualModelWeights:false,synthetic:true};}
+}
+window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
  const loaderTests=loader.selfTest();
+ const testBytes=new Uint8Array([1,2,3]);
+ const testManifest={schema:'nemu.model.package.v1',modelId:'nemu-sha-fixture',revision:'fixture-1',shards:[{id:'fixture',file:'fixture.bin',sizeBytes:3,sha256:expectedFixtureHash}],tensors:[{name:'fixture.bytes',shardId:'fixture',dtype:'uint8',shape:[3],offsetBytes:0,lengthBytes:3}]};
+ const verifiedLoad=await loadVerifiedModelPackage(testManifest,{fixture:testBytes.buffer},createNemuModelLoader());
+ const corruptLoad=await loadVerifiedModelPackage(testManifest,{fixture:new Uint8Array([1,2,4]).buffer},createNemuModelLoader());
+ const wrongSizeLoad=await loadVerifiedModelPackage(testManifest,{fixture:new Uint8Array([1,2]).buffer},createNemuModelLoader());
+ const realBufferTest=verifiedLoad.ok&&verifiedLoad.state==='ready'&&verifiedLoad.verifiedBytes===3&&verifiedLoad.verifiedShards.every(x=>x.hashVerified);
+ const rejectTests=!corruptLoad.ok&&corruptLoad.state==='failed'&&!wrongSizeLoad.ok&&wrongSizeLoad.reason.includes('size-mismatch');
+ add('実バイト列のSHA-256',realBufferTest?'正しい3 bytesを照合し準備完了':'失敗',realBufferTest?'good':'bad');
+ add('破損・サイズ不一致の拒否',rejectTests?'改変データと短いデータを拒否':'失敗',rejectTests?'good':'bad');
  const memoryPlan=planModelChunks(96*1048576,32*1048576);
  add('ローダー状態遷移',loaderTests.ok?'検証→確認済み→準備完了／失敗・取消を確認':'状態遷移テスト失敗',loaderTests.ok?'good':'bad');
  add('メモリ段階処理','最大 '+memoryPlan.chunkBytes/1048576+' MB/chunk・総量 '+memoryPlan.totalChunks+' chunk','');
- const finalOK=ok&&loaderTests.ok&&memoryPlan.ok;
- return {ok:finalOK,structureOK,schemaOK,uniqueShardIds,shardValid,pathSafetyOK,uniqueTensorNames,tensorValid,noOverlap,totalBytes,downloadedBytes:0,hashAvailable,hashVerified,fixtureHash,expectedFixtureHash,hashError,actualModelWeights:false,synthetic:true,loader:{ok:loaderTests.ok,states:loaderTests.states},memoryPlan,checks:['schema','shard-id','safe-relative-path','sha256-format','tensor-name-unique','tensor-byte-length','alignment','safe-integer-range','shard-boundary','overlap','sha256-known-vector','loader-state-machine','chunk-memory-plan']};
+ const finalOK=ok&&loaderTests.ok&&memoryPlan.ok&&realBufferTest&&rejectTests;
+ return {ok:finalOK,structureOK,schemaOK,uniqueShardIds,shardValid,pathSafetyOK,uniqueTensorNames,tensorValid,noOverlap,totalBytes,downloadedBytes:0,hashAvailable,hashVerified,fixtureHash,expectedFixtureHash,hashError,actualModelWeights:false,synthetic:true,loader:{ok:loaderTests.ok,states:loaderTests.states},verifiedBufferTest:{ok:realBufferTest,verifiedBytes:verifiedLoad.verifiedBytes,verifiedShards:verifiedLoad.verifiedShards,corruptRejected:!corruptLoad.ok,sizeMismatchRejected:!wrongSizeLoad.ok},memoryPlan,checks:['schema','shard-id','safe-relative-path','sha256-format','tensor-name-unique','tensor-byte-length','alignment','safe-integer-range','shard-boundary','overlap','sha256-known-vector','loader-state-machine','chunk-memory-plan','real-buffer-sha256','corrupt-buffer-rejection','size-mismatch-rejection']};
 }
 function createNemuModelLoader(){
  const allowed={idle:['validating'],validating:['verified','failed','cancelled'],verified:['ready','failed','cancelled'],ready:['idle'],failed:['idle','validating'],cancelled:['idle','validating']};
@@ -271,7 +299,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.819",
+  version:"3.820",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
