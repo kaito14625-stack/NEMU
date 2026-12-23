@@ -560,7 +560,7 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
  window.__NEMU_MODEL_PACKAGE_SIGNATURE_VALIDATOR__=validateModelPackageSignature;
  window.__NEMU_ORT_INPUT_ADAPTER__={decode:decodeTensorBytes,create:createOrtInputsFromVerifiedTensors,validateSignature:validateModelTensorSignature};
  const metadataFixture={signature:{inputs:[{name:'x',dtype:'float32',shape:[1,1,2,2]}],outputs:[{name:'y',dtype:'float32',shape:[1,1,2,2]}]}};
- const metadataSession={inputMetadata:[{name:'x',isTensor:true,type:'float32',shape:[1,1,2,2]}],outputMetadata:[{name:'y',isTensor:true,type:'float32',shape:[1,1,2,2]}]}};
+ const metadataSession={inputMetadata:[{name:'x',isTensor:true,type:'float32',shape:[1,1,2,2]}],outputMetadata:[{name:'y',isTensor:true,type:'float32',shape:[1,1,2,2]}]};
  const metadataGood=validateOrtSessionMetadata(metadataFixture,metadataSession);
  let metadataTypeRejected=false,metadataShapeRejected=false,metadataNonTensorRejected=false,metadataMissingRejected=false;
  try{validateOrtSessionMetadata(metadataFixture,{...metadataSession,inputMetadata:[{name:'x',isTensor:true,type:'float16',shape:[1,1,2,2]}]});}catch(e){metadataTypeRejected=String(e.message).includes('dtype-mismatch');}
@@ -726,7 +726,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.835",
+  version:"3.836",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
