@@ -242,6 +242,7 @@ function publishImageEngineReport(statusText,failed=false){
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
   pipeline:window.__NEMU_IMAGE_PIPELINE__||null,
   tiling:window.__NEMU_IMAGE_TILING__||null,
+  modelPackage:window.__NEMU_MODEL_PACKAGE_AUDIT__||null,
   status:String(statusText||""),
   failed:!!failed,
   rows:Array.from(document.querySelectorAll("#ortRows .row")).map(row=>({
@@ -470,7 +471,7 @@ async function runOrtInference(){
  }catch(e){add('ONNX Runtime実推論','失敗: '+(e?.message||String(e)),'bad');status.textContent='失敗：'+(e?.message||String(e));publishImageEngineReport(status.textContent,true);log('ONNX Runtime error: '+(e?.stack||e));}
  finally{button.disabled=false;}
 }
-window.__NEMU_IMAGE_PREFLIGHT_READY__=Promise.all([runModelPreflight(),Promise.resolve(runLatentSchedulerTest()),Promise.resolve(runIntegratedPipelineTest()),Promise.resolve(runTiledDecodeAndMemoryPlan())]).then(([preflight,scheduler,pipeline,tiling])=>{window.__NEMU_IMAGE_PREFLIGHT__={...preflight,scheduler,pipeline,tiling};window.__NEMU_IMAGE_PIPELINE__=pipeline;window.__NEMU_IMAGE_TILING__=tiling;return window.__NEMU_IMAGE_PREFLIGHT__;}).catch(err=>{log('プリフライト/統合パイプライン検査: '+err.message);throw err;});
+window.__NEMU_IMAGE_PREFLIGHT_READY__=Promise.all([runModelPreflight(),Promise.resolve(runLatentSchedulerTest()),Promise.resolve(runIntegratedPipelineTest()),Promise.resolve(runTiledDecodeAndMemoryPlan()),Promise.resolve(runModelPackageAudit())]).then(([preflight,scheduler,pipeline,tiling,modelPackage])=>{window.__NEMU_IMAGE_PREFLIGHT__={...preflight,scheduler,pipeline,tiling,modelPackage};window.__NEMU_IMAGE_PIPELINE__=pipeline;window.__NEMU_IMAGE_TILING__=tiling;window.__NEMU_MODEL_PACKAGE_AUDIT__=modelPackage;return window.__NEMU_IMAGE_PREFLIGHT__;}).catch(err=>{log('プリフライト/統合パイプライン検査: '+err.message);throw err;});
 $('runOrt').addEventListener('click',runOrtInference);$('run').addEventListener('click',run);setTimeout(()=>{if(!$('runOrt').disabled&&$('ortStatus').textContent.startsWith('未実行'))runOrtInference().catch(e=>{log('自動ONNX検証失敗: '+e.message);});},1800);$('runTop').addEventListener('click',()=>{ $('topStatus').textContent='テスト実行中…';run().then(()=>{$('topStatus').textContent='診断結果を下の一覧で確認してください。'}).catch(err=>{$('topStatus').textContent='失敗: '+err.message})});run().catch(e=>{$('status').textContent='診断エラー: '+e.message;$('run').disabled=false;log(e.stack||e.message)});
 })();
 </script></body></html>
