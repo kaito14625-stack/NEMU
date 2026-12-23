@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · MODEL-FREE CREATIVE ENGINE 1.6 (3.815)</title>
+<title>NEMU TEST · MODEL-FREE CREATIVE ENGINE 1.6 (3.816)</title>
 
 <style>
 *{box-sizing:border-box}
@@ -458,7 +458,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.815</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.816</p>
 </header>
 
 <section class="character-stage">
@@ -556,7 +556,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · IMAGE STUDIO 3.815 · ANIME FINISH</footer>
+<footer>NEMU TEST · IMAGE STUDIO 3.816 · ANIME FINISH</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -711,8 +711,8 @@ footer{
    <details id="nemuAiImageEngineTest">
     <summary style="cursor:pointer;font-weight:700;padding:8px 0">🧪 AI画像生成エンジンの接続・モデル読込検証</summary>
     <p class="panel-text">端末内で動作する小型モデルの実行環境を段階検証します。現段階では実画像生成の成功は確認できていません。モデル本体は自動ダウンロードされず、下の画面で明示的に操作した場合のみText Encoderを読み込みます。推定容量・通信量・端末メモリを確認してから実行してください。</p>
-    <iframe title="NEMU TEST 画像生成エンジン検証" src="./test346-image-engine.html?v=20261223-36" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:100%;height:min(78svh,760px);border:1px solid #8bbfff66;border-radius:14px;background:#101b3b"></iframe>
-    <p class="panel-text"><a href="./test346-image-engine.html?v=20261223-36" target="_blank" rel="noopener" style="color:#b9ddff">GPU計算・反復テンソルテストを直接開く</a></p>
+    <iframe title="NEMU TEST 画像生成エンジン検証" src="./test346-image-engine.html?v=20261223-38" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:100%;height:min(78svh,760px);border:1px solid #8bbfff66;border-radius:14px;background:#101b3b"></iframe>
+    <p class="panel-text"><a href="./test346-image-engine.html?v=20261223-38" target="_blank" rel="noopener" style="color:#b9ddff">GPU計算・反復テンソルテストを直接開く</a></p>
    </details>
   </div>
  </div>
@@ -1119,7 +1119,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.815";
+const VERSION="3.816";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3189,6 +3189,7 @@ function getNemuDiagnosticReply(text){
   else lines.push("最新画像エンジン結果："+image.status);
   if(image.preflight){const f=image.preflight;lines.push("導入前検査："+(f.valid?"構成OK":"構成NG")+"、計画容量 "+f.totalMB+" MB、ピーク概算 "+f.estimatedPeakMB+" MB、モデル取得 "+f.downloadedMB+" MB。");lines.push("保存領域表示はブラウザ領域の使用量/上限で、iPhone本体の空き容量ではないよ。容量値は仮定の計画値で、実モデルのサイズではないよ。");if(f.scheduler)lines.push("潜在更新："+(f.scheduler.ok?"成功":"失敗")+"、"+f.scheduler.steps+"段。");}
   if(image.pipeline)lines.push("合成E2Eデータフロー："+(image.pipeline.ok?"成功":"失敗")+"（20段・出力 "+(image.pipeline.outputShape||[]).join("×")+"）。学習済み重みを使った画像生成ではないよ。");
+  if(image.tiling)lines.push("タイル計画："+(image.tiling.ok?"成功":"失敗")+"、"+image.tiling.tileCount+"分割、未被覆 "+image.tiling.gapPixels+"画素、活性メモリ概算 "+image.tiling.estimatedPeakMB+" MB（仮定値）。");
  }else lines.push("画像エンジンの実機レポートはまだ受信していないよ。");
  lines.push("この結果をもとに、問題箇所を優先して修正するね。");
  return lines.join("\n");
@@ -5111,7 +5112,7 @@ window.NEMU_IMAGE_3789={
  }
 };
 
-/* NEMU 3.815 — anime illustration finishing and honest scene diagnostics.
+/* NEMU 3.816 — anime illustration finishing and honest scene diagnostics.
    Procedural rendering only: this does not add a pretrained generative model. */
 function nemuSceneAudit3800(prompt){
  const raw=String(prompt||""),p=parseArtworkPrompt(raw);
@@ -5172,7 +5173,7 @@ function nemuAnimeFinish3800(canvas,prompt){
  ctx.restore();return canvas;
 }
 window.NEMU_ANIME_PIPELINE_3800={
- version:"3.815",
+ version:"3.816",
  inspect:nemuSceneAudit3800,
  selfTest(){
   const cases=[
@@ -7295,7 +7296,7 @@ function init(){
 }
 
 /* =========================================
-   AUTONOMOUS REGRESSION MONITOR 3.815
+   AUTONOMOUS REGRESSION MONITOR 3.816
    起動時・復帰時・定期的に既存回帰テストを自動実行する。
    モデル重みの取得や外部送信は行わない。
 ========================================= */
