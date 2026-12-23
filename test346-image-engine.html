@@ -490,12 +490,13 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   if(!Number.isSafeInteger(maxTensorBytes)||maxTensorBytes<=0)throw Error('ort-input-memory-limit');
   const expected=session.inputNames.slice(),provided=inputSpecs.map(x=>x&&x.name);
   if(expected.length!==provided.length||new Set(provided).size!==provided.length||expected.some(n=>!provided.includes(n))||provided.some(n=>!expected.includes(n)))throw Error('ort-input-name-mismatch');
-  const inputs={};
+  const inputs={};let totalInputBytes=0;
   for(const spec of inputSpecs){
    if(!spec||typeof spec.name!=='string'||typeof spec.tensorName!=='string')throw Error('ort-input-spec-invalid');
    const t=tensorMap[spec.tensorName];if(!t)throw Error('ort-input-tensor-missing-'+spec.name);
    const sizes={float32:4,float16:2,int8:1,uint8:1,int32:4,int64:8},bytes=bytesFor(t.dtype,t.shape),size=sizes[t.dtype];
    if(bytes===null||bytes>maxTensorBytes||!size||!t.data||t.data.length!==bytes/size)throw Error('ort-input-tensor-invalid-'+spec.name);
+   totalInputBytes+=bytes;if(!Number.isSafeInteger(totalInputBytes)||totalInputBytes>maxTensorBytes)throw Error('ort-input-total-memory-limit');
    if(spec.dtype&&spec.dtype!==t.dtype)throw Error('ort-input-dtype-mismatch-'+spec.name);
    const typedArrayOK={float32:t.data instanceof Float32Array,float16:t.data instanceof Uint16Array,int8:t.data instanceof Int8Array,uint8:t.data instanceof Uint8Array,int32:t.data instanceof Int32Array,int64:typeof BigInt64Array==='function'&&t.data instanceof BigInt64Array}[t.dtype]===true;
    if(!typedArrayOK)throw Error('ort-input-data-type-mismatch-'+spec.name);
@@ -551,7 +552,7 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   const actual=Object.keys(outputs),expected=session.outputNames.slice(),specNames=outputSpecs.map(x=>x&&x.name);
   if(actual.length!==expected.length||expected.some(n=>!Object.prototype.hasOwnProperty.call(outputs,n))||actual.some(n=>!expected.includes(n)))throw Error('ort-output-name-mismatch');
   if(specNames.length!==expected.length||new Set(specNames).size!==specNames.length||expected.some(n=>!specNames.includes(n)))throw Error('ort-output-spec-mismatch');
-  const sizeByType={float32:4,float16:2,int8:1,uint8:1,int32:4,int64:8,bool:1},normalized={};
+  const sizeByType={float32:4,float16:2,int8:1,uint8:1,int32:4,int64:8,bool:1},normalized={};let totalOutputBytes=0;
   for(const spec of outputSpecs){
    if(!spec||typeof spec.name!=='string')throw Error('ort-output-spec-invalid');
    const value=outputs[spec.name];if(!value||!value.data||!Array.isArray(value.dims)||typeof value.type!=='string')throw Error('ort-output-value-invalid-'+spec.name);
@@ -560,6 +561,9 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
    if(!Array.isArray(spec.shape)||spec.shape.length!==value.dims.length||spec.shape.some((n,i)=>n!==null&&n!==-1&&n!==value.dims[i]))throw Error('ort-output-shape-mismatch-'+spec.name);
    const shapeBytes=bytesFor(value.type==='bool'?'uint8':value.type,value.dims);
    if(shapeBytes===null||shapeBytes>maxOutputBytes||value.data.length!==shapeBytes/size)throw Error('ort-output-data-length-mismatch-'+spec.name);
+   totalOutputBytes+=shapeBytes;if(!Number.isSafeInteger(totalOutputBytes)||totalOutputBytes>maxOutputBytes)throw Error('ort-output-total-memory-limit');
+   const typedOK={float32:value.data instanceof Float32Array,float16:value.data instanceof Uint16Array,int8:value.data instanceof Int8Array,uint8:value.data instanceof Uint8Array,int32:value.data instanceof Int32Array,int64:typeof BigInt64Array==='function'&&value.data instanceof BigInt64Array,bool:value.data instanceof Uint8Array}[value.type]===true;
+   if(!typedOK)throw Error('ort-output-data-type-mismatch-'+spec.name);
    normalized[spec.name]={type:value.type,dims:value.dims.slice(),data:value.data,byteLength:shapeBytes};
   }
   return normalized;
@@ -576,6 +580,13 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
  try{validateOrtOutputs(mockOutputSession,mockOutputs,[{name:'image_latent',dtype:'float16',shape:[1,2,2]}]);}catch(e){outputTypeRejected=String(e.message).includes('ort-output-type-mismatch');}
  try{validateOrtOutputs(mockOutputSession,{image_latent:{type:'float32',dims:[1,2,2],data:new Float32Array([1])}},outputSpecs);}catch(e){outputLengthRejected=String(e.message).includes('ort-output-data-length-mismatch');}
  try{validateOrtOutputs(mockOutputSession,mockOutputs,outputSpecs,8);}catch(e){outputBudgetRejected=String(e.message).includes('ort-output-data-length-mismatch');}
+ let outputWrongTypedArrayRejected=false,outputAggregateBudgetRejected=false;
+ try{validateOrtOutputs(mockOutputSession,{image_latent:{type:'float32',dims:[1,2,2],data:new Uint8Array(16)}},outputSpecs);}catch(e){outputWrongTypedArrayRejected=String(e.message).includes('ort-output-data-type-mismatch');}
+ try{validateOrtOutputs({outputNames:['a','b']},{a:{type:'float32',dims:[2],data:new Float32Array([1,2])},b:{type:'float32',dims:[2],data:new Float32Array([3,4])}},[{name:'a',dtype:'float32',shape:[2]},{name:'b',dtype:'float32',shape:[2]}],12);}catch(e){outputAggregateBudgetRejected=String(e.message).includes('ort-output-total-memory-limit');}
+ add('ONNX出力の型・合計容量検査',outputWrongTypedArrayRejected&&outputAggregateBudgetRejected?'型偽装と複数出力の合計超過を拒否':'失敗',outputWrongTypedArrayRejected&&outputAggregateBudgetRejected?'good':'bad');
+ let inputAggregateBudgetRejected=false;
+ try{createOrtInputsFromVerifiedTensors(mockOrt,{inputNames:['a','b']},[{name:'a',tensorName:'fixture.f32',shape:[2]},{name:'b',tensorName:'fixture.f32',shape:[2]}],{'fixture.f32':floatDecoded},12);}catch(e){inputAggregateBudgetRejected=String(e.message).includes('ort-input-total-memory-limit');}
+ add('ONNX入力の合計容量検査',inputAggregateBudgetRejected?'複数入力の合計上限超過を拒否':'失敗',inputAggregateBudgetRejected?'good':'bad');
  const ortOutputOK=normalizedOutput.image_latent.byteLength===16&&Array.from(normalizedOutput.image_latent.data).length===4&&outputMissingRejected&&outputExtraRejected&&outputShapeRejected&&outputTypeRejected&&outputLengthRejected&&outputBudgetRejected;
  add('ONNX出力テンソル検証',ortOutputOK?'出力名・型・形状・要素数・容量を照合':'失敗',ortOutputOK?'good':'bad');
  add('ONNX出力異常系',ortOutputOK?'欠落・余分・型／形状／長さ不一致を拒否':'失敗',ortOutputOK?'good':'bad');
@@ -662,7 +673,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.832",
+  version:"3.833",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
