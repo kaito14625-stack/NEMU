@@ -308,6 +308,37 @@ window.__NEMU_CREATE_ORT_SESSION_WITH_EXTERNAL_DATA__=createOrtSessionWithExtern
 
 
 
+function buildLayerwiseExecutionPlan(layers,options={}){
+ const fail=reason=>({ok:false,status:'invalid',reason,steps:[],peakBytes:0,estimatedTotalBytes:0});
+ if(!Array.isArray(layers)||!layers.length)return fail('layer-plan-empty');
+ const budget=Number.isSafeInteger(options.memoryBudgetBytes)?options.memoryBudgetBytes:268435456;
+ const reserve=Number.isSafeInteger(options.reservedBytes)?options.reservedBytes:33554432;
+ if(budget<1||reserve<0||reserve>=budget)return fail('layer-plan-budget-invalid');
+ const available=budget-reserve,steps=[];
+ let peak=0,total=0,previousOutput=0;
+ for(let i=0;i<layers.length;i++){
+  const l=layers[i];
+  if(!l||typeof l.name!=='string'||!l.name||!Number.isSafeInteger(l.weightBytes)||l.weightBytes<0||!Number.isSafeInteger(l.inputBytes)||l.inputBytes<0||!Number.isSafeInteger(l.outputBytes)||l.outputBytes<0||!Number.isSafeInteger(l.workspaceBytes??0)||(l.workspaceBytes??0)<0)return fail('layer-plan-layer-invalid:'+i);
+  const inputBytes=Math.max(l.inputBytes,previousOutput);
+  const fixed=l.weightBytes+inputBytes+l.outputBytes+(l.workspaceBytes||0);
+  if(!Number.isSafeInteger(fixed))return fail('layer-plan-overflow:'+i);
+  const activationCap=available-fixed;
+  const tileable=l.tileable===true&&Number.isSafeInteger(l.minTileWorkspaceBytes)&&l.minTileWorkspaceBytes>=0;
+  let mode='full',workspace=l.workspaceBytes||0,estimatedPeak=fixed;
+  if(estimatedPeak>available&&tileable){
+   const minPeak=l.weightBytes+inputBytes+l.outputBytes+l.minTileWorkspaceBytes;
+   if(minPeak<=available){mode='tiled';workspace=l.minTileWorkspaceBytes;estimatedPeak=minPeak;}
+  }
+  if(estimatedPeak>available)return {ok:true,status:'blocked',reason:'layer-exceeds-memory-budget:'+l.name,steps,peakBytes:peak,estimatedTotalBytes:total,memoryBudgetBytes:budget,availableBytes:available,blockedLayer:l.name,confidence:'structural-estimate'};
+  peak=Math.max(peak,estimatedPeak);
+  total+=l.weightBytes+l.outputBytes+workspace;
+  if(!Number.isSafeInteger(total))return fail('layer-plan-total-overflow');
+  steps.push({index:i,name:l.name,mode,inputBytes,weightBytes:l.weightBytes,outputBytes:l.outputBytes,workspaceBytes:workspace,estimatedPeakBytes:estimatedPeak,remainingBytes:available-estimatedPeak});
+  previousOutput=l.outputBytes;
+ }
+ return {ok:true,status:'estimated-within-budget',steps,peakBytes:peak,estimatedTotalBytes:total,memoryBudgetBytes:budget,reservedBytes:reserve,availableBytes:available,confidence:'structural-estimate',warning:'Layer ordering and tensor liveness are simplified estimates; ONNX Runtime may retain buffers or allocate additional workspaces.'};
+}
+window.__NEMU_LAYERWISE_EXECUTION_PLANNER__=buildLayerwiseExecutionPlan;
 function estimateOnnxExecutionResources(graph,tensors=[],options={}){
  const fail=reason=>({ok:false,reason,status:'invalid',parameterBytes:0,activationEstimateBytes:0,peakEstimateBytes:0,withinBudget:false,confidence:'structural-estimate'});
  if(!graph||graph.ok!==true||!Array.isArray(tensors))return fail('resource-estimator-input-invalid');
@@ -875,7 +906,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.841",
+  version:"3.842",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
