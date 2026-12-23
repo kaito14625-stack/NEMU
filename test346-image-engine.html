@@ -123,7 +123,7 @@ async function runOrtInference(){
   add('ランタイム',ort.env.versions?.common||'ロード成功','good');
   const enc=new TextEncoder(),varint=n=>{const a=[];let x=Number(n);while(x>127){a.push((x&127)|128);x=Math.floor(x/128);}a.push(x);return a;};
   const fv=(id,n)=>[...varint(id*8),...varint(n)],fb=(id,v)=>[...varint(id*8+2),...varint(v.length),...v],s=v=>[...enc.encode(v)];
-  const vi=(name,dims)=>{const shape=dims.flatMap(n=>fb(1,varint(n))),tensor=[...fv(1,1),...fb(2,shape)];return [...fb(1,s(name)),...fb(2,fb(1,tensor))];};
+  const vi=(name,dims)=>{const shape=dims.flatMap(n=>fb(1,fv(1,n))),tensor=[...fv(1,1),...fb(2,shape)];return [...fb(1,s(name)),...fb(2,fb(1,tensor))];};
   const tensor=(name,dims,values)=>{const raw=new Uint8Array(values.length*4),dv=new DataView(raw.buffer);values.forEach((v,i)=>dv.setFloat32(i*4,v,true));return [...dims.flatMap(n=>fv(1,n)),...fv(2,1),...fb(8,s(name)),...fb(9,[...raw])];};
   const node=(inputs,output,op)=>[...inputs.flatMap(v=>fb(1,s(v))),...fb(2,s(output)),...fb(4,s(op))];
   const graph=[...fb(1,node(['x','w','b'],'conv','Conv')),...fb(1,node(['conv'],'y','Relu')),...fb(2,s('nemu_conv_relu')),...fb(5,tensor('w',[1,1,1,1],[2])),...fb(5,tensor('b',[1],[-1])),...fb(11,vi('x',[1,1,2,2])),...fb(12,vi('y',[1,1,2,2]))];
