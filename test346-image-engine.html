@@ -112,6 +112,21 @@ if(!enough)decision+=' 保存領域に十分な余裕が確認できないため
 $('decision').textContent=decision;$('decision').className=compute?'good':'bad';$('status').textContent='診断完了。モデルファイルのダウンロードは0 MBです。';log('GPU API='+gpu+' / device='+gpuDevice+' / compute='+compute+' / f16='+fp16+' / WebGL='+webgl+' / WASM='+wasm+' / SAB='+sab);log('Model download: skipped');btn.disabled=false;
 }
 
+function publishImageEngineReport(statusText,failed=false){
+ const report={
+  app:"NEMU TEST IMAGE ENGINE",
+  version:"3.808",
+  timestamp:new Date().toISOString(),
+  status:String(statusText||""),
+  failed:!!failed,
+  rows:Array.from(document.querySelectorAll("#ortRows .row")).map(row=>({
+   name:row.children[0]?.textContent||"",
+   value:row.children[1]?.textContent||"",
+   state:row.children[1]?.className||""
+  }))
+ };
+ try{window.parent.postMessage({type:"NEMU_IMAGE_ENGINE_REPORT",report},location.origin);}catch(e){console.warn("Image engine report bridge failed",e);}
+}
 async function runOrtInference(){
  const button=$('runOrt'),status=$('ortStatus'),rows=$('ortRows');
  button.disabled=true;rows.replaceChildren();status.textContent='ONNX Runtime Webを読み込み中…';
@@ -268,9 +283,10 @@ async function runOrtInference(){
    log('ONNX GroupNormalization error: '+(groupError?.stack||groupError));
   }
   status.textContent=(ok?'成功：InstanceNormalization':'失敗：InstanceNormalization')+' / '+(attOK?'Attention成功':'Attention失敗')+' / '+(blockOK?'U-Net残差ブロック成功':'U-Net残差ブロック失敗')+' / '+(groupOK?'GroupNorm成功':'GroupNorm失敗')+'。実際の画像生成モデル推論はまだ未実装です。';
+  publishImageEngineReport(status.textContent,!ok||!attOK||!blockOK||!groupOK);
   await session.release();
 
- }catch(e){add('ONNX Runtime実推論','失敗: '+(e?.message||String(e)),'bad');status.textContent='失敗：'+(e?.message||String(e));log('ONNX Runtime error: '+(e?.stack||e));}
+ }catch(e){add('ONNX Runtime実推論','失敗: '+(e?.message||String(e)),'bad');status.textContent='失敗：'+(e?.message||String(e));publishImageEngineReport(status.textContent,true);log('ONNX Runtime error: '+(e?.stack||e));}
  finally{button.disabled=false;}
 }
 $('runOrt').addEventListener('click',runOrtInference);$('run').addEventListener('click',run);setTimeout(()=>{if(!$('runOrt').disabled&&$('ortStatus').textContent.startsWith('未実行'))runOrtInference().catch(e=>{log('自動ONNX検証失敗: '+e.message);});},1800);$('runTop').addEventListener('click',()=>{ $('topStatus').textContent='テスト実行中…';run().then(()=>{$('topStatus').textContent='診断結果を下の一覧で確認してください。'}).catch(err=>{$('topStatus').textContent='失敗: '+err.message})});run().catch(e=>{$('status').textContent='診断エラー: '+e.message;$('run').disabled=false;log(e.stack||e.message)});
