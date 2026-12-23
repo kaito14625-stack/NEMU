@@ -442,7 +442,7 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
  class MockOrtTensor{constructor(type,data,dims){this.type=type;this.data=data;this.dims=dims;}}
  const mockSession={inputNames:['x']},mockOrt={Tensor:MockOrtTensor};
  const adapterGood=createOrtInputsFromVerifiedTensors(mockOrt,mockSession,[{name:'x',tensorName:'fixture.f32',dtype:'float32',shape:[2]}],{'fixture.f32':floatDecoded});
- let adapterWrongTypedArrayRejected=false;try{createOrtInputsFromVerifiedTensors(mockOrt,mockSession,[{name:'x',tensorName:'fixture.f32',dtype:'float32',shape:[2]}],{'fixture.f32':{dtype:'float32',shape:[2],data:new Uint8Array([0,0,0,0,0,0,0,0])}});}catch(e){adapterWrongTypedArrayRejected=String(e.message).includes('ort-input-data-type-mismatch');}
+ let adapterWrongTypedArrayRejected=false;try{createOrtInputsFromVerifiedTensors(mockOrt,mockSession,[{name:'x',tensorName:'fixture.f32',dtype:'float32',shape:[2]}],{'fixture.f32':{dtype:'float32',shape:[2],data:new Uint8Array([0,0])}});}catch(e){adapterWrongTypedArrayRejected=String(e.message).includes('ort-input-data-type-mismatch');}
  let adapterMissingRejected=false,adapterUnexpectedRejected=false,adapterShapeRejected=false;
  try{createOrtInputsFromVerifiedTensors(mockOrt,{inputNames:['x','y']},[{name:'x',tensorName:'fixture.f32',shape:[2]}],{'fixture.f32':floatDecoded});}catch(e){adapterMissingRejected=String(e.message).includes('ort-input-name-mismatch');}
  try{createOrtInputsFromVerifiedTensors(mockOrt,mockSession,[{name:'y',tensorName:'fixture.f32',shape:[2]}],{'fixture.f32':floatDecoded});}catch(e){adapterUnexpectedRejected=String(e.message).includes('ort-input-name-mismatch');}
