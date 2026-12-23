@@ -413,6 +413,7 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   }
   return normalized;
  }
+ window.__NEMU_ORT_OUTPUT_VALIDATOR__=validateOrtOutputs;
  const mockOutputSession={outputNames:['image_latent']};
  const mockOutputs={image_latent:{type:'float32',dims:[1,2,2],data:new Float32Array([0.1,0.2,0.3,0.4])}};
  const outputSpecs=[{name:'image_latent',dtype:'float32',shape:[1,2,2]}];
@@ -475,7 +476,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.824",
+  version:"3.825",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -514,10 +515,11 @@ async function runOrtInference(){
   const session=await ort.InferenceSession.create(model,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
   add('ONNXセッション','作成成功','good');
   const inputValues=new Float32Array([-1,1,3,5]),input=new ort.Tensor('float32',inputValues,[1,1,2,2]);
-  const output=await session.run({x:input}),actual=Array.from(output.y.data),mean=2,variance=5,expected=inputValues.map(v=>2*((v-mean)/Math.sqrt(variance+1e-5))+0.5);
-  const maxError=Math.max(...actual.map((v,i)=>Math.abs(v-expected[i]))),ok=actual.length===4&&maxError<1e-5;
+  const output=await session.run({x:input}),checked=window.__NEMU_ORT_OUTPUT_VALIDATOR__?.(session,output,[{name:'y',dtype:'float32',shape:[1,1,2,2]}]),actual=Array.from(checked.y.data),mean=2,variance=5,expected=inputValues.map(v=>2*((v-mean)/Math.sqrt(variance+1e-5))+0.5);
+  const maxError=Math.max(...actual.map((v,i)=>Math.abs(v-expected[i]))),ok=!!checked&&actual.length===4&&maxError<1e-5;
   add('演算グラフ','InstanceNormalization（2×2空間）','good');
   add('WASM実推論',ok?'成功':'値不一致',ok?'good':'bad');
+  add('出力仕様検証','実WASM推論結果を共通検証器で照合',checked?'good':'bad');
   add('出力照合',JSON.stringify(actual)+' / 最大誤差 '+maxError,ok?'good':'bad');
   add('モデルサイズ',model.byteLength+' bytes（正規化モデル）','');
   status.textContent=ok?'成功：InstanceNormalizationを含むONNXモデルをWASMで推論できました。画像生成モデルの推論はまだ未実装です。':'失敗：期待値と一致しません。検査ログを確認してください。';
