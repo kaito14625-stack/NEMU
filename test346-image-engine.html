@@ -1020,7 +1020,12 @@ async function materializeVerifiedInferenceTensors(manifest,session,bufferMap,lo
   if(!sig||!Array.isArray(sig.inputs)||!Array.isArray(sig.outputs)||!session)throw Error('ort-session-metadata-contract-invalid');
   const typeAliases={float32:'float32',float16:'float16',int8:'int8',uint8:'uint8',int32:'int32',int64:'int64',bool:'bool'};
   const check=(specs,metadata,kind)=>{
-   if(!Array.isArray(metadata)||metadata.length!==specs.length)throw Error('ort-session-'+kind+'-metadata-count-mismatch');
+   if(!Array.isArray(specs)||!Array.isArray(metadata)||metadata.length!==specs.length)throw Error('ort-session-'+kind+'-metadata-count-mismatch');
+   const specNames=new Set();
+   for(const spec of specs){
+    if(!spec||typeof spec.name!=='string'||!spec.name||specNames.has(spec.name)||!Object.prototype.hasOwnProperty.call(typeAliases,spec.dtype)||!Array.isArray(spec.shape)||!spec.shape.length||spec.shape.some(d=>d!==null&&d!==-1&&!(typeof d==='string'&&d.length>0)&&(!Number.isSafeInteger(d)||d<1)))throw Error('ort-session-'+kind+'-signature-invalid');
+    specNames.add(spec.name);
+   }
    const byName=new Map();
    for(const item of metadata){if(!item||typeof item.name!=='string'||!item.name||byName.has(item.name))throw Error('ort-session-'+kind+'-metadata-invalid');byName.set(item.name,item);}
    for(const spec of specs){
@@ -1028,7 +1033,7 @@ async function materializeVerifiedInferenceTensors(manifest,session,bufferMap,lo
     if(item.isTensor!==true)throw Error('ort-session-'+kind+'-not-tensor-'+spec.name);
     if(typeAliases[item.type]!==spec.dtype)throw Error('ort-session-'+kind+'-dtype-mismatch-'+spec.name);
     if(!Array.isArray(item.shape)||item.shape.length!==spec.shape.length)throw Error('ort-session-'+kind+'-rank-mismatch-'+spec.name);
-    for(let i=0;i<spec.shape.length;i++){const expected=spec.shape[i],actual=item.shape[i];if(expected===null||expected===-1){if(!(typeof actual==='string'&&actual.length>0)&&!(Number.isSafeInteger(actual)&&actual>0))throw Error('ort-session-'+kind+'-dynamic-dimension-invalid-'+spec.name);}else if(actual!==expected)throw Error('ort-session-'+kind+'-dimension-mismatch-'+spec.name+'-'+i);}
+    for(let i=0;i<spec.shape.length;i++){const expected=spec.shape[i],actual=item.shape[i];if(expected===null||expected===-1||(typeof expected==='string'&&expected.length>0)){if(!(typeof actual==='string'&&actual.length>0)&&!(Number.isSafeInteger(actual)&&actual>0))throw Error('ort-session-'+kind+'-dynamic-dimension-invalid-'+spec.name);}else if(actual!==expected)throw Error('ort-session-'+kind+'-dimension-mismatch-'+spec.name+'-'+i);}
    }
   };
   check(sig.inputs,session.inputMetadata,'input');check(sig.outputs,session.outputMetadata,'output');
@@ -1040,13 +1045,16 @@ async function materializeVerifiedInferenceTensors(manifest,session,bufferMap,lo
  const metadataFixture={signature:{inputs:[{name:'x',dtype:'float32',shape:[1,1,2,2]}],outputs:[{name:'y',dtype:'float32',shape:[1,1,2,2]}]}};
  const metadataSession={inputMetadata:[{name:'x',isTensor:true,type:'float32',shape:[1,1,2,2]}],outputMetadata:[{name:'y',isTensor:true,type:'float32',shape:[1,1,2,2]}]};
  const metadataGood=validateOrtSessionMetadata(metadataFixture,metadataSession);
- let metadataTypeRejected=false,metadataShapeRejected=false,metadataNonTensorRejected=false,metadataMissingRejected=false;
+ let metadataTypeRejected=false,metadataShapeRejected=false,metadataNonTensorRejected=false,metadataMissingRejected=false,metadataDuplicateSignatureRejected=false,metadataDuplicateRuntimeRejected=false,metadataInvalidDimensionRejected=false;
  try{validateOrtSessionMetadata(metadataFixture,{...metadataSession,inputMetadata:[{name:'x',isTensor:true,type:'float16',shape:[1,1,2,2]}]});}catch(e){metadataTypeRejected=String(e.message).includes('dtype-mismatch');}
  try{validateOrtSessionMetadata(metadataFixture,{...metadataSession,inputMetadata:[{name:'x',isTensor:true,type:'float32',shape:[1,1,4,2]}]});}catch(e){metadataShapeRejected=String(e.message).includes('dimension-mismatch');}
  try{validateOrtSessionMetadata(metadataFixture,{...metadataSession,inputMetadata:[{name:'x',isTensor:false}]});}catch(e){metadataNonTensorRejected=String(e.message).includes('not-tensor');}
  try{validateOrtSessionMetadata(metadataFixture,{...metadataSession,outputMetadata:[]});}catch(e){metadataMissingRejected=String(e.message).includes('metadata-count-mismatch');}
+ try{validateOrtSessionMetadata({signature:{inputs:[{name:'x',dtype:'float32',shape:[1]},{name:'x',dtype:'float32',shape:[1]}],outputs:[{name:'y',dtype:'float32',shape:[1]}]}},{inputMetadata:[{name:'x',isTensor:true,type:'float32',shape:[1]},{name:'z',isTensor:true,type:'float32',shape:[1]}],outputMetadata:[{name:'y',isTensor:true,type:'float32',shape:[1]}]});}catch(e){metadataDuplicateSignatureRejected=String(e.message).includes('signature-invalid');}
+ try{validateOrtSessionMetadata(metadataFixture,{...metadataSession,inputMetadata:[{name:'x',isTensor:true,type:'float32',shape:[1,1,2,2]},{name:'x',isTensor:true,type:'float32',shape:[1,1,2,2]}]});}catch(e){metadataDuplicateRuntimeRejected=String(e.message).includes('metadata-invalid')||String(e.message).includes('metadata-count-mismatch');}
+ try{validateOrtSessionMetadata({signature:{inputs:[{name:'x',dtype:'float32',shape:[1,'seq',2]}],outputs:[{name:'y',dtype:'float32',shape:[1,null,2]}]}},{inputMetadata:[{name:'x',isTensor:true,type:'float32',shape:[1,'seq',2]}],outputMetadata:[{name:'y',isTensor:true,type:'float32',shape:[1,0,2]}]});}catch(e){metadataInvalidDimensionRejected=String(e.message).includes('dynamic-dimension-invalid');}
  const dynamicMetadataAccepted=validateOrtSessionMetadata({signature:{inputs:[{name:'x',dtype:'float32',shape:[1,'seq',2]}],outputs:[{name:'y',dtype:'float32',shape:[1,null,2]}]}},{inputMetadata:[{name:'x',isTensor:true,type:'float32',shape:[1,'seq',2]}],outputMetadata:[{name:'y',isTensor:true,type:'float32',shape:[1,8,2]}]}).metadataVerified;
- const metadataChecksOK=metadataGood.metadataVerified&&metadataTypeRejected&&metadataShapeRejected&&metadataNonTensorRejected&&metadataMissingRejected&&dynamicMetadataAccepted;
+ const metadataChecksOK=metadataGood.metadataVerified&&metadataTypeRejected&&metadataShapeRejected&&metadataNonTensorRejected&&metadataMissingRejected&&metadataDuplicateSignatureRejected&&metadataDuplicateRuntimeRejected&&metadataInvalidDimensionRejected&&dynamicMetadataAccepted;
  add('ONNX実セッションメタデータ照合',metadataChecksOK?'dtype・rank・shape・Tensor属性を照合':'失敗',metadataChecksOK?'good':'bad');
 
  const floatRaw=new Uint8Array(8),floatView=new DataView(floatRaw.buffer);floatView.setFloat32(0,1.25,true);floatView.setFloat32(4,-2.5,true);
