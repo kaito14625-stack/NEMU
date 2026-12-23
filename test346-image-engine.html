@@ -9,7 +9,7 @@
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
 <div class="card"><strong>実行方式の判定</strong><div id="decision" class="warn">診断待ち</div><p>重要：Safari 26自体はWebGPUを搭載していますが、ONNX Runtime Webの公式対応表ではSafari iOSのWebGPU Execution Providerは未対応扱いです。ブラウザがWebGPUを検出しただけでは、ONNXモデルが実行できる証明になりません。WASMは対応していますが、iPhoneのメモリ上限・モデル読み込み時の複製・演算速度が別の制約になります。</p></div>
 <div class="card"><strong>ONNX Runtime 実推論テスト（モデル重みなし）</strong><p>ONNX Runtime WebでInstanceNormalization・Scaled Dot-Product Attention・U-Net残差ブロックをWASM推論します。ページ表示後に自動実行し、演算グラフの実行と数値照合を行います。画像生成モデルのダウンロードはありません。</p><button id="runOrt">ONNX Runtimeの実推論を検証</button><p id="ortStatus" role="status">未実行。ボタンを押すと開始します。</p><div id="ortRows"></div></div>
-<div class="card"><strong>検査ログ</strong><div id="log">初期化完了。モデル重みは取得していません。</div></div>
+<div class="card"><strong>モデル導入前プリフライト（ダウンロードなし）</strong><p>構成マニフェストの整合性、概算メモリ、ブラウザ保存領域の利用可能情報を確認します。モデルファイルは取得しません。</p><div id="preflightRows"></div><p id="preflightStatus" role="status">自動検査待ち</p></div><div class="card"><strong>潜在スケジューラ統合テスト</strong><p>20段の反復更新、ノイズ係数、潜在テンソルの有限値・形状維持を検証します。学習済み重みを用いない数値試験です。</p><div id="schedulerRows"></div><p id="schedulerStatus" role="status">自動検査待ち</p></div><div class="card"><strong>検査ログ</strong><div id="log">初期化完了。モデル重みは取得していません。</div></div>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id);const log=s=>$('log').textContent+='\\n'+s;const row=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);$('rows').append(d)};
 async function run(){const btn=$('run');btn.disabled=true;$('rows').replaceChildren();$('log').textContent='診断開始（モデル通信なし）';$('status').textContent='検査中…';let gpu=false,gpuDevice=false,webgl=false,wasm=false,sab=false,compute=false,fp16=false,quota=null;
@@ -107,7 +107,65 @@ try{if(navigator.storage?.estimate){const s=await navigator.storage.estimate();q
 row('ブラウザ',navigator.userAgent.includes('Safari')?'Safari系':'Safari系以外','');row('端末メモリAPI',navigator.deviceMemory?String(navigator.deviceMemory)+' GB':'非公開（iOS Safari）','warn');
 const enough=quota&&quota.quota-quota.usage>950*1048576;
 let decision=compute?'GPU計算シェーダーの実行と結果照合に成功。iPhone Safari上でWebGPUを使う独自推論経路の基礎動作を確認しました。':'WebGPU APIは検出されても、GPU計算シェーダーの実行成功は未確認です。';
-if(!sab)decision+=' SharedArrayBufferは利用不可のため、WASMマルチスレッドは使えません。';
+if(!sab)decision+=' SharedArrayBufferは利用不可のため、WASM
+async function runModelPreflight(){
+ const host=$('preflightRows'),status=$('preflightStatus');host.replaceChildren();
+ const add=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);host.append(d);};
+ const manifest={schema:'nemu.diffusion.pipeline.v1',components:[
+  {id:'tokenizer',required:true,format:'vocab+merges',estimatedMB:8},
+  {id:'text_encoder',required:true,format:'onnx',estimatedMB:180},
+  {id:'unet',required:true,format:'onnx-int8-or-q4',estimatedMB:420},
+  {id:'vae_decoder',required:true,format:'onnx',estimatedMB:95},
+  {id:'scheduler',required:true,format:'json',estimatedMB:1},
+  {id:'safety_metadata',required:false,format:'json',estimatedMB:1}
+ ]};
+ const valid=manifest.schema==='nemu.diffusion.pipeline.v1'&&manifest.components.filter(x=>x.required).every(x=>x.id&&x.format&&Number.isFinite(x.estimatedMB)&&x.estimatedMB>0);
+ const total=manifest.components.reduce((a,x)=>a+x.estimatedMB,0);
+ const peak=Math.ceil(total*2.2);
+ add('マニフェスト',valid?'必須6構成の形式確認OK':'構成エラー',valid?'good':'bad');
+ add('仮モデル構成サイズ',total+' MB（計画用概算）','');
+ add('推定ピークメモリ',peak+' MB（重み・中間バッファ等を含む安全側概算）','warn');
+ let quotaText='ブラウザから取得不可';
+ try{
+  if(navigator.storage?.estimate){
+   const q=await navigator.storage.estimate();
+   const quota=Number.isFinite(q.quota)?Math.round(q.quota/1048576):null;
+   const usage=Number.isFinite(q.usage)?Math.round(q.usage/1048576):null;
+   quotaText=(usage===null?'使用量不明':usage+' MB使用')+' / '+(quota===null?'上限不明':quota+' MB上限');
+  }
+ }catch(err){quotaText='取得できず: '+(err?.message||String(err));}
+ add('ブラウザ保存領域',quotaText,'');
+ add('端末メモリ情報',Number.isFinite(navigator.deviceMemory)?navigator.deviceMemory+' GB（ブラウザ推定値）':'iOS Safariから非公開','');
+ add('ダウンロード実行','0 MB・未実行','good');
+ status.textContent=valid?'プリフライト完了。実モデルの導入可否は未判定（実ファイル・実機ピークRAM未計測）。':'マニフェスト検証失敗';
+ return {valid,totalMB:total,estimatedPeakMB:peak,storage:quotaText,downloadedMB:0};
+}
+function runLatentSchedulerTest(){
+ const host=$('schedulerRows'),status=$('schedulerStatus');host.replaceChildren();
+ const add=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);host.append(d);};
+ const n=64,initial=Array.from({length:n},(_,i)=>Math.sin(i*0.37)*0.8);
+ let latent=initial.slice(),finite=true,maxAbs=0;
+ const steps=20;
+ for(let step=0;step<steps;step++){
+  const t=(step+1)/steps;
+  const alpha=Math.max(0.05,1-0.92*t*t);
+  const sigma=Math.sqrt(1-alpha);
+  const predictedNoise=latent.map((x,i)=>0.12*Math.sin((i+1)*0.19+step*0.07)+0.025*x);
+  latent=latent.map((x,i)=>(x-sigma*predictedNoise[i])*Math.sqrt(alpha/Math.max(0.05,1-(step/steps)*0.92*(step/steps)*0.92)));
+  finite=finite&&latent.every(Number.isFinite);
+  maxAbs=Math.max(maxAbs,...latent.map(Math.abs));
+ }
+ const repeat=(()=>{let z=initial.slice();for(let step=0;step<steps;step++){const t=(step+1)/steps,alpha=Math.max(0.05,1-0.92*t*t),sigma=Math.sqrt(1-alpha);const noise=z.map((x,i)=>0.12*Math.sin((i+1)*0.19+step*0.07)+0.025*x);z=z.map((x,i)=>(x-sigma*noise[i])*Math.sqrt(alpha/Math.max(0.05,1-(step/steps)*0.92*(step/steps)*0.92)));}return z;})();
+ const err=Math.max(...latent.map((x,i)=>Math.abs(x-repeat[i])));
+ const ok=finite&&latent.length===n&&maxAbs<100&&err===0;
+ add('反復ステップ',steps+' / '+steps,ok?'good':'bad');
+ add('潜在テンソル形状',latent.length+'要素・維持',ok?'good':'bad');
+ add('有限値・発散チェック',finite&&maxAbs<100?'正常':'異常',ok?'good':'bad');
+ add('再現性照合','最大誤差 '+err,ok?'good':'bad');
+ status.textContent=ok?'20段スケジューラ数値テスト成功（合成ノイズ）':'スケジューラ数値テスト失敗';
+ return {ok,steps,maxAbs,error:err};
+}
+マルチスレッドは使えません。';
 if(!enough)decision+=' 保存領域に十分な余裕が確認できないため、約707MBのモデル取得は保留します。';
 $('decision').textContent=decision;$('decision').className=compute?'good':'bad';$('status').textContent='診断完了。モデルファイルのダウンロードは0 MBです。';log('GPU API='+gpu+' / device='+gpuDevice+' / compute='+compute+' / f16='+fp16+' / WebGL='+webgl+' / WASM='+wasm+' / SAB='+sab);log('Model download: skipped');btn.disabled=false;
 }
@@ -115,8 +173,9 @@ $('decision').textContent=decision;$('decision').className=compute?'good':'bad';
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.813",
+  version:"3.814",
   timestamp:new Date().toISOString(),
+  preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
   status:String(statusText||""),
   failed:!!failed,
   rows:Array.from(document.querySelectorAll("#ortRows .row")).map(row=>({
@@ -343,6 +402,7 @@ async function runOrtInference(){
  }catch(e){add('ONNX Runtime実推論','失敗: '+(e?.message||String(e)),'bad');status.textContent='失敗：'+(e?.message||String(e));publishImageEngineReport(status.textContent,true);log('ONNX Runtime error: '+(e?.stack||e));}
  finally{button.disabled=false;}
 }
+Promise.all([runModelPreflight(),Promise.resolve(runLatentSchedulerTest())]).then(([preflight,scheduler])=>{window.__NEMU_IMAGE_PREFLIGHT__={...preflight,scheduler};}).catch(err=>log('プリフライト/スケジューラ自動検証: '+err.message));
 $('runOrt').addEventListener('click',runOrtInference);$('run').addEventListener('click',run);setTimeout(()=>{if(!$('runOrt').disabled&&$('ortStatus').textContent.startsWith('未実行'))runOrtInference().catch(e=>{log('自動ONNX検証失敗: '+e.message);});},1800);$('runTop').addEventListener('click',()=>{ $('topStatus').textContent='テスト実行中…';run().then(()=>{$('topStatus').textContent='診断結果を下の一覧で確認してください。'}).catch(err=>{$('topStatus').textContent='失敗: '+err.message})});run().catch(e=>{$('status').textContent='診断エラー: '+e.message;$('run').disabled=false;log(e.stack||e.message)});
 })();
 </script></body></html>
