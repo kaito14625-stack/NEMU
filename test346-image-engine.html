@@ -795,39 +795,74 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   const stages=['encodeText','createLatents','predictNoise','schedulerStep','decodeLatents'];
   const fail=reason=>({ok:false,status:'failed',reason});
   if(!stageConfigs||typeof stageConfigs!=='object'||!ort||typeof ort.Tensor!=='function')return fail('ort-diffusion-config-invalid');
-  const metadata={};
+  const metadata={},adapters={metadata};
+  const typedLengths={float32:4,float64:8,int8:1,uint8:1,int16:2,uint16:2,int32:4,uint32:4,int64:8,uint64:8};
   for(const name of stages){
-   const cfg=stageConfigs[name];
-   if(!cfg||!cfg.session||typeof cfg.session.run!=='function'||typeof cfg.buildInputs!=='function'||typeof cfg.outputName!=='string'||!cfg.outputName)return fail('ort-diffusion-stage-config-invalid:'+name);
-   if(typeof cfg.metadata!=='object'||!cfg.metadata||cfg.metadata.dtype!=='float32'||!Array.isArray(cfg.metadata.outputShape))return fail('ort-diffusion-stage-metadata-invalid:'+name);
-   metadata[name]=cfg.metadata;
+   const cfg=stageConfigs[name],session=cfg&&cfg.session;
+   if(!cfg||!session||typeof session.run!=='function'||!Array.isArray(session.inputNames)||!Array.isArray(session.outputNames)||typeof cfg.buildInputs!=='function'||typeof cfg.outputName!=='string'||!cfg.outputName)return fail('ort-diffusion-stage-config-invalid:'+name);
+   if(!session.outputNames.includes(cfg.outputName))return fail('ort-diffusion-output-name-not-in-session:'+name);
+   if(!cfg.metadata||cfg.metadata.dtype!=='float32'||!Array.isArray(cfg.metadata.outputShape)||!cfg.metadata.outputShape.length||cfg.metadata.outputShape.some(d=>!Number.isSafeInteger(d)||d<1))return fail('ort-diffusion-stage-metadata-invalid:'+name);
+   let outputElements=1;for(const d of cfg.metadata.outputShape){outputElements*=d;if(!Number.isSafeInteger(outputElements))return fail('ort-diffusion-output-shape-overflow:'+name);}
+   metadata[name]={...cfg.metadata,outputElements,inputNames:session.inputNames.slice(),outputName:cfg.outputName};
   }
-  const adapters={metadata};
   for(const name of stages){
    const cfg=stageConfigs[name];
    adapters[name]=async function(payload){
     if(options.signal?.aborted||payload?.signal?.aborted)throw Error('diffusion-cancelled');
     const feeds=await cfg.buildInputs(payload,ort);
-    if(!feeds||typeof feeds!=='object'||Array.isArray(feeds)||Object.keys(feeds).length===0)throw Error('ort-diffusion-inputs-invalid:'+name);
-    for(const key of Object.keys(feeds)){
-     const tensor=feeds[key];
-     if(!tensor||!tensor.data||!Array.isArray(tensor.dims)||typeof tensor.type!=='string')throw Error('ort-diffusion-input-tensor-invalid:'+name+':'+key);
+    if(!feeds||typeof feeds!=='object'||Array.isArray(feeds)||Object.keys(feeds).length!==cfg.session.inputNames.length)throw Error('ort-diffusion-inputs-invalid:'+name);
+    const feedNames=Object.keys(feeds);
+    if(cfg.session.inputNames.some(k=>!Object.prototype.hasOwnProperty.call(feeds,k))||feedNames.some(k=>!cfg.session.inputNames.includes(k)))throw Error('ort-diffusion-input-name-mismatch:'+name);
+    for(const key of feedNames){
+     const tensor=feeds[key],width=typedLengths[tensor?.type];
+     if(!tensor||!tensor.data||!Array.isArray(tensor.dims)||!tensor.dims.length||!Number.isSafeInteger(tensor.data.length)||!width||!(ArrayBuffer.isView(tensor.data))||tensor.data instanceof DataView)throw Error('ort-diffusion-input-tensor-invalid:'+name+':'+key);
+     let count=1;for(const dim of tensor.dims){if(!Number.isSafeInteger(dim)||dim<1)throw Error('ort-diffusion-input-shape-invalid:'+name+':'+key);count*=dim;if(!Number.isSafeInteger(count))throw Error('ort-diffusion-input-shape-overflow:'+name+':'+key);}
+     if(count!==tensor.data.length||tensor.data.byteLength!==count*width)throw Error('ort-diffusion-input-length-mismatch:'+name+':'+key);
+     if(tensor.type==='float32'){for(let i=0;i<tensor.data.length;i++)if(!Number.isFinite(tensor.data[i]))throw Error('ort-diffusion-input-nonfinite:'+name+':'+key);}
     }
     const outputs=await cfg.session.run(feeds);
     if(!outputs||!Object.prototype.hasOwnProperty.call(outputs,cfg.outputName))throw Error('ort-diffusion-output-missing:'+name);
-    const result=outputs[cfg.outputName];
-    if(!result||!(result.data instanceof Float32Array)||!Array.isArray(result.dims)||result.dims.length!==cfg.metadata.outputShape.length||result.dims.some((v,i)=>v!==cfg.metadata.outputShape[i]))throw Error('ort-diffusion-output-invalid:'+name);
-    let expectedElements=1;for(const dim of result.dims){if(!Number.isSafeInteger(dim)||dim<1)throw Error('ort-diffusion-output-invalid:'+name);expectedElements*=dim;if(!Number.isSafeInteger(expectedElements))throw Error('ort-diffusion-output-overflow:'+name);}
-    if(result.data.length!==expectedElements)throw Error('ort-diffusion-output-invalid:'+name);
+    const result=outputs[cfg.outputName],expected=cfg.metadata.outputShape;
+    if(!result||result.type&&result.type!=='float32'||!(result.data instanceof Float32Array)||!Array.isArray(result.dims)||result.dims.length!==expected.length||result.dims.some((v,i)=>v!==expected[i]))throw Error('ort-diffusion-output-invalid:'+name);
+    if(result.data.length!==metadata[name].outputElements)throw Error('ort-diffusion-output-invalid:'+name);
     for(let i=0;i<result.data.length;i++)if(!Number.isFinite(result.data[i]))throw Error('ort-diffusion-output-nonfinite:'+name);
-    return typeof cfg.transformOutput==='function'?await cfg.transformOutput(result,payload):result.data;
+    const transformed=typeof cfg.transformOutput==='function'?await cfg.transformOutput(result,payload):result.data;
+    if(transformed===null||transformed===undefined)throw Error('ort-diffusion-transform-empty:'+name);
+    return transformed;
    };
   }
   adapters.release=async function(tensor){if(tensor instanceof Float32Array)tensor.fill(0);};
-  return {ok:true,status:'ready',adapters,metadata,warning:'Each stage invokes its configured ONNX Runtime session. Tokenization, latent creation, scheduler math, model weights and decoded-image rendering must still be supplied and verified separately.'};
+  return {ok:true,status:'ready',adapters,metadata,warning:'各段階は設定済みONNX Runtimeセッションを実行します。入力名・Tensor型/形状/要素数・出力名/形状/有限値を検査します。Tokenizer、潜在生成、scheduler演算、学習済み重み、画像描画は別途必要です。'};
  }
  window.__NEMU_CREATE_ORT_DIFFUSION_ADAPTERS__=createOrtDiffusionStageAdapters;
-
+ window.__NEMU_ORT_DIFFUSION_ADAPTER_SELFTEST__=async function(){
+  const report=[],add=(name,ok,error='')=>report.push({name,ok:!!ok,error});
+  class Tensor{constructor(type,data,dims){this.type=type;this.data=data;this.dims=dims;}}
+  const ort={Tensor},names=['encodeText','createLatents','predictNoise','schedulerStep','decodeLatents'];
+  const configs={};
+  for(const name of names)configs[name]={session:{inputNames:['x'],outputNames:['y'],run:async feeds=>({y:{type:'float32',data:new Float32Array([1,2]),dims:[1,2]}})},buildInputs:()=>({x:new Tensor('float32',new Float32Array([3,4]),[1,2])}),outputName:'y',metadata:{dtype:'float32',outputShape:[1,2]}};
+  const built=createOrtDiffusionStageAdapters(configs,ort);
+  add('5段階アダプター生成',built.ok&&names.every(n=>typeof built.adapters[n]==='function'));
+  let executed=0;for(const name of names){const out=await built.adapters[name]({});if(out instanceof Float32Array&&out[0]===1)executed++;}
+  add('5段階すべての実セッション呼び出し契約',executed===5);
+  const badInput={...configs,encodeText:{...configs.encodeText,buildInputs:()=>({wrong:new Tensor('float32',new Float32Array([1,2]),[1,2])})}};
+  const badNames=createOrtDiffusionStageAdapters(badInput,ort);
+  let inputRejected=false;try{await badNames.adapters.encodeText({});}catch(e){inputRejected=String(e.message).includes('input-name-mismatch');}
+  add('入力名不一致を拒否',inputRejected);
+  const badOutput={...configs,encodeText:{...configs.encodeText,session:{...configs.encodeText.session,run:async()=>({})}}};
+  const missing=createOrtDiffusionStageAdapters(badOutput,ort);let missingRejected=false;try{await missing.adapters.encodeText({});}catch(e){missingRejected=String(e.message).includes('output-missing');}
+  add('出力欠落を拒否',missingRejected);
+  const badShape={...configs,encodeText:{...configs.encodeText,session:{...configs.encodeText.session,run:async()=>({y:{type:'float32',data:new Float32Array([1,2]),dims:[2,1]}})}}};
+  const shape=createOrtDiffusionStageAdapters(badShape,ort);let shapeRejected=false;try{await shape.adapters.encodeText({});}catch(e){shapeRejected=String(e.message).includes('output-invalid');}
+  add('出力形状不一致を拒否',shapeRejected);
+  const badValue={...configs,encodeText:{...configs.encodeText,session:{...configs.encodeText.session,run:async()=>({y:{type:'float32',data:new Float32Array([NaN,2]),dims:[1,2]}})}}};
+  const value=createOrtDiffusionStageAdapters(badValue,ort);let valueRejected=false;try{await value.adapters.encodeText({});}catch(e){valueRejected=String(e.message).includes('output-nonfinite');}
+  add('NaN出力を拒否',valueRejected);
+  const badTensor={...configs,encodeText:{...configs.encodeText,buildInputs:()=>({x:new Tensor('float32',new Float32Array([1]),[1,2])})}};
+  const tensor=createOrtDiffusionStageAdapters(badTensor,ort);let tensorRejected=false;try{await tensor.adapters.encodeText({});}catch(e){tensorRejected=String(e.message).includes('input-length-mismatch');}
+  add('入力Tensorの要素数不一致を拒否',tensorRejected);
+  return {passed:report.filter(x=>x.ok).length,failed:report.filter(x=>!x.ok).length,total:report.length,results:report};
+ };
  window.__NEMU_LATENT_DIFFUSION_EXECUTOR__=createLatentDiffusionExecutionController;
  async function runVerifiedOrtInferencePipeline(args,options={}){
  const fail=(reason,progress)=>({ok:false,status:'failed',reason,progress:progress||null,outputs:null});
