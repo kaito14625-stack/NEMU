@@ -672,6 +672,54 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
 
 
 
+
+ function prepareLatentDiffusionExecution(request={},adapterMetadata={},options={}){
+  const issues=[],stages=['encodeText','createLatents','predictNoise','schedulerStep','decodeLatents'];
+  const add=(code,detail)=>issues.push({code,detail});
+  if(!request||typeof request!=='object')add('request-invalid','request must be an object');
+  const prompt=typeof request.prompt==='string'?request.prompt.trim():'';
+  if(!prompt)add('prompt-empty','prompt is required');
+  if(prompt.length>12000)add('prompt-too-long','prompt exceeds 12000 characters');
+  const steps=Number.isSafeInteger(request.steps)?request.steps:20;
+  const maxSteps=Number.isSafeInteger(options.maxSteps)?options.maxSteps:100;
+  if(options.requirePreflight===true){
+   const plan=prepareLatentDiffusionExecution(request,options.adapterMetadata||adapters.metadata||{},{maxSteps,memoryBudgetBytes:memoryBudget});
+   if(!plan.ok)return {...fail('diffusion-preflight-blocked'),preflight:plan};
+  }
+  if(steps<1||steps>maxSteps)add('step-count-invalid','steps is outside the configured limit');
+  const shape=Array.isArray(request.shape)?request.shape.slice():null;
+  if(!shape||shape.length!==4||shape.some(v=>!Number.isSafeInteger(v)||v<1))add('latent-shape-invalid','latent shape must be positive NCHW [batch,channels,height,width]');
+  const budget=Number.isSafeInteger(options.memoryBudgetBytes)?options.memoryBudgetBytes:134217728;
+  if(budget<1024)add('memory-budget-invalid','memory budget must be at least 1024 bytes');
+  const meta=adapterMetadata&&typeof adapterMetadata==='object'?adapterMetadata:{};
+  for(const stage of stages){
+   if(meta[stage]===undefined){add('adapter-metadata-missing',stage+' metadata is missing');continue;}
+   const m=meta[stage];
+   if(!m||typeof m!=='object'||m.dtype!=='float32')add('adapter-dtype-invalid',stage+' must declare float32 dtype');
+   if(m.inputShape!==undefined&&(!Array.isArray(m.inputShape)||m.inputShape.some(v=>!Number.isSafeInteger(v)||v<1)))add('adapter-input-shape-invalid',stage+' inputShape is invalid');
+   if(m.outputShape!==undefined&&(!Array.isArray(m.outputShape)||m.outputShape.some(v=>!Number.isSafeInteger(v)||v<1)))add('adapter-output-shape-invalid',stage+' outputShape is invalid');
+  }
+  let latentElements=0,latentBytes=0,conditioningBytes=0;
+  if(shape&&shape.length===4&&shape.every(v=>Number.isSafeInteger(v)&&v>0)){
+   latentElements=shape.reduce((a,b)=>a*b,1);
+   latentBytes=latentElements*4;
+   if(!Number.isSafeInteger(latentBytes))add('latent-size-overflow','latent tensor byte size overflow');
+  }
+  const condShape=meta.encodeText?.outputShape;
+  if(Array.isArray(condShape)&&condShape.every(v=>Number.isSafeInteger(v)&&v>0)){
+   conditioningBytes=condShape.reduce((a,b)=>a*b,1)*4;
+   if(!Number.isSafeInteger(conditioningBytes))add('conditioning-size-overflow','conditioning tensor byte size overflow');
+  }
+  const peakEstimate=latentBytes*3+conditioningBytes;
+  if(!Number.isSafeInteger(peakEstimate))add('memory-estimate-overflow','peak memory estimate overflow');
+  else if(peakEstimate>budget)add('memory-budget-exceeded','estimated tracked tensors exceed memory budget');
+  const compatible=(stage,expected)=>{const got=meta[stage]?.inputShape;if(!got)return; if(got.length!==expected.length||got.some((v,i)=>v!==expected[i]))add('stage-shape-mismatch',stage+' input shape does not match pipeline shape');};
+  if(shape&&shape.length===4&&shape.every(v=>Number.isSafeInteger(v)&&v>0)){
+   compatible('predictNoise',shape);compatible('schedulerStep',shape);
+  }
+  return {ok:issues.length===0,status:issues.length?'blocked':'ready',issues,plan:{steps,latentShape:shape,latentBytes,conditioningBytes,estimatedPeakTrackedBytes:peakEstimate,memoryBudgetBytes:budget,stages:stages.map(name=>({name,declared:!!meta[name]})),warning:'Estimate covers declared Float32Array tensors only; ONNX Runtime, WASM, adapter workspaces and decoded image buffers are excluded.'}};
+ }
+ window.__NEMU_LATENT_DIFFUSION_PREFLIGHT__=prepareLatentDiffusionExecution;
  function createLatentDiffusionExecutionController(adapters,options={}){
   const fail=reason=>({ok:false,status:'failed',reason,completedSteps:0,totalSteps:0,image:null});
   if(!adapters||['encodeText','createLatents','predictNoise','schedulerStep','decodeLatents'].some(k=>typeof adapters[k]!=='function'))return fail('diffusion-adapters-invalid');
