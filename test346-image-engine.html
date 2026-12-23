@@ -674,7 +674,7 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
 
 
  function prepareLatentDiffusionExecution(request={},adapterMetadata={},options={}){
-  const issues=[],stages=['encodeText','createLatents','predictNoise','schedulerStep','decodeLatents'];
+  const issues=[];
   const add=(code,detail)=>issues.push({code,detail});
   if(!request||typeof request!=='object')add('request-invalid','request must be an object');
   const prompt=typeof request.prompt==='string'?request.prompt.trim():'';
