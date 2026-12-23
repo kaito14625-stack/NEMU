@@ -393,6 +393,41 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
  add('ONNX入力テンソル変換',ortAdapterOK?'float32・uint8の型／形状を保持':'失敗',ortAdapterOK?'good':'bad');
  add('ONNX入力名・形状の厳密照合',ortAdapterOK?'不足・余分な入力名と形状不一致を拒否':'失敗',ortAdapterOK?'good':'bad');
 
+
+ function validateOrtOutputs(session,outputs,outputSpecs,maxOutputBytes=67108864){
+  if(!session||!Array.isArray(session.outputNames)||!outputs||typeof outputs!=='object'||!Array.isArray(outputSpecs))throw Error('ort-output-contract-invalid');
+  if(!Number.isSafeInteger(maxOutputBytes)||maxOutputBytes<=0)throw Error('ort-output-memory-limit');
+  const actual=Object.keys(outputs),expected=session.outputNames.slice(),specNames=outputSpecs.map(x=>x&&x.name);
+  if(actual.length!==expected.length||expected.some(n=>!Object.prototype.hasOwnProperty.call(outputs,n))||actual.some(n=>!expected.includes(n)))throw Error('ort-output-name-mismatch');
+  if(specNames.length!==expected.length||new Set(specNames).size!==specNames.length||expected.some(n=>!specNames.includes(n)))throw Error('ort-output-spec-mismatch');
+  const sizeByType={float32:4,float16:2,int8:1,uint8:1,int32:4,int64:8,bool:1},normalized={};
+  for(const spec of outputSpecs){
+   if(!spec||typeof spec.name!=='string')throw Error('ort-output-spec-invalid');
+   const value=outputs[spec.name];if(!value||!value.data||!Array.isArray(value.dims)||typeof value.type!=='string')throw Error('ort-output-value-invalid-'+spec.name);
+   const size=sizeByType[value.type];if(!size)throw Error('ort-output-type-unsupported-'+spec.name);
+   if(spec.dtype&&spec.dtype!==value.type)throw Error('ort-output-type-mismatch-'+spec.name);
+   if(!Array.isArray(spec.shape)||spec.shape.length!==value.dims.length||spec.shape.some((n,i)=>n!==null&&n!==-1&&n!==value.dims[i]))throw Error('ort-output-shape-mismatch-'+spec.name);
+   const shapeBytes=bytesFor(value.type==='bool'?'uint8':value.type,value.dims);
+   if(shapeBytes===null||shapeBytes>maxOutputBytes||value.data.length!==shapeBytes/size)throw Error('ort-output-data-length-mismatch-'+spec.name);
+   normalized[spec.name]={type:value.type,dims:value.dims.slice(),data:value.data,byteLength:shapeBytes};
+  }
+  return normalized;
+ }
+ const mockOutputSession={outputNames:['image_latent']};
+ const mockOutputs={image_latent:{type:'float32',dims:[1,2,2],data:new Float32Array([0.1,0.2,0.3,0.4])}};
+ const outputSpecs=[{name:'image_latent',dtype:'float32',shape:[1,2,2]}];
+ const normalizedOutput=validateOrtOutputs(mockOutputSession,mockOutputs,outputSpecs,128);
+ let outputMissingRejected=false,outputExtraRejected=false,outputShapeRejected=false,outputTypeRejected=false,outputLengthRejected=false,outputBudgetRejected=false;
+ try{validateOrtOutputs({outputNames:['image_latent','aux']},mockOutputs,outputSpecs);}catch(e){outputMissingRejected=String(e.message).includes('ort-output-name-mismatch');}
+ try{validateOrtOutputs(mockOutputSession,{...mockOutputs,extra:{type:'float32',dims:[1],data:new Float32Array([1])}},outputSpecs);}catch(e){outputExtraRejected=String(e.message).includes('ort-output-name-mismatch');}
+ try{validateOrtOutputs(mockOutputSession,mockOutputs,[{name:'image_latent',dtype:'float32',shape:[1,4]}]);}catch(e){outputShapeRejected=String(e.message).includes('ort-output-shape-mismatch');}
+ try{validateOrtOutputs(mockOutputSession,mockOutputs,[{name:'image_latent',dtype:'float16',shape:[1,2,2]}]);}catch(e){outputTypeRejected=String(e.message).includes('ort-output-type-mismatch');}
+ try{validateOrtOutputs(mockOutputSession,{image_latent:{type:'float32',dims:[1,2,2],data:new Float32Array([1])}},outputSpecs);}catch(e){outputLengthRejected=String(e.message).includes('ort-output-data-length-mismatch');}
+ try{validateOrtOutputs(mockOutputSession,mockOutputs,outputSpecs,8);}catch(e){outputBudgetRejected=String(e.message).includes('ort-output-data-length-mismatch');}
+ const ortOutputOK=normalizedOutput.image_latent.byteLength===16&&Array.from(normalizedOutput.image_latent.data).length===4&&outputMissingRejected&&outputExtraRejected&&outputShapeRejected&&outputTypeRejected&&outputLengthRejected&&outputBudgetRejected;
+ add('ONNX出力テンソル検証',ortOutputOK?'出力名・型・形状・要素数・容量を照合':'失敗',ortOutputOK?'good':'bad');
+ add('ONNX出力異常系',ortOutputOK?'欠落・余分・型／形状／長さ不一致を拒否':'失敗',ortOutputOK?'good':'bad');
+
  const chunkPackageManifest={schema:'nemu.model.package.v1',modelId:'nemu-chunk-fixture',revision:'fixture-1',shards:[{id:'chunked',file:'chunked.bin',sizeBytes:3,sha256:'039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81',chunks:chunkManifest.chunks}],tensors:[{name:'chunked.bytes',shardId:'chunked',dtype:'uint8',shape:[3],offsetBytes:0,lengthBytes:3}]};
  const chunkPackageLoad=await loadVerifiedModelPackage(chunkPackageManifest,{chunked:chunkFixture},createNemuModelLoader());
  const chunkPackageOK=chunkPackageLoad.ok&&chunkPackageLoad.state==='ready'&&chunkPackageLoad.verifiedBytes===3&&chunkPackageLoad.verifiedShards[0]?.chunked===true;
@@ -413,8 +448,8 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
  const memoryPlan=planModelChunks(96*1048576,32*1048576);
  add('ローダー状態遷移',loaderTests.ok?'検証→確認済み→準備完了／失敗・取消を確認':'状態遷移テスト失敗',loaderTests.ok?'good':'bad');
  add('メモリ段階処理','最大 '+memoryPlan.chunkBytes/1048576+' MB/chunk・総量 '+memoryPlan.totalChunks+' chunk','');
- const finalOK=ok&&loaderTests.ok&&memoryPlan.ok&&realBufferTest&&rejectTests&&chunkTests&&chunkPackageOK&&tensorStreamOK&&ortAdapterOK;
- return {ok:finalOK,structureOK,schemaOK,uniqueShardIds,shardValid,pathSafetyOK,uniqueTensorNames,tensorValid,noOverlap,totalBytes,downloadedBytes:0,hashAvailable,hashVerified,fixtureHash,expectedFixtureHash,hashError,actualModelWeights:false,synthetic:true,loader:{ok:loaderTests.ok,states:loaderTests.states},verifiedBufferTest:{ok:realBufferTest,verifiedBytes:verifiedLoad.verifiedBytes,verifiedShards:verifiedLoad.verifiedShards,corruptRejected:!corruptLoad.ok,sizeMismatchRejected:!wrongSizeLoad.ok},memoryPlan,checks:['schema','shard-id','safe-relative-path','sha256-format','tensor-name-unique','tensor-byte-length','alignment','safe-integer-range','shard-boundary','overlap','sha256-known-vector','loader-state-machine','chunk-memory-plan','real-buffer-sha256','corrupt-buffer-rejection','size-mismatch-rejection','blob-chunk-stream-hash','chunk-corruption-rejection','chunk-gap-rejection','chunk-memory-budget-enforcement','blob-backed-package-loader-integration','verified-tensor-range-streaming','tensor-corruption-rejection','tensor-bounds-rejection','ort-tensor-dtype-decoding','ort-input-name-validation','ort-input-shape-validation','ort-input-missing-rejection','ort-input-unexpected-rejection']};
+ const finalOK=ok&&loaderTests.ok&&memoryPlan.ok&&realBufferTest&&rejectTests&&chunkTests&&chunkPackageOK&&tensorStreamOK&&ortAdapterOK&&ortOutputOK;
+ return {ok:finalOK,structureOK,schemaOK,uniqueShardIds,shardValid,pathSafetyOK,uniqueTensorNames,tensorValid,noOverlap,totalBytes,downloadedBytes:0,hashAvailable,hashVerified,fixtureHash,expectedFixtureHash,hashError,actualModelWeights:false,synthetic:true,loader:{ok:loaderTests.ok,states:loaderTests.states},verifiedBufferTest:{ok:realBufferTest,verifiedBytes:verifiedLoad.verifiedBytes,verifiedShards:verifiedLoad.verifiedShards,corruptRejected:!corruptLoad.ok,sizeMismatchRejected:!wrongSizeLoad.ok},memoryPlan,checks:['schema','shard-id','safe-relative-path','sha256-format','tensor-name-unique','tensor-byte-length','alignment','safe-integer-range','shard-boundary','overlap','sha256-known-vector','loader-state-machine','chunk-memory-plan','real-buffer-sha256','corrupt-buffer-rejection','size-mismatch-rejection','blob-chunk-stream-hash','chunk-corruption-rejection','chunk-gap-rejection','chunk-memory-budget-enforcement','blob-backed-package-loader-integration','verified-tensor-range-streaming','tensor-corruption-rejection','tensor-bounds-rejection','ort-tensor-dtype-decoding','ort-input-name-validation','ort-input-shape-validation','ort-input-missing-rejection','ort-input-unexpected-rejection','ort-output-name-validation','ort-output-type-validation','ort-output-shape-validation','ort-output-data-length-validation','ort-output-memory-limit']};
 }
 function createNemuModelLoader(){
  const allowed={idle:['validating'],validating:['verified','failed','cancelled'],verified:['ready','failed','cancelled'],ready:['idle'],failed:['idle','validating'],cancelled:['idle','validating']};
@@ -440,7 +475,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.823",
+  version:"3.824",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
