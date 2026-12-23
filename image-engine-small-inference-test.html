@@ -69,17 +69,22 @@ function item(k,v,c){const d=document.createElement("div");d.className="row";con
 async function networkPreflight(){
  const out=$("networkStatus");const results=[];
  async function check(label,url,method="HEAD",headers={}){
+  let r=null;
   try{
-   const r=await fetch(url,{method,headers,cache:"no-store"});
-   const v=label+": HTTP "+r.status+" "+r.statusText+"; type="+(r.headers.get("content-type")||"unknown")+"; length="+(r.headers.get("content-length")||"unknown");
+   const controller=new AbortController();
+   const timer=setTimeout(()=>controller.abort(),12000);
+   try{r=await fetch(url,{method,headers,cache:"no-store",signal:controller.signal});}
+   finally{clearTimeout(timer)}
+   const v=label+": HTTP "+r.status+" "+r.statusText+"; type="+(r.headers.get("content-type")||"unknown")+"; length="+(r.headers.get("content-length")||"unknown")+"; range="+(r.headers.get("content-range")||"none");
    results.push(v);log(v);
    if(!r.ok)throw new Error(label+" HTTP "+r.status);
-   return true;
-  }catch(e){const v=label+": FETCH ERROR "+(e.message||e);results.push(v);log(v);return false}
+   if(method==="GET"&&r.body){if(r.status===206){const bytes=await r.arrayBuffer();log(label+": received "+bytes.byteLength+" bytes; signature="+Array.from(new Uint8Array(bytes.slice(0,8))).map(x=>x.toString(16).padStart(2,"0")).join(" "));}else{await r.body.cancel();log(label+": server ignored Range; body canceled to avoid large download");}}
+   return method!=="GET"||r.status===206;
+  }catch(e){if(r?.body)try{await r.body.cancel()}catch(_){}const v=label+": FETCH ERROR "+(e.name==="AbortError"?"timeout":e.message||e);results.push(v);log(v);return false}
  }
  const a=await check("ORT WASM HEAD",WASM);
  const b=await check("MODEL RANGE GET",MODEL,"GET",{"Range":"bytes=0-63"});
- out.textContent=(a&&b)?"通信検査成功。モデル・WASM配布先へブラウザから接続可能です。":"通信検査に問題があります。ログに失敗箇所を表示しました。";
+ out.textContent=(a&&b)?"通信検査成功。WASMとモデルの部分取得に対応しています。": "通信検査に問題があります。ログにHTTP状態・Range対応・タイムアウトを表示しました。";
  out.className=(a&&b)?"good":"bad";
 }
 async function diagnose(){
