@@ -596,19 +596,44 @@ async function loadVerifiedModelPackage(manifest,bufferMap,loader,options={}){
  const activeLoader=loader||window.__NEMU_MODEL_LOADER__||createNemuModelLoader();let token;
  const signal=options.signal;
  const checkCancelled=()=>{if(signal&&signal.aborted)throw Error('model-load-cancelled');};
+ const cap=(name,fallback,hardMax)=>{const v=options[name]===undefined?fallback:options[name];if(!Number.isSafeInteger(v)||v<=0||v>hardMax)throw Error('invalid-loader-budget-'+name);return v;};
  try{
   checkCancelled();
   if(!manifest||manifest.schema!=='nemu.model.package.v1'||!Array.isArray(manifest.shards)||!Array.isArray(manifest.tensors)||!bufferMap||typeof bufferMap!=='object')throw Error('invalid-manifest');
-  const signatureCheck=validateModelPackageSignature(manifest);if(!signatureCheck.ok)throw Error(signatureCheck.reason);
-  const maxShards=Number.isSafeInteger(options.maxShards)?options.maxShards:128,maxTensors=Number.isSafeInteger(options.maxTensors)?options.maxTensors:20000,maxTotalBytes=Number.isSafeInteger(options.maxTotalBytes)?options.maxTotalBytes:2147483648,maxShardBytes=Number.isSafeInteger(options.maxShardBytes)?options.maxShardBytes:536870912;
+  const maxShards=cap('maxShards',128,512),maxTensors=cap('maxTensors',20000,100000),maxTotalBytes=cap('maxTotalBytes',2147483648,8589934592),maxShardBytes=cap('maxShardBytes',536870912,2147483648),maxTensorBytes=cap('maxTensorBytes',67108864,536870912),chunkBudgetBytes=cap('chunkBudgetBytes',1048576,8388608);
   if(manifest.shards.length===0||manifest.shards.length>maxShards||manifest.tensors.length===0||manifest.tensors.length>maxTensors)throw Error('manifest-count-limit');
-  let declaredTotal=0;for(const sh of manifest.shards){if(!sh||!Number.isSafeInteger(sh.sizeBytes)||sh.sizeBytes<=0||sh.sizeBytes>maxShardBytes)throw Error('shard-size-limit');declaredTotal+=sh.sizeBytes;if(!Number.isSafeInteger(declaredTotal)||declaredTotal>maxTotalBytes)throw Error('manifest-total-size-limit');}
-  token=activeLoader.begin();const shardIds=new Set(),tensorNames=new Set(),verified=[];
-  for(const shard of manifest.shards){checkCancelled();if(!shard||typeof shard.id!=='string'||shardIds.has(shard.id)||!Number.isSafeInteger(shard.sizeBytes)||shard.sizeBytes<0)throw Error('invalid-shard-metadata');shardIds.add(shard.id);const payload=bufferMap[shard.id];const isBlob=typeof Blob!=='undefined'&&payload instanceof Blob&&Array.isArray(shard.chunks);const progress=typeof options.onProgress==='function'?v=>{try{options.onProgress({...v,shardId:shard.id});}catch(e){}}:undefined;const result=isBlob?await verifyModelShardChunks(payload,shard,Number.isSafeInteger(options.chunkBudgetBytes)?options.chunkBudgetBytes:1048576,progress,signal):await verifyModelShardBytes(payload,shard);checkCancelled();if(!result.ok)throw Error(result.reason==='cancelled'?'model-load-cancelled':'shard-'+shard.id+':'+result.reason);verified.push({id:shard.id,byteLength:result.byteLength??result.bytesProcessed,hashVerified:isBlob?false:result.hashVerified,chunkHashesVerified:isBlob,shardHashVerified:isBlob?false:result.hashVerified,chunked:isBlob});}
-  for(const tensor of manifest.tensors){if(!tensor||typeof tensor.name!=='string'||tensorNames.has(tensor.name)||!shardIds.has(tensor.shardId)||!Number.isSafeInteger(tensor.offsetBytes)||!Number.isSafeInteger(tensor.lengthBytes)||tensor.offsetBytes<0||tensor.lengthBytes<0)throw Error('invalid-tensor-metadata');tensorNames.add(tensor.name);const shard=manifest.shards.find(x=>x.id===tensor.shardId),expected=bytesFor(tensor.dtype,tensor.shape),align={float32:4,float16:2,int32:4,int64:8}[tensor.dtype]||1;const end=tensor.offsetBytes+tensor.lengthBytes;if(!safePath(shard.file)||expected===null||tensor.lengthBytes!==expected||tensor.offsetBytes%align!==0||!Number.isSafeInteger(end)||end>shard.sizeBytes)throw Error('tensor-out-of-bounds-or-shape-mismatch');}
+  const signatureCheck=validateModelPackageSignature(manifest);if(!signatureCheck.ok)throw Error(signatureCheck.reason);
+  const shardById=new Map(),tensorNames=new Set();let declaredTotal=0;
+  for(const shard of manifest.shards){
+   checkCancelled();
+   if(!shard||typeof shard.id!=='string'||!shard.id.trim()||shardById.has(shard.id)||!safeModelPath(shard.file)||!Number.isSafeInteger(shard.sizeBytes)||shard.sizeBytes<=0||shard.sizeBytes>maxShardBytes||!validHash(shard.sha256))throw Error('invalid-shard-metadata');
+   declaredTotal+=shard.sizeBytes;if(!Number.isSafeInteger(declaredTotal)||declaredTotal>maxTotalBytes)throw Error('manifest-total-size-limit');
+   shardById.set(shard.id,shard);
+  }
+  for(const tensor of manifest.tensors){
+   checkCancelled();
+   if(!tensor||typeof tensor.name!=='string'||!tensor.name.trim()||tensorNames.has(tensor.name)||!shardById.has(tensor.shardId))throw Error('invalid-tensor-identity');
+   const expected=modelTensorBytes(tensor.dtype,tensor.shape),end=tensor.offsetBytes+tensor.lengthBytes;
+   if(expected===null||expected>maxTensorBytes||!Number.isSafeInteger(tensor.offsetBytes)||tensor.offsetBytes<0||!Number.isSafeInteger(tensor.lengthBytes)||tensor.lengthBytes!==expected||!Number.isSafeInteger(end))throw Error('invalid-tensor-size');
+   const shard=shardById.get(tensor.shardId),align={float32:4,float16:2,int32:4,int64:8}[tensor.dtype]||1;
+   if(tensor.offsetBytes%align!==0||end>shard.sizeBytes)throw Error('tensor-out-of-bounds-or-alignment');
+   tensorNames.add(tensor.name);
+  }
   const rangeIndex=validateTensorRangeIndex(manifest.tensors);if(!rangeIndex.ok)throw Error(rangeIndex.reason);
+  checkCancelled();
+  token=activeLoader.begin();const verified=[];
+  for(const shard of manifest.shards){
+   checkCancelled();
+   if(!Object.prototype.hasOwnProperty.call(bufferMap,shard.id))throw Error('shard-payload-missing-'+shard.id);
+   const payload=bufferMap[shard.id],isBlob=typeof Blob!=='undefined'&&payload instanceof Blob&&Array.isArray(shard.chunks);
+   const progress=typeof options.onProgress==='function'?v=>{try{options.onProgress({...v,shardId:shard.id});}catch(e){}checkCancelled();}:undefined;
+   const result=isBlob?await verifyModelShardChunks(payload,shard,chunkBudgetBytes,progress,signal):await verifyModelShardBytes(payload,shard);
+   checkCancelled();
+   if(!result.ok)throw Error(result.reason==='cancelled'?'model-load-cancelled':'shard-'+shard.id+':'+result.reason);
+   verified.push({id:shard.id,byteLength:result.byteLength??result.bytesProcessed,hashVerified:isBlob?false:result.hashVerified,chunkHashesVerified:isBlob,shardHashVerified:isBlob?false:result.hashVerified,chunked:isBlob,order:verified.length});
+  }
   checkCancelled();if(!activeLoader.verify(token))throw Error('loader-token-invalid');checkCancelled();if(!activeLoader.ready(token))throw Error('loader-ready-transition-failed');
-  return {ok:true,state:activeLoader.state,verifiedShards:verified,verifiedBytes:verified.reduce((n,x)=>n+x.byteLength,0),downloadedBytes:0,signatureVerified:signatureCheck.verified,signatureBindings:signatureCheck.bindings,integrityScope:verified.some(x=>x.chunked)?'per-chunk-only':'whole-shard',actualModelWeights:false,synthetic:true};
+  return {ok:true,state:activeLoader.state,verifiedShards:verified,verifiedBytes:verified.reduce((n,x)=>n+x.byteLength,0),declaredBytes:declaredTotal,chunkBudgetBytes,downloadedBytes:0,signatureVerified:signatureCheck.verified,signatureBindings:signatureCheck.bindings,integrityScope:verified.some(x=>x.chunked)?'per-chunk-only':'whole-shard',validationBeforePayloadRead:true,manifestOrderPreserved:true,actualModelWeights:false,synthetic:true};
  }catch(e){const message=String(e&&e.message||e);if(token!==undefined){if(message==='model-load-cancelled'&&activeLoader.generation===token)activeLoader.cancel();else activeLoader.fail(token,message);}return {ok:false,state:activeLoader.state,reason:message,verifiedShards:[],verifiedBytes:0,downloadedBytes:0,actualModelWeights:false,synthetic:true};}
 }
 window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
