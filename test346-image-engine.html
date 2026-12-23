@@ -8,7 +8,7 @@
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
 <div class="card"><strong>実行方式の判定</strong><div id="decision" class="warn">診断待ち</div><p>重要：Safari 26自体はWebGPUを搭載していますが、ONNX Runtime Webの公式対応表ではSafari iOSのWebGPU Execution Providerは未対応扱いです。ブラウザがWebGPUを検出しただけでは、ONNXモデルが実行できる証明になりません。WASMは対応していますが、iPhoneのメモリ上限・モデル読み込み時の複製・演算速度が別の制約になります。</p></div>
-<div class="card"><strong>ONNX Runtime 実推論テスト（モデル重みなし）</strong><p>ONNX Runtime Webを読み込み、1要素のIdentity ONNXモデルをWASMで実際に推論します。約数MBのランタイム資材のみ取得し、画像生成モデルはダウンロードしません。</p><button id="runOrt">ONNX Runtimeの実推論を検証</button><p id="ortStatus" role="status">未実行。ボタンを押すと開始します。</p><div id="ortRows"></div></div>
+<div class="card"><strong>ONNX Runtime 実推論テスト（モデル重みなし）</strong><p>ONNX Runtime Webを読み込み、1要素のIdentity ONNXモデルをWASMで実際に推論します。約数MBのランタイム資材のみ取得し、画像生成モデルはダウンロードしません。</p><button id="runOrt">ONNX演算グラフ（Add＋ReLU）を検証</button><p id="ortStatus" role="status">未実行。ボタンを押すと開始します。</p><div id="ortRows"></div></div>
 <div class="card"><strong>検査ログ</strong><div id="log">初期化完了。モデル重みは取得していません。</div></div>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id);const log=s=>$('log').textContent+='\\n'+s;const row=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);$('rows').append(d)};
@@ -115,33 +115,36 @@ $('decision').textContent=decision;$('decision').className=compute?'good':'bad';
 async function runOrtInference(){
  const button=$('runOrt'),status=$('ortStatus'),rows=$('ortRows');
  button.disabled=true;rows.replaceChildren();status.textContent='ONNX Runtime Webを読み込み中…';
- const add=(name,value,cls='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=name;b.className='value '+cls;b.textContent=value;d.append(a,b);rows.append(d);};
+ const add=(name,value,cls='')=>{const d=document.createElement('div');d.className='row';const x=document.createElement('span'),y=document.createElement('span');x.textContent=name;y.className='value '+cls;y.textContent=value;d.append(x,y);rows.append(d);};
  try{
   const ort=await import('https://esm.run/onnxruntime-web@1.22.0/wasm');
   ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
   ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;
   add('ランタイム',ort.env.versions?.common||'ロード成功','good');
   const enc=new TextEncoder();
-  const vi=n=>{const s=enc.encode(n),dim=[...fieldV(1,1)],shape=fieldB(1,dim),tensor=[...fieldV(1,1),...fieldB(2,shape)],type=fieldB(1,tensor);return [...fieldB(1,[...s]),...fieldB(2,type)];};
   const varint=n=>{const a=[];let x=Number(n);while(x>127){a.push((x&127)|128);x=Math.floor(x/128);}a.push(x);return a;};
-  const fieldV=(id,n)=>[...varint(id*8),...varint(n)];
-  const fieldB=(id,b)=>[...varint(id*8+2),...varint(b.length),...b];
-  const str=s=>[...enc.encode(s)];
-  const valueInfo=n=>{const dim=fieldV(1,1),shape=fieldB(1,dim),tensor=[...fieldV(1,1),...fieldB(2,shape)],type=fieldB(1,tensor);return [...fieldB(1,str(n)),...fieldB(2,type)];};
-  const node=[...fieldB(1,str('x')),...fieldB(2,str('y')),...fieldB(4,str('Identity'))];
-  const graph=[...fieldB(1,node),...fieldB(2,str('nemu_identity')),...fieldB(11,valueInfo('x')),...fieldB(12,valueInfo('y'))];
-  const opset=fieldV(2,13);
-  const model=new Uint8Array([...fieldV(1,8),...fieldB(7,graph),...fieldB(8,opset)]);
+  const fv=(id,n)=>[...varint(id*8),...varint(n)];
+  const fb=(id,v)=>[...varint(id*8+2),...varint(v.length),...v];
+  const s=v=>[...enc.encode(v)];
+  const dim=fv(1,4),shape=fb(1,dim),tensorType=[...fv(1,1),...fb(2,shape)],type=fb(1,tensorType);
+  const valueInfo=n=>[...fb(1,s(n)),...fb(2,type)];
+  const node=(inputs,output,op)=>[...inputs.flatMap(v=>fb(1,s(v))),...fb(2,s(output)),...fb(4,s(op))];
+  const bias=new Float32Array([1,-1,0.5,-5]),raw=new Uint8Array(16),dv=new DataView(raw.buffer);
+  for(let i=0;i<4;i++)dv.setFloat32(i*4,bias[i],true);
+  const dims=fb(1,[...varint(4)]),dataType=fv(2,1),floatData=fb(4,[...raw]),tensor=[...dims,...dataType,...floatData,...fb(8,s('bias'))];
+  const graph=[...fb(1,node(['x','bias'],'sum','Add')),...fb(1,node(['sum'],'y','Relu')),...fb(2,s('nemu_add_relu')),...fb(5,tensor),...fb(11,valueInfo('x')),...fb(12,valueInfo('y'))];
+  const opset=fv(2,13),model=new Uint8Array([...fv(1,8),...fb(7,graph),...fb(8,opset)]);
   const session=await ort.InferenceSession.create(model,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
   add('ONNXセッション','作成成功','good');
-  const input=new ort.Tensor('float32',new Float32Array([3.25]),[1]);
-  const output=await session.run({x:input});
-  const actual=output.y.data[0],ok=Math.abs(actual-3.25)<1e-6;
-  add('WASM実推論',ok?'成功':'値不一致',''+(ok?'good':'bad'));
-  add('入力→出力',String(actual),ok?'good':'bad');
-  add('モデルサイズ',model.byteLength+' bytes（合成Identityモデル）','');
-  status.textContent=ok?'成功：ONNX RuntimeのWASMでモデル推論が完了しました。画像生成モデルの推論はまだ未実装です。':'失敗：出力値が一致しません。下のログを確認してください。';
-  log('ONNX Runtime WASM inference: '+(ok?'PASS':'FAIL')+' / input=3.25 / output='+actual+' / modelBytes='+model.byteLength);
+  const inputValues=new Float32Array([-2,0.5,2,4]),input=new ort.Tensor('float32',inputValues,[4]);
+  const output=await session.run({x:input}),actual=Array.from(output.y.data),expected=[0,0,2.5,0];
+  const maxError=Math.max(...actual.map((v,i)=>Math.abs(v-expected[i]))),ok=actual.length===4&&maxError<1e-6;
+  add('演算グラフ','Add → ReLU','good');
+  add('WASM実推論',ok?'成功':'値不一致',ok?'good':'bad');
+  add('出力照合',JSON.stringify(actual)+' / 最大誤差 '+maxError,ok?'good':'bad');
+  add('モデルサイズ',model.byteLength+' bytes（4要素Add+ReLUモデル）','');
+  status.textContent=ok?'成功：AddとReLUの2演算を含むONNXモデルをWASMで推論できました。画像生成モデルの推論はまだ未実装です。':'失敗：期待値と一致しません。検査ログを確認してください。';
+  log('ONNX Runtime WASM Add+ReLU: '+(ok?'PASS':'FAIL')+' / output='+JSON.stringify(actual)+' / maxError='+maxError+' / modelBytes='+model.byteLength);
   await session.release();
  }catch(e){add('ONNX Runtime実推論','失敗: '+(e?.message||String(e)),'bad');status.textContent='失敗：'+(e?.message||String(e));log('ONNX Runtime error: '+(e?.stack||e));}
  finally{button.disabled=false;}
