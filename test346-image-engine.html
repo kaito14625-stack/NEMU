@@ -285,6 +285,7 @@ async function runOrtInference(){
 
   let condOK=false,condErr=Infinity,condActual=[];
   try{
+   const tint64=(name,dims,values)=>{const raw=new Uint8Array(values.length*8),dv=new DataView(raw.buffer);values.forEach((v,i)=>dv.setBigInt64(i*8,BigInt(v),true));return [...dims.flatMap(d=>fv(1,d)),...fv(2,7),...fb(8,s(name)),...fb(9,[...raw])];};
    const textVec=[0.5,-1],features=[1,2,3,4,2,1,0,-1];
    const nodes=[
     node2(['Text','TW'],'P','MatMul'),
@@ -297,7 +298,7 @@ async function runOrtInference(){
    ];
    const graph=[
     ...nodes.map(n=>fb(1,n)),...fb(2,s('nemu_text_conditioned_feature_modulation')),
-    ...[tdata('TW',[2,4],[1,0,0,1,1,1,-1,1]),tdata('TB',[4],[0,0,0,0]),tdata('shape',[4],[1,1,2,2]),tdata('one',[1],[1])].map(t=>fb(5,t)),
+    ...[tdata('TW',[2,4],[1,0,0,1,1,1,-1,1]),tdata('TB',[4],[0,0,0,0]),tint64('shape',[4],[1,1,2,2]),tdata('one',[1],[1])].map(t=>fb(5,t)),
     ...[vi('Text',[1,2]),vi('X',[1,2,2,2])].map(x=>fb(11,x)),
     ...[vi('Y',[1,2,2,2])].map(x=>fb(12,x))
    ];
@@ -336,7 +337,7 @@ async function runOrtInference(){
    await sess.release();
   }catch(err){add('VAEデコーダー拡大演算','失敗 '+(err?.message||String(err)),'bad');log('VAE primitive: '+(err?.stack||err));}
   status.textContent=(ok?'成功：InstanceNormalization':'失敗：InstanceNormalization')+' / '+(attOK?'Attention成功':'Attention失敗')+' / '+(blockOK?'U-Net残差ブロック成功':'U-Net残差ブロック失敗')+' / '+(groupOK?'GroupNorm成功':'GroupNorm失敗')+'。実際の画像生成モデル推論はまだ未実装です。';
-  publishImageEngineReport(status.textContent,!ok||!attOK||!blockOK||!groupOK);
+  publishImageEngineReport(status.textContent,!ok||!attOK||!blockOK||!groupOK||!condOK||!vaeOK);
   await session.release();
 
  }catch(e){add('ONNX Runtime実推論','失敗: '+(e?.message||String(e)),'bad');status.textContent='失敗：'+(e?.message||String(e));publishImageEngineReport(status.textContent,true);log('ONNX Runtime error: '+(e?.stack||e));}
