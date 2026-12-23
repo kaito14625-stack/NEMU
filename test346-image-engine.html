@@ -314,7 +314,7 @@ function validateModelPackageForInference(manifest,session,options={}){
  if(!exact(session.outputNames,outputNames))return fail('inference-session-output-name-mismatch');
  return {ok:true,verified:true,bindings:signature.bindings,totalBytes:total,shards:manifest.shards.length,tensors:manifest.tensors.length};
 }
-function safeModelPath(path){return typeof path==='string'&&path.length>0&&!path.startsWith('/')&&!path.includes('\\\\')&&!/^[a-z][a-z0-9+.-]*:/i.test(path)&&!path.split('/').some(p=>p==='..'||p==='.'||p==='');}
+function safeModelPath(path){return typeof path==='string'&&path.length>0&&!path.startsWith('/')&&!path.includes('\\')&&!/^[a-z][a-z0-9+.-]*:/i.test(path)&&!path.split('/').some(p=>p==='..'||p==='.'||p==='');}
 function modelTensorBytes(dtype,shape){const size={float32:4,float16:2,int8:1,uint8:1,int32:4,int64:8}[dtype];if(!size||!Array.isArray(shape)||!shape.length||shape.some(n=>!Number.isSafeInteger(n)||n<=0))return null;let n=1;for(const d of shape){if(n>Number.MAX_SAFE_INTEGER/d)return null;n*=d;}const bytes=n*size;return Number.isSafeInteger(bytes)?bytes:null;}
 window.__NEMU_MODEL_INFERENCE_CONTRACT__=validateModelPackageForInference;
 
@@ -533,6 +533,17 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
 
  const packageSignatureFixture={schema:'nemu.model.package.v1',tensors:[{name:'latent.input',dtype:'float32',shape:[1,1,2,2]},{name:'latent.output',dtype:'float32',shape:[1,1,2,2]}],signature:{schema:'nemu.tensor.signature.v1',inputs:[{name:'x',tensorName:'latent.input',dtype:'float32',shape:[1,1,2,2],layout:'NCHW',role:'latent'}],outputs:[{name:'y',tensorName:'latent.output',dtype:'float32',shape:[1,1,2,2],layout:'NCHW',role:'image_latent'}]}};
  const packageSignatureGood=validateModelPackageSignature(packageSignatureFixture);
+
+ const inferenceContractFixture={...packageSignatureFixture,shards:[{id:'fixture-shard',file:'weights/fixture.bin',sizeBytes:32,sha256:'b'.repeat(64)}],tensors:[{name:'latent.input',shardId:'fixture-shard',dtype:'float32',shape:[1,1,2,2],offsetBytes:0,lengthBytes:16},{name:'latent.output',shardId:'fixture-shard',dtype:'float32',shape:[1,1,2,2],offsetBytes:16,lengthBytes:16}]};
+ const inferenceContractGood=validateModelPackageForInference(inferenceContractFixture,{inputNames:['x'],outputNames:['y']});
+ const inferenceContractLegacy=validateModelPackageForInference({...inferenceContractFixture,signature:undefined},{inputNames:['x'],outputNames:['y']});
+ const inferenceContractOverlap=validateModelPackageForInference({...inferenceContractFixture,tensors:[inferenceContractFixture.tensors[0],{...inferenceContractFixture.tensors[1],offsetBytes:8}]},{inputNames:['x'],outputNames:['y']});
+ const inferenceContractWrongSession=validateModelPackageForInference(inferenceContractFixture,{inputNames:['wrong'],outputNames:['y']});
+ const inferenceContractPath=validateModelPackageForInference({...inferenceContractFixture,shards:[{...inferenceContractFixture.shards[0],file:'../weights.bin'}]},{inputNames:['x'],outputNames:['y']});
+ const inferenceContractLimit=validateModelPackageForInference(inferenceContractFixture,{inputNames:['x'],outputNames:['y']},{maxTotalBytes:16});
+ const inferenceContractOK=inferenceContractGood.ok&&!inferenceContractLegacy.ok&&!inferenceContractOverlap.ok&&!inferenceContractWrongSession.ok&&!inferenceContractPath.ok&&!inferenceContractLimit.ok;
+ add('推論用パッケージ契約',inferenceContractOK?'署名必須・session名・重複領域・パス・容量上限を検証':'失敗',inferenceContractOK?'good':'bad');
+
  const packageSignatureLegacy=validateModelPackageSignature({schema:'nemu.model.package.v1',tensors:[]});
  const packageBadShape=validateModelPackageSignature({...packageSignatureFixture,signature:{...packageSignatureFixture.signature,inputs:[{...packageSignatureFixture.signature.inputs[0],shape:[1,2]}]}});
  const packageBadTensor=validateModelPackageSignature({...packageSignatureFixture,signature:{...packageSignatureFixture.signature,inputs:[{...packageSignatureFixture.signature.inputs[0],tensorName:'missing'}]}});
