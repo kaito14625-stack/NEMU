@@ -235,6 +235,12 @@ const planInferenceTensorMemory=(specs,manifest,maxBytes)=>{let decodedBytes=0,p
  const extDuplicate=buildOrtExternalData({...extFixture,externalData:[...extFixture.externalData,...extFixture.externalData]},{'ext-1':new Uint8Array([1,2,3,4])},{maxFiles:4});
  const extOverBudget=buildOrtExternalData(extFixture,{'ext-1':new Uint8Array([1,2,3,4])},{maxTotalBytes:3});
  const externalDataChecksOK=extBuilt.ok&&extBuilt.totalBytes===4&&extBuilt.externalData[0].path==='weights/model.data'&&!extBadPath.ok&&!extBadSize.ok&&!extDuplicate.ok&&!extOverBudget.ok;
+ const mockOrtFactory={InferenceSession:{create:async(model,options)=>({inputNames:['input'],outputNames:['output'],receivedModel:model,receivedOptions:options})}};
+ const mockModel=new Uint8Array([9,8,7]),mockShard=new Uint8Array([1,2,3,4]);
+ const externalSession=await createOrtSessionWithExternalData(mockOrtFactory,mockModel,extFixture,{'ext-1':mockShard},{executionProviders:['wasm'],maxExternalDataBytes:16});
+ const externalSessionBridgeOK=externalSession.session.receivedModel===mockModel&&externalSession.session.receivedOptions.externalData.length===1&&externalSession.session.receivedOptions.externalData[0].path==='weights/model.data'&&externalSession.session.receivedOptions.externalData[0].data===mockShard&&externalSession.session.receivedOptions.executionProviders[0]==='wasm'&&externalSession.externalDataBytes===4;
+ let externalOptionsConflict=false;try{await createOrtSessionWithExternalData(mockOrtFactory,mockModel,extFixture,{'ext-1':mockShard},{externalData:[]});}catch(e){externalOptionsConflict=String(e.message).includes('options-conflict');}
+
 
  const fixture=new Uint8Array([1,2,3]),expectedFixtureHash='039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81';
  let hashAvailable=!!(globalThis.crypto&&crypto.subtle&&typeof crypto.subtle.digest==='function'),fixtureHash='',hashVerified=false,hashError='';
@@ -245,6 +251,7 @@ const planInferenceTensorMemory=(specs,manifest,maxBytes)=>{let decodedBytes=0,p
  add('Shard検査',uniqueShardIds&&shardValid&&pathSafetyOK?'一意ID・安全パス・SHA形式 OK':'不正',uniqueShardIds&&shardValid&&pathSafetyOK?'good':'bad');
  add('Tensor配置',uniqueTensorNames&&tensorValid&&noOverlap?'一意名・dtype・整列・範囲・重複なし':'不正',uniqueTensorNames&&tensorValid&&noOverlap?'good':'bad');
  add('ONNX外部重みデータ経路',externalDataChecksOK?'Blob/Uint8Array・相対パス・容量・重複を検証':'失敗',externalDataChecksOK?'good':'bad');
+ add('外部重み付きONNXセッション生成',externalSessionBridgeOK&&!externalOptionsConflict?'正式externalDataオプションへ接続（mock factory検証）':'失敗',externalSessionBridgeOK&&!externalOptionsConflict?'good':'bad');
  add('SHA-256既知値照合',hashAvailable?(hashVerified?'[1,2,3] の既知SHA-256一致':'不一致'):'Web Crypto利用不可',hashAvailable?(hashVerified?'good':'bad'):'warn');
  add('検査サンプル容量',totalBytes+' bytes（架空データ）','');
  add('ファイル取得・重み読込','0 bytes / 未実行','good');
@@ -283,6 +290,22 @@ function buildOrtExternalData(manifest,shardBuffers,options={}){
  return {ok:true,externalData,totalBytes,fileCount:externalData.length};
 }
 window.__NEMU_ORT_EXTERNAL_DATA_BUILDER__=buildOrtExternalData;
+
+async function createOrtSessionWithExternalData(ort,modelBytes,manifest,shardBuffers,sessionOptions={}){
+ if(!ort||!ort.InferenceSession||typeof ort.InferenceSession.create!=='function')throw Error('ort-session-factory-unavailable');
+ if(!modelBytes||(typeof modelBytes!=='object'&&typeof modelBytes!=='string'))throw Error('ort-model-bytes-invalid');
+ if(Object.prototype.hasOwnProperty.call(sessionOptions,'externalData'))throw Error('ort-external-data-options-conflict');
+ const built=buildOrtExternalData(manifest,shardBuffers,{maxFiles:sessionOptions.maxExternalDataFiles,maxTotalBytes:sessionOptions.maxExternalDataBytes});
+ if(!built.ok)throw Error(built.reason);
+ const options={...sessionOptions};
+ delete options.maxExternalDataFiles;delete options.maxExternalDataBytes;
+ options.externalData=built.externalData;
+ const session=await ort.InferenceSession.create(modelBytes,options);
+ if(!session||!Array.isArray(session.inputNames)||!Array.isArray(session.outputNames))throw Error('ort-created-session-contract-invalid');
+ return {session,externalDataFiles:built.fileCount,externalDataBytes:built.totalBytes};
+}
+window.__NEMU_CREATE_ORT_SESSION_WITH_EXTERNAL_DATA__=createOrtSessionWithExternalData;
+
 
 function validateModelPackageSignature(manifest){
  if(!manifest||manifest.schema!=='nemu.model.package.v1'||!Array.isArray(manifest.tensors))return {ok:false,reason:'signature-package-invalid'};
@@ -762,7 +785,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.837",
+  version:"3.838",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
