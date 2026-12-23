@@ -50,9 +50,9 @@ small,.muted{color:#9fb1d4;font-size:12px}a{color:#9fc5ff}
 </div>
 <div class="card">
 <strong>第2段階：実モデルのセッション作成</strong>
-<p>事前確認後に実行できます。押すとText EncoderのONNXファイルをダウンロードし、WASMでセッションを作成します。ファイル容量が大きい場合があり、通信量とiPhoneのメモリを消費します。途中で失敗しても、ほかのモデル部品はダウンロードしません。</p>
+<p>事前確認後に実行できます。押すとText EncoderのONNXファイルをダウンロードし、WASMでセッションを作成します。処理中に中止する場合はページを閉じてください（Safariのメモリ保護のため）。ファイル容量が大きい場合があり、通信量とiPhoneのメモリを消費します。途中で失敗しても、ほかのモデル部品はダウンロードしません。</p>
 <button id="sessionBtn" disabled>Text Encoderを読み込み、実行環境を検証</button>
-<button id="cancelBtn" class="secondary" disabled>処理を中止</button>
+<button id="cancelBtn" class="secondary" disabled>読み込みを中止する場合はページを閉じる</button>
 <p id="sessionStatus" class="muted" role="status">事前確認が必要です。</p>
 </div>
 <div class="card">
@@ -107,18 +107,18 @@ async function inventoryCheck(){
 async function networkPreflight(){
  const out=$("networkStatus");const results=[];
  async function check(label,url,method="HEAD",headers={}){
-  let r=null;
+  let r=null,controller=null,timer=null;
   try{
-   const controller=new AbortController();
-   const timer=setTimeout(()=>controller.abort(),12000);
-   try{r=await fetch(url,{method,headers,cache:"no-store",signal:controller.signal});}
-   finally{clearTimeout(timer)}
+   controller=new AbortController();
+   timer=setTimeout(()=>controller.abort(),12000);
+   r=await fetch(url,{method,headers,cache:"no-store",signal:controller.signal});
    const v=label+": HTTP "+r.status+" "+r.statusText+"; type="+(r.headers.get("content-type")||"unknown")+"; length="+(r.headers.get("content-length")||"unknown")+"; range="+(r.headers.get("content-range")||"none");
    results.push(v);log(v);
    if(!r.ok)throw new Error(label+" HTTP "+r.status);
    if(method==="GET"&&r.body){if(r.status===206){const bytes=await r.arrayBuffer();log(label+": received "+bytes.byteLength+" bytes; signature="+Array.from(new Uint8Array(bytes.slice(0,8))).map(x=>x.toString(16).padStart(2,"0")).join(" "));}else{await r.body.cancel();log(label+": server ignored Range; body canceled to avoid large download");}}
    return method!=="GET"||r.status===206;
   }catch(e){if(r?.body)try{await r.body.cancel()}catch(_){}const v=label+": FETCH ERROR "+(e.name==="AbortError"?"timeout":e.message||e);results.push(v);log(v);return false}
+  finally{if(timer)clearTimeout(timer);}
  }
  const a=await check("ORT WASM HEAD",WASM);
  const b=await check("MODEL RANGE GET",MODEL,"GET",{"Range":"bytes=0-63"});
@@ -188,7 +188,7 @@ $("sessionBtn").addEventListener("click",async()=>{
   activeController=null;$("sessionBtn").disabled=false;$("preflightBtn").disabled=false;$("cancelBtn").disabled=true;
  }
 });
-$("cancelBtn").addEventListener("click",()=>{if(activeController)activeController.abort();$("sessionStatus").textContent="中止要求を送信しました。"});
+$("cancelBtn").addEventListener("click",()=>{$("sessionStatus").textContent="ONNX Runtime内部のモデル取得は中断APIがないため、このページを閉じて処理を終了してください。"});
 diagnose().catch(e=>{$("diagStatus").textContent="診断失敗: "+e.message});
 networkPreflight().catch(e=>{$("networkStatus").textContent="通信検査失敗: "+e.message});
 inventoryCheck();
