@@ -307,6 +307,31 @@ async function createOrtSessionWithExternalData(ort,modelBytes,manifest,shardBuf
 window.__NEMU_CREATE_ORT_SESSION_WITH_EXTERNAL_DATA__=createOrtSessionWithExternalData;
 
 
+
+function inspectOnnxModelGraph(modelBytes,options={}){
+ const fail=reason=>({ok:false,reason,nodeCount:0,operators:[],opsets:[],inputs:0,outputs:0,initializers:0});
+ const bytes=modelBytes instanceof Uint8Array?modelBytes:ArrayBuffer.isView(modelBytes)?new Uint8Array(modelBytes.buffer,modelBytes.byteOffset,modelBytes.byteLength):modelBytes instanceof ArrayBuffer?new Uint8Array(modelBytes):null;
+ const maxBytes=Number.isSafeInteger(options.maxModelBytes)?options.maxModelBytes:67108864;
+ const maxNodes=Number.isSafeInteger(options.maxNodes)?options.maxNodes:100000;
+ if(!bytes||bytes.byteLength===0)return fail('onnx-model-buffer-invalid');
+ if(bytes.byteLength>maxBytes)return fail('onnx-model-size-limit');
+ const readVarint=(b,state,end)=>{let value=0,mul=1;for(let i=0;i<10;i++){if(state.i>=end)throw Error('onnx-protobuf-truncated-varint');const x=b[state.i++];value+=(x&127)*mul;if(!Number.isSafeInteger(value))throw Error('onnx-protobuf-varint-overflow');if(!(x&128))return value;mul*=128;}throw Error('onnx-protobuf-varint-too-long');};
+ const fields=(b,start=0,end=b.length,visit)=>{const state={i:start};while(state.i<end){const tag=readVarint(b,state,end),field=Math.floor(tag/8),wire=tag&7;if(field<=0)throw Error('onnx-protobuf-invalid-tag');let value;if(wire===0)value=readVarint(b,state,end);else if(wire===1){if(state.i+8>end)throw Error('onnx-protobuf-truncated-fixed64');value=b.subarray(state.i,state.i+8);state.i+=8;}else if(wire===2){const n=readVarint(b,state,end);if(n>end-state.i)throw Error('onnx-protobuf-truncated-bytes');value=b.subarray(state.i,state.i+n);state.i+=n;}else if(wire===5){if(state.i+4>end)throw Error('onnx-protobuf-truncated-fixed32');value=b.subarray(state.i,state.i+4);state.i+=4;}else throw Error('onnx-protobuf-unsupported-wire-type');visit(field,wire,value);}if(state.i!==end)throw Error('onnx-protobuf-range-mismatch');};
+ const decodeString=b=>{try{return new TextDecoder('utf-8',{fatal:true}).decode(b);}catch(e){throw Error('onnx-protobuf-invalid-utf8');}};
+ const parseNode=b=>{let op='',domain='';fields(b,0,b.length,(f,w,v)=>{if(w===2&&f===4)op=decodeString(v);else if(w===2&&f===7)domain=decodeString(v);});if(!op)throw Error('onnx-node-op-type-missing');return {op,domain:domain||'ai.onnx'};};
+ const parseOpset=b=>{let domain='',version=0;fields(b,0,b.length,(f,w,v)=>{if(w===2&&f===1)domain=decodeString(v);else if(w===0&&f===2)version=v;});if(!version)throw Error('onnx-opset-version-missing');return {domain:domain||'ai.onnx',version};};
+ let graph=null,irVersion=0,opsets=[];
+ try{
+  fields(bytes,0,bytes.length,(f,w,v)=>{if(f===1&&w===0)irVersion=v;else if(f===7&&w===2){if(graph)throw Error('onnx-multiple-graphs');graph=v;}else if(f===8&&w===2)opsets.push(parseOpset(v));});
+  if(!graph)throw Error('onnx-graph-missing');
+  const nodes=[],operatorCounts=new Map();let inputs=0,outputs=0,initializers=0,graphName='';
+  fields(graph,0,graph.length,(f,w,v)=>{if(f===1&&w===2){if(nodes.length>=maxNodes)throw Error('onnx-node-count-limit');const node=parseNode(v);nodes.push(node);operatorCounts.set(node.domain+':'+node.op,(operatorCounts.get(node.domain+':'+node.op)||0)+1);}else if(f===2&&w===2)graphName=decodeString(v);else if(f===5&&w===2)initializers++;else if(f===11&&w===2)inputs++;else if(f===12&&w===2)outputs++;});
+  const customDomains=Array.from(new Set(nodes.map(n=>n.domain).filter(d=>d!=='ai.onnx'&&d!=='')));
+  return {ok:true,irVersion,graphName,nodeCount:nodes.length,inputs,outputs,initializers,opsets,operators:Array.from(operatorCounts,([name,count])=>({name,count})),customDomains,requiresCustomOperator:customDomains.length>0,modelBytes:bytes.byteLength,staticInspection:true,executionSupportVerified:false};
+ }catch(e){return fail(String(e&&e.message||e));}
+}
+window.__NEMU_ONNX_GRAPH_INSPECTOR__=inspectOnnxModelGraph;
+
 function validateModelPackageSignature(manifest){
  if(!manifest||manifest.schema!=='nemu.model.package.v1'||!Array.isArray(manifest.tensors))return {ok:false,reason:'signature-package-invalid'};
  if(!manifest.signature)return {ok:true,verified:false,legacy:true,bindings:0};
@@ -785,13 +810,14 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.838",
+  version:"3.839",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
   pipeline:window.__NEMU_IMAGE_PIPELINE__||null,
   tiling:window.__NEMU_IMAGE_TILING__||null,
   modelPackage:window.__NEMU_MODEL_PACKAGE_AUDIT__||null,
+  graphInspection:window.__NEMU_ONNX_GRAPH_INSPECTION__||null,
   status:String(statusText||""),
   failed:!!failed,
   rows:Array.from(document.querySelectorAll("#ortRows .row")).map(row=>({
@@ -821,6 +847,12 @@ async function runOrtInference(){
   const node=[...fb(1,s('x')),...fb(1,s('scale')),...fb(1,s('bias')),...fb(2,s('y')),...fb(4,s('InstanceNormalization')),...f32(5,1e-5)];
   const graph=[...fb(1,node),...fb(2,s('nemu_instance_norm')),...fb(5,tensor('scale',2)),...fb(5,tensor('bias',0.5)),...fb(11,vi('x',[1,1,2,2])),...fb(12,vi('y',[1,1,2,2]))];
   const model=new Uint8Array([...fv(1,8),...fb(7,graph),...fb(8,fv(2,13))]);
+  const graphInspection=inspectOnnxModelGraph(model);
+  window.__NEMU_ONNX_GRAPH_INSPECTION__=graphInspection;
+  const graphInspectionOK=graphInspection.ok&&graphInspection.nodeCount===1&&graphInspection.inputs===1&&graphInspection.outputs===1&&graphInspection.initializers===2&&graphInspection.operators.some(x=>x.name==='ai.onnx:InstanceNormalization'&&x.count===1)&&graphInspection.opsets.some(x=>x.domain==='ai.onnx'&&x.version===13)&&!graphInspection.requiresCustomOperator;
+  add('ONNXグラフ静的解析',graphInspectionOK?'演算子・opset・入出力・initializerを抽出':'失敗: '+graphInspection.reason,graphInspectionOK?'good':'bad');
+  if(!graphInspectionOK)throw Error('onnx-static-graph-inspection-failed');
+
   const session=await ort.InferenceSession.create(model,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
   add('ONNXセッション','作成成功','good');
   add('実推論入力経路','manifest → byte decode → ORT Tensor adapter','good');
