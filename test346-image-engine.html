@@ -537,8 +537,40 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   check(sig.inputs,session.inputNames,'input');check(sig.outputs,session.outputNames,'output');
   return {schema:sig.schema,inputCount:sig.inputs.length,outputCount:sig.outputs.length,inputs:sig.inputs,outputs:sig.outputs};
  }
+ function validateOrtSessionMetadata(manifest,session){
+  const sig=manifest&&manifest.signature;
+  if(!sig||!Array.isArray(sig.inputs)||!Array.isArray(sig.outputs)||!session)throw Error('ort-session-metadata-contract-invalid');
+  const typeAliases={float32:'float32',float16:'float16',int8:'int8',uint8:'uint8',int32:'int32',int64:'int64',bool:'bool'};
+  const check=(specs,metadata,kind)=>{
+   if(!Array.isArray(metadata)||metadata.length!==specs.length)throw Error('ort-session-'+kind+'-metadata-count-mismatch');
+   const byName=new Map();
+   for(const item of metadata){if(!item||typeof item.name!=='string'||!item.name||byName.has(item.name))throw Error('ort-session-'+kind+'-metadata-invalid');byName.set(item.name,item);}
+   for(const spec of specs){
+    const item=byName.get(spec.name);if(!item)throw Error('ort-session-'+kind+'-metadata-name-mismatch-'+spec.name);
+    if(item.isTensor!==true)throw Error('ort-session-'+kind+'-not-tensor-'+spec.name);
+    if(typeAliases[item.type]!==spec.dtype)throw Error('ort-session-'+kind+'-dtype-mismatch-'+spec.name);
+    if(!Array.isArray(item.shape)||item.shape.length!==spec.shape.length)throw Error('ort-session-'+kind+'-rank-mismatch-'+spec.name);
+    for(let i=0;i<spec.shape.length;i++){const expected=spec.shape[i],actual=item.shape[i];if(expected===null||expected===-1){if(!(typeof actual==='string'&&actual.length>0)&&!(Number.isSafeInteger(actual)&&actual>0))throw Error('ort-session-'+kind+'-dynamic-dimension-invalid-'+spec.name);}else if(actual!==expected)throw Error('ort-session-'+kind+'-dimension-mismatch-'+spec.name+'-'+i);}
+   }
+  };
+  check(sig.inputs,session.inputMetadata,'input');check(sig.outputs,session.outputMetadata,'output');
+  return {inputCount:sig.inputs.length,outputCount:sig.outputs.length,metadataVerified:true};
+ }
+ window.__NEMU_ORT_SESSION_METADATA_VALIDATOR__=validateOrtSessionMetadata;
  window.__NEMU_MODEL_PACKAGE_SIGNATURE_VALIDATOR__=validateModelPackageSignature;
  window.__NEMU_ORT_INPUT_ADAPTER__={decode:decodeTensorBytes,create:createOrtInputsFromVerifiedTensors,validateSignature:validateModelTensorSignature};
+ const metadataFixture={signature:{inputs:[{name:'x',dtype:'float32',shape:[1,1,2,2]}],outputs:[{name:'y',dtype:'float32',shape:[1,1,2,2]}]}};
+ const metadataSession={inputMetadata:[{name:'x',isTensor:true,type:'float32',shape:[1,1,2,2]}],outputMetadata:[{name:'y',isTensor:true,type:'float32',shape:[1,1,2,2]}]}};
+ const metadataGood=validateOrtSessionMetadata(metadataFixture,metadataSession);
+ let metadataTypeRejected=false,metadataShapeRejected=false,metadataNonTensorRejected=false,metadataMissingRejected=false;
+ try{validateOrtSessionMetadata(metadataFixture,{...metadataSession,inputMetadata:[{name:'x',isTensor:true,type:'float16',shape:[1,1,2,2]}]});}catch(e){metadataTypeRejected=String(e.message).includes('dtype-mismatch');}
+ try{validateOrtSessionMetadata(metadataFixture,{...metadataSession,inputMetadata:[{name:'x',isTensor:true,type:'float32',shape:[1,1,4,2]}]});}catch(e){metadataShapeRejected=String(e.message).includes('dimension-mismatch');}
+ try{validateOrtSessionMetadata(metadataFixture,{...metadataSession,inputMetadata:[{name:'x',isTensor:false}]});}catch(e){metadataNonTensorRejected=String(e.message).includes('not-tensor');}
+ try{validateOrtSessionMetadata(metadataFixture,{...metadataSession,outputMetadata:[]});}catch(e){metadataMissingRejected=String(e.message).includes('metadata-count-mismatch');}
+ const dynamicMetadataAccepted=validateOrtSessionMetadata({signature:{inputs:[{name:'x',dtype:'float32',shape:[1,'seq',2]}],outputs:[{name:'y',dtype:'float32',shape:[1,null,2]}]}},{inputMetadata:[{name:'x',isTensor:true,type:'float32',shape:[1,'seq',2]}],outputMetadata:[{name:'y',isTensor:true,type:'float32',shape:[1,8,2]}]}).metadataVerified;
+ const metadataChecksOK=metadataGood.metadataVerified&&metadataTypeRejected&&metadataShapeRejected&&metadataNonTensorRejected&&metadataMissingRejected&&dynamicMetadataAccepted;
+ add('ONNX実セッションメタデータ照合',metadataChecksOK?'dtype・rank・shape・Tensor属性を照合':'失敗',metadataChecksOK?'good':'bad');
+
  const floatRaw=new Uint8Array(8),floatView=new DataView(floatRaw.buffer);floatView.setFloat32(0,1.25,true);floatView.setFloat32(4,-2.5,true);
  const floatDecoded=decodeTensorBytes('float32',[2],floatRaw),uintDecoded=decodeTensorBytes('uint8',[3],new Uint8Array([4,5,6]));
  let tensorLengthRejected=false;try{decodeTensorBytes('float32',[2],new Uint8Array([1,2,3,4]));}catch(e){tensorLengthRejected=String(e.message).includes('tensor-byte-length-mismatch');}
@@ -694,7 +726,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.834",
+  version:"3.835",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -743,6 +775,8 @@ async function runOrtInference(){
    shards:[{id:'fixture-shard',file:'weights/fixture.bin',sizeBytes:32,sha256:inferenceHash,chunks:[{offsetBytes:0,lengthBytes:32,sha256:inferenceHash}]}],
    tensors:[{name:'fixture.latent',shardId:'fixture-shard',dtype:'float32',shape:[1,1,2,2],offsetBytes:0,lengthBytes:16},{name:'fixture.output',shardId:'fixture-shard',dtype:'float32',shape:[1,1,2,2],offsetBytes:16,lengthBytes:16}],
    signature:{schema:'nemu.tensor.signature.v1',inputs:[{name:'x',tensorName:'fixture.latent',dtype:'float32',shape:[1,1,2,2],layout:'NCHW',role:'latent'}],outputs:[{name:'y',tensorName:'fixture.output',dtype:'float32',shape:[1,1,2,2],layout:'NCHW',role:'image_latent'}]}};
+  window.__NEMU_ORT_SESSION_METADATA_VALIDATOR__(inferenceManifest,session);
+  add('ONNX実セッション仕様','入出力dtype・shape照合成功','good');
   const inferenceBuffers={'fixture-shard':inferenceBlob};
   const packageLoad=await window.__NEMU_LOAD_VERIFIED_MODEL_PACKAGE__(inferenceManifest,inferenceBuffers,undefined,{maxTotalBytes:1024,maxShardBytes:1024});
   const materialized=await window.__NEMU_VERIFIED_INFERENCE_MATERIALIZER__(inferenceManifest,session,inferenceBuffers,packageLoad,{maxTotalBytes:1024,maxShardBytes:1024,maxTensorBytes:1024,chunkBudgetBytes:32});
