@@ -308,6 +308,42 @@ window.__NEMU_CREATE_ORT_SESSION_WITH_EXTERNAL_DATA__=createOrtSessionWithExtern
 
 
 
+function planOnnxTensorLiveness(nodes,tensors,options={}){
+ const fail=reason=>({ok:false,status:'invalid',reason,steps:[],peakBytes:0});
+ if(!Array.isArray(nodes)||!nodes.length||!Array.isArray(tensors))return fail('liveness-input-invalid');
+ const budget=Number.isSafeInteger(options.memoryBudgetBytes)?options.memoryBudgetBytes:268435456;
+ const reserved=Number.isSafeInteger(options.reservedBytes)?options.reservedBytes:33554432;
+ if(budget<1||reserved<0||reserved>=budget)return fail('liveness-budget-invalid');
+ const available=budget-reserved,byName=new Map();
+ for(const t of tensors){
+  if(!t||typeof t.name!=='string'||!t.name||byName.has(t.name)||!Number.isSafeInteger(t.bytes)||t.bytes<0)return fail('liveness-tensor-invalid');
+  if(t.producer!==null&&t.producer!==undefined&&(!Number.isSafeInteger(t.producer)||t.producer<0||t.producer>=nodes.length))return fail('liveness-producer-invalid:'+t.name);
+  if(!Array.isArray(t.consumers)||t.consumers.some(i=>!Number.isSafeInteger(i)||i<0||i>=nodes.length))return fail('liveness-consumer-invalid:'+t.name);
+  byName.set(t.name,t);
+ }
+ const live=new Set(),steps=[];let liveBytes=0,peakBytes=0;
+ for(let i=0;i<nodes.length;i++){
+  const n=nodes[i];
+  if(!n||typeof n.name!=='string'||!n.name||!Array.isArray(n.inputs)||!Array.isArray(n.outputs)||!Number.isSafeInteger(n.weightBytes??0)||(n.weightBytes??0)<0||!Number.isSafeInteger(n.workspaceBytes??0)||(n.workspaceBytes??0)<0)return fail('liveness-node-invalid:'+i);
+  let inputBytes=0;
+  for(const name of n.inputs){const t=byName.get(name);if(!t||!t.consumers.includes(i))return fail('liveness-input-edge-invalid:'+name);if(t.producer!==null&&t.producer!==undefined&&t.producer>=i)return fail('liveness-non-topological-edge:'+name);if(!live.has(name)){live.add(name);liveBytes+=t.bytes;}inputBytes+=t.bytes;}
+  let outputBytes=0;
+  for(const name of n.outputs){const t=byName.get(name);if(!t||t.producer!==i||live.has(name))return fail('liveness-output-edge-invalid:'+name);outputBytes+=t.bytes;}
+  const base=liveBytes+n.weightBytes+outputBytes;
+  let workspace=n.workspaceBytes||0,mode='full',stepPeak=base+workspace;
+  if(stepPeak>available&&n.tileable===true&&Number.isSafeInteger(n.minTileWorkspaceBytes)&&n.minTileWorkspaceBytes>=0){
+   const tiledPeak=base+n.minTileWorkspaceBytes;
+   if(tiledPeak<=available){workspace=n.minTileWorkspaceBytes;mode='tiled';stepPeak=tiledPeak;}
+  }
+  if(stepPeak>available)return {ok:true,status:'blocked',reason:'live-tensors-exceed-budget:'+n.name,steps,peakBytes,memoryBudgetBytes:budget,availableBytes:available,blockedNode:n.name,confidence:'tensor-liveness-estimate'};
+  for(const name of n.outputs){live.add(name);liveBytes+=byName.get(name).bytes;}
+  peakBytes=Math.max(peakBytes,stepPeak);
+  steps.push({index:i,name:n.name,mode,liveTensorBytes:liveBytes,weightBytes:n.weightBytes||0,workspaceBytes:workspace,estimatedPeakBytes:stepPeak,liveTensors:[...live]});
+  for(const name of n.inputs){const t=byName.get(name);if(t.consumers.every(c=>c<=i)&&t.graphOutput!==true){live.delete(name);liveBytes-=t.bytes;}}
+ }
+ return {ok:true,status:'estimated-within-budget',steps,peakBytes,memoryBudgetBytes:budget,reservedBytes:reserved,availableBytes:available,confidence:'tensor-liveness-estimate',warning:'This estimates tensor liveness from supplied metadata; runtime copies, allocator reuse, graph workspaces, and concurrent buffers can increase actual memory.'};
+}
+window.__NEMU_ONNX_TENSOR_LIVENESS_PLANNER__=planOnnxTensorLiveness;
 function buildLayerwiseExecutionPlan(layers,options={}){
  const fail=reason=>({ok:false,status:'invalid',reason,steps:[],peakBytes:0,estimatedTotalBytes:0});
  if(!Array.isArray(layers)||!layers.length)return fail('layer-plan-empty');
@@ -906,7 +942,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.842",
+  version:"3.843",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
