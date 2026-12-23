@@ -85,7 +85,7 @@ async function resolveModelManifest(){
   const files=entries.filter(x=>x.type==="file"||x.size!==undefined);
   const candidates=files.filter(x=>{
    const p=String(x.path||"").toLowerCase();
-   return p.startsWith("text_encoder/")&&/\\.onnx$/.test(p);
+   return p.startsWith("text_encoder/")&&/\.onnx$/.test(p);
   });
   if(!candidates.length)throw new Error("text_encoder配下にONNXグラフが見つかりません");
   candidates.sort((a,b)=>(Number(a.size)||0)-(Number(b.size)||0));
