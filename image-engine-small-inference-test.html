@@ -125,6 +125,8 @@ async function inventoryCheck(){
 }
 async function networkPreflight(){
  const out=$("networkStatus");const results=[];
+ await resolveModelManifest();
+ if(!MODEL){out.textContent="manifestからモデルパスを取得できないため、モデル通信検査を停止しました。";out.className="bad";return;}
  async function check(label,url,method="HEAD",headers={}){
   let r=null,controller=null,timer=null;
   try{
@@ -210,7 +212,6 @@ $("sessionBtn").addEventListener("click",async()=>{
 });
 $("cancelBtn").addEventListener("click",()=>{$("sessionStatus").textContent="ONNX Runtime内部のモデル取得は中断APIがないため、このページを閉じて処理を終了してください。"});
 diagnose().catch(e=>{$("diagStatus").textContent="診断失敗: "+e.message});
-resolveModelManifest();
 networkPreflight().catch(e=>{$("networkStatus").textContent="通信検査失敗: "+e.message});
 inventoryCheck();
 })();
