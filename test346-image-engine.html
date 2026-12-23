@@ -682,13 +682,15 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
  try{for await(const part of iterateVerifiedTensorChunks(abortDuringReadBlob,chunkManifest,tensorFixture,2,readAbortState)){}}
  catch(e){abortDuringReadRejected=String(e.message||e)==='tensor-read-cancelled';}
  const readAbortCleanupOK=abortDuringReadRejected&&readAbortBacking.every(v=>v===0);
- const scrubBacking=new Uint8Array([1,2]);
- const scrubBlob={size:3,slice:()=>({arrayBuffer:async()=>scrubBacking.buffer})};
+ const scrubBackingA=new Uint8Array([1,2]),scrubBackingB=new Uint8Array([3]);let scrubIndex=0;
+ const scrubBlob={size:3,slice:()=>({arrayBuffer:async()=>((scrubIndex++===0?scrubBackingA:scrubBackingB).buffer)})};
  let scrubYield='';
- try{for await(const part of iterateVerifiedTensorChunks(scrubBlob,chunkManifest,tensorFixture,2)){scrubYield=Array.from(part).join(',');}}
+ try{for await(const part of iterateVerifiedTensorChunks(scrubBlob,chunkManifest,tensorFixture,2)){scrubYield+=(scrubYield?',':'')+Array.from(part).join(',');}}
  catch(e){scrubYield='error:'+String(e.message||e);}
- const chunkScrubOK=scrubYield==='2,3'&&scrubBacking.every(v=>v===0);
+ const chunkScrubOK=scrubYield==='2,3'&&scrubBackingA.every(v=>v===0)&&scrubBackingB.every(v=>v===0);
  const tensorLifecycleOK=tensorStreamOK&&readAbortCleanupOK&&chunkScrubOK;
+ window.__NEMU_TENSOR_STREAM_LIFECYCLE__={ok:tensorLifecycleOK,streamOK:tensorStreamOK,abortCleanupOK:readAbortCleanupOK,bufferScrubOK:chunkScrubOK,synthetic:true};
+ if(!tensorLifecycleOK)status.textContent='要確認：テンソル逐次読出し・中断・バッファ消去テストに失敗';
  add('チャンク読み込み中のキャンセル',readAbortCleanupOK?'中断検知・一時バッファ消去':'失敗',readAbortCleanupOK?'good':'bad');
  add('チャンク検証後の一時バッファ消去',chunkScrubOK?'出力コピー後に元バッファを消去':'失敗',chunkScrubOK?'good':'bad');
 
@@ -1257,7 +1259,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.858",
+  version:"3.859",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -1286,6 +1288,7 @@ async function runOrtInference(){
   const adapterContractOK=window.__NEMU_IMAGE_PREFLIGHT__?.adapterContractOK===true;
   add('拡散アダプター契約テスト',adapterContract?adapterContract.passed+'/'+adapterContract.total+' 成功':'未取得',adapterContractOK?'good':'bad');
   if(!adapterContractOK)throw Error('diffusion-adapter-contract-selftest-failed');
+  const tensorLifecycle=window.__NEMU_TENSOR_STREAM_LIFECYCLE__;add('チャンク読出しライフサイクル',tensorLifecycle?(tensorLifecycle.ok?'中断・消去テスト成功':'テスト失敗'):'未取得',tensorLifecycle?.ok?'good':'bad');if(!tensorLifecycle?.ok)throw Error('tensor-stream-lifecycle-selftest-failed');
  try{
   const ort=await import('https://esm.run/onnxruntime-web@1.22.0/wasm');
   ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
