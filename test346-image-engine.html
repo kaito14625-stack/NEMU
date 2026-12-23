@@ -140,6 +140,37 @@ async function runOrtInference(){
   add('モデルサイズ',model.byteLength+' bytes（正規化モデル）','');
   status.textContent=ok?'成功：InstanceNormalizationを含むONNXモデルをWASMで推論できました。画像生成モデルの推論はまだ未実装です。':'失敗：期待値と一致しません。検査ログを確認してください。';
   log('ONNX Runtime WASM InstanceNormalization: '+(ok?'PASS':'FAIL')+' / output='+JSON.stringify(actual)+' / maxError='+maxError+' / modelBytes='+model.byteLength);
+
+  const tdata=(name,dims,values)=>{const raw=new Uint8Array(values.length*4),dv=new DataView(raw.buffer);values.forEach((v,i)=>dv.setFloat32(i*4,v,true));return [...dims.flatMap(d=>fv(1,d)),...fv(2,1),...fb(8,s(name)),...fb(9,[...raw])];};
+  const attrInt=(name,value)=>[...fb(1,s(name)),...fv(3,value),...fv(20,2)];
+  const node2=(inputs,output,op,attrs=[])=>[...inputs.flatMap(v=>fb(1,s(v))),...fb(2,s(output)),...fb(4,s(op)),...attrs.flat()];
+  const q=[1,0,0,1],kt=[1,0,0,1],v=[2,4,6,8],scale=1/Math.sqrt(2);
+  const attNodes=[
+   node2(['Q','Kt'],'scores','MatMul'),
+   node2(['scores','scale'],'scaled','Mul'),
+   node2(['scaled'],'probabilities','Softmax',[attrInt('axis',2)]),
+   node2(['probabilities','V'],'Y','MatMul')
+  ];
+  const attGraph=[
+   ...attNodes.map(n=>fb(1,n)),...fb(2,s('nemu_scaled_dot_product_attention')),
+   ...[tdata('scale',[1],[scale]),tdata('Q',[1,2,2],q),tdata('Kt',[1,2,2],kt),tdata('V',[1,2,2],v)].map(t=>fb(5,t)),
+   ...[vi('Q',[1,2,2]),vi('Kt',[1,2,2]),vi('V',[1,2,2])].map(x=>fb(11,x)),
+   ...[vi('Y',[1,2,2])].map(x=>fb(12,x))
+  ];
+  const attModel=new Uint8Array([...fv(1,8),...fb(7,attGraph),...fb(8,fv(2,13))]);
+  const attSession=await ort.InferenceSession.create(attModel,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+  const attOut=await attSession.run({Q:new ort.Tensor('float32',Float32Array.from(q),[1,2,2]),Kt:new ort.Tensor('float32',Float32Array.from(kt),[1,2,2]),V:new ort.Tensor('float32',Float32Array.from(v),[1,2,2])});
+  const attActual=Array.from(attOut.Y.data);
+  const ex=Math.exp(scale),ey=Math.exp(0),den=ex+ey,p0=ex/den,p1=ey/den;
+  const attExpected=[p0*2+p1*6,p0*4+p1*8,p1*2+p0*6,p1*4+p0*8];
+  const attErr=Math.max(...attActual.map((x,i)=>Math.abs(x-attExpected[i]))),attOK=attActual.length===4&&attErr<1e-5;
+  add('Attention演算','MatMul → Scale → Softmax → MatMul','good');
+  add('Attention WASM実推論',attOK?'成功':'値不一致',attOK?'good':'bad');
+  add('Attention出力照合',JSON.stringify(attActual)+' / 最大誤差 '+attErr,attOK?'good':'bad');
+  add('Attentionモデルサイズ',attModel.byteLength+' bytes（重みなしの演算グラフ）','');
+  log('ONNX Runtime WASM scaled dot-product attention: '+(attOK?'PASS':'FAIL')+' / output='+JSON.stringify(attActual)+' / maxError='+attErr);
+  status.textContent=(ok?'成功：InstanceNormalization':'失敗：InstanceNormalization')+' / '+(attOK?'Attention演算も成功':'Attention演算は失敗')+'。実際の画像生成モデル推論はまだ未実装です。';
+  await attSession.release();
   await session.release();
  }catch(e){add('ONNX Runtime実推論','失敗: '+(e?.message||String(e)),'bad');status.textContent='失敗：'+(e?.message||String(e));log('ONNX Runtime error: '+(e?.stack||e));}
  finally{button.disabled=false;}
