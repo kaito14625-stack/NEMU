@@ -268,7 +268,7 @@ function buildOrtExternalData(manifest,shardBuffers,options={}){
  const shardIds=new Set((Array.isArray(manifest.shards)?manifest.shards:[]).map(x=>x&&x.id).filter(Boolean));
  const paths=new Set();let totalBytes=0;const externalData=[];
  for(const item of manifest.externalData){
-  if(!item||!safeModelPath(item.path)||paths.has(item.path)||typeof item.shardId!=='string'||!shardIds.has(item.shardId))return fail('ort-external-data-entry-invalid');
+  if(!item||!safeModelPath(item.path.replace(/^\.\//,''))||paths.has(item.path)||typeof item.shardId!=='string'||!shardIds.has(item.shardId))return fail('ort-external-data-entry-invalid');
   paths.add(item.path);
   const data=shardBuffers[item.shardId];let size=0;
   if(typeof Blob!=='undefined'&&data instanceof Blob)size=data.size;
