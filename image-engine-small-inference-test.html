@@ -37,6 +37,12 @@ small,.muted{color:#9fb1d4;font-size:12px}a{color:#9fc5ff}
 <p id="diagStatus" class="muted" role="status">自動検査中…</p>
 </div>
 <div class="card">
+<strong>モデル構成の自動棚卸し</strong>
+<p>Hugging Faceのファイル一覧APIから、重みをダウンロードせずにモデル構成・各ファイル容量・Tokenizer・設定ファイル・外部データの有無を調べます。</p>
+<div id="inventoryStatus" class="muted">自動検査中…</div>
+<div id="inventoryRows"></div>
+</div>
+<div class="card">
 <strong>第1段階：モデルファイルのサイズ確認</strong>
 <p>モデル本体はまだダウンロードしません。Text Encoderの配布ファイルにアクセスできるか、サイズを取得します。</p>
 <button id="preflightBtn">モデルファイルを事前確認</button>
@@ -62,10 +68,42 @@ const $=id=>document.getElementById(id);
 const ROOT="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/resolve/main/tiny-sd-web-q4f16/";
 const MODEL=ROOT+"text_encoder/model.onnx";
 const WASM="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm";
+const TREE="https://huggingface.co/api/models/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16?recursive=true&expand=false";
 let activeController=null,session=null,modelBytes=0;
 function log(s){$("log").textContent+="\n"+s}
 function reset(s){$("log").textContent=s}
 function item(k,v,c){const d=document.createElement("div");d.className="row";const a=document.createElement("span");a.className="name";a.textContent=k;const b=document.createElement("span");b.className="value "+(c||"");b.textContent=v;d.append(a,b);$("diagnostics").append(d)}
+async function inventoryCheck(){
+ const status=$("inventoryStatus"),rows=$("inventoryRows");
+ try{
+  const r=await fetch(TREE,{cache:"no-store"});
+  if(!r.ok)throw new Error("Hugging Face API HTTP "+r.status);
+  const data=await r.json();
+  if(!Array.isArray(data))throw new Error("ファイル一覧の形式が想定外です");
+  const files=data.filter(x=>x.type==="file"||x.size!==undefined);
+  const total=files.reduce((n,x)=>n+(Number(x.size)||0),0);
+  const groups=["text_encoder","unet","vae_decoder","vae_encoder","tokenizer","scheduler"];
+  const found=groups.map(g=>({name:g,files:files.filter(x=>(x.path||"").startsWith(g+"/"))}));
+  rows.replaceChildren();
+  const add=(k,v)=>{
+   const d=document.createElement("div");d.className="row";
+   const a=document.createElement("span");a.className="name";a.textContent=k;
+   const b=document.createElement("span");b.className="value";b.textContent=v;d.append(a,b);rows.append(d);
+  };
+  add("取得ファイル数",String(files.length));
+  add("一覧上の合計容量",(total/1073741824).toFixed(3)+" GiB");
+  for(const g of found)add(g.name,g.files.length?g.files.length+"ファイル / "+(g.files.reduce((n,x)=>n+(Number(x.size)||0),0)/1048576).toFixed(1)+" MiB":"見つかりません");
+  const external=files.filter(x=>/\.onnx(_data.*)?$/i.test(x.path||""));
+  add("ONNX関連ファイル",String(external.length));
+  const named=files.filter(x=>/manifest|tokenizer|scheduler|config|vocab|merges/i.test(x.path||""));
+  add("設定・Tokenizer関連",String(named.length)+"ファイル");
+  for(const x of named.slice(0,12))add(x.path||"unknown",((Number(x.size)||0)/1024).toFixed(1)+" KiB");
+  status.textContent="構成一覧取得成功。モデル重みのダウンロードは行っていません。";
+  status.className="good";
+  log("INVENTORY OK: "+files.length+" files; total "+total+" bytes");
+  for(const x of files.filter(x=>/\.onnx_data/i.test(x.path||"")))log("EXTERNAL DATA: "+x.path+" ("+x.size+" bytes)");
+ }catch(e){status.textContent="構成一覧の取得失敗: "+e.message;status.className="bad";log("INVENTORY FAILED: "+e.message)}
+}
 async function networkPreflight(){
  const out=$("networkStatus");const results=[];
  async function check(label,url,method="HEAD",headers={}){
@@ -153,6 +191,7 @@ $("sessionBtn").addEventListener("click",async()=>{
 $("cancelBtn").addEventListener("click",()=>{if(activeController)activeController.abort();$("sessionStatus").textContent="中止要求を送信しました。"});
 diagnose().catch(e=>{$("diagStatus").textContent="診断失敗: "+e.message});
 networkPreflight().catch(e=>{$("networkStatus").textContent="通信検査失敗: "+e.message});
+inventoryCheck();
 })();
 </script>
 </body></html>
