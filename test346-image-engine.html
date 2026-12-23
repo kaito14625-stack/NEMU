@@ -797,6 +797,7 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   if(!stageConfigs||typeof stageConfigs!=='object'||!ort||typeof ort.Tensor!=='function')return fail('ort-diffusion-config-invalid');
   const metadata={},adapters={metadata};
   const typedLengths={float32:4,float64:8,int8:1,uint8:1,int16:2,uint16:2,int32:4,uint32:4,int64:8,uint64:8};
+  const typedConstructors={float32:Float32Array,float64:Float64Array,int8:Int8Array,uint8:Uint8Array,int16:Int16Array,uint16:Uint16Array,int32:Int32Array,uint32:Uint32Array,int64:typeof BigInt64Array==='function'?BigInt64Array:null,uint64:typeof BigUint64Array==='function'?BigUint64Array:null};
   for(const name of stages){
    const cfg=stageConfigs[name],session=cfg&&cfg.session;
    if(!cfg||!session||typeof session.run!=='function'||!Array.isArray(session.inputNames)||!Array.isArray(session.outputNames)||typeof cfg.buildInputs!=='function'||typeof cfg.outputName!=='string'||!cfg.outputName)return fail('ort-diffusion-stage-config-invalid:'+name);
@@ -816,6 +817,7 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
     for(const key of feedNames){
      const tensor=feeds[key],width=typedLengths[tensor?.type];
      if(!tensor||!tensor.data||!Array.isArray(tensor.dims)||!tensor.dims.length||!Number.isSafeInteger(tensor.data.length)||!width||!(ArrayBuffer.isView(tensor.data))||tensor.data instanceof DataView)throw Error('ort-diffusion-input-tensor-invalid:'+name+':'+key);
+     if(!typedConstructors[tensor.type]||!(tensor.data instanceof typedConstructors[tensor.type]))throw Error('ort-diffusion-input-data-type-mismatch:'+name+':'+key);
      let count=1;for(const dim of tensor.dims){if(!Number.isSafeInteger(dim)||dim<1)throw Error('ort-diffusion-input-shape-invalid:'+name+':'+key);count*=dim;if(!Number.isSafeInteger(count))throw Error('ort-diffusion-input-shape-overflow:'+name+':'+key);}
      if(count!==tensor.data.length||tensor.data.byteLength!==count*width)throw Error('ort-diffusion-input-length-mismatch:'+name+':'+key);
      if(tensor.type==='float32'){for(let i=0;i<tensor.data.length;i++)if(!Number.isFinite(tensor.data[i]))throw Error('ort-diffusion-input-nonfinite:'+name+':'+key);}
@@ -823,7 +825,7 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
     const outputs=await cfg.session.run(feeds);
     if(!outputs||!Object.prototype.hasOwnProperty.call(outputs,cfg.outputName))throw Error('ort-diffusion-output-missing:'+name);
     const result=outputs[cfg.outputName],expected=cfg.metadata.outputShape;
-    if(!result||result.type&&result.type!=='float32'||!(result.data instanceof Float32Array)||!Array.isArray(result.dims)||result.dims.length!==expected.length||result.dims.some((v,i)=>v!==expected[i]))throw Error('ort-diffusion-output-invalid:'+name);
+    if(!result||result.type!=='float32'||!(result.data instanceof Float32Array)||!Array.isArray(result.dims)||result.dims.length!==expected.length||result.dims.some((v,i)=>v!==expected[i]))throw Error('ort-diffusion-output-invalid:'+name);
     if(result.data.length!==metadata[name].outputElements)throw Error('ort-diffusion-output-invalid:'+name);
     for(let i=0;i<result.data.length;i++)if(!Number.isFinite(result.data[i]))throw Error('ort-diffusion-output-nonfinite:'+name);
     const transformed=typeof cfg.transformOutput==='function'?await cfg.transformOutput(result,payload):result.data;
@@ -861,6 +863,12 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   const badTensor={...configs,encodeText:{...configs.encodeText,buildInputs:()=>({x:new Tensor('float32',new Float32Array([1]),[1,2])})}};
   const tensor=createOrtDiffusionStageAdapters(badTensor,ort);let tensorRejected=false;try{await tensor.adapters.encodeText({});}catch(e){tensorRejected=String(e.message).includes('input-length-mismatch');}
   add('入力Tensorの要素数不一致を拒否',tensorRejected);
+  const wrongTyped={...configs,encodeText:{...configs.encodeText,buildInputs:()=>({x:new Tensor('float32',new Float64Array([1,2]),[1,2])})}};
+  const typed=createOrtDiffusionStageAdapters(wrongTyped,ort);let typedRejected=false;try{await typed.adapters.encodeText({});}catch(e){typedRejected=String(e.message).includes('input-data-type-mismatch');}
+  add('入力Tensorの宣言dtypeと実データ型の不一致を拒否',typedRejected);
+  const missingOutputType={...configs,encodeText:{...configs.encodeText,session:{...configs.encodeText.session,run:async()=>({y:{data:new Float32Array([1,2]),dims:[1,2]}})}}};
+  const missingType=createOrtDiffusionStageAdapters(missingOutputType,ort);let outputTypeRejected=false;try{await missingType.adapters.encodeText({});}catch(e){outputTypeRejected=String(e.message).includes('output-invalid');}
+  add('出力Tensorのdtype情報欠落を拒否',outputTypeRejected);
   return {passed:report.filter(x=>x.ok).length,failed:report.filter(x=>!x.ok).length,total:report.length,results:report};
  };
  window.__NEMU_LATENT_DIFFUSION_EXECUTOR__=createLatentDiffusionExecutionController;
@@ -1196,7 +1204,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.854",
+  version:"3.855",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -1490,7 +1498,7 @@ async function runOrtInference(){
  }catch(e){add('ONNX Runtime実推論','失敗: '+(e?.message||String(e)),'bad');status.textContent='失敗：'+(e?.message||String(e));publishImageEngineReport(status.textContent,true);log('ONNX Runtime error: '+(e?.stack||e));}
  finally{button.disabled=false;}
 }
-window.__NEMU_IMAGE_PREFLIGHT_READY__=Promise.all([runModelPreflight(),Promise.resolve(runLatentSchedulerTest()),Promise.resolve(runIntegratedPipelineTest()),Promise.resolve(runTiledDecodeAndMemoryPlan()),Promise.resolve(runModelPackageAudit()),window.__NEMU_ORT_DIFFUSION_ADAPTER_SELFTEST__()]).then(([preflight,scheduler,pipeline,tiling,modelPackage,adapterContract])=>{const adapterContractOK=!!adapterContract&&adapterContract.failed===0&&adapterContract.total===7;window.__NEMU_IMAGE_PREFLIGHT__={...preflight,scheduler,pipeline,tiling,modelPackage,adapterContract,adapterContractOK};window.__NEMU_IMAGE_PIPELINE__=pipeline;window.__NEMU_IMAGE_TILING__=tiling;window.__NEMU_MODEL_PACKAGE_AUDIT__=modelPackage;if(!adapterContractOK)log('ORT拡散アダプター契約テスト失敗: '+JSON.stringify(adapterContract));return window.__NEMU_IMAGE_PREFLIGHT__;}).catch(err=>{log('プリフライト/統合パイプライン検査: '+err.message);throw err;});
+window.__NEMU_IMAGE_PREFLIGHT_READY__=Promise.all([runModelPreflight(),Promise.resolve(runLatentSchedulerTest()),Promise.resolve(runIntegratedPipelineTest()),Promise.resolve(runTiledDecodeAndMemoryPlan()),Promise.resolve(runModelPackageAudit()),window.__NEMU_ORT_DIFFUSION_ADAPTER_SELFTEST__()]).then(([preflight,scheduler,pipeline,tiling,modelPackage,adapterContract])=>{const adapterContractOK=!!adapterContract&&adapterContract.failed===0&&adapterContract.total===9;window.__NEMU_IMAGE_PREFLIGHT__={...preflight,scheduler,pipeline,tiling,modelPackage,adapterContract,adapterContractOK};window.__NEMU_IMAGE_PIPELINE__=pipeline;window.__NEMU_IMAGE_TILING__=tiling;window.__NEMU_MODEL_PACKAGE_AUDIT__=modelPackage;if(!adapterContractOK)log('ORT拡散アダプター契約テスト失敗: '+JSON.stringify(adapterContract));return window.__NEMU_IMAGE_PREFLIGHT__;}).catch(err=>{log('プリフライト/統合パイプライン検査: '+err.message);throw err;});
 $('runOrt').addEventListener('click',runOrtInference);$('run').addEventListener('click',run);setTimeout(()=>{if(!$('runOrt').disabled&&$('ortStatus').textContent.startsWith('未実行'))runOrtInference().catch(e=>{log('自動ONNX検証失敗: '+e.message);});},1800);$('runTop').addEventListener('click',()=>{ $('topStatus').textContent='テスト実行中…';run().then(()=>{$('topStatus').textContent='診断結果を下の一覧で確認してください。'}).catch(err=>{$('topStatus').textContent='失敗: '+err.message})});run().catch(e=>{$('status').textContent='診断エラー: '+e.message;$('run').disabled=false;log(e.stack||e.message)});
 })();
 </script></body></html>
