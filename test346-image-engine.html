@@ -308,6 +308,33 @@ window.__NEMU_CREATE_ORT_SESSION_WITH_EXTERNAL_DATA__=createOrtSessionWithExtern
 
 
 
+function estimateOnnxExecutionResources(graph,tensors=[],options={}){
+ const fail=reason=>({ok:false,reason,status:'invalid',parameterBytes:0,activationEstimateBytes:0,peakEstimateBytes:0,withinBudget:false,confidence:'structural-estimate'});
+ if(!graph||graph.ok!==true||!Array.isArray(tensors))return fail('resource-estimator-input-invalid');
+ const maxTensorBytes=Number.isSafeInteger(options.maxTensorBytes)?options.maxTensorBytes:2147483648;
+ const budget=Number.isSafeInteger(options.memoryBudgetBytes)?options.memoryBudgetBytes:536870912;
+ const bytesPerElement={float32:4,float:4,float16:2,half:2,bfloat16:2,int8:1,uint8:1,int16:2,int32:4,int64:8,bool:1};
+ let parameterBytes=0;
+ const seen=new Set();
+ for(const t of tensors){
+  if(!t||typeof t.name!=='string'||!t.name||seen.has(t.name)||!Array.isArray(t.dims)||!t.dims.length)return fail('resource-tensor-metadata-invalid');
+  seen.add(t.name);
+  const size=bytesPerElement[String(t.dtype||'').toLowerCase()];
+  if(!size||t.dims.some(d=>!Number.isSafeInteger(d)||d<1))return fail('resource-tensor-shape-or-dtype-unsupported');
+  const count=t.dims.reduce((a,b)=>a*b,1),bytes=count*size;
+  if(!Number.isSafeInteger(bytes)||bytes>maxTensorBytes||parameterBytes+bytes>maxTensorBytes)return fail('resource-tensor-size-limit');
+  parameterBytes+=bytes;
+ }
+ const activationMultiplier=Number.isFinite(options.activationMultiplier)?Math.min(8,Math.max(1,options.activationMultiplier)):2.5;
+ const estimatedActivationBase=Number.isSafeInteger(options.activationBaseBytes)?options.activationBaseBytes:Math.max(16777216,parameterBytes);
+ const activationEstimateBytes=Math.ceil(estimatedActivationBase*activationMultiplier);
+ const runtimeOverheadBytes=Number.isSafeInteger(options.runtimeOverheadBytes)?options.runtimeOverheadBytes:67108864;
+ const peakEstimateBytes=parameterBytes+activationEstimateBytes+runtimeOverheadBytes;
+ if(!Number.isSafeInteger(peakEstimateBytes))return fail('resource-estimate-overflow');
+ const withinBudget=peakEstimateBytes<=budget;
+ return {ok:true,status:withinBudget?'estimated-within-budget':'estimated-over-budget',parameterBytes,activationEstimateBytes,runtimeOverheadBytes,peakEstimateBytes,memoryBudgetBytes:budget,withinBudget,confidence:'structural-estimate',warning:'Activation and runtime allocations are estimates; actual ONNX Runtime copies, graph-specific workspaces, and device pressure may differ.',nodeCount:graph.nodeCount,operatorCount:Array.isArray(graph.operators)?graph.operators.reduce((n,x)=>n+(Number.isSafeInteger(x.count)?x.count:0),0):0};
+}
+window.__NEMU_ONNX_RESOURCE_ESTIMATOR__=estimateOnnxExecutionResources;
 function inspectOnnxModelGraph(modelBytes,options={}){
  const fail=reason=>({ok:false,reason,nodeCount:0,operators:[],opsets:[],inputs:0,outputs:0,initializers:0});
  const bytes=modelBytes instanceof Uint8Array?modelBytes:ArrayBuffer.isView(modelBytes)?new Uint8Array(modelBytes.buffer,modelBytes.byteOffset,modelBytes.byteLength):modelBytes instanceof ArrayBuffer?new Uint8Array(modelBytes):null;
@@ -848,7 +875,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.840",
+  version:"3.841",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
