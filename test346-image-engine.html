@@ -153,7 +153,7 @@ function runIntegratedPipelineTest(){
  const host=$('pipelineRows'),status=$('pipelineStatus');host.replaceChildren();
  const add=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);host.append(d);};
  const run=textVec=>{
-  const weights=[[1,0,1,-1],[0,1,1,1]],bias=[0,0];
+  const weights=[[1,0,1,-1],[0,1,1,1]],bias=[0,0,0,0];
   const embedding=weights[0].map((_,j)=>Math.tanh(textVec[0]*weights[0][j]+textVec[1]*weights[1][j]+bias[j]));
   const seed=[1,2,3,4,2,1,0,-1],conditioned=seed.map((x,i)=>x*(1+embedding[i%4])+embedding[i%4]);
   let latent=conditioned.slice();
