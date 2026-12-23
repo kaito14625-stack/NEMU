@@ -790,6 +790,42 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
    }
   };
  }
+
+ function createOrtDiffusionStageAdapters(stageConfigs,ort,options={}){
+  const stages=['encodeText','createLatents','predictNoise','schedulerStep','decodeLatents'];
+  const fail=reason=>({ok:false,status:'failed',reason});
+  if(!stageConfigs||typeof stageConfigs!=='object'||!ort||typeof ort.Tensor!=='function')return fail('ort-diffusion-config-invalid');
+  const metadata={};
+  for(const name of stages){
+   const cfg=stageConfigs[name];
+   if(!cfg||!cfg.session||typeof cfg.session.run!=='function'||typeof cfg.buildInputs!=='function'||typeof cfg.outputName!=='string'||!cfg.outputName)return fail('ort-diffusion-stage-config-invalid:'+name);
+   if(typeof cfg.metadata!=='object'||!cfg.metadata||cfg.metadata.dtype!=='float32'||!Array.isArray(cfg.metadata.outputShape))return fail('ort-diffusion-stage-metadata-invalid:'+name);
+   metadata[name]=cfg.metadata;
+  }
+  const adapters={metadata};
+  for(const name of stages){
+   const cfg=stageConfigs[name];
+   adapters[name]=async function(payload){
+    if(options.signal?.aborted||payload?.signal?.aborted)throw Error('diffusion-cancelled');
+    const feeds=await cfg.buildInputs(payload,ort);
+    if(!feeds||typeof feeds!=='object'||Array.isArray(feeds)||Object.keys(feeds).length===0)throw Error('ort-diffusion-inputs-invalid:'+name);
+    for(const key of Object.keys(feeds)){
+     const tensor=feeds[key];
+     if(!tensor||!tensor.data||!Array.isArray(tensor.dims)||typeof tensor.type!=='string')throw Error('ort-diffusion-input-tensor-invalid:'+name+':'+key);
+    }
+    const outputs=await cfg.session.run(feeds);
+    if(!outputs||!Object.prototype.hasOwnProperty.call(outputs,cfg.outputName))throw Error('ort-diffusion-output-missing:'+name);
+    const result=outputs[cfg.outputName];
+    if(!result||!(result.data instanceof Float32Array)||!Array.isArray(result.dims)||result.dims.length!==cfg.metadata.outputShape.length||result.dims.some((v,i)=>v!==cfg.metadata.outputShape[i])||result.data.length!==result.dims.reduce((a,b)=>a*b,1))throw Error('ort-diffusion-output-invalid:'+name);
+    if(Array.from(result.data).some(v=>!Number.isFinite(v)))throw Error('ort-diffusion-output-nonfinite:'+name);
+    return typeof cfg.transformOutput==='function'?await cfg.transformOutput(result,payload):result.data;
+   };
+  }
+  adapters.release=async function(tensor){if(tensor instanceof Float32Array)tensor.fill(0);};
+  return {ok:true,status:'ready',adapters,metadata,warning:'Each stage invokes its configured ONNX Runtime session. Tokenization, latent creation, scheduler math, model weights and decoded-image rendering must still be supplied and verified separately.'};
+ }
+ window.__NEMU_CREATE_ORT_DIFFUSION_ADAPTERS__=createOrtDiffusionStageAdapters;
+
  window.__NEMU_LATENT_DIFFUSION_EXECUTOR__=createLatentDiffusionExecutionController;
  async function runVerifiedOrtInferencePipeline(args,options={}){
  const fail=(reason,progress)=>({ok:false,status:'failed',reason,progress:progress||null,outputs:null});
