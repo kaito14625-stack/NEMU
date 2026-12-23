@@ -233,8 +233,11 @@ const planInferenceTensorMemory=(specs,manifest,maxBytes)=>{let decodedBytes=0,p
  const extBadPath=buildOrtExternalData({...extFixture,externalData:[{path:'../escape.bin',shardId:'ext-1'}]},{'ext-1':new Uint8Array([1])});
  const extBadSize=buildOrtExternalData(extFixture,{'ext-1':new Uint8Array([1,2,3])},{maxTotalBytes:16});
  const extDuplicate=buildOrtExternalData({...extFixture,externalData:[...extFixture.externalData,...extFixture.externalData]},{'ext-1':new Uint8Array([1,2,3,4])},{maxFiles:4});
+ const extMissingPath=buildOrtExternalData({...extFixture,externalData:[{shardId:'ext-1'}]},{'ext-1':new Uint8Array([1,2,3,4])});
+ const extAbsolutePath=buildOrtExternalData({...extFixture,externalData:[{path:'/tmp/weights.data',shardId:'ext-1'}]},{'ext-1':new Uint8Array([1,2,3,4])});
+ const extShardSizeMismatch=buildOrtExternalData({...extFixture,shards:[{id:'ext-1',sizeBytes:99}]},{'ext-1':new Uint8Array([1,2,3,4])});
  const extOverBudget=buildOrtExternalData(extFixture,{'ext-1':new Uint8Array([1,2,3,4])},{maxTotalBytes:3});
- const externalDataChecksOK=extBuilt.ok&&extBuilt.totalBytes===4&&extBuilt.externalData[0].path==='weights/model.data'&&!extBadPath.ok&&!extBadSize.ok&&!extDuplicate.ok&&!extOverBudget.ok;
+ const externalDataChecksOK=extBuilt.ok&&extBuilt.totalBytes===4&&extBuilt.externalData[0].path==='weights/model.data'&&!extBadPath.ok&&!extBadSize.ok&&!extDuplicate.ok&&!extOverBudget.ok&&!extMissingPath.ok&&!extAbsolutePath.ok&&!extShardSizeMismatch.ok;
  const mockOrtFactory={InferenceSession:{create:async(model,options)=>({inputNames:['input'],outputNames:['output'],receivedModel:model,receivedOptions:options})}};
  const mockModel=new Uint8Array([9,8,7]),mockShard=new Uint8Array([1,2,3,4]);
  const externalSession=await createOrtSessionWithExternalData(mockOrtFactory,mockModel,extFixture,{'ext-1':mockShard},{executionProviders:['wasm'],maxExternalDataBytes:16});
@@ -275,14 +278,15 @@ function buildOrtExternalData(manifest,shardBuffers,options={}){
  const shardIds=new Set((Array.isArray(manifest.shards)?manifest.shards:[]).map(x=>x&&x.id).filter(Boolean));
  const paths=new Set();let totalBytes=0;const externalData=[];
  for(const item of manifest.externalData){
-  if(!item||!safeModelPath(item.path.replace(/^\.\//,''))||paths.has(item.path)||typeof item.shardId!=='string'||!shardIds.has(item.shardId))return fail('ort-external-data-entry-invalid');
+  if(!item||typeof item.path!=='string'||!item.path||item.path.length>512||item.path.includes('\\')||item.path.startsWith('/')||item.path.includes('\0')||!safeModelPath(item.path.replace(/^\.\//,''))||paths.has(item.path)||typeof item.shardId!=='string'||!shardIds.has(item.shardId))return fail('ort-external-data-entry-invalid');
   paths.add(item.path);
   const data=shardBuffers[item.shardId];let size=0;
   if(typeof Blob!=='undefined'&&data instanceof Blob)size=data.size;
   else if(data instanceof Uint8Array)size=data.byteLength;
   else if(data instanceof ArrayBuffer)size=data.byteLength;
   else return fail('ort-external-data-payload-invalid');
-  if(!Number.isSafeInteger(size)||size<=0||(item.sizeBytes!==undefined&&item.sizeBytes!==size))return fail('ort-external-data-size-mismatch');
+  const declaredShard=(manifest.shards||[]).find(x=>x&&x.id===item.shardId);
+  if(!Number.isSafeInteger(size)||size<=0||(item.sizeBytes!==undefined&&item.sizeBytes!==size)||(declaredShard&&declaredShard.sizeBytes!==undefined&&declaredShard.sizeBytes!==size))return fail('ort-external-data-size-mismatch');
   totalBytes+=size;
   if(!Number.isSafeInteger(totalBytes)||totalBytes>maxTotalBytes)return fail('ort-external-data-total-size-limit');
   externalData.push({path:item.path,data});
@@ -1000,7 +1004,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.845",
+  version:"3.846",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
