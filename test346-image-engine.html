@@ -9,7 +9,7 @@
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
 <div class="card"><strong>実行方式の判定</strong><div id="decision" class="warn">診断待ち</div><p>重要：Safari 26自体はWebGPUを搭載していますが、ONNX Runtime Webの公式対応表ではSafari iOSのWebGPU Execution Providerは未対応扱いです。ブラウザがWebGPUを検出しただけでは、ONNXモデルが実行できる証明になりません。WASMは対応していますが、iPhoneのメモリ上限・モデル読み込み時の複製・演算速度が別の制約になります。</p></div>
 <div class="card"><strong>ONNX Runtime 実推論テスト（モデル重みなし）</strong><p>ONNX Runtime WebでInstanceNormalization・Scaled Dot-Product Attention・U-Net残差ブロックをWASM推論します。ページ表示後に自動実行し、演算グラフの実行と数値照合を行います。画像生成モデルのダウンロードはありません。</p><button id="runOrt">ONNX Runtimeの実推論を検証</button><p id="ortStatus" role="status">未実行。ボタンを押すと開始します。</p><div id="ortRows"></div></div>
-<div class="card"><strong>モデル導入前プリフライト（ダウンロードなし）</strong><p>モデル構成・概算メモリ・ブラウザ保存領域を確認します。モデルファイルは取得しません。</p><div id="preflightRows"></div><p id="preflightStatus" role="status">自動検査待ち</p></div><div class="card"><strong>潜在スケジューラ統合テスト</strong><p>20段の反復更新、潜在テンソル形状、有限値と再現性を検証します。合成ノイズによる数値試験です。</p><div id="schedulerRows"></div><p id="schedulerStatus" role="status">自動検査待ち</p></div><div class="card"><strong>検査ログ</strong><div id="log">初期化完了。モデル重みは取得していません。</div></div>
+<div class="card"><strong>モデル導入前プリフライト（ダウンロードなし）</strong><p>モデル構成・概算メモリ・ブラウザ保存領域を確認します。モデルファイルは取得しません。</p><div id="preflightRows"></div><p id="preflightStatus" role="status">自動検査待ち</p></div><div class="card"><strong>潜在スケジューラ統合テスト</strong><p>20段の反復更新、潜在テンソル形状、有限値と再現性を検証します。合成ノイズによる数値試験です。</p><div id="schedulerRows"></div><p id="schedulerStatus" role="status">自動検査待ち</p></div><div class="card"><strong>合成エンドツーエンド・データフロー</strong><p>Text条件付けから20段の潜在更新、デコーダー形状までを同一データ系列で接続します。合成計算であり、学習済みモデルによる画像生成ではありません。</p><div id="pipelineRows"></div><p id="pipelineStatus" role="status">自動検査待ち</p></div><div class="card"><strong>検査ログ</strong><div id="log">初期化完了。モデル重みは取得していません。</div></div>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id);const log=s=>$('log').textContent+='\\n'+s;const row=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);$('rows').append(d)};
 async function run(){const btn=$('run');btn.disabled=true;$('rows').replaceChildren();$('log').textContent='診断開始（モデル通信なし）';$('status').textContent='検査中…';let gpu=false,gpuDevice=false,webgl=false,wasm=false,sab=false,compute=false,fp16=false,quota=null;
@@ -116,10 +116,17 @@ $('decision').textContent=decision;$('decision').className=compute?'good':'bad';
 async function runModelPreflight(){
  const host=$('preflightRows'),status=$('preflightStatus');host.replaceChildren();
  const add=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);host.append(d);};
- const manifest={schema:'nemu.diffusion.pipeline.v1',components:[{id:'tokenizer',required:true,format:'vocab+merges',estimatedMB:8},{id:'text_encoder',required:true,format:'onnx',estimatedMB:180},{id:'unet',required:true,format:'onnx-int8-or-q4',estimatedMB:420},{id:'vae_decoder',required:true,format:'onnx',estimatedMB:95},{id:'scheduler',required:true,format:'json',estimatedMB:1},{id:'safety_metadata',required:false,format:'json',estimatedMB:1}]};
- const valid=manifest.schema==='nemu.diffusion.pipeline.v1'&&manifest.components.filter(x=>x.required).every(x=>x.id&&x.format&&Number.isFinite(x.estimatedMB)&&x.estimatedMB>0);
+ const manifest={schema:'nemu.diffusion.pipeline.v1',planVersion:'0.2',components:[{id:'tokenizer',required:true,format:'vocab+merges',estimatedMB:8},{id:'text_encoder',required:true,format:'onnx',estimatedMB:180},{id:'unet',required:true,format:'onnx-int8-or-q4',estimatedMB:420},{id:'vae_decoder',required:true,format:'onnx',estimatedMB:95},{id:'scheduler',required:true,format:'json',estimatedMB:1},{id:'safety_metadata',required:false,format:'json',estimatedMB:1}]};
+ const requiredIds=['tokenizer','text_encoder','unet','vae_decoder','scheduler'];
+ const ids=manifest.components.map(x=>x.id),uniqueIds=new Set(ids).size===ids.length;
+ const formats={tokenizer:['vocab+merges'],text_encoder:['onnx'],unet:['onnx-int8-or-q4'],vae_decoder:['onnx'],scheduler:['json'],safety_metadata:['json']};
+ const schemaOK=manifest.schema==='nemu.diffusion.pipeline.v1'&&manifest.planVersion==='0.2';
+ const coverageOK=requiredIds.every(id=>manifest.components.some(x=>x.id===id&&x.required===true));
+ const componentsOK=manifest.components.every(x=>typeof x.id==='string'&&x.id.length>0&&formats[x.id]?.includes(x.format)&&Number.isFinite(x.estimatedMB)&&x.estimatedMB>0&&x.estimatedMB<=2048&&typeof x.required==='boolean');
+ const valid=schemaOK&&uniqueIds&&coverageOK&&componentsOK;
  const total=manifest.components.reduce((a,x)=>a+x.estimatedMB,0),peak=Math.ceil(total*2.2);
- add('モデル構成マニフェスト',valid?'必須構成の形式確認OK':'構成エラー',valid?'good':'bad');
+ add('モデル構成マニフェスト',valid?'必須5系統・形式・容量・ID重複なし':'構成エラー',valid?'good':'bad');
+ add('構成検証内訳','schema '+(schemaOK?'OK':'NG')+' / 必須構成 '+(coverageOK?'OK':'NG')+' / 一意ID '+(uniqueIds?'OK':'NG')+' / 形式・容量 '+(componentsOK?'OK':'NG'),valid?'good':'bad');
  add('計画上のモデル容量',total+' MB（仮定値・実モデル未確定）','');
  add('推定ピークメモリ',peak+' MB（概算・実測値ではない）','warn');
  let storage='取得不可';
@@ -128,7 +135,7 @@ async function runModelPreflight(){
  add('端末RAM情報',Number.isFinite(navigator.deviceMemory)?navigator.deviceMemory+' GB（推定）':'iOS Safariでは非公開','');
  add('モデル取得量','0 MB（ダウンロードなし）','good');
  status.textContent=valid?'プリフライト完了。実モデルの導入可否は未判定。':'マニフェスト検証失敗';
- return {valid,totalMB:total,estimatedPeakMB:peak,storage,downloadedMB:0};
+ return {valid,schemaOK,coverageOK,uniqueIds,componentsOK,totalMB:total,estimatedPeakMB:peak,storage,downloadedMB:0,actualModelWeights:false};
 }
 function runLatentSchedulerTest(){
  const host=$('schedulerRows'),status=$('schedulerStatus');host.replaceChildren();
@@ -142,12 +149,46 @@ function runLatentSchedulerTest(){
  return {ok,steps,maxAbs,error:err};
 }
 
+function runIntegratedPipelineTest(){
+ const host=$('pipelineRows'),status=$('pipelineStatus');host.replaceChildren();
+ const add=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);host.append(d);};
+ const run=textVec=>{
+  const weights=[[1,0,1,-1],[0,1,1,1]],bias=[0,0];
+  const embedding=weights[0].map((_,j)=>Math.tanh(textVec[0]*weights[0][j]+textVec[1]*weights[1][j]+bias[j]));
+  const seed=[1,2,3,4,2,1,0,-1],conditioned=seed.map((x,i)=>x*(1+embedding[i%4])+embedding[i%4]);
+  let latent=conditioned.slice();
+  for(let step=0;step<20;step++){
+   const t=(step+1)/20,alpha=Math.max(.05,1-.92*t*t),sigma=Math.sqrt(1-alpha);
+   latent=latent.map((x,i)=>{const eps=.12*Math.sin((i+1)*.19+step*.07)+.025*x;return (x-sigma*eps)*Math.sqrt(alpha/Math.max(.05,1-(step/20)*.92*(step/20)*.92));});
+  }
+  const decoded=new Array(16).fill(0);
+  for(let y=0;y<2;y++)for(let x=0;x<2;x++){
+   const v=Math.tanh(latent[y*2+x]);
+   decoded[(y*2)*4+x*2]=v;decoded[(y*2)*4+x*2+1]=v;
+   decoded[(y*2+1)*4+x*2]=v;decoded[(y*2+1)*4+x*2+1]=v;
+  }
+  return {embedding,conditioned,latent,decoded};
+ };
+ const a=run([.5,-1]),repeat=run([.5,-1]),changed=run([-.5,.75]);
+ const finite=[...a.embedding,...a.conditioned,...a.latent,...a.decoded].every(Number.isFinite);
+ const repeatError=Math.max(...a.decoded.map((v,i)=>Math.abs(v-repeat.decoded[i])));
+ const promptDelta=Math.max(...a.decoded.map((v,i)=>Math.abs(v-changed.decoded[i])));
+ const ok=finite&&a.latent.length===8&&a.decoded.length===16&&repeatError===0&&promptDelta>1e-5;
+ add('処理経路','Text条件付け → 潜在更新20段 → VAE形状デコード','good');
+ add('テンソル形状','条件特徴 8 → 潜在 8 → 出力 1×1×4×4',a.decoded.length===16?'good':'bad');
+ add('有限値・再現性',finite&&repeatError===0?'正常 / 最大誤差 '+repeatError:'異常',finite&&repeatError===0?'good':'bad');
+ add('入力条件への反応','別入力との差 '+promptDelta,promptDelta>1e-5?'good':'bad');
+ status.textContent=ok?'合成E2Eデータフロー成功（学習済みモデル・画像生成ではない）':'合成E2E検査失敗';
+ return {ok,steps:20,latentCount:a.latent.length,outputShape:[1,1,4,4],repeatError,promptDelta,synthetic:true,learnedWeights:false};
+}
+
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.814",
+  version:"3.815",
   timestamp:new Date().toISOString(),
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
+  pipeline:window.__NEMU_IMAGE_PIPELINE__||null,
   status:String(statusText||""),
   failed:!!failed,
   rows:Array.from(document.querySelectorAll("#ortRows .row")).map(row=>({
@@ -160,7 +201,9 @@ function publishImageEngineReport(statusText,failed=false){
 }
 async function runOrtInference(){
  const button=$('runOrt'),status=$('ortStatus'),rows=$('ortRows');
- button.disabled=true;rows.replaceChildren();status.textContent='ONNX Runtime Webを読み込み中…';
+ button.disabled=true;rows.replaceChildren();status.textContent='プリフライト完了待ち…';
+ try{await window.__NEMU_IMAGE_PREFLIGHT_READY__;}catch(preflightError){log('プリフライト結果の待機失敗: '+(preflightError?.message||String(preflightError)));}
+ status.textContent='ONNX Runtime Webを読み込み中…';
  const add=(name,value,cls='')=>{const d=document.createElement('div');d.className='row';const x=document.createElement('span'),y=document.createElement('span');x.textContent=name;y.className='value '+cls;y.textContent=value;d.append(x,y);rows.append(d);};
  try{
   const ort=await import('https://esm.run/onnxruntime-web@1.22.0/wasm');
@@ -374,7 +417,7 @@ async function runOrtInference(){
  }catch(e){add('ONNX Runtime実推論','失敗: '+(e?.message||String(e)),'bad');status.textContent='失敗：'+(e?.message||String(e));publishImageEngineReport(status.textContent,true);log('ONNX Runtime error: '+(e?.stack||e));}
  finally{button.disabled=false;}
 }
-Promise.all([runModelPreflight(),Promise.resolve(runLatentSchedulerTest())]).then(([preflight,scheduler])=>{window.__NEMU_IMAGE_PREFLIGHT__={...preflight,scheduler};}).catch(err=>log('プリフライト/スケジューラ検査: '+err.message));
+window.__NEMU_IMAGE_PREFLIGHT_READY__=Promise.all([runModelPreflight(),Promise.resolve(runLatentSchedulerTest()),Promise.resolve(runIntegratedPipelineTest())]).then(([preflight,scheduler,pipeline])=>{window.__NEMU_IMAGE_PREFLIGHT__={...preflight,scheduler,pipeline};window.__NEMU_IMAGE_PIPELINE__=pipeline;return window.__NEMU_IMAGE_PREFLIGHT__;}).catch(err=>{log('プリフライト/統合パイプライン検査: '+err.message);throw err;});
 $('runOrt').addEventListener('click',runOrtInference);$('run').addEventListener('click',run);setTimeout(()=>{if(!$('runOrt').disabled&&$('ortStatus').textContent.startsWith('未実行'))runOrtInference().catch(e=>{log('自動ONNX検証失敗: '+e.message);});},1800);$('runTop').addEventListener('click',()=>{ $('topStatus').textContent='テスト実行中…';run().then(()=>{$('topStatus').textContent='診断結果を下の一覧で確認してください。'}).catch(err=>{$('topStatus').textContent='失敗: '+err.message})});run().catch(e=>{$('status').textContent='診断エラー: '+e.message;$('run').disabled=false;log(e.stack||e.message)});
 })();
 </script></body></html>
