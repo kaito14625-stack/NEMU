@@ -900,6 +900,26 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
  }
 }
 window.__NEMU_VERIFIED_ORT_INFERENCE_PIPELINE__=runVerifiedOrtInferencePipeline;
+async function runVerifiedOrtPipelineLifecycleSelfTest(){
+ const results=[];
+ const base={manifest:{signature:{inputs:[],outputs:[]}},session:{},ort:{},bufferMap:{},loadResult:{ok:true,signatureVerified:true}};
+ const makeOptions=(extra={})=>({materialize:async()=>({ok:true,tensors:{w:{data:new Float32Array([1,2])}},materializedBytes:8,progress:{completed:1,total:1}}),createInputs:()=>({x:{data:new Float32Array([3,4])}}),validateOutputs:()=>({valid:true}),run:async()=>({y:{data:new Float32Array([5])}}),...extra});
+ const record=(name,ok)=>results.push({name,ok:ok===true});
+ let materializeCalls=0;
+ const before=await runVerifiedOrtInferencePipeline(base,makeOptions({signal:{aborted:true},materialize:async()=>{materializeCalls++;return {ok:true,tensors:{}};}}));
+ record('推論開始前キャンセルを尊重',!before.ok&&before.reason==='verified-inference-cancelled'&&materializeCalls===0);
+ let cancelled=false,afterTensor=null,afterInput=null;
+ const after=await runVerifiedOrtInferencePipeline(base,makeOptions({signal:{get aborted(){return cancelled;}},materialize:async()=>{afterTensor=new Float32Array([7,8]);cancelled=true;return {ok:true,tensors:{w:{data:afterTensor}},materializedBytes:8};},createInputs:()=>{afterInput=new Float32Array([9]);return {x:{data:afterInput}};}}));
+ record('マテリアライズ後キャンセルで入力生成を停止しゼロ化',!after.ok&&after.reason==='verified-inference-cancelled'&&afterTensor?.every(v=>v===0)&&afterInput===null);
+ let successTensor=null,successInput=null;
+ const success=await runVerifiedOrtInferencePipeline(base,makeOptions({materialize:async()=>{successTensor=new Float32Array([1,2]);return {ok:true,tensors:{w:{data:successTensor}},materializedBytes:8};},createInputs:()=>{successInput=new Float32Array([3,4]);return {x:{data:successInput}};}}));
+ record('成功時に一時入力だけをゼロ化し出力を保持',success.ok&&success.outputs?.y?.data?.[0]===5&&successTensor?.every(v=>v===0)&&successInput?.every(v=>v===0));
+ let failureTensor=null,failureInput=null;
+ const failed=await runVerifiedOrtInferencePipeline(base,makeOptions({materialize:async()=>{failureTensor=new Float32Array([1]);return {ok:true,tensors:{w:{data:failureTensor}},materializedBytes:4};},createInputs:()=>{failureInput=new Float32Array([2]);return {x:{data:failureInput}};},run:async()=>{throw Error('synthetic-run-failure');}}));
+ record('推論例外時も一時Tensorをゼロ化',!failed.ok&&failed.reason==='synthetic-run-failure'&&failureTensor?.[0]===0&&failureInput?.[0]===0);
+ return {passed:results.filter(x=>x.ok).length,failed:results.filter(x=>!x.ok).length,total:results.length,results,synthetic:true,learnedWeights:false};
+}
+window.__NEMU_ORT_PIPELINE_LIFECYCLE_SELFTEST__=runVerifiedOrtPipelineLifecycleSelfTest;
 async function materializeVerifiedInferenceTensors(manifest,session,bufferMap,loadResult,options={}){
   const fail=reason=>({ok:false,reason,tensors:{},materializedBytes:0,progress:{completed:0,total:0}});
   if(!loadResult||!loadResult.ok||loadResult.signatureVerified!==true)return fail('inference-package-not-verified');
@@ -1212,7 +1232,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.856",
+  version:"3.857",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -1506,7 +1526,7 @@ async function runOrtInference(){
  }catch(e){add('ONNX Runtime実推論','失敗: '+(e?.message||String(e)),'bad');status.textContent='失敗：'+(e?.message||String(e));publishImageEngineReport(status.textContent,true);log('ONNX Runtime error: '+(e?.stack||e));}
  finally{button.disabled=false;}
 }
-window.__NEMU_IMAGE_PREFLIGHT_READY__=Promise.all([runModelPreflight(),Promise.resolve(runLatentSchedulerTest()),Promise.resolve(runIntegratedPipelineTest()),Promise.resolve(runTiledDecodeAndMemoryPlan()),Promise.resolve(runModelPackageAudit()),window.__NEMU_ORT_DIFFUSION_ADAPTER_SELFTEST__()]).then(([preflight,scheduler,pipeline,tiling,modelPackage,adapterContract])=>{const adapterContractOK=!!adapterContract&&adapterContract.failed===0&&adapterContract.total===9;window.__NEMU_IMAGE_PREFLIGHT__={...preflight,scheduler,pipeline,tiling,modelPackage,adapterContract,adapterContractOK};window.__NEMU_IMAGE_PIPELINE__=pipeline;window.__NEMU_IMAGE_TILING__=tiling;window.__NEMU_MODEL_PACKAGE_AUDIT__=modelPackage;if(!adapterContractOK)log('ORT拡散アダプター契約テスト失敗: '+JSON.stringify(adapterContract));return window.__NEMU_IMAGE_PREFLIGHT__;}).catch(err=>{log('プリフライト/統合パイプライン検査: '+err.message);throw err;});
+window.__NEMU_IMAGE_PREFLIGHT_READY__=Promise.all([runModelPreflight(),Promise.resolve(runLatentSchedulerTest()),Promise.resolve(runIntegratedPipelineTest()),Promise.resolve(runTiledDecodeAndMemoryPlan()),Promise.resolve(runModelPackageAudit()),window.__NEMU_ORT_DIFFUSION_ADAPTER_SELFTEST__(),window.__NEMU_ORT_PIPELINE_LIFECYCLE_SELFTEST__()]).then(([preflight,scheduler,pipeline,tiling,modelPackage,adapterContract,pipelineLifecycle])=>{const adapterContractOK=!!adapterContract&&adapterContract.failed===0&&adapterContract.total===9;const pipelineLifecycleOK=!!pipelineLifecycle&&pipelineLifecycle.failed===0&&pipelineLifecycle.total===4;window.__NEMU_IMAGE_PREFLIGHT__={...preflight,scheduler,pipeline,tiling,modelPackage,adapterContract,adapterContractOK,pipelineLifecycle,pipelineLifecycleOK};window.__NEMU_IMAGE_PIPELINE__=pipeline;window.__NEMU_IMAGE_TILING__=tiling;window.__NEMU_MODEL_PACKAGE_AUDIT__=modelPackage;if(!adapterContractOK)log('ORT拡散アダプター契約テスト失敗: '+JSON.stringify(adapterContract));if(!pipelineLifecycleOK)log('ORT推論ライフサイクルテスト失敗: '+JSON.stringify(pipelineLifecycle));return window.__NEMU_IMAGE_PREFLIGHT__;}).catch(err=>{log('プリフライト/統合パイプライン検査: '+err.message);throw err;});
 $('runOrt').addEventListener('click',runOrtInference);$('run').addEventListener('click',run);setTimeout(()=>{if(!$('runOrt').disabled&&$('ortStatus').textContent.startsWith('未実行'))runOrtInference().catch(e=>{log('自動ONNX検証失敗: '+e.message);});},1800);$('runTop').addEventListener('click',()=>{ $('topStatus').textContent='テスト実行中…';run().then(()=>{$('topStatus').textContent='診断結果を下の一覧で確認してください。'}).catch(err=>{$('topStatus').textContent='失敗: '+err.message})});run().catch(e=>{$('status').textContent='診断エラー: '+e.message;$('run').disabled=false;log(e.stack||e.message)});
 })();
 </script></body></html>
