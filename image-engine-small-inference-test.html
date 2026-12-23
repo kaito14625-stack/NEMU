@@ -98,16 +98,28 @@ $("sessionBtn").addEventListener("click",async()=>{
   }
   const ort=window.ort;if(!ort?.InferenceSession)throw new Error("InferenceSession APIがありません");
   ort.env.wasm.numThreads=1;
+  ort.env.wasm.wasmPaths="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
   log("ONNX Runtime "+(ort.version||"API")+" ready");
+  log("WASM binary path pinned to matching 1.31.1 CDN");
   log("WASM threads=1（iPhoneのメモリ負荷を抑制）");
-  log("Text Encoderセッションを作成します。モデル本体の取得を開始…");
-  session=await ort.InferenceSession.create(MODEL,{executionProviders:["wasm"],graphOptimizationLevel:"all"});
+  log("Text Encoderモデルをfetchします…");
+  const response=await fetch(MODEL,{cache:"no-store",signal:activeController.signal});
+  log("MODEL GET HTTP "+response.status+" "+response.statusText);
+  if(!response.ok)throw new Error("モデル取得HTTPエラー: "+response.status);
+  const modelBuffer=await response.arrayBuffer();
+  log("MODEL BYTES "+modelBuffer.byteLength+" ("+(modelBuffer.byteLength/1048576).toFixed(1)+" MiB)");
+  if(modelBuffer.byteLength<1024*1024)throw new Error("モデル応答が小さすぎます。HTMLエラーページ等の可能性があります");
+  log("ONNXセッションをWASMで作成します…");
+  session=await ort.InferenceSession.create(new Uint8Array(modelBuffer),{executionProviders:["wasm"],graphOptimizationLevel:"all"});
   log("SESSION CREATE SUCCESS");
   log("inputs: "+session.inputNames.join(", "));
   log("outputs: "+session.outputNames.join(", "));
   $("sessionStatus").textContent="セッション作成成功。モデル部品のロードに成功しました。まだ画像生成推論は未実施です。";
  }catch(e){
   const msg=e?.message||String(e);log("SESSION FAILED: "+msg);
+  if(e?.name)log("ERROR NAME: "+e.name);
+  if(e?.stack)log("ERROR STACK: "+String(e.stack).slice(0,1800));
+  if(e?.cause)log("ERROR CAUSE: "+String(e.cause));
   $("sessionStatus").textContent="セッション作成失敗: "+msg;
  }finally{
   activeController=null;$("sessionBtn").disabled=false;$("preflightBtn").disabled=false;$("cancelBtn").disabled=true;
