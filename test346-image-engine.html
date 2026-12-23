@@ -679,7 +679,6 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   const memoryBudget=Number.isSafeInteger(options.memoryBudgetBytes)?options.memoryBudgetBytes:134217728;
   if(maxSteps<1||maxSteps>1000||!Number.isSafeInteger(memoryBudget)||memoryBudget<1024)return fail('diffusion-limits-invalid');
   const isTensor=x=>x instanceof Float32Array&&x.length>0&&x.length*4<=memoryBudget&&Array.from(x).every(Number.isFinite);
-  const wipe=x=>{if(x instanceof Float32Array)x.fill(0);};
   return async function execute(request={}){
    const steps=Number.isSafeInteger(request.steps)?request.steps:20;
    const prompt=typeof request.prompt==='string'?request.prompt.trim():'';
@@ -687,44 +686,39 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
    if(request.signal?.aborted)return {...fail('diffusion-cancelled'),status:'cancelled'};
    const state={completedSteps:0,totalSteps:steps,phase:'conditioning'};
    const progress=phase=>{state.phase=phase;if(typeof options.onProgress==='function'){try{options.onProgress({...state});}catch(e){}}};
-   let conditioning=null,latents=null,noise=null,nextLatents=null,image=null;
-   const allocated=[];
-   const track=x=>{if(x instanceof Float32Array)allocated.push(x);return x;};
+   let conditioning=null,latents=null,noise=null,nextLatents=null,image=null,activeBytes=0,peakActiveBytes=0;
+   const allocated=[],active=new Set();
+   const track=x=>{if(x instanceof Float32Array&&!active.has(x)){allocated.push(x);active.add(x);activeBytes+=x.byteLength;peakActiveBytes=Math.max(peakActiveBytes,activeBytes);}return x;};
+   const wipe=x=>{if(x instanceof Float32Array&&active.has(x)){x.fill(0);active.delete(x);activeBytes-=x.byteLength;}};
    const check=()=>{if(request.signal?.aborted)throw Error('diffusion-cancelled');};
-   const memory=()=>allocated.reduce((n,x)=>n+x.byteLength,0);
+   const overBudget=()=>activeBytes>memoryBudget;
    try{
     check();conditioning=track(await adapters.encodeText(prompt,{signal:request.signal}));
     if(!isTensor(conditioning))throw Error('diffusion-conditioning-invalid');
     check();latents=track(await adapters.createLatents({seed:Number.isSafeInteger(request.seed)?request.seed:0,shape:request.shape,signal:request.signal}));
     if(!isTensor(latents))throw Error('diffusion-latents-invalid');
-    if(memory()>memoryBudget)throw Error('diffusion-memory-budget-exceeded');
+    if(overBudget())throw Error('diffusion-memory-budget-exceeded');
     progress('denoising');
     for(let index=0;index<steps;index++){
-     check();
-     noise=track(await adapters.predictNoise({latents,conditioning,timestep:steps-index-1,index,totalSteps:steps,signal:request.signal}));
+     check();noise=track(await adapters.predictNoise({latents,conditioning,timestep:steps-index-1,index,totalSteps:steps,signal:request.signal}));
      if(!isTensor(noise)||noise.length!==latents.length)throw Error('diffusion-noise-shape-or-value-invalid');
-     if(memory()>memoryBudget)throw Error('diffusion-memory-budget-exceeded');
-     check();
-     nextLatents=track(await adapters.schedulerStep({latents,noise,timestep:steps-index-1,index,totalSteps:steps,signal:request.signal}));
-     if(!isTensor(nextLatents)||nextLatents.length!==latents.length)throw Error('diffusion-scheduler-output-invalid');
-     if(memory()>memoryBudget)throw Error('diffusion-memory-budget-exceeded');
+     if(overBudget())throw Error('diffusion-memory-budget-exceeded');
+     check();nextLatents=track(await adapters.schedulerStep({latents,noise,timestep:steps-index-1,index,totalSteps:steps,signal:request.signal}));
+     if(!isTensor(nextLatents)||nextLatents.length!==latents.length||nextLatents===latents||nextLatents===noise||nextLatents===conditioning)throw Error('diffusion-scheduler-output-invalid');
+     if(overBudget())throw Error('diffusion-memory-budget-exceeded');
      wipe(latents);wipe(noise);latents=nextLatents;nextLatents=null;noise=null;
-     state.completedSteps=index+1;
-     progress('denoising');
+     state.completedSteps=index+1;progress('denoising');
     }
-    check();progress('decoding');
-    image=await adapters.decodeLatents(latents,{signal:request.signal});
+    check();progress('decoding');image=await adapters.decodeLatents(latents,{signal:request.signal});
     if(image===null||image===undefined)throw Error('diffusion-decoder-empty-output');
     progress('completed');
-    return {ok:true,status:'completed',completedSteps:steps,totalSteps:steps,image,memoryBudgetBytes:memoryBudget,trackedPeakBytes:memory(),warning:'Tracked Float32Array memory only; ONNX Runtime and decoder internal allocations are not included.'};
+    return {ok:true,status:'completed',completedSteps:steps,totalSteps:steps,image,peakTrackedTensorBytes:peakActiveBytes,memoryBudgetBytes:memoryBudget,warning:'Only tracked Float32Array memory is counted; ONNX Runtime and adapter-internal allocations are excluded.'};
    }catch(error){
     const reason=error?.message||String(error);
     return {ok:false,status:reason==='diffusion-cancelled'?'cancelled':'failed',reason,completedSteps:state.completedSteps,totalSteps:steps,image:null};
    }finally{
     for(const x of allocated)wipe(x);
-    if(typeof adapters.release==='function'){
-     for(const x of allocated){try{await adapters.release(x);}catch(e){}}
-    }
+    if(typeof adapters.release==='function'){for(const x of allocated){try{await adapters.release(x);}catch(e){}}}
    }
   };
  }
