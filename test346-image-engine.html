@@ -816,8 +816,10 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
     const outputs=await cfg.session.run(feeds);
     if(!outputs||!Object.prototype.hasOwnProperty.call(outputs,cfg.outputName))throw Error('ort-diffusion-output-missing:'+name);
     const result=outputs[cfg.outputName];
-    if(!result||!(result.data instanceof Float32Array)||!Array.isArray(result.dims)||result.dims.length!==cfg.metadata.outputShape.length||result.dims.some((v,i)=>v!==cfg.metadata.outputShape[i])||result.data.length!==result.dims.reduce((a,b)=>a*b,1))throw Error('ort-diffusion-output-invalid:'+name);
-    if(Array.from(result.data).some(v=>!Number.isFinite(v)))throw Error('ort-diffusion-output-nonfinite:'+name);
+    if(!result||!(result.data instanceof Float32Array)||!Array.isArray(result.dims)||result.dims.length!==cfg.metadata.outputShape.length||result.dims.some((v,i)=>v!==cfg.metadata.outputShape[i]))throw Error('ort-diffusion-output-invalid:'+name);
+    let expectedElements=1;for(const dim of result.dims){if(!Number.isSafeInteger(dim)||dim<1)throw Error('ort-diffusion-output-invalid:'+name);expectedElements*=dim;if(!Number.isSafeInteger(expectedElements))throw Error('ort-diffusion-output-overflow:'+name);}
+    if(result.data.length!==expectedElements)throw Error('ort-diffusion-output-invalid:'+name);
+    for(let i=0;i<result.data.length;i++)if(!Number.isFinite(result.data[i]))throw Error('ort-diffusion-output-nonfinite:'+name);
     return typeof cfg.transformOutput==='function'?await cfg.transformOutput(result,payload):result.data;
    };
   }
