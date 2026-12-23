@@ -248,6 +248,12 @@ const planInferenceTensorMemory=(specs,manifest,maxBytes)=>{let decodedBytes=0,p
  const fixture=new Uint8Array([1,2,3]),expectedFixtureHash='039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81';
  let hashAvailable=!!(globalThis.crypto&&crypto.subtle&&typeof crypto.subtle.digest==='function'),fixtureHash='',hashVerified=false,hashError='';
  if(hashAvailable){try{const digest=await crypto.subtle.digest('SHA-256',fixture);fixtureHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');hashVerified=fixtureHash===expectedFixtureHash;}catch(e){hashError=String(e&&e.message||e);}}
+ const rangeFixtures=Array.from({length:5000},(_,i)=>({name:'t'+i,shardId:'bulk',offsetBytes:i*4,lengthBytes:4}));
+ const rangeBulk=validateTensorRangeIndex(rangeFixtures);
+ const rangeOverlap=validateTensorRangeIndex([...rangeFixtures,{name:'overlap',shardId:'bulk',offsetBytes:19998,lengthBytes:8}]);
+ const rangeMultiShard=validateTensorRangeIndex([{shardId:'a',offsetBytes:0,lengthBytes:4},{shardId:'b',offsetBytes:0,lengthBytes:4}]);
+ const rangeIndexChecksOK=rangeBulk.ok&&rangeBulk.checked===5000&&!rangeOverlap.ok&&rangeOverlap.reason==='tensor-overlap'&&rangeMultiShard.ok;
+ add('Tensor範囲インデックス',rangeIndexChecksOK?'5,000件・重複・複数Shard検査 OK':'失敗',rangeIndexChecksOK?'good':'bad');
  const totalBytes=sample.shards.reduce((n,x)=>n+x.sizeBytes,0);
  const ok=structureOK&&(!hashAvailable||hashVerified);
  add('パッケージ形式',schemaOK?'schema・ID・revision OK':'不正',schemaOK?'good':'bad');
@@ -529,6 +535,23 @@ function validateModelPackageSignature(manifest){
  return {ok:true,verified:true,legacy:false,bindings:count,inputCount:sig.inputs.length,outputCount:sig.outputs.length};
 }
 
+function validateTensorRangeIndex(tensors){
+ const fail=reason=>({ok:false,reason,checked:0});
+ if(!Array.isArray(tensors))return fail('tensor-range-list-invalid');
+ const groups=new Map();
+ for(const tensor of tensors){
+  if(!tensor||typeof tensor.shardId!=='string'||!Number.isSafeInteger(tensor.offsetBytes)||tensor.offsetBytes<0||!Number.isSafeInteger(tensor.lengthBytes)||tensor.lengthBytes<=0)return fail('tensor-range-entry-invalid');
+  const end=tensor.offsetBytes+tensor.lengthBytes;if(!Number.isSafeInteger(end))return fail('tensor-range-overflow');
+  if(!groups.has(tensor.shardId))groups.set(tensor.shardId,[]);
+  groups.get(tensor.shardId).push({start:tensor.offsetBytes,end,name:tensor.name||''});
+ }
+ for(const ranges of groups.values()){
+  ranges.sort((a,b)=>a.start-b.start||a.end-b.end);
+  for(let i=1;i<ranges.length;i++)if(ranges[i].start<ranges[i-1].end)return fail('tensor-overlap');
+ }
+ return {ok:true,checked:tensors.length,shards:groups.size,complexity:'O(n log n)'};
+}
+window.__NEMU_TENSOR_RANGE_INDEX__=validateTensorRangeIndex;
 function validateModelPackageForInference(manifest,session,options={}){
  const requireSignature=options.requireSignature!==false;
  const maxShards=Number.isSafeInteger(options.maxShards)?options.maxShards:128;
@@ -551,9 +574,9 @@ function validateModelPackageForInference(manifest,session,options={}){
   if(expected===null||expected>maxTensorBytes||!Number.isSafeInteger(tensor.offsetBytes)||tensor.offsetBytes<0||tensor.lengthBytes!==expected||!Number.isSafeInteger(end))return fail('inference-tensor-size-invalid');
   const shard=manifest.shards.find(x=>x.id===tensor.shardId);if(end>shard.sizeBytes)return fail('inference-tensor-out-of-bounds');
   const align={float32:4,float16:2,int32:4,int64:8}[tensor.dtype]||1;if(tensor.offsetBytes%align!==0)return fail('inference-tensor-alignment-invalid');
-  const list=ranges.get(tensor.shardId);if(list.some(x=>tensor.offsetBytes<x.end&&x.start<end))return fail('inference-tensor-overlap');
-  list.push({start:tensor.offsetBytes,end});tensorNames.add(tensor.name);
+  const list=ranges.get(tensor.shardId);list.push({start:tensor.offsetBytes,end});tensorNames.add(tensor.name);
  }
+ for(const list of ranges.values()){list.sort((a,b)=>a.start-b.start||a.end-b.end);for(let i=1;i<list.length;i++)if(list[i].start<list[i-1].end)return fail('inference-tensor-overlap');}
  const signature=validateModelPackageSignature(manifest);
  if(!signature.ok)return fail(signature.reason);
  if(requireSignature&&!signature.verified)return fail('inference-signature-required');
@@ -583,7 +606,7 @@ async function loadVerifiedModelPackage(manifest,bufferMap,loader,options={}){
   token=activeLoader.begin();const shardIds=new Set(),tensorNames=new Set(),verified=[];
   for(const shard of manifest.shards){checkCancelled();if(!shard||typeof shard.id!=='string'||shardIds.has(shard.id)||!Number.isSafeInteger(shard.sizeBytes)||shard.sizeBytes<0)throw Error('invalid-shard-metadata');shardIds.add(shard.id);const payload=bufferMap[shard.id];const isBlob=typeof Blob!=='undefined'&&payload instanceof Blob&&Array.isArray(shard.chunks);const progress=typeof options.onProgress==='function'?v=>{try{options.onProgress({...v,shardId:shard.id});}catch(e){}}:undefined;const result=isBlob?await verifyModelShardChunks(payload,shard,Number.isSafeInteger(options.chunkBudgetBytes)?options.chunkBudgetBytes:1048576,progress,signal):await verifyModelShardBytes(payload,shard);checkCancelled();if(!result.ok)throw Error(result.reason==='cancelled'?'model-load-cancelled':'shard-'+shard.id+':'+result.reason);verified.push({id:shard.id,byteLength:result.byteLength??result.bytesProcessed,hashVerified:isBlob?false:result.hashVerified,chunkHashesVerified:isBlob,shardHashVerified:isBlob?false:result.hashVerified,chunked:isBlob});}
   for(const tensor of manifest.tensors){if(!tensor||typeof tensor.name!=='string'||tensorNames.has(tensor.name)||!shardIds.has(tensor.shardId)||!Number.isSafeInteger(tensor.offsetBytes)||!Number.isSafeInteger(tensor.lengthBytes)||tensor.offsetBytes<0||tensor.lengthBytes<0)throw Error('invalid-tensor-metadata');tensorNames.add(tensor.name);const shard=manifest.shards.find(x=>x.id===tensor.shardId),expected=bytesFor(tensor.dtype,tensor.shape),align={float32:4,float16:2,int32:4,int64:8}[tensor.dtype]||1;const end=tensor.offsetBytes+tensor.lengthBytes;if(!safePath(shard.file)||expected===null||tensor.lengthBytes!==expected||tensor.offsetBytes%align!==0||!Number.isSafeInteger(end)||end>shard.sizeBytes)throw Error('tensor-out-of-bounds-or-shape-mismatch');}
-  for(let i=0;i<manifest.tensors.length;i++)for(let j=i+1;j<manifest.tensors.length;j++){const x=manifest.tensors[i],y=manifest.tensors[j];if(x.shardId===y.shardId&&x.offsetBytes<y.offsetBytes+y.lengthBytes&&y.offsetBytes<x.offsetBytes+x.lengthBytes)throw Error('tensor-overlap');}
+  const rangeIndex=validateTensorRangeIndex(manifest.tensors);if(!rangeIndex.ok)throw Error(rangeIndex.reason);
   checkCancelled();if(!activeLoader.verify(token))throw Error('loader-token-invalid');checkCancelled();if(!activeLoader.ready(token))throw Error('loader-ready-transition-failed');
   return {ok:true,state:activeLoader.state,verifiedShards:verified,verifiedBytes:verified.reduce((n,x)=>n+x.byteLength,0),downloadedBytes:0,signatureVerified:signatureCheck.verified,signatureBindings:signatureCheck.bindings,integrityScope:verified.some(x=>x.chunked)?'per-chunk-only':'whole-shard',actualModelWeights:false,synthetic:true};
  }catch(e){const message=String(e&&e.message||e);if(token!==undefined){if(message==='model-load-cancelled'&&activeLoader.generation===token)activeLoader.cancel();else activeLoader.fail(token,message);}return {ok:false,state:activeLoader.state,reason:message,verifiedShards:[],verifiedBytes:0,downloadedBytes:0,actualModelWeights:false,synthetic:true};}
@@ -1280,7 +1303,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.860",
+  version:"3.861",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
