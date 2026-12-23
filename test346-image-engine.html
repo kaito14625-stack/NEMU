@@ -320,19 +320,22 @@ window.__NEMU_MODEL_INFERENCE_CONTRACT__=validateModelPackageForInference;
 
 async function loadVerifiedModelPackage(manifest,bufferMap,loader,options={}){
  const activeLoader=loader||window.__NEMU_MODEL_LOADER__||createNemuModelLoader();let token;
+ const signal=options.signal;
+ const checkCancelled=()=>{if(signal&&signal.aborted)throw Error('model-load-cancelled');};
  try{
+  checkCancelled();
   if(!manifest||manifest.schema!=='nemu.model.package.v1'||!Array.isArray(manifest.shards)||!Array.isArray(manifest.tensors)||!bufferMap||typeof bufferMap!=='object')throw Error('invalid-manifest');
   const signatureCheck=validateModelPackageSignature(manifest);if(!signatureCheck.ok)throw Error(signatureCheck.reason);
   const maxShards=Number.isSafeInteger(options.maxShards)?options.maxShards:128,maxTensors=Number.isSafeInteger(options.maxTensors)?options.maxTensors:20000,maxTotalBytes=Number.isSafeInteger(options.maxTotalBytes)?options.maxTotalBytes:2147483648,maxShardBytes=Number.isSafeInteger(options.maxShardBytes)?options.maxShardBytes:536870912;
   if(manifest.shards.length===0||manifest.shards.length>maxShards||manifest.tensors.length===0||manifest.tensors.length>maxTensors)throw Error('manifest-count-limit');
   let declaredTotal=0;for(const sh of manifest.shards){if(!sh||!Number.isSafeInteger(sh.sizeBytes)||sh.sizeBytes<=0||sh.sizeBytes>maxShardBytes)throw Error('shard-size-limit');declaredTotal+=sh.sizeBytes;if(!Number.isSafeInteger(declaredTotal)||declaredTotal>maxTotalBytes)throw Error('manifest-total-size-limit');}
   token=activeLoader.begin();const shardIds=new Set(),tensorNames=new Set(),verified=[];
-  for(const shard of manifest.shards){if(!shard||typeof shard.id!=='string'||shardIds.has(shard.id)||!Number.isSafeInteger(shard.sizeBytes)||shard.sizeBytes<0)throw Error('invalid-shard-metadata');shardIds.add(shard.id);const payload=bufferMap[shard.id];const isBlob=typeof Blob!=='undefined'&&payload instanceof Blob&&Array.isArray(shard.chunks);const result=isBlob?await verifyModelShardChunks(payload,shard):await verifyModelShardBytes(payload,shard);if(!result.ok)throw Error('shard-'+shard.id+':'+result.reason);verified.push({id:shard.id,byteLength:result.byteLength??result.bytesProcessed,hashVerified:isBlob?false:result.hashVerified,chunkHashesVerified:isBlob,shardHashVerified:isBlob?false:result.hashVerified,chunked:isBlob});}
+  for(const shard of manifest.shards){checkCancelled();if(!shard||typeof shard.id!=='string'||shardIds.has(shard.id)||!Number.isSafeInteger(shard.sizeBytes)||shard.sizeBytes<0)throw Error('invalid-shard-metadata');shardIds.add(shard.id);const payload=bufferMap[shard.id];const isBlob=typeof Blob!=='undefined'&&payload instanceof Blob&&Array.isArray(shard.chunks);const progress=typeof options.onProgress==='function'?v=>{try{options.onProgress({...v,shardId:shard.id});}catch(e){}}:undefined;const result=isBlob?await verifyModelShardChunks(payload,shard,Number.isSafeInteger(options.chunkBudgetBytes)?options.chunkBudgetBytes:1048576,progress):await verifyModelShardBytes(payload,shard);checkCancelled();if(!result.ok)throw Error('shard-'+shard.id+':'+result.reason);verified.push({id:shard.id,byteLength:result.byteLength??result.bytesProcessed,hashVerified:isBlob?false:result.hashVerified,chunkHashesVerified:isBlob,shardHashVerified:isBlob?false:result.hashVerified,chunked:isBlob});}
   for(const tensor of manifest.tensors){if(!tensor||typeof tensor.name!=='string'||tensorNames.has(tensor.name)||!shardIds.has(tensor.shardId)||!Number.isSafeInteger(tensor.offsetBytes)||!Number.isSafeInteger(tensor.lengthBytes)||tensor.offsetBytes<0||tensor.lengthBytes<0)throw Error('invalid-tensor-metadata');tensorNames.add(tensor.name);const shard=manifest.shards.find(x=>x.id===tensor.shardId),expected=bytesFor(tensor.dtype,tensor.shape),align={float32:4,float16:2,int32:4,int64:8}[tensor.dtype]||1;const end=tensor.offsetBytes+tensor.lengthBytes;if(!safePath(shard.file)||expected===null||tensor.lengthBytes!==expected||tensor.offsetBytes%align!==0||!Number.isSafeInteger(end)||end>shard.sizeBytes)throw Error('tensor-out-of-bounds-or-shape-mismatch');}
   for(let i=0;i<manifest.tensors.length;i++)for(let j=i+1;j<manifest.tensors.length;j++){const x=manifest.tensors[i],y=manifest.tensors[j];if(x.shardId===y.shardId&&x.offsetBytes<y.offsetBytes+y.lengthBytes&&y.offsetBytes<x.offsetBytes+x.lengthBytes)throw Error('tensor-overlap');}
-  if(!activeLoader.verify(token))throw Error('loader-token-invalid');if(!activeLoader.ready(token))throw Error('loader-ready-transition-failed');
+  checkCancelled();if(!activeLoader.verify(token))throw Error('loader-token-invalid');checkCancelled();if(!activeLoader.ready(token))throw Error('loader-ready-transition-failed');
   return {ok:true,state:activeLoader.state,verifiedShards:verified,verifiedBytes:verified.reduce((n,x)=>n+x.byteLength,0),downloadedBytes:0,signatureVerified:signatureCheck.verified,signatureBindings:signatureCheck.bindings,integrityScope:verified.some(x=>x.chunked)?'per-chunk-only':'whole-shard',actualModelWeights:false,synthetic:true};
- }catch(e){if(token!==undefined)activeLoader.fail(token,e&&e.message||String(e));return {ok:false,state:activeLoader.state,reason:String(e&&e.message||e),verifiedShards:[],verifiedBytes:0,downloadedBytes:0,actualModelWeights:false,synthetic:true};}
+ }catch(e){const message=String(e&&e.message||e);if(token!==undefined){if(message==='model-load-cancelled'&&activeLoader.generation===token)activeLoader.cancel();else activeLoader.fail(token,message);}return {ok:false,state:activeLoader.state,reason:message,verifiedShards:[],verifiedBytes:0,downloadedBytes:0,actualModelWeights:false,synthetic:true};}
 }
 window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
 
@@ -642,7 +645,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.829",
+  version:"3.830",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -701,6 +704,10 @@ async function runOrtInference(){
   const rejectSession=await materializeVerifiedInferenceTensors(inferenceManifest,{inputNames:['wrong'],outputNames:['y']},inferenceBuffers,packageLoad,{maxTensorBytes:1024});
   const materializerSafetyOK=!rejectUnverified.ok&&rejectCancelled.reason==='inference-materialization-cancelled'&&!rejectSession.ok;
   add('推論テンソルの安全停止',materializerSafetyOK?'未検証・中断・session不一致を拒否':'失敗',materializerSafetyOK?'good':'bad');
+  const cancelSignal={aborted:false},cancelLoader=createNemuModelLoader();
+  const cancelLoad=await loadVerifiedModelPackage(inferenceManifest,inferenceBuffers,cancelLoader,{maxTotalBytes:1024,maxShardBytes:1024,chunkBudgetBytes:32,signal:cancelSignal,onProgress:()=>{cancelSignal.aborted=true;}});
+  const loaderCancelOK=!cancelLoad.ok&&cancelLoad.reason==='model-load-cancelled'&&cancelLoader.state==='cancelled';
+  add('モデル読込中のキャンセル',loaderCancelOK?'チャンク検証中断後に状態をcancelledへ復帰':'失敗',loaderCancelOK?'good':'bad');
 
   const signature=adapter.validateSignature(inferenceManifest,session);
   const inputs=adapter.create(ort,session,signature.inputs,materialized.tensors);
@@ -711,6 +718,7 @@ async function runOrtInference(){
   add('出力仕様検証','実WASM推論結果を共通検証器で照合',checked?'good':'bad');
   add('署名済みパッケージ経由の入力','チャンク検証 → テンソル抽出 → ONNX入力',materialized.ok?'good':'bad');
   add('入力パッケージ完全性',packageLoad.integrityScope+' / '+materialized.materializedBytes+' bytes',materialized.ok?'good':'bad');
+  add('モデル読込の進捗通知',cancelLoad.reason==='model-load-cancelled'?'検証進捗コールバック経由で中断確認':'未確認',loaderCancelOK?'good':'bad');
   add('出力照合',JSON.stringify(actual)+' / 最大誤差 '+maxError,ok?'good':'bad');
   add('モデルサイズ',model.byteLength+' bytes（正規化モデル）','');
   status.textContent=ok?'成功：manifest仕様に基づく入力変換・InstanceNormalization ONNX WASM推論・出力検証が完了しました。画像生成モデルの推論はまだ未実装です。':'失敗：期待値と一致しません。検査ログを確認してください。';
