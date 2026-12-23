@@ -448,6 +448,7 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   }catch(error){return fail(String(error&&error.message||error));}
  }
  window.__NEMU_VERIFIED_INFERENCE_MATERIALIZER__=materializeVerifiedInferenceTensors;
+ window.__NEMU_LOAD_VERIFIED_MODEL_PACKAGE__=loadVerifiedModelPackage;
 
  async function collectVerifiedTensorBytes(blob,shard,tensor,budgetBytes=1048576,signal,maxTensorBytes=67108864){
   if(!Number.isSafeInteger(maxTensorBytes)||maxTensorBytes<=0||tensor.lengthBytes>maxTensorBytes)throw Error('tensor-memory-limit');
@@ -695,17 +696,17 @@ async function runOrtInference(){
    tensors:[{name:'fixture.latent',shardId:'fixture-shard',dtype:'float32',shape:[1,1,2,2],offsetBytes:0,lengthBytes:16},{name:'fixture.output',shardId:'fixture-shard',dtype:'float32',shape:[1,1,2,2],offsetBytes:16,lengthBytes:16}],
    signature:{schema:'nemu.tensor.signature.v1',inputs:[{name:'x',tensorName:'fixture.latent',dtype:'float32',shape:[1,1,2,2],layout:'NCHW',role:'latent'}],outputs:[{name:'y',tensorName:'fixture.output',dtype:'float32',shape:[1,1,2,2],layout:'NCHW',role:'image_latent'}]}};
   const inferenceBuffers={'fixture-shard':inferenceBlob};
-  const packageLoad=await loadVerifiedModelPackage(inferenceManifest,inferenceBuffers,undefined,{maxTotalBytes:1024,maxShardBytes:1024});
-  const materialized=await materializeVerifiedInferenceTensors(inferenceManifest,session,inferenceBuffers,packageLoad,{maxTotalBytes:1024,maxShardBytes:1024,maxTensorBytes:1024,chunkBudgetBytes:32});
+  const packageLoad=await window.__NEMU_LOAD_VERIFIED_MODEL_PACKAGE__(inferenceManifest,inferenceBuffers,undefined,{maxTotalBytes:1024,maxShardBytes:1024});
+  const materialized=await window.__NEMU_VERIFIED_INFERENCE_MATERIALIZER__(inferenceManifest,session,inferenceBuffers,packageLoad,{maxTotalBytes:1024,maxShardBytes:1024,maxTensorBytes:1024,chunkBudgetBytes:32});
   if(!materialized.ok)throw Error('verified-package-materialization-failed:'+materialized.reason);
 
-  const rejectUnverified=await materializeVerifiedInferenceTensors(inferenceManifest,session,inferenceBuffers,{ok:false,signatureVerified:false},{maxTensorBytes:1024});
-  const rejectCancelled=await materializeVerifiedInferenceTensors(inferenceManifest,session,inferenceBuffers,packageLoad,{maxTensorBytes:1024,signal:{aborted:true}});
-  const rejectSession=await materializeVerifiedInferenceTensors(inferenceManifest,{inputNames:['wrong'],outputNames:['y']},inferenceBuffers,packageLoad,{maxTensorBytes:1024});
+  const rejectUnverified=await window.__NEMU_VERIFIED_INFERENCE_MATERIALIZER__(inferenceManifest,session,inferenceBuffers,{ok:false,signatureVerified:false},{maxTensorBytes:1024});
+  const rejectCancelled=await window.__NEMU_VERIFIED_INFERENCE_MATERIALIZER__(inferenceManifest,session,inferenceBuffers,packageLoad,{maxTensorBytes:1024,signal:{aborted:true}});
+  const rejectSession=await window.__NEMU_VERIFIED_INFERENCE_MATERIALIZER__(inferenceManifest,{inputNames:['wrong'],outputNames:['y']},inferenceBuffers,packageLoad,{maxTensorBytes:1024});
   const materializerSafetyOK=!rejectUnverified.ok&&rejectCancelled.reason==='inference-materialization-cancelled'&&!rejectSession.ok;
   add('推論テンソルの安全停止',materializerSafetyOK?'未検証・中断・session不一致を拒否':'失敗',materializerSafetyOK?'good':'bad');
   const cancelSignal={aborted:false},cancelLoader=createNemuModelLoader();
-  const cancelLoad=await loadVerifiedModelPackage(inferenceManifest,inferenceBuffers,cancelLoader,{maxTotalBytes:1024,maxShardBytes:1024,chunkBudgetBytes:32,signal:cancelSignal,onProgress:()=>{cancelSignal.aborted=true;}});
+  const cancelLoad=await window.__NEMU_LOAD_VERIFIED_MODEL_PACKAGE__(inferenceManifest,inferenceBuffers,cancelLoader,{maxTotalBytes:1024,maxShardBytes:1024,chunkBudgetBytes:32,signal:cancelSignal,onProgress:()=>{cancelSignal.aborted=true;}});
   const loaderCancelOK=!cancelLoad.ok&&cancelLoad.reason==='model-load-cancelled'&&cancelLoader.state==='cancelled';
   add('モデル読込中のキャンセル',loaderCancelOK?'チャンク検証中断後に状態をcancelledへ復帰':'失敗',loaderCancelOK?'good':'bad');
 
