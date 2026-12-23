@@ -247,16 +247,47 @@ async function runModelPackageAudit(){
  if(!globalThis.crypto||!crypto.subtle||typeof crypto.subtle.digest!=='function')return {ok:false,reason:'sha256-unavailable',byteLength:bytes.byteLength,hashVerified:false};
  try{const digest=await crypto.subtle.digest('SHA-256',bytes);const actual=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');return {ok:actual===expected.sha256.toLowerCase(),reason:actual===expected.sha256.toLowerCase()?'verified':'hash-mismatch',byteLength:bytes.byteLength,actualHash:actual,expectedHash:expected.sha256.toLowerCase(),hashVerified:actual===expected.sha256.toLowerCase()};}catch(e){return {ok:false,reason:'digest-error',byteLength:bytes.byteLength,error:String(e&&e.message||e),hashVerified:false};}
 }
+function validateModelPackageSignature(manifest){
+ if(!manifest||manifest.schema!=='nemu.model.package.v1'||!Array.isArray(manifest.tensors))return {ok:false,reason:'signature-package-invalid'};
+ if(!manifest.signature)return {ok:true,verified:false,legacy:true,bindings:0};
+ const sig=manifest.signature;
+ if(sig.schema!=='nemu.tensor.signature.v1'||!Array.isArray(sig.inputs)||!Array.isArray(sig.outputs)||sig.inputs.length===0||sig.outputs.length===0)return {ok:false,reason:'signature-schema-invalid'};
+ const dtypeBytes={float32:4,float16:2,int8:1,uint8:1,int32:4,int64:8};
+ const inputRoles=new Set(['latent','noise','timestep','conditioning','embedding','mask','generic']);
+ const outputRoles=new Set(['image_latent','decoded_image','embedding','generic']);
+ const tensors=new Map();
+ for(const t of manifest.tensors){
+  if(!t||typeof t.name!=='string'||tensors.has(t.name))return {ok:false,reason:'signature-package-tensor-duplicate'};
+  tensors.set(t.name,t);
+ }
+ const usedTensorNames=new Set();let count=0;
+ for(const [kind,specs] of [['input',sig.inputs],['output',sig.outputs]]){
+  const names=new Set();
+  for(const x of specs){
+   if(!x||typeof x.name!=='string'||!x.name||names.has(x.name)||typeof x.tensorName!=='string'||!x.tensorName||usedTensorNames.has(x.tensorName))return {ok:false,reason:'signature-binding-invalid-'+kind};
+   names.add(x.name);usedTensorNames.add(x.tensorName);
+   if(!Object.prototype.hasOwnProperty.call(dtypeBytes,x.dtype)||!Array.isArray(x.shape)||!x.shape.length||x.shape.some(d=>!Number.isSafeInteger(d)||d<=0))return {ok:false,reason:'signature-tensor-invalid-'+kind};
+   if(!['NCHW','NHWC','NC','FLAT'].includes(x.layout)||!(kind==='input'?inputRoles:outputRoles).has(x.role))return {ok:false,reason:'signature-semantic-invalid-'+kind};
+   if((x.layout==='NCHW'||x.layout==='NHWC')&&x.shape.length!==4)return {ok:false,reason:'signature-layout-rank-mismatch-'+kind};
+   if(x.layout==='NC'&&x.shape.length!==2)return {ok:false,reason:'signature-layout-rank-mismatch-'+kind};
+   const t=tensors.get(x.tensorName);
+   if(!t||t.dtype!==x.dtype||!Array.isArray(t.shape)||t.shape.length!==x.shape.length||t.shape.some((d,i)=>d!==x.shape[i]))return {ok:false,reason:'signature-tensor-binding-mismatch-'+kind};
+   count++;
+  }
+ }
+ return {ok:true,verified:true,legacy:false,bindings:count,inputCount:sig.inputs.length,outputCount:sig.outputs.length};
+}
 async function loadVerifiedModelPackage(manifest,bufferMap,loader){
  const activeLoader=loader||window.__NEMU_MODEL_LOADER__||createNemuModelLoader();let token;
  try{
   if(!manifest||manifest.schema!=='nemu.model.package.v1'||!Array.isArray(manifest.shards)||!Array.isArray(manifest.tensors)||!bufferMap||typeof bufferMap!=='object')throw Error('invalid-manifest');
+  const signatureCheck=validateModelPackageSignature(manifest);if(!signatureCheck.ok)throw Error(signatureCheck.reason);
   token=activeLoader.begin();const shardIds=new Set(),tensorNames=new Set(),verified=[];
   for(const shard of manifest.shards){if(!shard||typeof shard.id!=='string'||shardIds.has(shard.id)||!Number.isSafeInteger(shard.sizeBytes)||shard.sizeBytes<0)throw Error('invalid-shard-metadata');shardIds.add(shard.id);const payload=bufferMap[shard.id];const isBlob=typeof Blob!=='undefined'&&payload instanceof Blob&&Array.isArray(shard.chunks);const result=isBlob?await verifyModelShardChunks(payload,shard):await verifyModelShardBytes(payload,shard);if(!result.ok)throw Error('shard-'+shard.id+':'+result.reason);verified.push({id:shard.id,byteLength:result.byteLength??result.bytesProcessed,hashVerified:isBlob?true:result.hashVerified,chunked:isBlob});}
   for(const tensor of manifest.tensors){if(!tensor||typeof tensor.name!=='string'||tensorNames.has(tensor.name)||!shardIds.has(tensor.shardId)||!Number.isSafeInteger(tensor.offsetBytes)||!Number.isSafeInteger(tensor.lengthBytes)||tensor.offsetBytes<0||tensor.lengthBytes<0)throw Error('invalid-tensor-metadata');tensorNames.add(tensor.name);const shard=manifest.shards.find(x=>x.id===tensor.shardId),expected=bytesFor(tensor.dtype,tensor.shape),align={float32:4,float16:2,int32:4,int64:8}[tensor.dtype]||1;const end=tensor.offsetBytes+tensor.lengthBytes;if(!safePath(shard.file)||expected===null||tensor.lengthBytes!==expected||tensor.offsetBytes%align!==0||!Number.isSafeInteger(end)||end>shard.sizeBytes)throw Error('tensor-out-of-bounds-or-shape-mismatch');}
   for(let i=0;i<manifest.tensors.length;i++)for(let j=i+1;j<manifest.tensors.length;j++){const x=manifest.tensors[i],y=manifest.tensors[j];if(x.shardId===y.shardId&&x.offsetBytes<y.offsetBytes+y.lengthBytes&&y.offsetBytes<x.offsetBytes+x.lengthBytes)throw Error('tensor-overlap');}
   if(!activeLoader.verify(token))throw Error('loader-token-invalid');if(!activeLoader.ready(token))throw Error('loader-ready-transition-failed');
-  return {ok:true,state:activeLoader.state,verifiedShards:verified,verifiedBytes:verified.reduce((n,x)=>n+x.byteLength,0),downloadedBytes:0,actualModelWeights:false,synthetic:true};
+  return {ok:true,state:activeLoader.state,verifiedShards:verified,verifiedBytes:verified.reduce((n,x)=>n+x.byteLength,0),downloadedBytes:0,signatureVerified:signatureCheck.verified,signatureBindings:signatureCheck.bindings,actualModelWeights:false,synthetic:true};
  }catch(e){if(token!==undefined)activeLoader.fail(token,e&&e.message||String(e));return {ok:false,state:activeLoader.state,reason:String(e&&e.message||e),verifiedShards:[],verifiedBytes:0,downloadedBytes:0,actualModelWeights:false,synthetic:true};}
 }
 window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
@@ -373,6 +404,8 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
    const sizes={float32:4,float16:2,int8:1,uint8:1,int32:4,int64:8},bytes=bytesFor(t.dtype,t.shape),size=sizes[t.dtype];
    if(bytes===null||bytes>maxTensorBytes||!size||!t.data||t.data.length!==bytes/size)throw Error('ort-input-tensor-invalid-'+spec.name);
    if(spec.dtype&&spec.dtype!==t.dtype)throw Error('ort-input-dtype-mismatch-'+spec.name);
+   const typedArrayOK={float32:t.data instanceof Float32Array,float16:t.data instanceof Uint16Array,int8:t.data instanceof Int8Array,uint8:t.data instanceof Uint8Array,int32:t.data instanceof Int32Array,int64:typeof BigInt64Array==='function'&&t.data instanceof BigInt64Array}[t.dtype]===true;
+   if(!typedArrayOK)throw Error('ort-input-data-type-mismatch-'+spec.name);
    if(!Array.isArray(spec.shape)||spec.shape.length!==t.shape.length||spec.shape.some((n,i)=>n!==t.shape[i]))throw Error('ort-input-shape-mismatch-'+spec.name);
    inputs[spec.name]=new ort.Tensor(t.dtype,t.data,t.shape);
   }
@@ -400,6 +433,7 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   check(sig.inputs,session.inputNames,'input');check(sig.outputs,session.outputNames,'output');
   return {schema:sig.schema,inputCount:sig.inputs.length,outputCount:sig.outputs.length,inputs:sig.inputs,outputs:sig.outputs};
  }
+ window.__NEMU_MODEL_PACKAGE_SIGNATURE_VALIDATOR__=validateModelPackageSignature;
  window.__NEMU_ORT_INPUT_ADAPTER__={decode:decodeTensorBytes,create:createOrtInputsFromVerifiedTensors,validateSignature:validateModelTensorSignature};
  const floatRaw=new Uint8Array(8),floatView=new DataView(floatRaw.buffer);floatView.setFloat32(0,1.25,true);floatView.setFloat32(4,-2.5,true);
  const floatDecoded=decodeTensorBytes('float32',[2],floatRaw),uintDecoded=decodeTensorBytes('uint8',[3],new Uint8Array([4,5,6]));
@@ -408,11 +442,12 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
  class MockOrtTensor{constructor(type,data,dims){this.type=type;this.data=data;this.dims=dims;}}
  const mockSession={inputNames:['x']},mockOrt={Tensor:MockOrtTensor};
  const adapterGood=createOrtInputsFromVerifiedTensors(mockOrt,mockSession,[{name:'x',tensorName:'fixture.f32',dtype:'float32',shape:[2]}],{'fixture.f32':floatDecoded});
+ let adapterWrongTypedArrayRejected=false;try{createOrtInputsFromVerifiedTensors(mockOrt,mockSession,[{name:'x',tensorName:'fixture.f32',dtype:'float32',shape:[2]}],{'fixture.f32':{dtype:'float32',shape:[2],data:new Uint8Array([0,0,0,0,0,0,0,0])}});}catch(e){adapterWrongTypedArrayRejected=String(e.message).includes('ort-input-data-type-mismatch');}
  let adapterMissingRejected=false,adapterUnexpectedRejected=false,adapterShapeRejected=false;
  try{createOrtInputsFromVerifiedTensors(mockOrt,{inputNames:['x','y']},[{name:'x',tensorName:'fixture.f32',shape:[2]}],{'fixture.f32':floatDecoded});}catch(e){adapterMissingRejected=String(e.message).includes('ort-input-name-mismatch');}
  try{createOrtInputsFromVerifiedTensors(mockOrt,mockSession,[{name:'y',tensorName:'fixture.f32',shape:[2]}],{'fixture.f32':floatDecoded});}catch(e){adapterUnexpectedRejected=String(e.message).includes('ort-input-name-mismatch');}
  try{createOrtInputsFromVerifiedTensors(mockOrt,mockSession,[{name:'x',tensorName:'fixture.f32',shape:[1,2]}],{'fixture.f32':floatDecoded});}catch(e){adapterShapeRejected=String(e.message).includes('ort-input-shape-mismatch');}
- const ortAdapterOK=Array.from(floatDecoded.data).join(',')==='1.25,-2.5'&&uintDecoded.data.join(',')==='4,5,6'&&tensorLengthRejected&&tensorShapeRejected&&adapterGood.x instanceof MockOrtTensor&&adapterMissingRejected&&adapterUnexpectedRejected&&adapterShapeRejected;
+ const ortAdapterOK=Array.from(floatDecoded.data).join(',')==='1.25,-2.5'&&uintDecoded.data.join(',')==='4,5,6'&&tensorLengthRejected&&tensorShapeRejected&&adapterGood.x instanceof MockOrtTensor&&adapterMissingRejected&&adapterUnexpectedRejected&&adapterShapeRejected&&adapterWrongTypedArrayRejected;
  add('ONNX入力テンソル変換',ortAdapterOK?'float32・uint8の型／形状を保持':'失敗',ortAdapterOK?'good':'bad');
  add('ONNX入力名・形状の厳密照合',ortAdapterOK?'不足・余分な入力名と形状不一致を拒否':'失敗',ortAdapterOK?'good':'bad');
 
@@ -452,6 +487,16 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
  add('ONNX出力テンソル検証',ortOutputOK?'出力名・型・形状・要素数・容量を照合':'失敗',ortOutputOK?'good':'bad');
  add('ONNX出力異常系',ortOutputOK?'欠落・余分・型／形状／長さ不一致を拒否':'失敗',ortOutputOK?'good':'bad');
 
+ const packageSignatureFixture={schema:'nemu.model.package.v1',tensors:[{name:'latent.input',dtype:'float32',shape:[1,1,2,2]},{name:'latent.output',dtype:'float32',shape:[1,1,2,2]}],signature:{schema:'nemu.tensor.signature.v1',inputs:[{name:'x',tensorName:'latent.input',dtype:'float32',shape:[1,1,2,2],layout:'NCHW',role:'latent'}],outputs:[{name:'y',tensorName:'latent.output',dtype:'float32',shape:[1,1,2,2],layout:'NCHW',role:'image_latent'}]}};
+ const packageSignatureGood=validateModelPackageSignature(packageSignatureFixture);
+ const packageSignatureLegacy=validateModelPackageSignature({schema:'nemu.model.package.v1',tensors:[]});
+ const packageBadShape=validateModelPackageSignature({...packageSignatureFixture,signature:{...packageSignatureFixture.signature,inputs:[{...packageSignatureFixture.signature.inputs[0],shape:[1,2]}]}});
+ const packageBadTensor=validateModelPackageSignature({...packageSignatureFixture,signature:{...packageSignatureFixture.signature,inputs:[{...packageSignatureFixture.signature.inputs[0],tensorName:'missing'}]}});
+ const packageBadDuplicate=validateModelPackageSignature({...packageSignatureFixture,signature:{...packageSignatureFixture.signature,outputs:[{...packageSignatureFixture.signature.outputs[0],tensorName:'latent.input'}]}});
+ const packageBadRole=validateModelPackageSignature({...packageSignatureFixture,signature:{...packageSignatureFixture.signature,outputs:[{...packageSignatureFixture.signature.outputs[0],role:'noise'}]}});
+ const packageSignatureOK=packageSignatureGood.ok&&packageSignatureGood.verified&&packageSignatureGood.bindings===2&&packageSignatureLegacy.ok&&!packageSignatureLegacy.verified&&!packageBadShape.ok&&!packageBadTensor.ok&&!packageBadDuplicate.ok&&!packageBadRole.ok;
+ add('パッケージ署名とテンソル実体照合',packageSignatureOK?'tensor名・dtype・shape・役割を照合':'失敗',packageSignatureOK?'good':'bad');
+ add('署名異常系',packageSignatureOK?'rank不整合・未定義tensor・重複参照・不正roleを拒否':'失敗',packageSignatureOK?'good':'bad');
  const signatureFixture={schema:'nemu.model.package.v1',modelId:'nemu-signature-fixture',revision:'fixture-1',signature:{schema:'nemu.tensor.signature.v1',inputs:[{name:'x',tensorName:'latent.input',dtype:'float32',shape:[1,1,2,2],layout:'NCHW',role:'latent'}],outputs:[{name:'y',tensorName:'latent.output',dtype:'float32',shape:[1,1,2,2],layout:'NCHW',role:'image_latent'}]}};
  const signatureSession={inputNames:['x'],outputNames:['y']};
  const validSignature=validateModelTensorSignature(signatureFixture,signatureSession);
@@ -513,7 +558,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.826",
+  version:"3.827",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
