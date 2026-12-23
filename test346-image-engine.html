@@ -332,6 +332,44 @@ function inspectOnnxModelGraph(modelBytes,options={}){
 }
 window.__NEMU_ONNX_GRAPH_INSPECTOR__=inspectOnnxModelGraph;
 
+function assessOnnxRuntimeCompatibility(graph,options={}){
+ const fail=(reason,issues=[])=>({ok:false,status:'invalid',reason,issues,knownOperators:0,unknownOperators:0,customDomains:[],executionSupportVerified:false});
+ if(!graph||graph.ok!==true||!Array.isArray(graph.operators)||!Array.isArray(graph.opsets))return fail('compatibility-graph-input-invalid');
+ const maxOpset=Number.isSafeInteger(options.maxOpset)?options.maxOpset:21;
+ const minOpset=Number.isSafeInteger(options.minOpset)?options.minOpset:13;
+ const supportedDomains=new Set(options.supportedDomains||['ai.onnx']);
+ const knownOps=new Set(options.knownOperators||[
+ 'Abs','Add','ArgMax','AveragePool','BatchNormalization','Cast','Ceil','Clip','Concat','Constant','Conv','ConvTranspose','Div','Dropout','Equal','Erf','Exp','Expand','Flatten','Floor','Gather','Gemm','GlobalAveragePool','Greater','Identity','InstanceNormalization','LayerNormalization','Less','Log','MatMul','Max','MaxPool','Mean','Min','Mul','Neg','NonZero','Pad','Pow','ReduceMean','ReduceSum','Relu','Reshape','Resize','Shape','Sigmoid','Sin','Slice','Softmax','Split','Sqrt','Squeeze','Sub','Tanh','Tile','Transpose','Unsqueeze','Where'
+ ]);
+ const issues=[],customDomains=Array.isArray(graph.customDomains)?graph.customDomains.filter(Boolean):[];
+ if(!Number.isSafeInteger(graph.irVersion)||graph.irVersion<1)issues.push({code:'ir-version-missing',severity:'error'});
+ if(!Number.isSafeInteger(graph.nodeCount)||graph.nodeCount<1)issues.push({code:'graph-has-no-nodes',severity:'error'});
+ if(!Number.isSafeInteger(graph.inputs)||graph.inputs<1||!Number.isSafeInteger(graph.outputs)||graph.outputs<1)issues.push({code:'graph-io-incomplete',severity:'error'});
+ if(!graph.opsets.length)issues.push({code:'opset-missing',severity:'error'});
+ const opsetByDomain=new Map();
+ for(const op of graph.opsets){
+  if(!op||typeof op.domain!=='string'||!Number.isSafeInteger(op.version)||op.version<1){issues.push({code:'opset-entry-invalid',severity:'error'});continue;}
+  if(opsetByDomain.has(op.domain))issues.push({code:'opset-domain-duplicate',severity:'error'});
+  opsetByDomain.set(op.domain,op.version);
+  if(!supportedDomains.has(op.domain))issues.push({code:'opset-domain-unsupported:'+op.domain,severity:'error'});
+  if(op.domain==='ai.onnx'&&(op.version<minOpset||op.version>maxOpset))issues.push({code:'opset-outside-policy:'+op.version,severity:'error'});
+ }
+ let knownOperators=0,unknownOperators=0;
+ for(const item of graph.operators){
+  if(!item||typeof item.name!=='string'||!Number.isSafeInteger(item.count)||item.count<1){issues.push({code:'operator-entry-invalid',severity:'error'});continue;}
+  const sep=item.name.indexOf(':'),domain=sep>=0?item.name.slice(0,sep):'ai.onnx',op=sep>=0?item.name.slice(sep+1):item.name;
+  if(!supportedDomains.has(domain)){unknownOperators+=item.count;issues.push({code:'operator-domain-unsupported:'+domain,severity:'error'});}
+  else if(domain!=='ai.onnx'||!knownOps.has(op)){unknownOperators+=item.count;issues.push({code:'operator-needs-kernel-verification:'+item.name,severity:'warning'});}
+  else knownOperators+=item.count;
+ }
+ for(const domain of customDomains)if(!supportedDomains.has(domain)&&!issues.some(x=>x.code==='opset-domain-unsupported:'+domain))issues.push({code:'custom-domain-needs-custom-kernel:'+domain,severity:'error'});
+ const errors=issues.filter(x=>x.severity==='error').length,warnings=issues.filter(x=>x.severity==='warning').length;
+ const status=errors?'blocked':warnings?'review-required':'static-policy-pass';
+ return {ok:errors===0,status,reason:errors?'compatibility-errors-present':warnings?'kernel-support-not-proven':'static-policy-checks-pass',issues,knownOperators,unknownOperators,customDomains,opsetRange:{min:minOpset,max:maxOpset},executionSupportVerified:false,staticOnly:true};
+}
+window.__NEMU_ONNX_COMPATIBILITY_ASSESSOR__=assessOnnxRuntimeCompatibility;
+
+
 function validateModelPackageSignature(manifest){
  if(!manifest||manifest.schema!=='nemu.model.package.v1'||!Array.isArray(manifest.tensors))return {ok:false,reason:'signature-package-invalid'};
  if(!manifest.signature)return {ok:true,verified:false,legacy:true,bindings:0};
@@ -810,7 +848,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.839",
+  version:"3.840",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -818,6 +856,7 @@ function publishImageEngineReport(statusText,failed=false){
   tiling:window.__NEMU_IMAGE_TILING__||null,
   modelPackage:window.__NEMU_MODEL_PACKAGE_AUDIT__||null,
   graphInspection:window.__NEMU_ONNX_GRAPH_INSPECTION__||null,
+  compatibility:window.__NEMU_ONNX_COMPATIBILITY_REPORT__||null,
   status:String(statusText||""),
   failed:!!failed,
   rows:Array.from(document.querySelectorAll("#ortRows .row")).map(row=>({
@@ -848,6 +887,16 @@ async function runOrtInference(){
   const graph=[...fb(1,node),...fb(2,s('nemu_instance_norm')),...fb(5,tensor('scale',2)),...fb(5,tensor('bias',0.5)),...fb(11,vi('x',[1,1,2,2])),...fb(12,vi('y',[1,1,2,2]))];
   const model=new Uint8Array([...fv(1,8),...fb(7,graph),...fb(8,fv(2,13))]);
   const graphInspection=inspectOnnxModelGraph(model);
+
+  const compatibility=assessOnnxRuntimeCompatibility(graphInspection);
+  const unknownFixture=assessOnnxRuntimeCompatibility({...graphInspection,operators:[{name:'ai.onnx:ImaginaryOp',count:1}]});
+  const badOpsetFixture=assessOnnxRuntimeCompatibility({...graphInspection,opsets:[{domain:'ai.onnx',version:99}]});
+  const customDomainFixture=assessOnnxRuntimeCompatibility({...graphInspection,customDomains:['vendor.example']});
+  const compatibilityChecksOK=compatibility.ok&&compatibility.status==='static-policy-pass'&&compatibility.knownOperators===1&&unknownFixture.status==='review-required'&&badOpsetFixture.status==='blocked'&&customDomainFixture.status==='blocked';
+  window.__NEMU_ONNX_COMPATIBILITY_REPORT__=compatibility;
+  add('ONNX Runtime互換性・静的判定',compatibilityChecksOK?'既知演算子・Opset・独自ドメインの判定成功':'失敗',compatibilityChecksOK?'good':'bad');
+  if(!compatibilityChecksOK)throw Error('onnx-static-compatibility-check-failed');
+
   window.__NEMU_ONNX_GRAPH_INSPECTION__=graphInspection;
   const graphInspectionOK=graphInspection.ok&&graphInspection.nodeCount===1&&graphInspection.inputs===1&&graphInspection.outputs===1&&graphInspection.initializers===2&&graphInspection.operators.some(x=>x.name==='ai.onnx:InstanceNormalization'&&x.count===1)&&graphInspection.opsets.some(x=>x.domain==='ai.onnx'&&x.version===13)&&!graphInspection.requiresCustomOperator;
   add('ONNXグラフ静的解析',graphInspectionOK?'演算子・opset・入出力・initializerを抽出':'失敗: '+graphInspection.reason,graphInspectionOK?'good':'bad');
