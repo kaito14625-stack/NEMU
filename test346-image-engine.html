@@ -169,17 +169,18 @@ async function runOrtInference(){
   add('Attention出力照合',JSON.stringify(attActual)+' / 最大誤差 '+attErr,attOK?'good':'bad');
   add('Attentionモデルサイズ',attModel.byteLength+' bytes（重みなしの演算グラフ）','');
   log('ONNX Runtime WASM scaled dot-product attention: '+(attOK?'PASS':'FAIL')+' / output='+JSON.stringify(attActual)+' / maxError='+attErr);
-  status.textContent=(ok?'成功：InstanceNormalization':'失敗：InstanceNormalization')+' / '+(attOK?'Attention演算成功':'Attention演算失敗')+' / '+(blockOK?'U-Net残差ブロック成功':'U-Net残差ブロック失敗')+'。実際の画像生成モデル推論はまだ未実装です。';
+
   await attSession.release();
 
   /* U-Net residual block: Conv → InstanceNorm → SiLU → Conv → InstanceNorm → Add → SiLU */
   const blockAttrFloat=(name,value)=>[...fb(1,s(name)),...f32(5,value),...fv(20,1)];
+  const convAttrs=[{name:'kernel_shape',values:[3,3]},{name:'pads',values:[1,1,1,1]}].map(x=>[...fb(1,s(x.name)),...x.values.flatMap(v=>fv(8,v)),...fv(20,7)]);
   const blockNodes=[
-   node2(['X','W','B'],'c1','Conv'),
+   node2(['X','W','B'],'c1','Conv',convAttrs),
    node2(['c1','gamma','beta'],'n1','InstanceNormalization',[blockAttrFloat('epsilon',1e-5)]),
    node2(['n1'],'sig1','Sigmoid'),
    node2(['n1','sig1'],'a1','Mul'),
-   node2(['a1','W','B'],'c2','Conv'),
+   node2(['a1','W','B'],'c2','Conv',convAttrs),
    node2(['c2','gamma','beta'],'n2','InstanceNormalization',[blockAttrFloat('epsilon',1e-5)]),
    node2(['n2','X'],'res','Add'),
    node2(['res'],'sig2','Sigmoid'),
@@ -189,7 +190,7 @@ async function runOrtInference(){
   const blockGraph=[
    ...blockNodes.map(n=>fb(1,n)),...fb(2,s('nemu_unet_residual_block')),
    ...[
-    tdata('W',[2,2,1,1],[1,0,0,1]),
+    tdata('W',[2,2,3,3],[0,0,0,0,1,0,0,0,0, 0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0, 0,0,0,0,1,0,0,0,0]),
     tdata('B',[2],[0,0]),
     tdata('gamma',[2],[1,1]),
     tdata('beta',[2],[0,0])
@@ -224,6 +225,49 @@ async function runOrtInference(){
   add('U-Netブロックモデルサイズ',blockModel.byteLength+' bytes（合成重み・小型検証用）','');
   log('ONNX WASM U-Net residual block: '+(blockOK?'PASS':'FAIL')+' / maxError='+blockErr+' / output='+JSON.stringify(blockActual));
   await blockSession.release();
+
+  /* GroupNormalization: diffusion U-Netで一般的なチャネルグループ正規化 */
+  let groupOK=false,groupErr=Infinity,groupActual=[];
+  try{
+   const groupInput=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16];
+   const groupScale=[1,1.2,0.8,1.1],groupBias=[0.1,-0.2,0.3,0];
+   const groupAttrFloat=(name,value)=>[...fb(1,s(name)),...f32(5,value),...fv(20,1)];
+   const groupNodes=[node2(['GX','GS','GB'],'GY','GroupNormalization',[attrInt('num_groups',2),groupAttrFloat('epsilon',1e-5)])];
+   const groupGraph=[
+    ...groupNodes.map(n=>fb(1,n)),...fb(2,s('nemu_group_normalization')),
+    ...[
+     tdata('GS',[4],groupScale),tdata('GB',[4],groupBias)
+    ].map(t=>fb(5,t)),
+    ...[vi('GX',[1,4,2,2])].map(x=>fb(11,x)),
+    ...[vi('GY',[1,4,2,2])].map(x=>fb(12,x))
+   ];
+   const groupModel=new Uint8Array([...fv(1,8),...fb(7,groupGraph),...fb(8,fv(2,18))]);
+   const groupSession=await ort.InferenceSession.create(groupModel,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+   const groupOut=await groupSession.run({GX:new ort.Tensor('float32',Float32Array.from(groupInput),[1,4,2,2])});
+   groupActual=Array.from(groupOut.GY.data);
+   const groupExpected=new Array(16);
+   for(let g=0;g<2;g++){
+    const start=g*8,part=groupInput.slice(start,start+8);
+    const mean=part.reduce((a,b)=>a+b,0)/8;
+    const variance=part.reduce((a,b)=>a+(b-mean)*(b-mean),0)/8;
+    for(let ch=0;ch<2;ch++)for(let k=0;k<4;k++){
+     const idx=start+ch*4+k;
+     groupExpected[idx]=(groupInput[idx]-mean)/Math.sqrt(variance+1e-5)*groupScale[g*2+ch]+groupBias[g*2+ch];
+    }
+   }
+   groupErr=Math.max(...groupActual.map((x,i)=>Math.abs(x-groupExpected[i])));
+   groupOK=groupActual.length===16&&groupErr<2e-4;
+   add('GroupNormalization','2グループ・4チャネル・2×2空間','good');
+   add('GroupNorm WASM実推論',groupOK?'成功':'値不一致',groupOK?'good':'bad');
+   add('GroupNorm出力照合',JSON.stringify(groupActual)+' / 最大誤差 '+groupErr,groupOK?'good':'bad');
+   add('GroupNormモデルサイズ',groupModel.byteLength+' bytes（合成重み）','');
+   log('ONNX WASM GroupNormalization: '+(groupOK?'PASS':'FAIL')+' / maxError='+groupErr+' / output='+JSON.stringify(groupActual));
+   await groupSession.release();
+  }catch(groupError){
+   add('GroupNormalization','未対応または失敗: '+(groupError?.message||String(groupError)),'bad');
+   log('ONNX GroupNormalization error: '+(groupError?.stack||groupError));
+  }
+  status.textContent=(ok?'成功：InstanceNormalization':'失敗：InstanceNormalization')+' / '+(attOK?'Attention成功':'Attention失敗')+' / '+(blockOK?'U-Net残差ブロック成功':'U-Net残差ブロック失敗')+' / '+(groupOK?'GroupNorm成功':'GroupNorm失敗')+'。実際の画像生成モデル推論はまだ未実装です。';
   await session.release();
 
  }catch(e){add('ONNX Runtime実推論','失敗: '+(e?.message||String(e)),'bad');status.textContent='失敗：'+(e?.message||String(e));log('ONNX Runtime error: '+(e?.stack||e));}
