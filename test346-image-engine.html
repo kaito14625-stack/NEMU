@@ -124,10 +124,10 @@ async function runOrtInference(){
   const enc=new TextEncoder(),varint=n=>{const a=[];let x=Number(n);while(x>127){a.push((x&127)|128);x=Math.floor(x/128);}a.push(x);return a;};
   const fv=(id,n)=>[...varint(id*8),...varint(n)],fb=(id,v)=>[...varint(id*8+2),...varint(v.length),...v],s=v=>[...enc.encode(v)];
   const f32=(id,v)=>{const a=new Uint8Array(4);new DataView(a.buffer).setFloat32(0,v,true);return [...varint(id*8+5),...a];};
-  const vi=(name)=>{const shape=fb(1,fv(1,1)),tensor=[...fv(1,1),...fb(2,shape)];return [...fb(1,s(name)),...fb(2,fb(1,tensor))];};
+  const vi=(name,dims)=>{const shape=dims.map(d=>fb(1,fv(1,d))).flat(),tensor=[...fv(1,1),...fb(2,shape)];return [...fb(1,s(name)),...fb(2,fb(1,tensor))];};
   const tensor=(name,value)=>{const raw=new Uint8Array(4);new DataView(raw.buffer).setFloat32(0,value,true);return [...fv(1,1),...fv(2,1),...fb(8,s(name)),...fb(9,[...raw])];};
   const node=[...fb(1,s('x')),...fb(1,s('scale')),...fb(1,s('bias')),...fb(2,s('y')),...fb(4,s('InstanceNormalization')),...f32(5,1e-5)];
-  const graph=[...fb(1,node),...fb(2,s('nemu_instance_norm')),...fb(5,tensor('scale',2)),...fb(5,tensor('bias',0.5)),...fb(11,vi('x')),...fb(12,vi('y'))];
+  const graph=[...fb(1,node),...fb(2,s('nemu_instance_norm')),...fb(5,tensor('scale',2)),...fb(5,tensor('bias',0.5)),...fb(11,vi('x',[1,1,2,2])),...fb(12,vi('y',[1,1,2,2]))];
   const model=new Uint8Array([...fv(1,8),...fb(7,graph),...fb(8,fv(2,13))]);
   const session=await ort.InferenceSession.create(model,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
   add('ONNXセッション','作成成功','good');
