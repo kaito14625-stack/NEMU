@@ -143,7 +143,7 @@ async function runOrtInference(){
 
   const tdata=(name,dims,values)=>{const raw=new Uint8Array(values.length*4),dv=new DataView(raw.buffer);values.forEach((v,i)=>dv.setFloat32(i*4,v,true));return [...dims.flatMap(d=>fv(1,d)),...fv(2,1),...fb(8,s(name)),...fb(9,[...raw])];};
   const attrInt=(name,value)=>[...fb(1,s(name)),...fv(3,value),...fv(20,2)];
-  const node2=(inputs,output,op,attrs=[])=>[...inputs.flatMap(v=>fb(1,s(v))),...fb(2,s(output)),...fb(4,s(op)),...attrs.flat()];
+  const node2=(inputs,output,op,attrs=[])=>[...inputs.flatMap(v=>fb(1,s(v))),...fb(2,s(output)),...fb(4,s(op)),...attrs.map(a=>fb(5,a)).flat()];
   const q=[1,0,0,1],kt=[0,2,1,0],v=[2,4,6,8],scale=1/Math.sqrt(2);
   const attNodes=[
    node2(['Q','Kt'],'scores','MatMul'),
