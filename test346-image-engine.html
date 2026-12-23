@@ -695,6 +695,13 @@ async function runOrtInference(){
   const packageLoad=await loadVerifiedModelPackage(inferenceManifest,inferenceBuffers,undefined,{maxTotalBytes:1024,maxShardBytes:1024});
   const materialized=await materializeVerifiedInferenceTensors(inferenceManifest,session,inferenceBuffers,packageLoad,{maxTotalBytes:1024,maxShardBytes:1024,maxTensorBytes:1024,chunkBudgetBytes:32});
   if(!materialized.ok)throw Error('verified-package-materialization-failed:'+materialized.reason);
+
+  const rejectUnverified=await materializeVerifiedInferenceTensors(inferenceManifest,session,inferenceBuffers,{ok:false,signatureVerified:false},{maxTensorBytes:1024});
+  const rejectCancelled=await materializeVerifiedInferenceTensors(inferenceManifest,session,inferenceBuffers,packageLoad,{maxTensorBytes:1024,signal:{aborted:true}});
+  const rejectSession=await materializeVerifiedInferenceTensors(inferenceManifest,{inputNames:['wrong'],outputNames:['y']},inferenceBuffers,packageLoad,{maxTensorBytes:1024});
+  const materializerSafetyOK=!rejectUnverified.ok&&rejectCancelled.reason==='inference-materialization-cancelled'&&!rejectSession.ok;
+  add('推論テンソルの安全停止',materializerSafetyOK?'未検証・中断・session不一致を拒否':'失敗',materializerSafetyOK?'good':'bad');
+
   const signature=adapter.validateSignature(inferenceManifest,session);
   const inputs=adapter.create(ort,session,signature.inputs,materialized.tensors);
   const output=await session.run(inputs),checked=window.__NEMU_ORT_OUTPUT_VALIDATOR__?.(session,output,signature.outputs),actual=Array.from(checked.y.data),mean=2,variance=5,expected=inputValues.map(v=>2*((v-mean)/Math.sqrt(variance+1e-5))+0.5);
