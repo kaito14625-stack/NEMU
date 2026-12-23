@@ -216,22 +216,23 @@ async function runModelPackageAudit(){
  const host=$('packageRows'),status=$('packageStatus');host.replaceChildren();
  const add=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);host.append(d);};
  const validHash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/i.test(x);
- const safePath=x=>typeof x==='string'&&x.length>0&&!x.startsWith('/')&&!x.startsWith('\\\\')&&!/^[a-z][a-z0-9+.-]*:/i.test(x)&&!x.split(/[\\\\/]/).some(p=>p==='..'||p==='.'||p==='');
+ const safePath=x=>typeof x==='string'&&x.length>0&&!x.startsWith('/')&&!x.includes('\\')&&!/^[a-z][a-z0-9+.-]*:/i.test(x)&&!x.split('/').some(p=>p==='..'||p==='.'||p==='');
  const bytesFor=(dtype,shape)=>{const size={float32:4,float16:2,int8:1,uint8:1,int32:4,int64:8}[dtype];if(!size||!Array.isArray(shape)||!shape.length||shape.some(n=>!Number.isSafeInteger(n)||n<=0))return null;let count=1;for(const n of shape){if(count>Number.MAX_SAFE_INTEGER/n)return null;count*=n;}const bytes=count*size;return Number.isSafeInteger(bytes)?bytes:null;};
  const sample={schema:'nemu.model.package.v1',modelId:'nemu-placeholder-untrained',revision:'0.0.0-placeholder',shards:[{id:'shard-0001',file:'weights-0001.bin',sizeBytes:4096,sha256:'a'.repeat(64)}],tensors:[{name:'placeholder.weight',shardId:'shard-0001',dtype:'float16',shape:[16,16],offsetBytes:0,lengthBytes:512}]};
+ const pathSafetyOK=safePath('weights/model.bin')&&!safePath('../weights.bin')&&!safePath('folder\\weights.bin')&&!safePath('/weights.bin');
  const ids=sample.shards.map(x=>x.id),uniqueShardIds=new Set(ids).size===ids.length,shardMap=new Map(sample.shards.map(x=>[x.id,x]));
  const shardValid=sample.shards.every(x=>typeof x.id==='string'&&x.id.length>0&&safePath(x.file)&&Number.isSafeInteger(x.sizeBytes)&&x.sizeBytes>0&&validHash(x.sha256));
  const tensorNames=sample.tensors.map(x=>x.name),uniqueTensorNames=new Set(tensorNames).size===tensorNames.length;
  const tensorValid=sample.tensors.every(x=>{const shard=shardMap.get(x.shardId),expected=bytesFor(x.dtype,x.shape),end=x.offsetBytes+x.lengthBytes;return !!shard&&expected!==null&&Number.isSafeInteger(x.offsetBytes)&&x.offsetBytes>=0&&Number.isSafeInteger(x.lengthBytes)&&x.lengthBytes===expected&&Number.isSafeInteger(end)&&x.offsetBytes%({float32:4,float16:2,int32:4,int64:8}[x.dtype]||1)===0&&end<=shard.sizeBytes;});
  const noOverlap=sample.tensors.every((x,i)=>sample.tensors.every((y,j)=>i===j||x.shardId!==y.shardId||x.offsetBytes+x.lengthBytes<=y.offsetBytes||y.offsetBytes+y.lengthBytes<=x.offsetBytes));
- const schemaOK=sample.schema==='nemu.model.package.v1'&&sample.modelId.startsWith('nemu-')&&sample.revision.includes('placeholder'),structureOK=schemaOK&&uniqueShardIds&&shardValid&&uniqueTensorNames&&tensorValid&&noOverlap;
+ const schemaOK=sample.schema==='nemu.model.package.v1'&&sample.modelId.startsWith('nemu-')&&sample.revision.includes('placeholder'),structureOK=schemaOK&&uniqueShardIds&&shardValid&&pathSafetyOK&&uniqueTensorNames&&tensorValid&&noOverlap;
  const fixture=new Uint8Array([1,2,3]),expectedFixtureHash='039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81';
  let hashAvailable=!!(globalThis.crypto&&crypto.subtle&&typeof crypto.subtle.digest==='function'),fixtureHash='',hashVerified=false,hashError='';
  if(hashAvailable){try{const digest=await crypto.subtle.digest('SHA-256',fixture);fixtureHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');hashVerified=fixtureHash===expectedFixtureHash;}catch(e){hashError=String(e&&e.message||e);}}
  const totalBytes=sample.shards.reduce((n,x)=>n+x.sizeBytes,0);
  const ok=structureOK&&(!hashAvailable||hashVerified);
  add('パッケージ形式',schemaOK?'schema・ID・revision OK':'不正',schemaOK?'good':'bad');
- add('Shard検査',uniqueShardIds&&shardValid?'一意ID・安全パス・SHA形式 OK':'不正',uniqueShardIds&&shardValid?'good':'bad');
+ add('Shard検査',uniqueShardIds&&shardValid&&pathSafetyOK?'一意ID・安全パス・SHA形式 OK':'不正',uniqueShardIds&&shardValid&&pathSafetyOK?'good':'bad');
  add('Tensor配置',uniqueTensorNames&&tensorValid&&noOverlap?'一意名・dtype・整列・範囲・重複なし':'不正',uniqueTensorNames&&tensorValid&&noOverlap?'good':'bad');
  add('SHA-256既知値照合',hashAvailable?(hashVerified?'[1,2,3] の既知SHA-256一致':'不一致'):'Web Crypto利用不可',hashAvailable?(hashVerified?'good':'bad'):'warn');
  add('検査サンプル容量',totalBytes+' bytes（架空データ）','');
@@ -244,7 +245,7 @@ async function runModelPackageAudit(){
  add('ローダー状態遷移',loaderTests.ok?'検証→確認済み→準備完了／失敗・取消を確認':'状態遷移テスト失敗',loaderTests.ok?'good':'bad');
  add('メモリ段階処理','最大 '+memoryPlan.chunkBytes/1048576+' MB/chunk・総量 '+memoryPlan.totalChunks+' chunk','');
  const finalOK=ok&&loaderTests.ok&&memoryPlan.ok;
- return {ok:finalOK,structureOK,schemaOK,uniqueShardIds,shardValid,uniqueTensorNames,tensorValid,noOverlap,totalBytes,downloadedBytes:0,hashAvailable,hashVerified,fixtureHash,expectedFixtureHash,hashError,actualModelWeights:false,synthetic:true,loader:{ok:loaderTests.ok,states:loaderTests.states},memoryPlan,checks:['schema','shard-id','safe-relative-path','sha256-format','tensor-name-unique','tensor-byte-length','alignment','safe-integer-range','shard-boundary','overlap','sha256-known-vector','loader-state-machine','chunk-memory-plan']};
+ return {ok:finalOK,structureOK,schemaOK,uniqueShardIds,shardValid,pathSafetyOK,uniqueTensorNames,tensorValid,noOverlap,totalBytes,downloadedBytes:0,hashAvailable,hashVerified,fixtureHash,expectedFixtureHash,hashError,actualModelWeights:false,synthetic:true,loader:{ok:loaderTests.ok,states:loaderTests.states},memoryPlan,checks:['schema','shard-id','safe-relative-path','sha256-format','tensor-name-unique','tensor-byte-length','alignment','safe-integer-range','shard-boundary','overlap','sha256-known-vector','loader-state-machine','chunk-memory-plan']};
 }
 function createNemuModelLoader(){
  const allowed={idle:['validating'],validating:['verified','failed','cancelled'],verified:['ready','failed','cancelled'],ready:['idle'],failed:['idle','validating'],cancelled:['idle','validating']};
