@@ -422,30 +422,44 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
 
 
  async function materializeVerifiedInferenceTensors(manifest,session,bufferMap,loadResult,options={}){
-  const fail=reason=>({ok:false,reason,tensors:{},materializedBytes:0});
+  const fail=reason=>({ok:false,reason,tensors:{},materializedBytes:0,progress:{completed:0,total:0}});
   if(!loadResult||!loadResult.ok||loadResult.signatureVerified!==true)return fail('inference-package-not-verified');
   const contract=validateModelPackageForInference(manifest,session,options);
   if(!contract.ok)return fail(contract.reason);
   const maxTensorBytes=Number.isSafeInteger(options.maxTensorBytes)?options.maxTensorBytes:67108864;
   const budgetBytes=Number.isSafeInteger(options.chunkBudgetBytes)?options.chunkBudgetBytes:1048576;
-  const signal=options.signal;
+  const signal=options.signal, specs=[...manifest.signature.inputs,...manifest.signature.outputs];
+  const checkCancelled=()=>{if(signal&&signal.aborted)throw Error('inference-materialization-cancelled');};
+  const failProgress=(completed,total)=>({completed,total});
   const verifiedIds=new Set((loadResult.verifiedShards||[]).filter(x=>x.chunkHashesVerified||x.hashVerified).map(x=>x.id));
-  const tensors={};let materializedBytes=0;
+  const tensors={};let materializedBytes=0,completed=0;
   try{
-   for(const spec of [...manifest.signature.inputs,...manifest.signature.outputs]){
-    if(signal&&signal.aborted)throw Error('inference-materialization-cancelled');
+   if(!Number.isSafeInteger(maxTensorBytes)||maxTensorBytes<=0||!Number.isSafeInteger(budgetBytes)||budgetBytes<=0)throw Error('inference-memory-budget-invalid');
+   let plannedBytes=0;
+   for(const spec of specs){
+    checkCancelled();
     const meta=manifest.tensors.find(t=>t.name===spec.tensorName);
     if(!meta)throw Error('inference-tensor-binding-missing');
+    if(meta.lengthBytes>maxTensorBytes)throw Error('inference-single-tensor-memory-limit');
+    plannedBytes+=meta.lengthBytes;
+    if(!Number.isSafeInteger(plannedBytes)||plannedBytes>maxTensorBytes)throw Error('inference-total-tensor-memory-limit');
+   }
+   if(typeof options.onProgress==='function')options.onProgress({phase:'preflight',completed:0,total:specs.length,plannedBytes});
+   for(const spec of specs){
+    checkCancelled();
+    const meta=manifest.tensors.find(t=>t.name===spec.tensorName);
     const shard=manifest.shards.find(x=>x.id===meta.shardId),blob=bufferMap&&bufferMap[meta.shardId];
     if(!shard||!verifiedIds.has(shard.id)||!(typeof Blob!=='undefined'&&blob instanceof Blob))throw Error('inference-shard-not-verified');
     const raw=await collectVerifiedTensorBytes(blob,shard,meta,budgetBytes,signal,maxTensorBytes);
+    checkCancelled();
     const decoded=decodeTensorBytes(meta.dtype,meta.shape,raw);
     materializedBytes+=raw.byteLength;
     if(!Number.isSafeInteger(materializedBytes)||materializedBytes>maxTensorBytes)throw Error('inference-total-tensor-memory-limit');
-    tensors[meta.name]=decoded;
+    tensors[meta.name]=decoded;completed++;
+    if(typeof options.onProgress==='function'){try{options.onProgress({phase:'materialize',completed,total:specs.length,materializedBytes,plannedBytes,tensorName:meta.name});}catch(e){}}
    }
-   return {ok:true,tensors,materializedBytes,contract,integrityScope:'per-chunk'};
-  }catch(error){return fail(String(error&&error.message||error));}
+   return {ok:true,tensors,materializedBytes,plannedBytes,contract,integrityScope:'per-chunk',progress:failProgress(completed,specs.length)};
+  }catch(error){for(const key of Object.keys(tensors))delete tensors[key];return fail(String(error&&error.message||error));}
  }
  window.__NEMU_VERIFIED_INFERENCE_MATERIALIZER__=materializeVerifiedInferenceTensors;
  window.__NEMU_LOAD_VERIFIED_MODEL_PACKAGE__=loadVerifiedModelPackage;
@@ -646,7 +660,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.830",
+  version:"3.831",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -703,7 +717,9 @@ async function runOrtInference(){
   const rejectUnverified=await window.__NEMU_VERIFIED_INFERENCE_MATERIALIZER__(inferenceManifest,session,inferenceBuffers,{ok:false,signatureVerified:false},{maxTensorBytes:1024});
   const rejectCancelled=await window.__NEMU_VERIFIED_INFERENCE_MATERIALIZER__(inferenceManifest,session,inferenceBuffers,packageLoad,{maxTensorBytes:1024,signal:{aborted:true}});
   const rejectSession=await window.__NEMU_VERIFIED_INFERENCE_MATERIALIZER__(inferenceManifest,{inputNames:['wrong'],outputNames:['y']},inferenceBuffers,packageLoad,{maxTensorBytes:1024});
-  const materializerSafetyOK=!rejectUnverified.ok&&rejectCancelled.reason==='inference-materialization-cancelled'&&!rejectSession.ok;
+  const rejectAggregateMemory=await window.__NEMU_VERIFIED_INFERENCE_MATERIALIZER__(inferenceManifest,session,inferenceBuffers,packageLoad,{maxTensorBytes:31});
+  const materializerSafetyOK=!rejectUnverified.ok&&rejectCancelled.reason==='inference-materialization-cancelled'&&!rejectSession.ok&&rejectAggregateMemory.reason==='inference-total-tensor-memory-limit';
+  add('テンソル合計メモリの事前判定',rejectAggregateMemory.reason==='inference-total-tensor-memory-limit'?'展開前に合計容量超過を拒否':'失敗',rejectAggregateMemory.reason==='inference-total-tensor-memory-limit'?'good':'bad');
   add('推論テンソルの安全停止',materializerSafetyOK?'未検証・中断・session不一致を拒否':'失敗',materializerSafetyOK?'good':'bad');
   const cancelSignal={aborted:false},cancelLoader=createNemuModelLoader();
   const cancelLoad=await window.__NEMU_LOAD_VERIFIED_MODEL_PACKAGE__(inferenceManifest,inferenceBuffers,cancelLoader,{maxTotalBytes:1024,maxShardBytes:1024,chunkBudgetBytes:32,signal:cancelSignal,onProgress:()=>{cancelSignal.aborted=true;}});
