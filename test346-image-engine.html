@@ -8,7 +8,7 @@
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
 <div class="card"><strong>実行方式の判定</strong><div id="decision" class="warn">診断待ち</div><p>重要：Safari 26自体はWebGPUを搭載していますが、ONNX Runtime Webの公式対応表ではSafari iOSのWebGPU Execution Providerは未対応扱いです。ブラウザがWebGPUを検出しただけでは、ONNXモデルが実行できる証明になりません。WASMは対応していますが、iPhoneのメモリ上限・モデル読み込み時の複製・演算速度が別の制約になります。</p></div>
-<div class="card"><strong>ONNX Runtime 実推論テスト（モデル重みなし）</strong><p>ONNX Runtime WebでInstanceNormalization（空間正規化）をWASM推論します。画像生成モデルのダウンロードはありません。</p><button id="runOrt">ONNX Runtimeの実推論を検証</button><p id="ortStatus" role="status">未実行。ボタンを押すと開始します。</p><div id="ortRows"></div></div>
+<div class="card"><strong>ONNX Runtime 実推論テスト（モデル重みなし）</strong><p>ONNX Runtime WebでInstanceNormalizationとScaled Dot-Product Attention（MatMul・Scale・Softmax・MatMul）をWASM推論します。演算グラフの実行と数値照合を行い、画像生成モデルのダウンロードはありません。</p><button id="runOrt">ONNX Runtimeの実推論を検証</button><p id="ortStatus" role="status">未実行。ボタンを押すと開始します。</p><div id="ortRows"></div></div>
 <div class="card"><strong>検査ログ</strong><div id="log">初期化完了。モデル重みは取得していません。</div></div>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id);const log=s=>$('log').textContent+='\\n'+s;const row=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);$('rows').append(d)};
@@ -144,7 +144,7 @@ async function runOrtInference(){
   const tdata=(name,dims,values)=>{const raw=new Uint8Array(values.length*4),dv=new DataView(raw.buffer);values.forEach((v,i)=>dv.setFloat32(i*4,v,true));return [...dims.flatMap(d=>fv(1,d)),...fv(2,1),...fb(8,s(name)),...fb(9,[...raw])];};
   const attrInt=(name,value)=>[...fb(1,s(name)),...fv(3,value),...fv(20,2)];
   const node2=(inputs,output,op,attrs=[])=>[...inputs.flatMap(v=>fb(1,s(v))),...fb(2,s(output)),...fb(4,s(op)),...attrs.flat()];
-  const q=[1,0,0,1],kt=[1,0,0,1],v=[2,4,6,8],scale=1/Math.sqrt(2);
+  const q=[1,0,0,1],kt=[0,2,1,0],v=[2,4,6,8],scale=1/Math.sqrt(2);
   const attNodes=[
    node2(['Q','Kt'],'scores','MatMul'),
    node2(['scores','scale'],'scaled','Mul'),
