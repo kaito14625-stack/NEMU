@@ -668,7 +668,35 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
 
 
 
- async function materializeVerifiedInferenceTensors(manifest,session,bufferMap,loadResult,options={}){
+ async function runVerifiedOrtInferencePipeline(args,options={}){
+ const fail=(reason,progress)=>({ok:false,status:'failed',reason,progress:progress||null,outputs:null});
+ if(!args||!args.manifest||!args.session||!args.ort||!args.bufferMap||!args.loadResult)return fail('verified-inference-arguments-invalid');
+ if(args.loadResult.ok!==true||args.loadResult.signatureVerified!==true)return fail('verified-inference-package-required');
+ const materialize=options.materialize||materializeVerifiedInferenceTensors;
+ const makeInputs=options.createInputs||createOrtInputsFromVerifiedTensors;
+ const validate=options.validateOutputs||validateOrtOutputs;
+ const run=options.run||((session,inputs)=>session.run(inputs));
+ let materialized=null,inputs=null,outputs=null;
+ const zeroMap=map=>{if(!map||typeof map!=='object')return;for(const key of Object.keys(map)){const data=map[key]?.data;if(data&&typeof data.fill==='function')data.fill(0);}};
+ try{
+  if(typeof materialize!=='function'||typeof makeInputs!=='function'||typeof validate!=='function'||typeof run!=='function')throw Error('verified-inference-dependency-invalid');
+  if(options.signal?.aborted)throw Error('verified-inference-cancelled');
+  materialized=await materialize(args.manifest,args.session,args.bufferMap,args.loadResult,{...options,signal:options.signal});
+  if(!materialized||materialized.ok!==true)throw Error(materialized?.reason||'verified-inference-materialization-failed');
+  if(options.signal?.aborted)throw Error('verified-inference-cancelled');
+  inputs=makeInputs(args.ort,args.session,args.manifest.signature.inputs,materialized.tensors,options.maxTensorBytes||67108864);
+  outputs=await run(args.session,inputs);
+  if(options.signal?.aborted)throw Error('verified-inference-cancelled');
+  const outputReport=validate(args.session,outputs,args.manifest.signature.outputs,options.maxOutputBytes||67108864);
+  return {ok:true,status:'completed',outputs,outputReport,materializedBytes:materialized.materializedBytes,integrityScope:materialized.integrityScope||'per-chunk',warning:'Runtime-internal copies and output allocation are outside the materialization budget.'};
+ }catch(error){return fail(error?.message||String(error),materialized?.progress||null);}
+ finally{
+  zeroMap(inputs);
+  zeroMap(materialized?.tensors);
+ }
+}
+window.__NEMU_VERIFIED_ORT_INFERENCE_PIPELINE__=runVerifiedOrtInferencePipeline;
+async function materializeVerifiedInferenceTensors(manifest,session,bufferMap,loadResult,options={}){
   const fail=reason=>({ok:false,reason,tensors:{},materializedBytes:0,progress:{completed:0,total:0}});
   if(!loadResult||!loadResult.ok||loadResult.signatureVerified!==true)return fail('inference-package-not-verified');
   const contract=validateModelPackageForInference(manifest,session,options);
@@ -972,7 +1000,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.844",
+  version:"3.845",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
