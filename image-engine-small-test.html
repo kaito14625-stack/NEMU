@@ -33,17 +33,17 @@ small{color:#9fb1d4}a{color:#9fc5ff}.muted{color:#9fb1d4;font-size:12px}
 <div class="card">
 <strong>1. 端末診断</strong>
 <div id="checks"></div>
-<button id="checkBtn">端末の対応状況を検査</button>
+<button id="checkBtn">端末の対応状況を再検査</button><p id="deviceStatus" class="muted" role="status">ページ起動時に自動検査します。</p>
 </div>
 <div class="card">
 <strong>2. モデル配布ファイル検査（ダウンロードなし）</strong>
 <p>manifest・tokenizer・scheduler・モデル4部品の配布先にアクセスできるかを確認します。モデル本体707MBは取得しません。</p>
-<button id="manifestBtn">モデル構成と配布先を検査</button>
+<button id="manifestBtn">モデル構成と配布先を検査</button><p id="manifestStatus" class="muted" role="status">未検査</p>
 </div>
 <div class="card">
 <strong>3. ONNX Runtime検査</strong>
 <p>ONNX Runtime Webの標準版を読み込み、WebGLとWASMの利用可能性を確認します。モデル本体はダウンロードしません。</p>
-<button id="runtimeBtn">実行ランタイムを検査</button>
+<button id="runtimeBtn">実行ランタイムを検査</button><p id="runtimeStatus" class="muted" role="status">未検査</p>
 <button id="stopBtn" class="secondary" disabled>検査を中止</button>
 </div>
 <div class="card">
@@ -67,6 +67,7 @@ function add(name,value,cls){$("checks").insertAdjacentHTML("beforeend",row(name
 function log(s){$("log").textContent+= "\n"+s}
 function resetLog(s){$("log").textContent=s}
 async function diagnose(){
+ $("deviceStatus").textContent="端末の対応状況を検査中…";
  $("checks").innerHTML="";
  const secure=window.isSecureContext;
  add("HTTPS / Secure Context",secure?"利用可能":"不可",secure?"good":"bad");
@@ -82,15 +83,17 @@ async function diagnose(){
  if(navigator.storage&&navigator.storage.estimate){try{const s=await navigator.storage.estimate();add("ブラウザ保存領域","空き約"+Math.max(0,Math.round(((s.quota||0)-(s.usage||0))/1024/1024))+"MB（推定）","warn")}catch(e){add("ブラウザ保存領域","取得不可","warn")}}
  add("iOS SafariでのORT WebGPU","非対応（公式表）","bad");
  add("iOS SafariでのORT WebGL / WASM","対応（モデル演算子は別途確認）","good");
+ $("deviceStatus").textContent="端末診断完了：上の項目に結果を表示しています。";
+ return true;
 }
 async function fetchMeta(url){
  const res=await fetch(url,{method:"HEAD",cache:"no-store"});
  if(!res.ok)throw new Error("HTTP "+res.status+" "+url);
  return {bytes:Number(res.headers.get("content-length")||0),type:res.headers.get("content-type")||"unknown"};
 }
-$("checkBtn").addEventListener("click",async()=>{try{await diagnose()}catch(e){$("checks").textContent="診断エラー: "+e.message}});
+$("checkBtn").addEventListener("click",async()=>{try{await diagnose()}catch(e){$("checks").textContent="診断エラー: "+e.message;$("deviceStatus").textContent="端末診断に失敗: "+e.message}});
 $("manifestBtn").addEventListener("click",async()=>{
- resetLog("manifestを確認中…");
+ resetLog("manifestを確認中…");$("manifestStatus").textContent="モデル配布ファイルを検査中…";
  try{
   const r=await fetch(MANIFEST,{cache:"no-store"});
   if(!r.ok)throw new Error("manifest HTTP "+r.status);
@@ -108,13 +111,16 @@ $("manifestBtn").addEventListener("click",async()=>{
    try{const h=await fetchMeta(url);log("OK "+name+(h.bytes?" · "+(h.bytes/1048576).toFixed(1)+"MB":""))}
    catch(e){log("NG "+name+" · "+e.message)}
   }
-  log("モデル本体は未ダウンロード。707MBの取得はまだ開始していません。");
- }catch(e){log("検査失敗: "+e.message)}
+  log("モデル本体は未ダウンロード。モデルファイルの存在確認のみで、重みの取得は開始していません。");
+  $("manifestStatus").textContent="検査完了。詳細は検査ログを確認してください。";
+ }catch(e){log("検査失敗: "+e.message);$("manifestStatus").textContent="検査失敗: "+e.message}
 });
 $("runtimeBtn").addEventListener("click",async()=>{
  if(controller)controller.abort();controller=new AbortController();
- $("runtimeBtn").disabled=true;$("stopBtn").disabled=false;resetLog("ONNX Runtime Web標準版を読み込み中…");
+ $("runtimeBtn").disabled=true;$("stopBtn").disabled=false;resetLog("最初に端末診断を実行します…");$("runtimeStatus").textContent="端末診断とランタイムを検査中…";
  try{
+  await diagnose();
+  log("端末診断が完了しました。続いてONNX Runtimeを確認します。");
   await new Promise((resolve,reject)=>{
    if(window.ort){resolve();return}
    const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.min.js";s.async=true;
@@ -131,11 +137,12 @@ $("runtimeBtn").addEventListener("click",async()=>{
   let gl=null;try{gl=c.getContext("webgl2")||c.getContext("webgl")}catch(e){}
   log("WebGL context: "+(gl?"取得成功":"取得不可"));
   log("これはランタイム読込とWebGLコンテキスト検査です。ONNXモデルのセッション作成・推論成功を意味しません。");
- }catch(e){log("検査結果: "+(e&&e.message?e.message:String(e)))}
+  $("runtimeStatus").textContent="ランタイム読込成功。モデルの推論は未検証です。";
+ }catch(e){log("検査結果: "+(e&&e.message?e.message:String(e)));$("runtimeStatus").textContent="検査未完了: "+(e&&e.message?e.message:String(e))}
  finally{controller=null;$("runtimeBtn").disabled=false;$("stopBtn").disabled=true}
 });
 $("stopBtn").addEventListener("click",()=>{if(controller)controller.abort()});
-diagnose().catch(e=>{});
+diagnose().catch(e=>{$("deviceStatus").textContent="自動端末診断に失敗: "+e.message});
 })();
 </script>
 </body>
