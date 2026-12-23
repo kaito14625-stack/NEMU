@@ -417,6 +417,35 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
  add('テンソル破損・範囲検査',tensorStreamOK?'破損チャンクと範囲外を拒否':'失敗',tensorStreamOK?'good':'bad');
 
 
+
+ async function materializeVerifiedInferenceTensors(manifest,session,bufferMap,loadResult,options={}){
+  const fail=reason=>({ok:false,reason,tensors:{},materializedBytes:0});
+  if(!loadResult||!loadResult.ok||loadResult.signatureVerified!==true)return fail('inference-package-not-verified');
+  const contract=validateModelPackageForInference(manifest,session,options);
+  if(!contract.ok)return fail(contract.reason);
+  const maxTensorBytes=Number.isSafeInteger(options.maxTensorBytes)?options.maxTensorBytes:67108864;
+  const budgetBytes=Number.isSafeInteger(options.chunkBudgetBytes)?options.chunkBudgetBytes:1048576;
+  const signal=options.signal;
+  const verifiedIds=new Set((loadResult.verifiedShards||[]).filter(x=>x.chunkHashesVerified||x.hashVerified).map(x=>x.id));
+  const tensors={};let materializedBytes=0;
+  try{
+   for(const spec of [...manifest.signature.inputs,...manifest.signature.outputs]){
+    if(signal&&signal.aborted)throw Error('inference-materialization-cancelled');
+    const meta=manifest.tensors.find(t=>t.name===spec.tensorName);
+    if(!meta)throw Error('inference-tensor-binding-missing');
+    const shard=manifest.shards.find(x=>x.id===meta.shardId),blob=bufferMap&&bufferMap[meta.shardId];
+    if(!shard||!verifiedIds.has(shard.id)||!(typeof Blob!=='undefined'&&blob instanceof Blob))throw Error('inference-shard-not-verified');
+    const raw=await collectVerifiedTensorBytes(blob,shard,meta,budgetBytes,signal,maxTensorBytes);
+    const decoded=decodeTensorBytes(meta.dtype,meta.shape,raw);
+    materializedBytes+=raw.byteLength;
+    if(!Number.isSafeInteger(materializedBytes)||materializedBytes>maxTensorBytes)throw Error('inference-total-tensor-memory-limit');
+    tensors[meta.name]=decoded;
+   }
+   return {ok:true,tensors,materializedBytes,contract,integrityScope:'per-chunk'};
+  }catch(error){return fail(String(error&&error.message||error));}
+ }
+ window.__NEMU_VERIFIED_INFERENCE_MATERIALIZER__=materializeVerifiedInferenceTensors;
+
  async function collectVerifiedTensorBytes(blob,shard,tensor,budgetBytes=1048576,signal,maxTensorBytes=67108864){
   if(!Number.isSafeInteger(maxTensorBytes)||maxTensorBytes<=0||tensor.lengthBytes>maxTensorBytes)throw Error('tensor-memory-limit');
   const raw=new Uint8Array(tensor.lengthBytes);let offset=0;
@@ -613,7 +642,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.828",
+  version:"3.829",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -655,15 +684,26 @@ async function runOrtInference(){
   const inputValues=new Float32Array([-1,1,3,5]),inputBytes=new Uint8Array(inputValues.buffer.slice(0));
   const adapter=window.__NEMU_ORT_INPUT_ADAPTER__;
   if(!adapter)throw Error('ORT input adapter unavailable; run model-package audit first');
-  const inferenceManifest={schema:'nemu.model.package.v1',modelId:'nemu-ort-operator-fixture',revision:'fixture-1',signature:{schema:'nemu.tensor.signature.v1',inputs:[{name:'x',tensorName:'fixture.latent',dtype:'float32',shape:[1,1,2,2],layout:'NCHW',role:'latent'}],outputs:[{name:'y',tensorName:'fixture.output',dtype:'float32',shape:[1,1,2,2],layout:'NCHW',role:'image_latent'}]}};
+  const inferenceRaw=new Uint8Array(32);inferenceRaw.set(inputBytes,0);
+  const inferenceBlob=new Blob([inferenceRaw]);
+  const inferenceHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',inferenceRaw)),b=>b.toString(16).padStart(2,'0')).join('');
+  const inferenceManifest={schema:'nemu.model.package.v1',modelId:'nemu-ort-operator-fixture',revision:'fixture-1',
+   shards:[{id:'fixture-shard',file:'weights/fixture.bin',sizeBytes:32,sha256:inferenceHash,chunks:[{offsetBytes:0,lengthBytes:32,sha256:inferenceHash}]}],
+   tensors:[{name:'fixture.latent',shardId:'fixture-shard',dtype:'float32',shape:[1,1,2,2],offsetBytes:0,lengthBytes:16},{name:'fixture.output',shardId:'fixture-shard',dtype:'float32',shape:[1,1,2,2],offsetBytes:16,lengthBytes:16}],
+   signature:{schema:'nemu.tensor.signature.v1',inputs:[{name:'x',tensorName:'fixture.latent',dtype:'float32',shape:[1,1,2,2],layout:'NCHW',role:'latent'}],outputs:[{name:'y',tensorName:'fixture.output',dtype:'float32',shape:[1,1,2,2],layout:'NCHW',role:'image_latent'}]}};
+  const inferenceBuffers={'fixture-shard':inferenceBlob};
+  const packageLoad=await loadVerifiedModelPackage(inferenceManifest,inferenceBuffers,undefined,{maxTotalBytes:1024,maxShardBytes:1024});
+  const materialized=await materializeVerifiedInferenceTensors(inferenceManifest,session,inferenceBuffers,packageLoad,{maxTotalBytes:1024,maxShardBytes:1024,maxTensorBytes:1024,chunkBudgetBytes:32});
+  if(!materialized.ok)throw Error('verified-package-materialization-failed:'+materialized.reason);
   const signature=adapter.validateSignature(inferenceManifest,session);
-  const decoded=adapter.decode('float32',[1,1,2,2],inputBytes);
-  const inputs=adapter.create(ort,session,signature.inputs,{'fixture.latent':decoded});
+  const inputs=adapter.create(ort,session,signature.inputs,materialized.tensors);
   const output=await session.run(inputs),checked=window.__NEMU_ORT_OUTPUT_VALIDATOR__?.(session,output,signature.outputs),actual=Array.from(checked.y.data),mean=2,variance=5,expected=inputValues.map(v=>2*((v-mean)/Math.sqrt(variance+1e-5))+0.5);
   const maxError=Math.max(...actual.map((v,i)=>Math.abs(v-expected[i]))),ok=!!checked&&actual.length===4&&maxError<1e-5;
   add('演算グラフ','InstanceNormalization（2×2空間）','good');
   add('WASM実推論',ok?'成功':'値不一致',ok?'good':'bad');
   add('出力仕様検証','実WASM推論結果を共通検証器で照合',checked?'good':'bad');
+  add('署名済みパッケージ経由の入力','チャンク検証 → テンソル抽出 → ONNX入力',materialized.ok?'good':'bad');
+  add('入力パッケージ完全性',packageLoad.integrityScope+' / '+materialized.materializedBytes+' bytes',materialized.ok?'good':'bad');
   add('出力照合',JSON.stringify(actual)+' / 最大誤差 '+maxError,ok?'good':'bad');
   add('モデルサイズ',model.byteLength+' bytes（正規化モデル）','');
   status.textContent=ok?'成功：manifest仕様に基づく入力変換・InstanceNormalization ONNX WASM推論・出力検証が完了しました。画像生成モデルの推論はまだ未実装です。':'失敗：期待値と一致しません。検査ログを確認してください。';
