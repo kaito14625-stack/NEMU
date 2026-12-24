@@ -283,11 +283,12 @@ const planInferenceTensorMemory=(specs,manifest,maxBytes)=>{let decodedBytes=0,p
  const rangeBodyOK=await readOnnxRangeBody({body:{getReader:()=>{let sent=false;return {read:async()=>sent?{done:true}:{done:false,value:new Uint8Array(16).fill(7)},cancel:async()=>{}};}}},16);
  const rangeBodyShort=await readOnnxRangeBody({body:{getReader:()=>({read:async()=>({done:true}),cancel:async()=>{}})}},16);
  const rangeBodyLong=await readOnnxRangeBody({body:{getReader:()=>({read:async()=>({done:false,value:new Uint8Array(17)}),cancel:async()=>{}})}},16);
+ const rangeBodyTrailing=await readOnnxRangeBody({body:{getReader:()=>{let i=0;return {read:async()=>i++===0?{done:false,value:new Uint8Array(16)}:{done:false,value:new Uint8Array([1])},cancel:async()=>{}};}}},16);
  const fetchRangeMock=async(url,init)=>({status:206,headers:{get:key=>key==='content-range'?'bytes 8-23/128':key==='content-length'?'16':null},body:{getReader:()=>{let sent=false;return {read:async()=>sent?{done:true}:{done:false,value:new Uint8Array(16).fill(9)},cancel:async()=>{}};}}});
  const fetchedRange=await fetchOnnxExternalDataRanges({ok:true,totalBytes:16,requests:[rangePlan.requests[0]]},'https://models.example/revision/',{fetchImpl:fetchRangeMock,maxTotalBytes:32});
  const fetchRangeRejectMock=async()=>({status:200,headers:{get:()=>null},body:{cancel:async()=>{}}});
  const rejectedFullResponse=await fetchOnnxExternalDataRanges({ok:true,totalBytes:16,requests:[rangePlan.requests[0]]},'https://models.example/revision/',{fetchImpl:fetchRangeRejectMock,maxTotalBytes:32});
- const externalRangeReceiveChecksOK=validRangeResponse.ok&&!ignoredRangeResponse.ok&&!forgedRangeResponse.ok&&!wrongLengthResponse.ok&&rangeBodyOK.ok&&rangeBodyOK.byteLength===16&&!rangeBodyShort.ok&&!rangeBodyLong.ok&&fetchedRange.ok&&fetchedRange.downloadedBytes===16&&fetchedRange.allPartialContentVerified&&!rejectedFullResponse.ok&&rejectedFullResponse.reason==='range-server-ignored-request';
+ const externalRangeReceiveChecksOK=validRangeResponse.ok&&!ignoredRangeResponse.ok&&!forgedRangeResponse.ok&&!wrongLengthResponse.ok&&rangeBodyOK.ok&&rangeBodyOK.byteLength===16&&!rangeBodyShort.ok&&!rangeBodyLong.ok&&!rangeBodyTrailing.ok&&fetchedRange.ok&&fetchedRange.downloadedBytes===16&&fetchedRange.allPartialContentVerified&&!rejectedFullResponse.ok&&rejectedFullResponse.reason==='range-server-ignored-request';
  const mockOrtFactory={InferenceSession:{create:async(model,options)=>({inputNames:['input'],outputNames:['output'],receivedModel:model,receivedOptions:options})}};
  const mockModel=new Uint8Array([9,8,7]),mockShard=new Uint8Array([1,2,3,4]);
  const externalSession=await createOrtSessionWithExternalData(mockOrtFactory,mockModel,extFixture,{'ext-1':mockShard},{executionProviders:['wasm'],maxExternalDataBytes:16});
@@ -445,6 +446,9 @@ async function readOnnxRangeBody(response,expectedBytes){
    if(part.value.byteLength>expectedBytes-size)return fail('range-body-overflow');
    chunks.push(part.value);size+=part.value.byteLength;
   }
+  const tail=await reader.read();
+  if(tail&&!tail.done&&tail.value&&tail.value.byteLength>0)return fail('range-body-overflow');
+  if(!tail||!tail.done)return fail('range-body-termination-unverified');
   const bytes=new Uint8Array(expectedBytes);let offset=0;
   for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
   return {ok:true,bytes,byteLength:size};
