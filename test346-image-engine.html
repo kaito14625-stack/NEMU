@@ -294,6 +294,13 @@ const planInferenceTensorMemory=(specs,manifest,maxBytes)=>{let decodedBytes=0,p
  releaseHeldRun(true);await heldRun;const afterCancelResult=await afterCancel;
  const queuedCancellationChecksOK=cancellationObserved&&cancelledCallbackCalls===0&&afterCancelResult===true&&afterCancelRuns===1;
  add('推論待機中キャンセル復旧',queuedCancellationChecksOK?'待機キャンセル後もキュー継続':'失敗',queuedCancellationChecksOK?'good':'bad');
+ const contractManifest={signature:{inputs:[{name:'latent',shape:[1,4,64,64]},{name:'text',shape:[1,77,768]}],outputs:[{name:'image',shape:[1,3,512,512]}]}};
+ const contractSession={inputNames:['latent','text'],outputNames:['image']};
+ const contractGood=validateOrtSessionSignatureCompatibility(contractManifest,contractSession);
+ const contractMissing=validateOrtSessionSignatureCompatibility(contractManifest,{inputNames:['latent'],outputNames:['image']});
+ const contractShapeBad=validateOrtSessionSignatureCompatibility(contractManifest,{inputNames:['latent','text'],outputNames:['image'],inputMetadata:{latent:{dimensions:[1,4,32,64]}}});
+ const signatureCompatibilityChecksOK=contractGood.ok&&contractGood.status==='compatible-names-only'&&!contractMissing.ok&&!contractShapeBad.ok;
+ add('ONNXモデル入出力仕様照合',signatureCompatibilityChecksOK?'入出力名・任意shape metadata照合':'失敗',signatureCompatibilityChecksOK?'good':'bad');
  add('ONNXセッションメモリ予算',sessionPoolMemoryChecksOK?'容量追跡・使用中保護・LRU解放・失敗時回収を検証':'失敗',sessionPoolMemoryChecksOK?'good':'bad');
  let externalOptionsConflict=false;try{await createOrtSessionWithExternalData(mockOrtFactory,mockModel,extFixture,{'ext-1':mockShard},{externalData:[]});}catch(e){externalOptionsConflict=String(e.message).includes('options-conflict');}
 
@@ -1141,10 +1148,49 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   return {passed:report.filter(x=>x.ok).length,failed:report.filter(x=>!x.ok).length,total:report.length,results:report};
  };
  window.__NEMU_LATENT_DIFFUSION_EXECUTOR__=createLatentDiffusionExecutionController;
- async function runVerifiedOrtInferencePipeline(args,options={}){
+ function validateOrtSessionSignatureCompatibility(manifest,session,options={}){
+ const fail=reason=>({ok:false,status:'incompatible',reason,checked:{inputNames:false,outputNames:false,inputShapes:false,outputShapes:false}});
+ if(!manifest||!manifest.signature||!Array.isArray(manifest.signature.inputs)||!Array.isArray(manifest.signature.outputs))return fail('ort-signature-missing');
+ if(!session||!Array.isArray(session.inputNames)||!Array.isArray(session.outputNames))return fail('ort-session-contract-invalid');
+ const checkNames=(actual,expected)=>{
+  if(!Array.isArray(expected)||!expected.length)return false;
+  const names=expected.map(x=>x&&x.name);
+  return names.every(x=>typeof x==='string'&&x.length>0)&&new Set(names).size===names.length&&actual.length===names.length&&new Set(actual).size===actual.length&&actual.every(x=>names.includes(x));
+ };
+ if(!checkNames(session.inputNames,manifest.signature.inputs))return fail('ort-session-input-signature-mismatch');
+ if(!checkNames(session.outputNames,manifest.signature.outputs))return fail('ort-session-output-signature-mismatch');
+ const shapeCheck=(kind,expected)=>{
+  const metadata=session[kind+'Metadata'];
+  if(!metadata||typeof metadata!=='object')return {available:false,ok:true,checked:0};
+  let checked=0;
+  for(const spec of expected){
+   const meta=metadata[spec.name];if(!meta||typeof meta!=='object')continue;
+   const dims=Array.isArray(meta.dimensions)?meta.dimensions:Array.isArray(meta.shape)?meta.shape:null;
+   if(dims&&Array.isArray(spec.shape)){
+    if(dims.length!==spec.shape.length)return {available:true,ok:false,checked,reason:kind+'-rank-mismatch:'+spec.name};
+    for(let i=0;i<dims.length;i++){
+     const a=dims[i],b=spec.shape[i];
+     if(Number.isSafeInteger(a)&&Number.isSafeInteger(b)&&a>0&&b>0&&a!==b)return {available:true,ok:false,checked,reason:kind+'-dimension-mismatch:'+spec.name+':'+i};
+    }
+    checked++;
+   }
+  }
+  return {available:true,ok:true,checked};
+ };
+ const inputShape=shapeCheck('input',manifest.signature.inputs);
+ if(!inputShape.ok)return fail(inputShape.reason);
+ const outputShape=shapeCheck('output',manifest.signature.outputs);
+ if(!outputShape.ok)return fail(outputShape.reason);
+ return {ok:true,status:inputShape.available||outputShape.available?'compatible-with-metadata':'compatible-names-only',reason:null,checked:{inputNames:true,outputNames:true,inputShapes:inputShape.checked>0,outputShapes:outputShape.checked>0},metadata:{inputShapes:inputShape.checked,outputShapes:outputShape.checked},warning:inputShape.available||outputShape.available?null:'Runtime metadata unavailable; compatibility is name-only.'};
+}
+window.__NEMU_ORT_SIGNATURE_COMPATIBILITY__=validateOrtSessionSignatureCompatibility;
+
+async function runVerifiedOrtInferencePipeline(args,options={}){
  const fail=(reason,progress)=>({ok:false,status:'failed',reason,progress:progress||null,outputs:null});
  if(!args||!args.manifest||!args.session||!args.ort||!args.bufferMap||!args.loadResult)return fail('verified-inference-arguments-invalid');
  if(args.loadResult.ok!==true||args.loadResult.signatureVerified!==true)return fail('verified-inference-package-required');
+ const compatibility=validateOrtSessionSignatureCompatibility(args.manifest,args.session);
+ if(!compatibility.ok)return {...fail(compatibility.reason),phase:'session-compatibility',compatibility};
  const materialize=options.materialize||materializeVerifiedInferenceTensors;
  const makeInputs=options.createInputs||createOrtInputsFromVerifiedTensors;
  const validate=options.validateOutputs||validateOrtOutputs;
@@ -1514,7 +1560,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.869",
+  version:"3.870",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
