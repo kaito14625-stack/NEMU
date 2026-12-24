@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.914</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.915</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
@@ -704,49 +704,22 @@ function createOrtSessionPool(options={}){
  const maxSessions=Number.isSafeInteger(options.maxSessions)?Math.max(1,Math.min(8,options.maxSessions)):2;
  const hardByteCap=4294967296;
  const maxTotalBytes=Number.isSafeInteger(options.maxTotalBytes)?Math.max(1,Math.min(hardByteCap,options.maxTotalBytes)):1073741824;
- const entries=new Map();let clock=0;
+ const entries=new Map();let clock=0,admissionTail=Promise.resolve();
  const residentBytes=()=>[...entries.values()].reduce((n,x)=>n+x.estimatedBytes,0);
  const activeLeaseBytes=()=>[...entries.values()].reduce((n,x)=>n+(x.refs>0?x.estimatedBytes:0),0);
- const disposeEntry=async(key,entry)=>{
-  if(entry.refs!==0||entry.disposing)throw Error('ort-session-pool-entry-in-use');
-  entry.disposing=true;if(entries.get(key)===entry)entries.delete(key);
-  const session=await entry.promise;
-  if(session&&typeof session.release==='function')await session.release();
-  return true;
- };
- const makeRoom=async(estimatedBytes)=>{
-  if(estimatedBytes>maxTotalBytes)throw Error('ort-session-pool-session-exceeds-byte-budget');
-  while(entries.size>=maxSessions||residentBytes()+estimatedBytes>maxTotalBytes){
-   const idle=[...entries.entries()].filter(([,v])=>v.refs===0&&!v.disposing&&v.ready).sort((a,b)=>a[1].lastUsed-b[1].lastUsed)[0];
-   if(!idle)throw Error('ort-session-pool-capacity-in-use');
-   await disposeEntry(idle[0],idle[1]);
-  }
- };
+ const withAdmission=async task=>{const previous=admissionTail;let unlock;admissionTail=new Promise(resolve=>{unlock=resolve;});await previous.catch(()=>{});try{return await task();}finally{unlock();}};
+ const disposeEntry=async(key,entry)=>{if(entry.refs!==0||entry.disposing)throw Error('ort-session-pool-entry-in-use');entry.disposing=true;if(entries.get(key)===entry)entries.delete(key);const session=await entry.promise;if(session&&typeof session.release==='function')await session.release();return true;};
+ const makeRoom=async estimatedBytes=>{if(estimatedBytes>maxTotalBytes)throw Error('ort-session-pool-session-exceeds-byte-budget');while(entries.size>=maxSessions||residentBytes()+estimatedBytes>maxTotalBytes){const idle=[...entries.entries()].filter(([,v])=>v.refs===0&&!v.disposing&&v.ready).sort((a,b)=>a[1].lastUsed-b[1].lastUsed)[0];if(!idle)throw Error('ort-session-pool-capacity-in-use');await disposeEntry(idle[0],idle[1]);}};
  const acquire=async(key,factory,sessionOptions={})=>{
   if(typeof key!=='string'||!key||key.length>256||typeof factory!=='function')throw Error('ort-session-pool-arguments-invalid');
   const estimatedBytes=sessionOptions.estimatedBytes===undefined?0:sessionOptions.estimatedBytes;
   if(!Number.isSafeInteger(estimatedBytes)||estimatedBytes<0||estimatedBytes>hardByteCap)throw Error('ort-session-pool-estimated-bytes-invalid');
-  let entry=entries.get(key);
-  if(entry){
-   if(entry.estimatedBytes!==estimatedBytes)throw Error('ort-session-pool-estimate-mismatch');
-  }else{
-   await makeRoom(estimatedBytes);
-   entry={refs:0,lastUsed:++clock,ready:false,disposing:false,estimatedBytes,promise:null};
-   entries.set(key,entry);
-   entry.promise=Promise.resolve().then(factory).then(session=>{
-    if(!session||typeof session.run!=='function')throw Error('ort-session-pool-session-invalid');
-    entry.ready=true;return session;
-   }).catch(error=>{if(entries.get(key)===entry)entries.delete(key);throw error;});
-  }
-  if(entry.disposing)throw Error('ort-session-pool-entry-disposing');
-  entry.refs++;entry.lastUsed=++clock;
-  let session;
-  try{session=await entry.promise;}catch(error){entry.refs=Math.max(0,entry.refs-1);throw error;}
-  let released=false;
-  return {session,key,estimatedBytes,release:async()=>{if(released)return false;released=true;entry.refs=Math.max(0,entry.refs-1);entry.lastUsed=++clock;return true;}};
+  const entry=await withAdmission(async()=>{let current=entries.get(key);if(current){if(current.estimatedBytes!==estimatedBytes)throw Error('ort-session-pool-estimate-mismatch');if(current.disposing)throw Error('ort-session-pool-entry-disposing');}else{await makeRoom(estimatedBytes);current={refs:0,lastUsed:++clock,ready:false,disposing:false,estimatedBytes,promise:null};entries.set(key,current);current.promise=Promise.resolve().then(factory).then(session=>{if(!session||typeof session.run!=='function')throw Error('ort-session-pool-session-invalid');current.ready=true;return session;}).catch(error=>{if(entries.get(key)===current)entries.delete(key);throw error;});}current.refs++;current.lastUsed=++clock;return current;});
+  let session;try{session=await entry.promise;}catch(error){await withAdmission(async()=>{entry.refs=Math.max(0,entry.refs-1);});throw error;}
+  let released=false;return {session,key,estimatedBytes,release:async()=>{if(released)return false;released=true;await withAdmission(async()=>{entry.refs=Math.max(0,entry.refs-1);entry.lastUsed=++clock;});return true;}};
  };
- const dispose=async key=>{const entry=entries.get(key);if(!entry)return false;if(entry.refs!==0)throw Error('ort-session-pool-entry-in-use');await disposeEntry(key,entry);return true;};
- const disposeAll=async()=>{if([...entries.values()].some(x=>x.refs!==0))throw Error('ort-session-pool-active-leases');const keys=[...entries.keys()];for(const key of keys){const entry=entries.get(key);if(entry)await disposeEntry(key,entry);}return {disposed:keys.length,remaining:entries.size};};
+ const dispose=async key=>withAdmission(async()=>{const entry=entries.get(key);if(!entry)return false;if(entry.refs!==0)throw Error('ort-session-pool-entry-in-use');await disposeEntry(key,entry);return true;});
+ const disposeAll=async()=>withAdmission(async()=>{if([...entries.values()].some(x=>x.refs!==0))throw Error('ort-session-pool-active-leases');const keys=[...entries.keys()];for(const key of keys){const entry=entries.get(key);if(entry)await disposeEntry(key,entry);}return {disposed:keys.length,remaining:entries.size};});
  return {acquire,dispose,disposeAll,get size(){return entries.size;},get activeLeases(){return [...entries.values()].reduce((n,x)=>n+x.refs,0);},get residentBytes(){return residentBytes();},get activeLeaseBytes(){return activeLeaseBytes();},get maxSessions(){return maxSessions;},get maxTotalBytes(){return maxTotalBytes;}};
 }
 window.__NEMU_ORT_SESSION_POOL_FACTORY__=createOrtSessionPool;
@@ -2169,13 +2142,14 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.914",
+  version:"3.915",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
   pipeline:window.__NEMU_IMAGE_PIPELINE__||null,
    realModelAudit:window.__NEMU_REAL_DIFFUSION_MODEL_AUDIT__||null,
   externalSessionBridgeGuard:window.__NEMU_EXTERNAL_SESSION_BRIDGE_GUARD_TEST__||null,
+  sessionPoolConcurrency:window.__NEMU_ORT_SESSION_POOL_CONCURRENCY_REPORT__||null,
   tiling:window.__NEMU_IMAGE_TILING__||null,
   modelPackage:window.__NEMU_MODEL_PACKAGE_AUDIT__||null,
   graphInspection:window.__NEMU_ONNX_GRAPH_INSPECTION__||null,
@@ -2190,6 +2164,23 @@ function publishImageEngineReport(statusText,failed=false){
  };
  try{window.parent.postMessage({type:"NEMU_IMAGE_ENGINE_REPORT",report},location.origin);}catch(e){console.warn("Image engine report bridge failed",e);}
 }
+async function runOrtSessionPoolConcurrencySelfTest(){
+ const pool=createOrtSessionPool({maxSessions:1,maxTotalBytes:100});let factoryCalls=0,releases=0;
+ const make=async()=>{factoryCalls++;await Promise.resolve();return {run(){return true;},release(){releases++;}};};
+ const competing=await Promise.allSettled([pool.acquire('model-a',make,{estimatedBytes:80}),pool.acquire('model-b',make,{estimatedBytes:80})]);
+ const leases=competing.filter(x=>x.status==='fulfilled').map(x=>x.value),rejected=competing.filter(x=>x.status==='rejected');
+ const admissionOK=leases.length===1&&rejected.length===1&&factoryCalls===1&&pool.size===1&&pool.residentBytes===80;
+ if(leases[0])await leases[0].release();const disposed=await pool.disposeAll();
+ const cleanupOK=disposed.remaining===0&&pool.activeLeases===0&&releases===1;
+ const shared=createOrtSessionPool({maxSessions:2,maxTotalBytes:100});let sharedFactories=0;
+ const same=async()=>{sharedFactories++;await Promise.resolve();return {run(){},release(){releases++;}};};
+ const pair=await Promise.all([shared.acquire('shared',same,{estimatedBytes:40}),shared.acquire('shared',same,{estimatedBytes:40})]);
+ const coalesceOK=sharedFactories===1&&shared.size===1&&shared.activeLeases===2;
+ await Promise.all(pair.map(x=>x.release()));const sharedDisposed=await shared.disposeAll();
+ const ok=admissionOK&&cleanupOK&&coalesceOK&&sharedDisposed.remaining===0;
+ return {ok,admissionOK,cleanupOK,coalesceOK,competingFulfilled:leases.length,competingRejected:rejected.length,factoryCalls,sharedFactories,releaseCalls:releases};
+}
+window.__NEMU_ORT_SESSION_POOL_CONCURRENCY_TEST__=runOrtSessionPoolConcurrencySelfTest;
 async function runOrtInference(){
  const button=$('runOrt'),status=$('ortStatus'),rows=$('ortRows');
  button.disabled=true;rows.replaceChildren();status.textContent='プリフライト完了待ち…';
@@ -2206,6 +2197,10 @@ async function runOrtInference(){
   ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
   ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;
   add('ランタイム',ort.env.versions?.common||'ロード成功','good');
+  const poolConcurrency=await runOrtSessionPoolConcurrencySelfTest();
+  window.__NEMU_ORT_SESSION_POOL_CONCURRENCY_REPORT__=poolConcurrency;
+  add('セッションプール同時取得・容量制御',poolConcurrency.ok?'競合・重複生成・解放検証成功':'失敗',poolConcurrency.ok?'good':'bad');
+  if(!poolConcurrency.ok)throw Error('ort-session-pool-concurrency-selftest-failed');
   const enc=new TextEncoder(),varint=n=>{const a=[];let x=Number(n);while(x>127){a.push((x&127)|128);x=Math.floor(x/128);}a.push(x);return a;};
   const fv=(id,n)=>[...varint(id*8),...varint(n)],fb=(id,v)=>[...varint(id*8+2),...varint(v.length),...v],s=v=>[...enc.encode(v)];
   const f32=(id,v)=>{const a=new Uint8Array(4);new DataView(a.buffer).setFloat32(0,v,true);return [...varint(id*8+5),...a];};
@@ -2918,7 +2913,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.914-external-session-bridge-guard-tests",
+    version:"3.915-serialized-session-pool-admission",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
