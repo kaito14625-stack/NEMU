@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.887</title>
+<title>NEMU TEST · 3.888</title>
 
 <style>
 *{box-sizing:border-box}
@@ -458,7 +458,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.887</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.888</p>
 </header>
 
 <section class="character-stage">
@@ -1119,7 +1119,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.887";
+const VERSION="3.888";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3472,7 +3472,8 @@ function gesture(name){
 }
 
 function mascotCanRoam(){
- return !mascotHeld&&!sending&&!thinking&&
+ return document.visibilityState!=="hidden"&&
+  !mascotHeld&&!sending&&!thinking&&
   !speaking&&!listening&&
   !document.querySelector(".panel.open");
 }
@@ -3606,6 +3607,18 @@ function mascotPointerUp(e){
 function setupMascot(){
  const el=$("mascot");
  if(!el)return;
+ if(!el.dataset.lifecycleBound){
+  el.dataset.lifecycleBound="1";
+  document.addEventListener("visibilitychange",()=>{
+   if(document.visibilityState==="hidden"){
+    clearTimeout(mascotRoamTimer);clearTimeout(mascotWalkTimer);
+    el.classList.remove("roaming");
+   }else mascotStartRoam();
+  });
+  window.addEventListener("resize",()=>{
+   if(!mascotHeld)mascotSetPosition(mascotX,mascotY,false);
+  },{passive:true});
+ }
 
  const startX=Math.max(8,(window.innerWidth-145)/2);
  const startY=Math.max(95,window.innerHeight*.22);
