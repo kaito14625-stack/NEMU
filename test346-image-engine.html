@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.918</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.919</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
@@ -2198,7 +2198,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.918",
+  version:"3.919",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -2720,7 +2720,10 @@ async function fetchTinySdRuntimeMetadata(){
  const tokenizerSelfTest=runTinySdTokenizerSelfTest();
  const tokenizerOK=!!(vocab&&typeof vocab==="object"&&vocabSize>0&&merges.length>0&&tokenizerRuntime.ok&&tokenizerSelfTest.ok);
  const scheduler=byId.scheduler.json;
- const schedulerOK=typeof scheduler._class_name==="string"&&Number.isFinite(scheduler.num_train_timesteps)&&scheduler.num_train_timesteps>0;
+ const schedulerRuntime=createTinySdEulerScheduler(scheduler);
+ const schedulerSelfTest=runTinySdEulerSchedulerSelfTest();
+ window.__NEMU_TINY_SD_SCHEDULER__=schedulerRuntime.ok?schedulerRuntime:null;
+ const schedulerOK=typeof scheduler._class_name==="string"&&Number.isFinite(scheduler.num_train_timesteps)&&scheduler.num_train_timesteps>0&&schedulerRuntime.ok&&schedulerSelfTest.ok;
  const index=byId.modelIndex.json;
  const indexOK=!!(index._class_name&&index.text_encoder&&index.tokenizer&&index.unet&&index.vae);
  const pick=(obj,keys)=>{for(const key of keys){const value=obj&&obj[key];if(Number.isFinite(value)&&value>0)return value;}return null;};
@@ -2745,7 +2748,7 @@ async function fetchTinySdRuntimeMetadata(){
   tokenizer:{vocabSize,mergeCount:merges.length},
   consistency
  };
- return {ok:configsOK&&tokenizerOK&&schedulerOK&&indexOK&&consistencyOK,configsOK,tokenizerOK,schedulerOK,indexOK,consistencyOK,componentContract,files:rows.map(({id,path,bytes})=>({id,path,bytes})),schedulerClass:scheduler._class_name,trainTimesteps:scheduler.num_train_timesteps,tokenizerModel:tokenizer.model.type||"unknown",tokenizerRuntime:tokenizerRuntime.ok?{ok:true,vocabSize:tokenizerRuntime.vocabSize,mergeCount:tokenizerRuntime.mergeCount,maxLength:tokenizerRuntime.maxLength,bosId:tokenizerRuntime.bosId,eosId:tokenizerRuntime.eosId}:tokenizerRuntime,tokenizerVocabSize:vocabSize,tokenizerMergeCount:merges.length,modelClass:index._class_name,totalMetadataBytes:rows.reduce((n,x)=>n+x.bytes,0)};
+ return {ok:configsOK&&tokenizerOK&&schedulerOK&&indexOK&&consistencyOK,configsOK,tokenizerOK,schedulerOK,indexOK,consistencyOK,componentContract,files:rows.map(({id,path,bytes})=>({id,path,bytes})),schedulerClass:scheduler._class_name,schedulerRuntime:schedulerRuntime.ok?{ok:true,className:schedulerRuntime.className,predictionType:schedulerRuntime.predictionType,betaSchedule:schedulerRuntime.betaSchedule}:schedulerRuntime,trainTimesteps:scheduler.num_train_timesteps,tokenizerModel:tokenizer.model.type||"unknown",tokenizerRuntime:tokenizerRuntime.ok?{ok:true,vocabSize:tokenizerRuntime.vocabSize,mergeCount:tokenizerRuntime.mergeCount,maxLength:tokenizerRuntime.maxLength,bosId:tokenizerRuntime.bosId,eosId:tokenizerRuntime.eosId}:tokenizerRuntime,tokenizerVocabSize:vocabSize,tokenizerMergeCount:merges.length,modelClass:index._class_name,totalMetadataBytes:rows.reduce((n,x)=>n+x.bytes,0)};
 }
 window.__NEMU_TINY_SD_RUNTIME_METADATA__=fetchTinySdRuntimeMetadata;
 function createTinySdClipTokenizer(tokenizerJson,options={}){
@@ -2782,6 +2785,25 @@ function runTinySdTokenizerSelfTest(){
  return {ok:valid&&overflow.truncated&&overflow.inputIds.length===3&&overflow.attentionMask.length===3,tokenIds:encoded.inputIds,mask:encoded.attentionMask,truncation:overflow.truncated,paddingLength:encoded.inputIds.length};
 }
 window.__NEMU_TINY_SD_TOKENIZER_SELF_TEST__=runTinySdTokenizerSelfTest;
+function createTinySdEulerScheduler(config,options={}){
+ const fail=reason=>({ok:false,reason});
+ if(!config||!['EulerDiscreteScheduler','EulerAncestralDiscreteScheduler'].includes(config._class_name))return fail('tiny-sd-scheduler-class-unsupported');
+ const count=Number.isSafeInteger(config.num_train_timesteps)?config.num_train_timesteps:1000;
+ if(count<2||count>10000)return fail('tiny-sd-scheduler-timestep-count-invalid');
+ let betas;
+ if(Array.isArray(config.trained_betas)){if(config.trained_betas.length!==count||config.trained_betas.some(x=>!Number.isFinite(x)||x<=0||x>=1))return fail('tiny-sd-scheduler-trained-betas-invalid');betas=config.trained_betas.slice();}
+ else{const start=Number(config.beta_start),end=Number(config.beta_end);if(!Number.isFinite(start)||!Number.isFinite(end)||start<=0||end<=start||end>=1)return fail('tiny-sd-scheduler-beta-range-invalid');betas=Array.from({length:count},(_,i)=>{const t=i/(count-1);if(config.beta_schedule==='scaled_linear'){const a=Math.sqrt(start),b=Math.sqrt(end);return (a+(b-a)*t)**2;}if(config.beta_schedule==='linear'||!config.beta_schedule)return start+(end-start)*t;return NaN;});if(betas.some(x=>!Number.isFinite(x)||x<=0||x>=1))return fail('tiny-sd-scheduler-beta-schedule-unsupported');}
+ const alphaCumprod=[];let product=1;for(const beta of betas){product*=1-beta;alphaCumprod.push(product);}const sigmas=alphaCumprod.map(a=>Math.sqrt((1-a)/a)),predictionType=config.prediction_type||'epsilon';
+ if(!['epsilon','sample','v_prediction'].includes(predictionType))return fail('tiny-sd-scheduler-prediction-type-unsupported');
+ const rng=typeof options.random==='function'?options.random:Math.random;
+ const createSchedule=steps=>{if(!Number.isSafeInteger(steps)||steps<1||steps>count)return {ok:false,reason:'tiny-sd-scheduler-inference-steps-invalid'};const spacing=config.timestep_spacing||'linspace';let timesteps;if(spacing==='linspace')timesteps=Array.from({length:steps},(_,i)=>Math.round((count-1)-i*(count-1)/(steps-1||1)));else if(spacing==='leading'){const ratio=Math.floor(count/steps);timesteps=Array.from({length:steps},(_,i)=>(steps-1-i)*ratio+(config.steps_offset||0));}else if(spacing==='trailing'){const ratio=count/steps;timesteps=Array.from({length:steps},(_,i)=>Math.round(count-(i+1)*ratio));}else return {ok:false,reason:'tiny-sd-scheduler-timestep-spacing-unsupported'};if(timesteps.some(t=>t<0||t>=count))return {ok:false,reason:'tiny-sd-scheduler-timestep-out-of-range'};const selected=timesteps.map(t=>sigmas[t]);selected.push(0);const initNoiseSigma=spacing==='linspace'||spacing==='trailing'?Math.max(...selected):Math.sqrt(Math.max(...selected)**2+1);return {ok:true,steps,timesteps,sigmas:selected,initNoiseSigma};};
+ const scaleModelInput=(sample,schedule,index)=>{if(!(sample instanceof Float32Array)||!schedule?.ok||!Number.isSafeInteger(index)||index<0||index>=schedule.steps)throw Error('tiny-sd-scheduler-scale-input-invalid');const sigma=schedule.sigmas[index],denom=Math.sqrt(sigma*sigma+1),out=new Float32Array(sample.length);for(let i=0;i<sample.length;i++)out[i]=sample[i]/denom;return out;};
+ const step=(modelOutput,sample,schedule,index)=>{if(!(modelOutput instanceof Float32Array)||!(sample instanceof Float32Array)||modelOutput.length!==sample.length||!schedule?.ok||!Number.isSafeInteger(index)||index<0||index>=schedule.steps)throw Error('tiny-sd-scheduler-step-input-invalid');const sigma=schedule.sigmas[index],sigmaNext=schedule.sigmas[index+1];let sigmaUp=0,sigmaDown=sigmaNext;if(config._class_name==='EulerAncestralDiscreteScheduler'&&sigma>0){sigmaUp=Math.sqrt(Math.max(0,(sigmaNext*sigmaNext*(sigma*sigma-sigmaNext*sigmaNext))/(sigma*sigma)));sigmaDown=Math.sqrt(Math.max(0,sigmaNext*sigmaNext-sigmaUp*sigmaUp));}const out=new Float32Array(sample.length);for(let i=0;i<sample.length;i++){const x=sample[i],m=modelOutput[i];let original;if(predictionType==='epsilon')original=x-sigma*m;else if(predictionType==='sample')original=m;else original=m*(-sigma/Math.sqrt(sigma*sigma+1))+x/(sigma*sigma+1);const derivative=sigma>0?(x-original)/sigma:0,base=x+derivative*(sigmaDown-sigma);out[i]=base+(sigmaUp?((rng()*2-1)*Math.SQRT2)*sigmaUp:0);if(!Number.isFinite(out[i]))throw Error('tiny-sd-scheduler-nonfinite-output');}return out;};
+ return {ok:true,className:config._class_name,numTrainTimesteps:count,predictionType,betaSchedule:config.beta_schedule||'trained_betas',createSchedule,scaleModelInput,step,initNoiseSigma:sigmas[0]};
+}
+window.__NEMU_CREATE_TINY_SD_EULER_SCHEDULER__=createTinySdEulerScheduler;
+function runTinySdEulerSchedulerSelfTest(){const config={_class_name:'EulerDiscreteScheduler',num_train_timesteps:100,beta_start:0.0001,beta_end:0.02,beta_schedule:'linear',prediction_type:'epsilon',timestep_spacing:'linspace'};const scheduler=createTinySdEulerScheduler(config);if(!scheduler.ok)return {ok:false,reason:scheduler.reason};const schedule=scheduler.createSchedule(4),sample=new Float32Array([1,2,3,4]),noise=new Float32Array([0.1,0.2,0.3,0.4]),scaled=scheduler.scaleModelInput(sample,schedule,0),next=scheduler.step(noise,sample,schedule,0),finite=[...scaled,...next].every(Number.isFinite),unchanged=sample[0]===1&&sample[3]===4;const ancestral=createTinySdEulerScheduler({...config,_class_name:'EulerAncestralDiscreteScheduler'},{random:()=>0.5}),ancestralOut=ancestral.ok?ancestral.step(noise,sample,ancestral.createSchedule(4),0):null,invalid=createTinySdEulerScheduler({...config,beta_schedule:'unknown'});return {ok:schedule.ok&&finite&&unchanged&&ancestral.ok&&ancestralOut instanceof Float32Array&&[...ancestralOut].every(Number.isFinite)&&!invalid.ok,timesteps:schedule.timesteps,initNoiseSigma:schedule.initNoiseSigma,scaledFirst:scaled[0],outputFirst:next[0],ancestralSupported:ancestral.ok,unsupportedScheduleRejected:!invalid.ok};}
+window.__NEMU_TINY_SD_EULER_SCHEDULER_SELF_TEST__=runTinySdEulerSchedulerSelfTest;
 async function probeTinySdOnnxHeaders(){
  const files=NEMU_TINY_SD_MODEL_SOURCE.modelFiles;
  const results=await Promise.all(files.map(async path=>{
@@ -2875,6 +2897,7 @@ async function runRealModelManifestAudit(){
   add('Tokenizer実体検査',runtimeMetadata.tokenizerOK?'vocab '+runtimeMetadata.tokenizerVocabSize+'件 / merges '+runtimeMetadata.tokenizerMergeCount+'件':'Tokenizer vocab / merges 不足',runtimeMetadata.tokenizerOK?'good':'bad');
   add('CLIP Prompt Tokenizer',runtimeMetadata.tokenizerRuntime?.ok?'BPE実装・最大長 '+runtimeMetadata.tokenizerRuntime.maxLength+' / 自動テスト成功':'Tokenizer実装・検証失敗',runtimeMetadata.tokenizerRuntime?.ok?'good':'bad');
   add('Scheduler設定',runtimeMetadata.schedulerOK?runtimeMetadata.schedulerClass+' / '+runtimeMetadata.trainTimesteps+' steps':'Scheduler設定不一致',runtimeMetadata.schedulerOK?'good':'bad');
+  add('Euler Scheduler Runtime',runtimeMetadata.schedulerRuntime?.ok?runtimeMetadata.schedulerRuntime.className+' / 実スケジュール生成成功':'Scheduler実装・検証失敗',runtimeMetadata.schedulerRuntime?.ok?'good':'bad');
   add('Pipeline構成',runtimeMetadata.indexOK?runtimeMetadata.modelClass+' / 必須コンポーネント確認':'構成不一致',runtimeMetadata.indexOK?'good':'bad');
   const cc=runtimeMetadata.componentContract||{};
   add('Text Encoder / U-Net 接続',cc.consistency?.[0]?.known?(cc.consistency[0].ok?'hidden size と cross-attention 次元一致':'次元不一致'):'設定キー未確認',cc.consistency?.[0]?.ok===false?'bad':'warn');
@@ -3017,7 +3040,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.918-clip-tokenizer-runtime",
+    version:"3.919-euler-scheduler-runtime",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
