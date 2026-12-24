@@ -293,7 +293,15 @@ const planInferenceTensorMemory=(specs,manifest,maxBytes)=>{let decodedBytes=0,p
  const fetchRangeRedirect=await fetchOnnxExternalDataRanges({ok:true,totalBytes:16,requests:[rangePlan.requests[0]]},'https://models.example/revision/',{fetchImpl:async(url)=>({url:'https://evil.example/weights/encoder.data',redirected:true,type:'cors',status:206,headers:{get:key=>key==='content-range'?'bytes 8-23/128':key==='content-length'?'16':null},body:{getReader:()=>({read:async()=>({done:true}),cancel:async()=>{}})}}),maxTotalBytes:32});
  const fetchRangeOpaque=await fetchOnnxExternalDataRanges({ok:true,totalBytes:16,requests:[rangePlan.requests[0]]},'https://models.example/revision/',{fetchImpl:async(url)=>({url,redirected:false,type:'opaque',status:206,headers:{get:()=>null},body:{cancel:async()=>{}}}),maxTotalBytes:32});
  const fetchRangePathEscape=await fetchOnnxExternalDataRanges({ok:true,totalBytes:16,requests:[{...rangePlan.requests[0],path:'%2e%2e/evil.data'}]},'https://models.example/revision/',{fetchImpl:fetchRangeMock,maxTotalBytes:32});
- const externalRangeReceiveChecksOK=validRangeResponse.ok&&!ignoredRangeResponse.ok&&!forgedRangeResponse.ok&&!wrongLengthResponse.ok&&rangeBodyOK.ok&&rangeBodyOK.byteLength===16&&!rangeBodyShort.ok&&!rangeBodyLong.ok&&!rangeBodyTrailing.ok&&fetchedRange.ok&&fetchedRange.downloadedBytes===16&&fetchedRange.allPartialContentVerified&&!rejectedFullResponse.ok&&rejectedFullResponse.reason==='range-server-ignored-request'&&!fetchRangePlanMismatch.ok&&fetchRangePlanMismatch.reason==='range-fetch-plan-total-mismatch'&&!fetchRangeBadBase.ok&&fetchRangeBadBase.reason==='range-fetch-base-url-not-secure'&&!fetchRangeRedirect.ok&&fetchRangeRedirect.reason==='range-fetch-response-origin-or-redirect-invalid'&&!fetchRangeOpaque.ok&&fetchRangeOpaque.reason==='range-fetch-response-origin-or-redirect-invalid'&&!fetchRangePathEscape.ok;
+ const fullFilePlan=planOnnxExternalDataFileCompletion(rangePlan,rangeMeta,{maxTotalBytes:256,maxRangeBytes:64});
+ const fullFileExpected=fullFilePlan.ok&&fullFilePlan.totalBytes===128&&fullFilePlan.requests.length===5&&fullFilePlan.requests.every((r,i)=>i===0||fullFilePlan.requests[i-1].endInclusive+1===r.start);
+ const fullFileFixtureRanges=fullFilePlan.requests.map(r=>({path:r.path,start:r.start,endInclusive:r.endInclusive,bytes:new Uint8Array(r.length).fill((r.start+1)%251)}));
+ const fullFileAssembly=assembleOnnxExternalDataFiles(fullFilePlan,{ok:true,allPartialContentVerified:true,ranges:fullFileFixtureRanges},rangeMeta,{maxTotalBytes:256});
+ const fullFileAssemblyOK=fullFileAssembly.ok&&fullFileAssembly.totalBytes===128&&fullFileAssembly.shards['weights/encoder.data'] instanceof Blob&&fullFileAssembly.shards['weights/encoder.data'].size===128;
+ const incompleteFileAssembly=assembleOnnxExternalDataFiles(fullFilePlan,{ok:true,allPartialContentVerified:true,ranges:fullFileFixtureRanges.slice(1)},rangeMeta,{maxTotalBytes:256});
+ const completionBudgetReject=planOnnxExternalDataFileCompletion(rangePlan,rangeMeta,{maxTotalBytes:64,maxRangeBytes:64});
+ const completionCoverageChecksOK=fullFileExpected&&fullFileAssemblyOK&&!incompleteFileAssembly.ok&&incompleteFileAssembly.reason==='assembly-range-count-or-budget-invalid'&&!completionBudgetReject.ok&&completionBudgetReject.reason==='completion-total-byte-limit';
+ const externalRangeReceiveChecksOK=validRangeResponse.ok&&!ignoredRangeResponse.ok&&!forgedRangeResponse.ok&&!wrongLengthResponse.ok&&rangeBodyOK.ok&&rangeBodyOK.byteLength===16&&!rangeBodyShort.ok&&!rangeBodyLong.ok&&!rangeBodyTrailing.ok&&fetchedRange.ok&&fetchedRange.downloadedBytes===16&&fetchedRange.allPartialContentVerified&&!rejectedFullResponse.ok&&rejectedFullResponse.reason==='range-server-ignored-request'&&!fetchRangePlanMismatch.ok&&fetchRangePlanMismatch.reason==='range-fetch-plan-total-mismatch'&&!fetchRangeBadBase.ok&&fetchRangeBadBase.reason==='range-fetch-base-url-not-secure'&&!fetchRangeRedirect.ok&&fetchRangeRedirect.reason==='range-fetch-response-origin-or-redirect-invalid'&&!fetchRangeOpaque.ok&&fetchRangeOpaque.reason==='range-fetch-response-origin-or-redirect-invalid'&&!fetchRangePathEscape.ok&&completionCoverageChecksOK;
  const mockOrtFactory={InferenceSession:{create:async(model,options)=>({inputNames:['input'],outputNames:['output'],receivedModel:model,receivedOptions:options})}};
  const mockModel=new Uint8Array([9,8,7]),mockShard=new Uint8Array([1,2,3,4]);
  const externalSession=await createOrtSessionWithExternalData(mockOrtFactory,mockModel,extFixture,{'ext-1':mockShard},{executionProviders:['wasm'],maxExternalDataBytes:16});
@@ -505,6 +513,65 @@ async function fetchOnnxExternalDataRanges(plan,baseUrl,options={}){
  if(downloadedBytes!==plan.totalBytes)return fail('range-fetch-downloaded-total-mismatch');
  return {ok:true,ranges,downloadedBytes,allPartialContentVerified:true,fullFileResponsesAccepted:false,origin:base.origin,redirectsAllowed:false,planTotalVerified:true};
 }
+function planOnnxExternalDataFileCompletion(basePlan,fileMetadata,options={}){
+ const fail=reason=>({ok:false,reason,requests:[],totalBytes:0,fileCount:0,rangeCount:0});
+ const maxTotalBytes=Number.isSafeInteger(options.maxTotalBytes)?options.maxTotalBytes:536870912,maxRangeBytes=Number.isSafeInteger(options.maxRangeBytes)?options.maxRangeBytes:67108864;
+ if(!basePlan||basePlan.ok!==true||!Array.isArray(basePlan.requests)||!basePlan.requests.length||!fileMetadata||typeof fileMetadata!=='object'||maxTotalBytes<=0||maxRangeBytes<=0)return fail('completion-plan-contract-invalid');
+ let baseTotal=0;const files=new Map();
+ for(const r of basePlan.requests){
+  if(!r||!safeModelPath(r.path)||!Number.isSafeInteger(r.start)||!Number.isSafeInteger(r.endInclusive)||!Number.isSafeInteger(r.fileSizeBytes)||r.start<0||r.endInclusive<r.start||r.endInclusive>=r.fileSizeBytes||!Number.isSafeInteger(r.length)||r.length!==r.endInclusive-r.start+1||r.header!=='bytes='+r.start+'-'+r.endInclusive)return fail('completion-base-range-invalid');
+  const meta=fileMetadata[r.path];if(!meta||meta.rangeSupported!==true||meta.sizeBytes!==r.fileSizeBytes)return fail('completion-file-metadata-mismatch');
+  if(!files.has(r.path))files.set(r.path,[]);files.get(r.path).push({...r,names:Array.isArray(r.names)?r.names.slice():[]});baseTotal+=r.length;
+  if(!Number.isSafeInteger(baseTotal))return fail('completion-base-total-overflow');
+ }
+ if(baseTotal!==basePlan.totalBytes)return fail('completion-base-total-mismatch');
+ const requests=[];let totalBytes=0;
+ for(const [path,ranges] of files){
+  const size=fileMetadata[path].sizeBytes;if(!Number.isSafeInteger(size)||size<=0)return fail('completion-file-size-invalid');
+  ranges.sort((a,b)=>a.start-b.start);let cursor=0;
+  for(const r of ranges){
+   if(r.start<cursor)return fail('completion-overlapping-ranges');
+   if(r.start>cursor){let start=cursor;while(start<r.start){const length=Math.min(maxRangeBytes,r.start-start),endInclusive=start+length-1;requests.push({path,names:[],start,endInclusive,length,header:'bytes='+start+'-'+endInclusive,fileSizeBytes:size,completion:true});totalBytes+=length;start+=length;}}
+   requests.push({...r,completion:false});cursor=r.endInclusive+1;
+  }
+  if(cursor<size){let start=cursor;while(start<size){const length=Math.min(maxRangeBytes,size-start),endInclusive=start+length-1;requests.push({path,names:[],start,endInclusive,length,header:'bytes='+start+'-'+endInclusive,fileSizeBytes:size,completion:true});totalBytes+=length;start+=length;}}
+  totalBytes+=ranges.reduce((n,r)=>n+r.length,0);
+  if(!Number.isSafeInteger(totalBytes)||totalBytes>maxTotalBytes)return fail('completion-total-byte-limit');
+ }
+ requests.sort((a,b)=>a.path.localeCompare(b.path)||a.start-b.start);
+ return {ok:true,requests,totalBytes,fileCount:files.size,rangeCount:requests.length,fullFileCoverage:true,requiresPartialContent:true,downloadStarted:false};
+}
+window.__NEMU_ONNX_EXTERNAL_FILE_COMPLETION_PLANNER__=planOnnxExternalDataFileCompletion;
+function assembleOnnxExternalDataFiles(plan,fetchResult,fileMetadata,options={}){
+ const fail=reason=>({ok:false,reason,shards:{},totalBytes:0,fileCount:0}),maxTotalBytes=Number.isSafeInteger(options.maxTotalBytes)?options.maxTotalBytes:536870912;
+ if(!plan||plan.ok!==true||plan.fullFileCoverage!==true||!Array.isArray(plan.requests)||!fetchResult||fetchResult.ok!==true||fetchResult.allPartialContentVerified!==true||!Array.isArray(fetchResult.ranges)||!fileMetadata||typeof fileMetadata!=='object')return fail('assembly-input-contract-invalid');
+ if(fetchResult.ranges.length!==plan.requests.length||!Number.isSafeInteger(plan.totalBytes)||plan.totalBytes<=0||plan.totalBytes>maxTotalBytes)return fail('assembly-range-count-or-budget-invalid');
+ const received=new Map();
+ for(const item of fetchResult.ranges){
+  if(!item||!safeModelPath(item.path)||!Number.isSafeInteger(item.start)||!Number.isSafeInteger(item.endInclusive)||!(item.bytes instanceof Uint8Array)||item.bytes.byteLength!==item.endInclusive-item.start+1)return fail('assembly-received-range-invalid');
+  const key=item.path+':'+item.start+':'+item.endInclusive;if(received.has(key))return fail('assembly-duplicate-range');received.set(key,item);
+ }
+ const grouped=new Map();let verifiedBytes=0;
+ for(const request of plan.requests){
+  const key=request.path+':'+request.start+':'+request.endInclusive,item=received.get(key);
+  if(!item||!Number.isSafeInteger(request.length)||request.length!==item.bytes.byteLength||request.header!=='bytes='+request.start+'-'+request.endInclusive)return fail('assembly-request-response-mismatch');
+  if(!grouped.has(request.path))grouped.set(request.path,[]);grouped.get(request.path).push(item);verifiedBytes+=item.bytes.byteLength;
+  if(!Number.isSafeInteger(verifiedBytes)||verifiedBytes>maxTotalBytes)return fail('assembly-total-byte-limit');
+ }
+ if(verifiedBytes!==plan.totalBytes)return fail('assembly-total-byte-mismatch');
+ if(typeof Blob==='undefined')return fail('assembly-blob-unavailable');
+ const shards={};let assembledBytes=0;
+ for(const [path,parts] of grouped){
+  const meta=fileMetadata[path];if(!meta||!Number.isSafeInteger(meta.sizeBytes)||meta.sizeBytes<=0)return fail('assembly-file-metadata-invalid');
+  parts.sort((a,b)=>a.start-b.start);let cursor=0;const blobs=[];
+  for(const part of parts){if(part.start!==cursor)return fail('assembly-file-coverage-gap-or-overlap');blobs.push(part.bytes);cursor=part.endInclusive+1;}
+  if(cursor!==meta.sizeBytes)return fail('assembly-file-coverage-incomplete');
+  const blob=new Blob(blobs,{type:'application/octet-stream'});if(blob.size!==meta.sizeBytes)return fail('assembly-file-size-mismatch');
+  shards[path]=blob;assembledBytes+=blob.size;if(!Number.isSafeInteger(assembledBytes)||assembledBytes>maxTotalBytes)return fail('assembly-total-byte-limit');
+ }
+ return {ok:true,shards,totalBytes:assembledBytes,fileCount:Object.keys(shards).length,fullFilesReconstructed:true,sourceRangesVerified:true};
+}
+window.__NEMU_ASSEMBLE_ONNX_EXTERNAL_FILES__=assembleOnnxExternalDataFiles;
 window.__NEMU_FETCH_ONNX_EXTERNAL_RANGES__=fetchOnnxExternalDataRanges;
 window.__NEMU_VALIDATE_ONNX_PARTIAL_CONTENT__=validateOnnxPartialContent;
 
@@ -2017,7 +2084,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.908",
+  version:"3.909",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -2715,7 +2782,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.908-image-external-range-receiver",
+    version:"3.909-image-external-range-receiver",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
