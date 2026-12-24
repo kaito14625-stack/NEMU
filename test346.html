@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.889</title>
+<title>NEMU TEST · 3.890</title>
 
 <style>
 *{box-sizing:border-box}
@@ -458,7 +458,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.889</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.890</p>
 </header>
 
 <section class="character-stage">
@@ -1119,7 +1119,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.889";
+const VERSION="3.890";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3784,8 +3784,8 @@ function renderMathContent(element,value){
  }
  element.append(document.createTextNode(source.slice(last)));
 }
-function addMessage(text,role="bot",sources=[]){
- const box=$("messages");
+function addMessage(text,role="bot",sources=[],target=null){
+ const box=target||$("messages");
  if(!box)return;
 
  const d=document.createElement("div");
@@ -3849,24 +3849,29 @@ function addMessage(text,role="bot",sources=[]){
  }
 
  box.append(d);
- while(box.children.length>MAX_RENDERED_MESSAGES)box.firstElementChild?.remove();
- box.scrollTop=box.scrollHeight;
+ if(!target){
+  while(box.children.length>MAX_RENDERED_MESSAGES)box.firstElementChild?.remove();
+  box.scrollTop=box.scrollHeight;
+ }
 }
 
 function renderHistory(){
  const box=$("messages");
  if(!box)return;
 
- box.innerHTML="";
-
- history.slice(-MAX_RENDERED_MESSAGES).forEach(item=>{
+ /* Build the visible history off-DOM, then commit it in one operation.
+    This avoids repeated layout/scroll work on iPhone Safari. */
+ const fragment=document.createDocumentFragment();
+ const visible=history.slice(-MAX_RENDERED_MESSAGES);
+ for(const item of visible){
   addMessage(
    item.text,
    item.role==="user"?"user":"bot",
-   item.sources||[]
+   item.sources||[],
+   fragment
   );
- });
-
+ }
+ box.replaceChildren(fragment);
  box.scrollTop=box.scrollHeight;
 }
 
