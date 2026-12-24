@@ -2213,12 +2213,37 @@ async function fetchTinySdRuntimeMetadata(){
  const configIds=["textEncoder","unet","vaeEncoder","vaeDecoder"];
  const configsOK=configIds.every(id=>Object.keys(byId[id].json).length>0);
  const tokenizer=byId.tokenizer.json;
- const tokenizerOK=!!(tokenizer.model&&tokenizer.model.vocab&&typeof tokenizer.model.vocab==="object");
+ const vocab=tokenizer.model&&tokenizer.model.vocab;
+ const vocabSize=vocab&&typeof vocab==="object"?Object.keys(vocab).length:0;
+ const merges=tokenizer.model&&Array.isArray(tokenizer.model.merges)?tokenizer.model.merges:[];
+ const tokenizerOK=!!(vocab&&typeof vocab==="object"&&vocabSize>0&&merges.length>0);
  const scheduler=byId.scheduler.json;
  const schedulerOK=typeof scheduler._class_name==="string"&&Number.isFinite(scheduler.num_train_timesteps)&&scheduler.num_train_timesteps>0;
  const index=byId.modelIndex.json;
  const indexOK=!!(index._class_name&&index.text_encoder&&index.tokenizer&&index.unet&&index.vae);
- return {ok:configsOK&&tokenizerOK&&schedulerOK&&indexOK,configsOK,tokenizerOK,schedulerOK,indexOK,files:rows.map(({id,path,bytes})=>({id,path,bytes})),schedulerClass:scheduler._class_name,trainTimesteps:scheduler.num_train_timesteps,tokenizerModel:tokenizer.model.type||"unknown",modelClass:index._class_name,totalMetadataBytes:rows.reduce((n,x)=>n+x.bytes,0)};
+ const pick=(obj,keys)=>{for(const key of keys){const value=obj&&obj[key];if(Number.isFinite(value)&&value>0)return value;}return null;};
+ const textHidden=pick(byId.textEncoder.json,["hidden_size","d_model","dim"]);
+ const textVocab=pick(byId.textEncoder.json,["vocab_size"]);
+ const unetCross=byId.unet.json.cross_attention_dim;
+ const crossDims=Array.isArray(unetCross)?unetCross.filter(Number.isFinite):Number.isFinite(unetCross)?[unetCross]:[];
+ const unetIn=pick(byId.unet.json,["in_channels"]);
+ const vaeLatent=pick(byId.vaeDecoder.json,["latent_channels"]);
+ const consistency=[];
+ if(textHidden!==null&&crossDims.length)consistency.push({id:"text-hidden-vs-unet-cross-attention",known:true,ok:crossDims.every(x=>x===textHidden),left:textHidden,right:crossDims});
+ else consistency.push({id:"text-hidden-vs-unet-cross-attention",known:false,ok:null});
+ if(vaeLatent!==null&&unetIn!==null)consistency.push({id:"vae-latent-vs-unet-input-channels",known:true,ok:vaeLatent===unetIn,left:vaeLatent,right:unetIn});
+ else consistency.push({id:"vae-latent-vs-unet-input-channels",known:false,ok:null});
+ if(textVocab!==null)consistency.push({id:"text-vocab-vs-tokenizer-vocab",known:true,ok:textVocab===vocabSize,left:textVocab,right:vocabSize});
+ else consistency.push({id:"text-vocab-vs-tokenizer-vocab",known:false,ok:null});
+ const consistencyOK=consistency.every(x=>x.ok!==false);
+ const componentContract={
+  textEncoder:{hiddenSize:textHidden,configVocabSize:textVocab},
+  unet:{inChannels:unetIn,crossAttentionDimensions:crossDims},
+  vaeDecoder:{latentChannels:vaeLatent},
+  tokenizer:{vocabSize,mergeCount:merges.length},
+  consistency
+ };
+ return {ok:configsOK&&tokenizerOK&&schedulerOK&&indexOK&&consistencyOK,configsOK,tokenizerOK,schedulerOK,indexOK,consistencyOK,componentContract,files:rows.map(({id,path,bytes})=>({id,path,bytes})),schedulerClass:scheduler._class_name,trainTimesteps:scheduler.num_train_timesteps,tokenizerModel:tokenizer.model.type||"unknown",tokenizerVocabSize:vocabSize,tokenizerMergeCount:merges.length,modelClass:index._class_name,totalMetadataBytes:rows.reduce((n,x)=>n+x.bytes,0)};
 }
 window.__NEMU_TINY_SD_RUNTIME_METADATA__=fetchTinySdRuntimeMetadata;
 async function probeTinySdOnnxHeaders(){
@@ -2287,9 +2312,13 @@ async function runRealModelManifestAudit(){
   const runtimeMetadata=await fetchTinySdRuntimeMetadata();
   result.runtimeMetadata=runtimeMetadata;
   add('Text Encoder / U-Net / VAE設定',runtimeMetadata.configsOK?'4系統の実設定JSON取得成功':'設定不足',runtimeMetadata.configsOK?'good':'bad');
-  add('Tokenizer設定',runtimeMetadata.tokenizerOK?'実tokenizer.json解析成功':'Tokenizer構造不一致',runtimeMetadata.tokenizerOK?'good':'bad');
+  add('Tokenizer実体検査',runtimeMetadata.tokenizerOK?'vocab '+runtimeMetadata.tokenizerVocabSize+'件 / merges '+runtimeMetadata.tokenizerMergeCount+'件':'Tokenizer vocab / merges 不足',runtimeMetadata.tokenizerOK?'good':'bad');
   add('Scheduler設定',runtimeMetadata.schedulerOK?runtimeMetadata.schedulerClass+' / '+runtimeMetadata.trainTimesteps+' steps':'Scheduler設定不一致',runtimeMetadata.schedulerOK?'good':'bad');
   add('Pipeline構成',runtimeMetadata.indexOK?runtimeMetadata.modelClass+' / 必須コンポーネント確認':'構成不一致',runtimeMetadata.indexOK?'good':'bad');
+  const cc=runtimeMetadata.componentContract||{};
+  add('Text Encoder / U-Net 接続',cc.consistency?.[0]?.known?(cc.consistency[0].ok?'hidden size と cross-attention 次元一致':'次元不一致'):'設定キー未確認',cc.consistency?.[0]?.ok===false?'bad':'warn');
+  add('VAE Decoder / U-Net 接続',cc.consistency?.[1]?.known?(cc.consistency[1].ok?'latent channel と U-Net入力一致':'channel不一致'):'設定キー未確認',cc.consistency?.[1]?.ok===false?'bad':'warn');
+  add('Text Encoder / Tokenizer 語彙',cc.consistency?.[2]?.known?(cc.consistency[2].ok?'vocab size 一致':'語彙数不一致'):'設定キー未確認',cc.consistency?.[2]?.ok===false?'bad':'warn');
   add('軽量メタデータ取得量',(runtimeMetadata.totalMetadataBytes/1048576).toFixed(2)+' MB（重みは未取得）','good');
   if(!runtimeMetadata.ok)throw Error('runtime-metadata-contract-mismatch');
 
@@ -2419,7 +2448,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.899-image-audit",
+    version:"3.900-image-audit",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
