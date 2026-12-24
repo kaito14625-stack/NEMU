@@ -3,13 +3,13 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.932</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.933</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
 <div class="card"><strong>実行方式の判定</strong><div id="decision" class="warn">診断待ち</div><p>重要：Safari 26自体はWebGPUを搭載していますが、ONNX Runtime Webの公式対応表ではSafari iOSのWebGPU Execution Providerは未対応扱いです。ブラウザがWebGPUを検出しただけでは、ONNXモデルが実行できる証明になりません。WASMは対応していますが、iPhoneのメモリ上限・モデル読み込み時の複製・演算速度が別の制約になります。</p></div>
 <div class="card"><strong>ONNX Runtime 実推論テスト（モデル重みなし）</strong><p>ONNX Runtime WebでInstanceNormalization・Scaled Dot-Product Attention・U-Net残差ブロックをWASM推論します。ページ表示後に自動実行し、演算グラフの実行と数値照合を行います。画像生成モデルのダウンロードはありません。</p><button id="runOrt">ONNX Runtimeの実推論を検証</button><p id="ortStatus" role="status">未実行。ボタンを押すと開始します。</p><div id="ortRows"></div></div>
-<div class="card"><strong>モデル導入前プリフライト（ダウンロードなし）</strong><p>モデル構成・概算メモリ・ブラウザ保存領域を確認します。モデルファイルは取得しません。</p><div id="preflightRows"></div><p id="preflightStatus" role="status">自動検査待ち</p></div><div class="card"><strong>潜在スケジューラ統合テスト</strong><p>20段の反復更新、潜在テンソル形状、有限値と再現性を検証します。合成ノイズによる数値試験です。</p><div id="schedulerRows"></div><p id="schedulerStatus" role="status">自動検査待ち</p></div><div class="card"><strong>合成エンドツーエンド・データフロー</strong><p>Text条件付けから20段の潜在更新、デコーダー形状までを同一データ系列で接続します。合成計算であり、学習済みモデルによる画像生成ではありません。</p><div id="pipelineRows"></div><p id="pipelineStatus" role="status">自動検査待ち</p></div><div class="card"><strong>タイルデコード・メモリ計画</strong><p>512×512出力を分割する際の境界被覆、重複幅、段階デコード時のメモリ概算を検証します。数値は仮定構成であり、実モデルの実測ではありません。</p><div id="tilingRows"></div><p id="tilingStatus" role="status">自動検査待ち</p></div><div class="card"><strong>モデルパッケージ・重み検査</strong><p>実モデル導入前の安全検査です。ファイル取得やモデル重みのダウンロードは行わず、マニフェスト・テンソル範囲・分割配置・ハッシュ形式のみを検査します。</p><div id="packageRows"></div><p id="packageStatus" role="status">自動検査待ち</p></div><div class="card"><strong>実モデル接続チェック（Tiny-SD Q4F16）</strong><p>公開済みの学習済みONNXモデルの配布マニフェストと実ファイル応答を確認します。モデル本体はダウンロードしません。容量・Safari実行方式の条件を確認するまで取得を開始しません。</p><div id="realModelRows"></div><p id="realModelStatus" role="status">実モデル確認待ち</p><button id="runRealModelAudit">実モデルの配布情報を再確認</button><button id="runRealOnnxGraphAudit">実ONNXグラフ構造を検査（重み取得なし）</button><button id="runTextEncoderRangePreflight">Text Encoder外部重みの容量・Range事前検査（重み取得なし）</button><div id="realOnnxGraphRows"></div><p id="realOnnxGraphStatus" role="status">実ONNXグラフ検査待ち</p></div><div class="card"><strong>統合受入テスト（全14領域）</strong><p>Tokenizer・Scheduler・Text Encoder・U-Net・VAE・ONNX解析・セッション契約を一括実行します。通信やモデル重み取得は行わず、各モジュールの合成テストと接続契約を横断確認します。</p><div id="integrationAcceptanceRows"></div><p id="integrationAcceptanceStatus" role="status">統合テスト待機中</p><button id="runIntegrationAcceptance">全領域の統合受入テストを実行</button></div><div class="card"><strong>検査ログ</strong><div id="log">初期化完了。モデル重みは取得していません。</div></div>
+<div class="card"><strong>モデル導入前プリフライト（ダウンロードなし）</strong><p>モデル構成・概算メモリ・ブラウザ保存領域を確認します。モデルファイルは取得しません。</p><div id="preflightRows"></div><p id="preflightStatus" role="status">自動検査待ち</p></div><div class="card"><strong>潜在スケジューラ統合テスト</strong><p>20段の反復更新、潜在テンソル形状、有限値と再現性を検証します。合成ノイズによる数値試験です。</p><div id="schedulerRows"></div><p id="schedulerStatus" role="status">自動検査待ち</p></div><div class="card"><strong>合成エンドツーエンド・データフロー</strong><p>Text条件付けから20段の潜在更新、デコーダー形状までを同一データ系列で接続します。合成計算であり、学習済みモデルによる画像生成ではありません。</p><div id="pipelineRows"></div><p id="pipelineStatus" role="status">自動検査待ち</p></div><div class="card"><strong>タイルデコード・メモリ計画</strong><p>512×512出力を分割する際の境界被覆、重複幅、段階デコード時のメモリ概算を検証します。数値は仮定構成であり、実モデルの実測ではありません。</p><div id="tilingRows"></div><p id="tilingStatus" role="status">自動検査待ち</p></div><div class="card"><strong>モデルパッケージ・重み検査</strong><p>実モデル導入前の安全検査です。ファイル取得やモデル重みのダウンロードは行わず、マニフェスト・テンソル範囲・分割配置・ハッシュ形式のみを検査します。</p><div id="packageRows"></div><p id="packageStatus" role="status">自動検査待ち</p></div><div class="card"><strong>実モデル接続チェック（Tiny-SD Q4F16）</strong><p>公開済みの学習済みONNXモデルの配布マニフェストと実ファイル応答を確認します。モデル本体はダウンロードしません。容量・Safari実行方式の条件を確認するまで取得を開始しません。</p><div id="realModelRows"></div><p id="realModelStatus" role="status">実モデル確認待ち</p><button id="runRealModelAudit">実モデルの配布情報を再確認</button><button id="runRealOnnxGraphAudit">実ONNXグラフ構造を検査（重み取得なし）</button><button id="runTextEncoderRangePreflight">Text Encoder外部重みの容量・Range事前検査（重み取得なし）</button><button id="runTextEncoderSessionLoad">Text Encoder実セッション生成（重み取得あり・最大256MiB）</button><p id="textEncoderSessionStatus" role="status">実モデル重みは未取得。容量検査とWASM演算ゲート合格後に、明示確認を経て取得します。</p><div id="realOnnxGraphRows"></div><p id="realOnnxGraphStatus" role="status">実ONNXグラフ検査待ち</p></div><div class="card"><strong>統合受入テスト（全14領域）</strong><p>Tokenizer・Scheduler・Text Encoder・U-Net・VAE・ONNX解析・セッション契約を一括実行します。通信やモデル重み取得は行わず、各モジュールの合成テストと接続契約を横断確認します。</p><div id="integrationAcceptanceRows"></div><p id="integrationAcceptanceStatus" role="status">統合テスト待機中</p><button id="runIntegrationAcceptance">全領域の統合受入テストを実行</button></div><div class="card"><strong>検査ログ</strong><div id="log">初期化完了。モデル重みは取得していません。</div></div>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id);const log=s=>$('log').textContent+='\\n'+s;const row=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);$('rows').append(d)};
 async function run(){const btn=$('run');btn.disabled=true;$('rows').replaceChildren();$('log').textContent='診断開始（モデル通信なし）';$('status').textContent='検査中…';let gpu=false,gpuDevice=false,webgl=false,wasm=false,sab=false,compute=false,fp16=false,quota=null;
@@ -2700,6 +2700,18 @@ $('runTextEncoderRangePreflight').addEventListener('click',async()=>{
  const add=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),z=document.createElement('span');a.textContent=k;z.className='value '+c;z.textContent=v;d.append(a,z);host.append(d);};
  try{const r=await runTinySdTextEncoderExternalRangePreflight();add('Text Encoder',r.ok?'グラフ解析成功':'失敗: '+r.reason,r.ok?'good':'bad');for(const f of r.files||[])add(f.path,f.ok?(f.sizeBytes/1048576).toFixed(2)+' MiB':'失敗: '+f.reason,f.ok?'good':'bad');if(r.rangePlan)add('テンソル範囲',r.rangePlan?.ok?r.rangePlan.rangeCount+' ranges / '+(r.rangePlan.totalBytes/1048576).toFixed(2)+' MiB':'計画不可: '+(r.rangePlan?.reason||r.reason),r.rangePlan?.ok?'good':'bad');if(r.storage)add('必要空き容量',(r.storage.requiredFreeBytes/1048576).toFixed(0)+' MiB / 現在 '+(r.storage.free===null?'取得不可':(r.storage.free/1048576).toFixed(0)+' MiB'),r.storage.ok?'good':'warn');if(r.externalFilesTotalBytes!==undefined)add('外部ファイル合計',(r.externalFilesTotalBytes/1048576).toFixed(2)+' MiB / initializer範囲 '+(r.initializerRequiredBytes/1048576).toFixed(2)+' MiB','good');if(r.networkProbeBytes!==undefined)add('事前検査通信量',r.networkProbeBytes+' bytes（重み未取得）','good');add('量子化演算ゲート',r.kernelGate?'合格':'未検証',r.kernelGate?'good':'warn');add('重みダウンロード','未取得','good');status.textContent='事前検査終了。モデル重みとセッションは未取得です。';}catch(err){status.textContent='事前検査失敗: '+(err.message||String(err));}finally{b.disabled=false;}
 });
+$('runTextEncoderSessionLoad').addEventListener('click',async()=>{
+ const b=$('runTextEncoderSessionLoad'),status=$('textEncoderSessionStatus');b.disabled=true;
+ try{
+  const approved=window.confirm('Text Encoderの学習済み重みを最大256MiBまで取得し、iPhone上でWASMセッションを作成します。容量検査に合格しない場合は取得しません。続行しますか？');
+  if(!approved){status.textContent='ユーザー操作により取得をキャンセルしました。';return;}
+  status.textContent='容量・Range・SHA-256マニフェストを再確認中…';
+  const r=await runTinySdLoadTextEncoderSession({userApproved:true});
+  if(!r.ok){status.textContent='実セッション生成停止：'+r.reason+'（重み取得済み '+(r.downloadedBytes||0)+' bytes）';return;}
+  status.textContent='Text Encoder実セッション生成成功。SHA-256照合済み / WASM / '+r.verifiedExternalDataBytes+' bytes。次は実プロンプト推論です。';
+ }catch(error){status.textContent='実セッション生成失敗：'+(error?.message||String(error));}
+ finally{b.disabled=false;}
+});
 $('runOrt').addEventListener('click',runOrtInference);
 $('run').addEventListener('click',run);
 $('runTop').addEventListener('click',()=>{$('topStatus').textContent='テスト実行中…';run().then(()=>{$('topStatus').textContent='診断結果を下の一覧で確認してください。'}).catch(err=>{$('topStatus').textContent='失敗: '+err.message});});
@@ -3107,13 +3119,14 @@ async function fetchAndInspectTinySdOnnxComponent(component,options={}){
  if(size<8||declared>0&&size!==declared)return fail('onnx-component-body-size-mismatch');
  const bytes=new Uint8Array(size);let offset=0;for(const part of chunks){bytes.set(part,offset);offset+=part.byteLength;}
  const graph=inspectOnnxModelGraph(bytes,{maxModelBytes:maxBytes,maxNodes:100000,maxInitializers:100000});
+ const retainedModelBytes=options.retainModelBytes===true?bytes.slice():null;
  bytes.fill(0);for(const part of chunks)part.fill(0);
- if(!graph.ok)return {...fail('onnx-component-graph-parse:'+graph.reason),downloadedBytes:size};
- if(!graph.ioMetadataComplete||!graph.initializerMetadataComplete)return {...fail('onnx-component-graph-metadata-incomplete'),downloadedBytes:size};
+ if(!graph.ok){retainedModelBytes?.fill(0);return {...fail('onnx-component-graph-parse:'+graph.reason),downloadedBytes:size};}
+ if(!graph.ioMetadataComplete||!graph.initializerMetadataComplete){retainedModelBytes?.fill(0);return {...fail('onnx-component-graph-metadata-incomplete'),downloadedBytes:size};}
  const compatibility=assessOnnxRuntimeCompatibility(graph);
  const quantizedOperators=graph.operators.filter(x=>/MatMulNBits|GatherBlockQuantized/i.test(x.name));
  const externalBytes=graph.externalInitializers.reduce((sum,x)=>sum+(Number.isSafeInteger(x.length)?x.length:0),0);
- return {ok:true,component:component.id,path:component.path,downloadedBytes:size,graph:{irVersion:graph.irVersion,opsets:graph.opsets,nodeCount:graph.nodeCount,inputs:graph.inputInfos,outputs:graph.outputInfos,initializerCount:graph.initializers,externalInitializerCount:graph.externalDataCount,externalInitializers:graph.externalInitializers.map(x=>({name:x.name,location:x.location,offset:x.offset,length:x.length,checksum:x.checksum||null,checksumPresent:!!x.checksum})),externalDataBytesDeclared:externalBytes,operators:graph.operators,customDomains:graph.customDomains},compatibility:{status:compatibility.status,knownOperators:compatibility.knownOperators,unknownOperators:compatibility.unknownOperators,issues:compatibility.issues},quantizedOperators,executionSupportVerified:false,weightsDownloaded:false};
+ return {ok:true,component:component.id,path:component.path,downloadedBytes:size,modelBytes:retainedModelBytes,graph:{irVersion:graph.irVersion,opsets:graph.opsets,nodeCount:graph.nodeCount,inputs:graph.inputInfos,outputs:graph.outputInfos,initializerCount:graph.initializers,externalInitializerCount:graph.externalDataCount,externalInitializers:graph.externalInitializers.map(x=>({name:x.name,location:x.location,offset:x.offset,length:x.length,checksum:x.checksum||null,checksumPresent:!!x.checksum})),externalDataBytesDeclared:externalBytes,operators:graph.operators,customDomains:graph.customDomains},compatibility:{status:compatibility.status,knownOperators:compatibility.knownOperators,unknownOperators:compatibility.unknownOperators,issues:compatibility.issues},quantizedOperators,executionSupportVerified:false,weightsDownloaded:false};
 }
 window.__NEMU_FETCH_INSPECT_TINY_SD_ONNX_COMPONENT__=fetchAndInspectTinySdOnnxComponent;
 async function runTinySdRealOnnxGraphAudit(options={}){
@@ -3366,6 +3379,55 @@ async function runTinySdTextEncoderExternalRangePreflight(options={}){
  window.__NEMU_TINY_SD_TEXT_ENCODER_RANGE_PREFLIGHT__=result;return result;
 }
 window.__NEMU_RUN_TINY_SD_TEXT_ENCODER_RANGE_PREFLIGHT__=runTinySdTextEncoderExternalRangePreflight;
+async function runTinySdLoadTextEncoderSession(options={}){
+ const fail=(reason,extra={})=>({ok:false,reason,component:'textEncoder',weightsDownloaded:false,sessionCreated:false,...extra});
+ if(options.userApproved!==true)return fail('explicit-download-approval-required');
+ if(options.signal?.aborted)return fail('text-encoder-load-cancelled-before-start');
+ const preflight=await runTinySdTextEncoderExternalRangePreflight({signal:options.signal,fetchImpl:options.fetchImpl});
+ if(!preflight.ok)return fail('text-encoder-preflight:'+preflight.reason,{preflight});
+ if(!preflight.storage?.ok||!Number.isFinite(preflight.storage.free))return fail('text-encoder-storage-gate-failed',{preflight});
+ if(preflight.kernelGate!==true)return fail('quantized-wasm-kernel-gate-not-passed-run-ort-test-first',{preflight});
+ const maxExternalBytes=268435456;
+ if(!Number.isSafeInteger(preflight.externalFilesTotalBytes)||preflight.externalFilesTotalBytes<=0||preflight.externalFilesTotalBytes>maxExternalBytes)return fail('text-encoder-external-data-over-256mib',{preflight});
+ if(preflight.storage.free<preflight.storage.requiredFreeBytes)return fail('text-encoder-free-storage-below-safety-margin',{preflight});
+ const fetchedManifest=await fetchTinySdPinnedManifest({signal:options.signal,fetchImpl:options.fetchImpl});
+ if(!fetchedManifest.ok)return fail('text-encoder-manifest:'+fetchedManifest.reason,{preflight});
+ const componentManifest=resolveTinySdComponentExternalManifest(fetchedManifest.manifest,'textEncoder','text_encoder/model.onnx');
+ if(!componentManifest)return fail('text-encoder-manifest-shard-map-missing',{preflight,manifestBytes:fetchedManifest.downloadedBytes});
+ const graphReport=await fetchAndInspectTinySdOnnxComponent({id:'textEncoder',path:'text_encoder/model.onnx'},{signal:options.signal,fetchImpl:options.fetchImpl,maxModelBytes:33554432,retainModelBytes:true});
+ if(!graphReport.ok||!(graphReport.modelBytes instanceof Uint8Array))return fail('text-encoder-graph:'+graphReport.reason,{preflight,manifestBytes:fetchedManifest.downloadedBytes});
+ const modelBytes=graphReport.modelBytes;
+ try{
+  const validation=validateTinySdExternalDataManifestAgainstGraph({ok:true,graph:{externalInitializers:graphReport.graph.externalInitializers}},componentManifest,{component:'textEncoder',maxBytes:maxExternalBytes,maxFiles:16});
+  if(!validation.ok)return fail('text-encoder-graph-manifest:'+validation.reason,{preflight,validation});
+  const probed=new Map((preflight.files||[]).map(x=>[x.path,x])),fileMetadata={};
+  for(const file of validation.files){
+   const probe=probed.get(file.path);
+   if(!probe?.ok||probe.sizeBytes!==file.sizeBytes)return fail('text-encoder-probed-file-size-mismatch',{preflight,validationFile:file.path});
+   fileMetadata[file.path]={sizeBytes:file.sizeBytes,rangeSupported:true};
+  }
+  const basePlan=planOnnxExternalDataRanges(graphReport.graph.externalInitializers,fileMetadata,{maxFiles:16,maxTotalBytes:maxExternalBytes,maxRangeBytes:67108864});
+  if(!basePlan.ok)return fail('text-encoder-range-plan:'+basePlan.reason,{preflight,validation});
+  if(options.signal?.aborted)return fail('text-encoder-load-cancelled-before-download',{preflight,validation});
+  const ort=options.ort||await import('https://esm.run/onnxruntime-web@1.22.0/wasm');
+  ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
+  ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;
+  const bridge=await fetchAssembleAndCreateVerifiedOrtSession(ort,modelBytes,componentManifest,basePlan,fileMetadata,new URL('text_encoder/',NEMU_TINY_SD_MODEL_SOURCE.baseUrl).href,{
+   signal:options.signal,fetchImpl:options.fetchImpl,maxExternalDataBytes:maxExternalBytes,maxExternalDataFiles:16,maxExternalShardBytes:maxExternalBytes,
+   executionProviders:['wasm'],graphOptimizationLevel:'all',intraOpNumThreads:1,executionMode:'sequential'
+  });
+  if(!bridge.ok)return fail('text-encoder-session-bridge:'+bridge.reason,{preflight,validation,downloadedBytes:bridge.downloadedBytes||0,integrityVerified:bridge.integrityVerified===true});
+  const contract=validateTinySdOrtSessionAgainstGraph(bridge.session,graphReport);
+  if(!contract.ok){try{await bridge.session.release();}catch{}return fail('text-encoder-session-graph-contract:'+contract.reason,{preflight,validation,downloadedBytes:bridge.downloadedBytes,integrityVerified:true,sessionReleased:true});}
+  const previous=window.__NEMU_TINY_SD_TEXT_ENCODER_SESSION__;
+  if(previous?.session&&typeof previous.session.release==='function'){try{await previous.session.release();}catch{}}
+  const result={ok:true,component:'textEncoder',session:bridge.session,graphReport,contract,integrityVerified:true,integrityAlgorithm:'SHA-256',verifiedExternalDataBytes:bridge.externalDataBytes,downloadedBytes:bridge.downloadedBytes+graphReport.downloadedBytes+fetchedManifest.downloadedBytes,weightsDownloaded:true,sessionCreated:true,executionProvider:'wasm'};
+  window.__NEMU_TINY_SD_TEXT_ENCODER_SESSION__=result;
+  window.__NEMU_TINY_SD_TEXT_ENCODER_SESSION_REPORT__={ok:true,sessionCreated:true,integrityVerified:true,executionProvider:'wasm',inputNames:bridge.session.inputNames.slice(),outputNames:bridge.session.outputNames.slice(),verifiedExternalDataBytes:bridge.externalDataBytes,downloadedBytes:result.downloadedBytes};
+  return {...result,session:undefined,graphReport:undefined};
+ }finally{try{modelBytes.fill(0);}catch{}}
+}
+window.__NEMU_RUN_TINY_SD_LOAD_TEXT_ENCODER_SESSION__=runTinySdLoadTextEncoderSession;
 function runTinySdTextEncoderRangePreflightSelfTest(){
  const a=parseTinySdContentRange('bytes 0-0/123456'),b=parseTinySdContentRange('bytes 1-1/123456'),c=parseTinySdContentRange('bytes 0-0/*');
  const normalize=normalizeTinySdExternalDataLocation;
@@ -3429,7 +3491,7 @@ async function runTinySdIntegrationAcceptanceSuite(){
  }
  const passed=results.filter(x=>x.ok).length;
  const kernelGate=window.__NEMU_TINY_SD_QUANTIZED_KERNEL_GATE__||null;
- const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.932-external-path-bridge-fix',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
+ const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.933-external-path-bridge-fix',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
  window.__NEMU_TINY_SD_INTEGRATION_ACCEPTANCE__=report;
  const host=$('integrationAcceptanceRows'),status=$('integrationAcceptanceStatus');
  if(host&&status){
@@ -3615,7 +3677,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.932-external-path-bridge-fix",
+    version:"3.933-external-path-bridge-fix",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
