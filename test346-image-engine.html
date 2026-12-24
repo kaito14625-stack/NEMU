@@ -1750,7 +1750,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.881",
+  version:"3.882",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -2046,9 +2046,16 @@ async function runOrtInference(){
  }catch(e){add('ONNX Runtime実推論','失敗: '+(e?.message||String(e)),'bad');status.textContent='失敗：'+(e?.message||String(e));publishImageEngineReport(status.textContent,true);log('ONNX Runtime error: '+(e?.stack||e));}
  finally{button.disabled=false;}
 }
-window.__NEMU_IMAGE_PREFLIGHT_READY__=Promise.all([runRealModelManifestAudit(),runModelPreflight(),Promise.resolve(runLatentSchedulerTest()),Promise.resolve(runIntegratedPipelineTest()),Promise.resolve(runTiledDecodeAndMemoryPlan()),Promise.resolve(runModelPackageAudit()),window.__NEMU_ORT_DIFFUSION_ADAPTER_SELFTEST__(),window.__NEMU_ORT_PIPELINE_LIFECYCLE_SELFTEST__()]).then(([realModelAudit,preflight,scheduler,pipeline,tiling,modelPackage,adapterContract,pipelineLifecycle])=>{const adapterContractOK=!!adapterContract&&adapterContract.failed===0&&adapterContract.total===9;const pipelineLifecycleOK=!!pipelineLifecycle&&pipelineLifecycle.failed===0&&pipelineLifecycle.total===4;window.__NEMU_IMAGE_PREFLIGHT__={...preflight,realModelAudit,scheduler,pipeline,tiling,modelPackage,adapterContract,adapterContractOK,pipelineLifecycle,pipelineLifecycleOK};window.__NEMU_IMAGE_PIPELINE__=pipeline;window.__NEMU_IMAGE_TILING__=tiling;window.__NEMU_MODEL_PACKAGE_AUDIT__=modelPackage;if(!adapterContractOK)log('ORT拡散アダプター契約テスト失敗: '+JSON.stringify(adapterContract));if(!pipelineLifecycleOK)log('ORT推論ライフサイクルテスト失敗: '+JSON.stringify(pipelineLifecycle));return window.__NEMU_IMAGE_PREFLIGHT__;}).catch(err=>{log('プリフライト/統合パイプライン検査: '+err.message);throw err;});
-$('runRealModelAudit').addEventListener('click',()=>runRealModelManifestAudit().catch(e=>console.error(e)));
- $('runOrt').addEventListener('click',runOrtInference);$('run').addEventListener('click',run);setTimeout(()=>{if(!$('runOrt').disabled&&$('ortStatus').textContent.startsWith('未実行'))runOrtInference().catch(e=>{log('自動ONNX検証失敗: '+e.message);});},1800);$('runTop').addEventListener('click',()=>{ $('topStatus').textContent='テスト実行中…';run().then(()=>{$('topStatus').textContent='診断結果を下の一覧で確認してください。'}).catch(err=>{$('topStatus').textContent='失敗: '+err.message})});run().catch(e=>{$('status').textContent='診断エラー: '+e.message;$('run').disabled=false;log(e.stack||e.message)});
+/* 重い検査はページ起動時に一切実行しない。必要な項目だけ利用者が明示操作する。 */
+window.__NEMU_IMAGE_PREFLIGHT_READY__=Promise.resolve({
+ status:'deferred',reason:'heavy-tests-disabled-on-startup',
+ realModelAudit:null,preflight:null,scheduler:null,pipeline:null,tiling:null,modelPackage:null
+});
+window.__NEMU_IMAGE_PREFLIGHT__={status:'deferred',reason:'heavy-tests-disabled-on-startup'};
+$('runRealModelAudit').addEventListener('click',async()=>{const b=$('runRealModelAudit');b.disabled=true;try{await runRealModelManifestAudit();}catch(e){console.error(e);}finally{b.disabled=false;}});
+$('runOrt').addEventListener('click',runOrtInference);
+$('run').addEventListener('click',run);
+$('runTop').addEventListener('click',()=>{$('topStatus').textContent='テスト実行中…';run().then(()=>{$('topStatus').textContent='診断結果を下の一覧で確認してください。'}).catch(err=>{$('topStatus').textContent='失敗: '+err.message});});
 
 const NEMU_TINY_SD_MODEL_SOURCE={
  id:"nemu-tiny-sd-q4f16",
