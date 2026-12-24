@@ -426,11 +426,11 @@ function validateOnnxPartialContent(status,contentRange,contentLength,request){
  const fail=reason=>({ok:false,reason});
  if(!request||!Number.isSafeInteger(request.start)||!Number.isSafeInteger(request.endInclusive)||!Number.isSafeInteger(request.fileSizeBytes)||request.start<0||request.endInclusive<request.start)return fail('range-request-invalid');
  if(status!==206)return fail(status===200?'range-server-ignored-request':'range-http-status-invalid');
- const match=String(contentRange||'').match(/^bytes\\s+(\\d+)-(\\d+)\\/(\\d+)$/i);
+ const match=String(contentRange||'').match(/^bytes\s+(\d+)-(\d+)\/(\d+)$/i);
  if(!match)return fail('range-content-range-missing-or-invalid');
  const start=Number(match[1]),end=Number(match[2]),total=Number(match[3]);
  if(![start,end,total].every(Number.isSafeInteger)||start!==request.start||end!==request.endInclusive||total!==request.fileSizeBytes||end>=total)return fail('range-content-range-mismatch');
- if(contentLength!==null&&contentLength!==undefined&&contentLength!==''&&(!/^\\d+$/.test(String(contentLength))||Number(contentLength)!==request.length))return fail('range-content-length-mismatch');
+ if(contentLength!==null&&contentLength!==undefined&&contentLength!==''&&(!/^\d+$/.test(String(contentLength))||Number(contentLength)!==request.length))return fail('range-content-length-mismatch');
  return {ok:true,start,end,total,length:end-start+1};
 }
 async function readOnnxRangeBody(response,expectedBytes){
