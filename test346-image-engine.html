@@ -756,8 +756,11 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
     const piece=bytes.slice(from-part.offsetBytes,to-part.offsetBytes);
     emitted+=piece.byteLength;
     bytes.fill(0);bytes=null;
-    yield piece;
-    checkCancelled();
+    try{
+     // Borrowed output is scrubbed when the consumer advances or closes this iterator.
+     yield piece;
+     checkCancelled();
+    }finally{piece.fill(0);}
    }finally{if(bytes)bytes.fill(0);}
   }
   checkCancelled();
@@ -765,8 +768,9 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   if(emitted!==tensor.lengthBytes)throw Error('tensor-data-incomplete');
  }
  const tensorFixture={name:'fixture.slice',shardId:'fixture',dtype:'uint8',shape:[2],offsetBytes:1,lengthBytes:2};
- const tensorParts=[];let tensorPeak=0;
- try{for await(const part of iterateVerifiedTensorChunks(chunkFixture,chunkManifest,tensorFixture,2)){tensorParts.push(...part);tensorPeak=Math.max(tensorPeak,part.byteLength);}}catch(e){tensorParts.push('error:'+String(e.message||e));}
+ const tensorParts=[];let tensorPeak=0;const borrowedTensorParts=[];
+ try{for await(const part of iterateVerifiedTensorChunks(chunkFixture,chunkManifest,tensorFixture,2)){borrowedTensorParts.push(part);tensorParts.push(...part);tensorPeak=Math.max(tensorPeak,part.byteLength);}}catch(e){tensorParts.push('error:'+String(e.message||e));}
+ const borrowedChunkScrubOK=borrowedTensorParts.length===2&&borrowedTensorParts.every(part=>part.every(v=>v===0));
  const tensorCorruptParts=[];
  try{for await(const part of iterateVerifiedTensorChunks(new Blob([new Uint8Array([1,2,4])]),chunkManifest,tensorFixture,2))tensorCorruptParts.push(...part);}catch(e){tensorCorruptParts.push('error:'+String(e.message||e));}
  let tensorBoundsRejected=false;
@@ -785,11 +789,12 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
  try{for await(const part of iterateVerifiedTensorChunks(scrubBlob,chunkManifest,tensorFixture,2)){scrubYield+=(scrubYield?',':'')+Array.from(part).join(',');}}
  catch(e){scrubYield='error:'+String(e.message||e);}
  const chunkScrubOK=scrubYield==='2,3'&&scrubBackingA.every(v=>v===0)&&scrubBackingB.every(v=>v===0);
- const tensorLifecycleOK=tensorStreamOK&&readAbortCleanupOK&&chunkScrubOK;
- window.__NEMU_TENSOR_STREAM_LIFECYCLE__={ok:tensorLifecycleOK,streamOK:tensorStreamOK,abortCleanupOK:readAbortCleanupOK,bufferScrubOK:chunkScrubOK,synthetic:true};
+ const tensorLifecycleOK=tensorStreamOK&&readAbortCleanupOK&&chunkScrubOK&&borrowedChunkScrubOK;
+ window.__NEMU_TENSOR_STREAM_LIFECYCLE__={ok:tensorLifecycleOK,streamOK:tensorStreamOK,abortCleanupOK:readAbortCleanupOK,bufferScrubOK:chunkScrubOK,borrowedChunkScrubOK,synthetic:true};
  if(!tensorLifecycleOK)status.textContent='要確認：テンソル逐次読出し・中断・バッファ消去テストに失敗';
  add('チャンク読み込み中のキャンセル',readAbortCleanupOK?'中断検知・一時バッファ消去':'失敗',readAbortCleanupOK?'good':'bad');
  add('チャンク検証後の一時バッファ消去',chunkScrubOK?'出力コピー後に元バッファを消去':'失敗',chunkScrubOK?'good':'bad');
+ add('貸出Tensorチャンクの自動消去',borrowedChunkScrubOK?'次チャンク移行・終了時に出力ビューも消去':'失敗',borrowedChunkScrubOK?'good':'bad');
 
  add('テンソル範囲の逐次読出し',tensorStreamOK?'チャンク境界をまたぐデータ抽出成功':'失敗',tensorStreamOK?'good':'bad');
  add('テンソル破損・範囲検査',tensorStreamOK?'破損チャンクと範囲外を拒否':'失敗',tensorStreamOK?'good':'bad');
@@ -1091,8 +1096,14 @@ async function materializeVerifiedInferenceTensors(manifest,session,bufferMap,lo
  async function collectVerifiedTensorBytes(blob,shard,tensor,budgetBytes=1048576,signal,maxTensorBytes=67108864){
   if(!Number.isSafeInteger(maxTensorBytes)||maxTensorBytes<=0||tensor.lengthBytes>maxTensorBytes)throw Error('tensor-memory-limit');
   const raw=new Uint8Array(tensor.lengthBytes);let offset=0;
-  for await(const part of iterateVerifiedTensorChunks(blob,shard,tensor,budgetBytes,signal)){if(offset+part.byteLength>raw.byteLength)throw Error('tensor-overflow');raw.set(part,offset);offset+=part.byteLength;}
-  if(offset!==raw.byteLength)throw Error('tensor-short-read');return raw;
+  try{
+   for await(const part of iterateVerifiedTensorChunks(blob,shard,tensor,budgetBytes,signal)){
+    try{if(offset+part.byteLength>raw.byteLength)throw Error('tensor-overflow');raw.set(part,offset);offset+=part.byteLength;}
+    finally{if(part&&typeof part.fill==='function')part.fill(0);}
+   }
+   if(offset!==raw.byteLength)throw Error('tensor-short-read');
+   return raw;
+  }catch(error){raw.fill(0);throw error;}
  }
  function decodeTensorBytes(dtype,shape,raw){
   const count=bytesFor(dtype,shape),sizes={float32:4,float16:2,int8:1,uint8:1,int32:4,int64:8};
@@ -1356,7 +1367,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.863",
+  version:"3.864",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
