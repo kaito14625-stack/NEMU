@@ -272,10 +272,10 @@ const planInferenceTensorMemory=(specs,manifest,maxBytes)=>{let decodedBytes=0,p
  const rangePlan=planOnnxExternalDataRanges(rangeFixture,rangeMeta,{maxTotalBytes:64,maxRangeBytes:32});
  const rangeOutOfBounds=planOnnxExternalDataRanges([{name:'bad',location:'weights/encoder.data',offset:120,length:16}],rangeMeta);
  const rangeMissingLength=planOnnxExternalDataRanges([{name:'bad',location:'weights/encoder.data',offset:0,length:null}],rangeMeta);
- const rangeOverlap=planOnnxExternalDataRanges([{name:'a',location:'weights/encoder.data',offset:0,length:16},{name:'b',location:'weights/encoder.data',offset:8,length:16}],rangeMeta);
+ const externalRangeOverlapFixture=planOnnxExternalDataRanges([{name:'a',location:'weights/encoder.data',offset:0,length:16},{name:'b',location:'weights/encoder.data',offset:8,length:16}],rangeMeta);
  const rangeUnsupported=planOnnxExternalDataRanges(rangeFixture,{'weights/encoder.data':{sizeBytes:128,rangeSupported:false}});
  const rangeOverBudget=planOnnxExternalDataRanges(rangeFixture,rangeMeta,{maxTotalBytes:20});
- const externalRangeChecksOK=rangePlan.ok&&rangePlan.totalBytes===24&&rangePlan.requests.length===2&&rangePlan.requests[0].header==='bytes=8-23'&&rangePlan.downloadStarted===false&&!rangeOutOfBounds.ok&&!rangeMissingLength.ok&&!rangeOverlap.ok&&!rangeUnsupported.ok&&!rangeOverBudget.ok;
+ const externalRangeChecksOK=rangePlan.ok&&rangePlan.totalBytes===24&&rangePlan.requests.length===2&&rangePlan.requests[0].header==='bytes=8-23'&&rangePlan.downloadStarted===false&&!rangeOutOfBounds.ok&&!rangeMissingLength.ok&&!externalRangeOverlapFixture.ok&&!rangeUnsupported.ok&&!rangeOverBudget.ok;
  const mockOrtFactory={InferenceSession:{create:async(model,options)=>({inputNames:['input'],outputNames:['output'],receivedModel:model,receivedOptions:options})}};
  const mockModel=new Uint8Array([9,8,7]),mockShard=new Uint8Array([1,2,3,4]);
  const externalSession=await createOrtSessionWithExternalData(mockOrtFactory,mockModel,extFixture,{'ext-1':mockShard},{executionProviders:['wasm'],maxExternalDataBytes:16});
