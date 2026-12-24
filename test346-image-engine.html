@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.953</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.954</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
@@ -2747,7 +2747,7 @@ async function runRealTinySdImageGeneration(){
  finally{try{result?.imageTensor?.fill(0);}catch{};cancel.disabled=true;button.disabled=false;activeRealTinySdPipelineController=null;window.__NEMU_TINY_SD_PIPELINE_ABORT__=null;}
 }
 
-/* 3.953: same-origin bridge to learned-weight inference. No weights or sessions are loaded automatically. */
+/* 3.954: same-origin bridge to learned-weight inference. No weights or sessions are loaded automatically. */
 window.addEventListener('message',async event=>{
  const data=event.data;
  if(event.origin!==location.origin||event.source!==window.parent||!data||data.type!=='NEMU_TINY_SD_GENERATE')return;
@@ -2863,17 +2863,28 @@ function runTinySdRuntimeJsonParserSelfTest(){const parsed=parseTinySdRuntimeJso
 window.__NEMU_TINY_SD_RUNTIME_JSON_PARSER_SELF_TEST__=runTinySdRuntimeJsonParserSelfTest;
 async function fetchTinySdRuntimeMetadata(){
  const base=NEMU_TINY_SD_MODEL_SOURCE.baseUrl;
+ /* Resolve the scheduler from the pinned package manifest. In q4f16 it is
+    shared from ../tiny-sd-web/scheduler_config.json, not variant/scheduler/. */
+ const pinnedManifest=await fetchTinySdPinnedManifest();
+ if(!pinnedManifest.ok)throw Error("metadata-manifest-"+pinnedManifest.reason);
+ const schedulerPath=pinnedManifest.manifest?.scheduler;
+ if(typeof schedulerPath!=="string"||!schedulerPath.trim())throw Error("metadata-scheduler-path-missing");
+ let schedulerUrl;
+ try{schedulerUrl=new URL(schedulerPath,new URL("manifest.json",base));}
+ catch{throw Error("metadata-scheduler-path-invalid");}
+ const baseOrigin=new URL(base).origin;
+ if(schedulerUrl.protocol!=="https:"||schedulerUrl.origin!==baseOrigin||schedulerUrl.username||schedulerUrl.password||schedulerUrl.search||schedulerUrl.hash)throw Error("metadata-scheduler-origin-invalid");
  const files=[
-  ["textEncoder","text_encoder/config.json"],
-  ["unet","unet/config.json"],
-  ["vaeEncoder","vae_encoder/config.json"],
-  ["vaeDecoder","vae_decoder/config.json"],
-  ["tokenizer","tokenizer/tokenizer.json"],
-  ["scheduler","scheduler/scheduler_config.json"],
-  ["modelIndex","model_index.json"]
+  ["textEncoder","text_encoder/config.json",null],
+  ["unet","unet/config.json",null],
+  ["vaeEncoder","vae_encoder/config.json",null],
+  ["vaeDecoder","vae_decoder/config.json",null],
+  ["tokenizer","tokenizer/tokenizer.json",null],
+  ["scheduler",schedulerPath,schedulerUrl.href],
+  ["modelIndex","model_index.json",null]
  ];
- const rows=await Promise.all(files.map(async([id,path])=>{
-  const url=new URL(path,base).href;
+ const rows=await Promise.all(files.map(async([id,path,absoluteUrl])=>{
+  const url=absoluteUrl||new URL(path,base).href;
   const response=await fetch(url,{mode:"cors",credentials:"omit",cache:"force-cache"});
   if(!response.ok)throw Error("metadata-http-"+id+"-"+response.status);
   const declared=Number(response.headers.get("content-length"))||0;
@@ -2934,7 +2945,7 @@ async function fetchTinySdRuntimeMetadata(){
   tokenizer:{vocabSize,mergeCount:merges.length},
   consistency
  };
- return {ok:configsOK&&tokenizerOK&&schedulerOK&&runtimeJsonParserSelfTest.ok&&textEncoderStageOK&&unetStageOK&&vaePipelineOK&&pipelineStageBundleOK&&indexOK&&consistencyOK,configsOK,tokenizerOK,schedulerOK,textEncoderStageOK,textEncoderStageSelfTest,unetStageOK,unetStageSelfTest,vaePipelineOK,vaePipelineSelfTest,pipelineStageBundleOK,pipelineStageBundleSelfTest,indexOK,consistencyOK,componentContract,files:rows.map(({id,path,bytes})=>({id,path,bytes})),runtimeJsonParserSelfTest,schedulerClass:scheduler._class_name,schedulerCompatibility,schedulerRuntime:schedulerRuntime.ok?{ok:true,className:schedulerRuntime.className,samplerClassName:schedulerRuntime.samplerClassName,samplerMode:schedulerRuntime.samplerMode,useKarrasSigmas:schedulerRuntime.useKarrasSigmas,predictionType:schedulerRuntime.predictionType,betaSchedule:schedulerRuntime.betaSchedule}:schedulerRuntime,trainTimesteps:scheduler.num_train_timesteps,tokenizerModel:tokenizer.model.type||"unknown",tokenizerRuntime:tokenizerRuntime.ok?{ok:true,vocabSize:tokenizerRuntime.vocabSize,mergeCount:tokenizerRuntime.mergeCount,maxLength:tokenizerRuntime.maxLength,bosId:tokenizerRuntime.bosId,eosId:tokenizerRuntime.eosId}:tokenizerRuntime,tokenizerVocabSize:vocabSize,tokenizerMergeCount:merges.length,modelClass:index._class_name,totalMetadataBytes:rows.reduce((n,x)=>n+x.bytes,0),runtimeConfigs:{textEncoder:byId.textEncoder.json,unet:byId.unet.json,vaeDecoder:byId.vaeDecoder.json},tokenizerRuntime,schedulerRuntime};
+ return {ok:configsOK&&tokenizerOK&&schedulerOK&&runtimeJsonParserSelfTest.ok&&textEncoderStageOK&&unetStageOK&&vaePipelineOK&&pipelineStageBundleOK&&indexOK&&consistencyOK,manifestSchedulerPath:schedulerPath,manifestRevision:pinnedManifest.revision||NEMU_TINY_SD_MODEL_SOURCE.revision,configsOK,tokenizerOK,schedulerOK,textEncoderStageOK,textEncoderStageSelfTest,unetStageOK,unetStageSelfTest,vaePipelineOK,vaePipelineSelfTest,pipelineStageBundleOK,pipelineStageBundleSelfTest,indexOK,consistencyOK,componentContract,files:rows.map(({id,path,bytes})=>({id,path,bytes})),runtimeJsonParserSelfTest,schedulerClass:scheduler._class_name,schedulerCompatibility,schedulerRuntime:schedulerRuntime.ok?{ok:true,className:schedulerRuntime.className,samplerClassName:schedulerRuntime.samplerClassName,samplerMode:schedulerRuntime.samplerMode,useKarrasSigmas:schedulerRuntime.useKarrasSigmas,predictionType:schedulerRuntime.predictionType,betaSchedule:schedulerRuntime.betaSchedule}:schedulerRuntime,trainTimesteps:scheduler.num_train_timesteps,tokenizerModel:tokenizer.model.type||"unknown",tokenizerRuntime:tokenizerRuntime.ok?{ok:true,vocabSize:tokenizerRuntime.vocabSize,mergeCount:tokenizerRuntime.mergeCount,maxLength:tokenizerRuntime.maxLength,bosId:tokenizerRuntime.bosId,eosId:tokenizerRuntime.eosId}:tokenizerRuntime,tokenizerVocabSize:vocabSize,tokenizerMergeCount:merges.length,modelClass:index._class_name,totalMetadataBytes:rows.reduce((n,x)=>n+x.bytes,0),runtimeConfigs:{textEncoder:byId.textEncoder.json,unet:byId.unet.json,vaeDecoder:byId.vaeDecoder.json},tokenizerRuntime,schedulerRuntime};
 }
 window.__NEMU_TINY_SD_RUNTIME_METADATA__=fetchTinySdRuntimeMetadata;
 function createTinySdClipTokenizer(tokenizerJson,options={}){
@@ -3988,7 +3999,7 @@ async function runTinySdIntegrationAcceptanceSuite(){
  }
  const passed=results.filter(x=>x.ok).length;
  const kernelGate=window.__NEMU_TINY_SD_QUANTIZED_KERNEL_GATE__||null;
- const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.953-embedded-q4f16-model-audit',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
+ const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.954-embedded-q4f16-model-audit',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
  window.__NEMU_TINY_SD_INTEGRATION_ACCEPTANCE__=report;
  const host=$('integrationAcceptanceRows'),status=$('integrationAcceptanceStatus');
  if(host&&status){
@@ -4174,7 +4185,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.953-q4f16-block32-probe",
+    version:"3.954-q4f16-block32-probe",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
