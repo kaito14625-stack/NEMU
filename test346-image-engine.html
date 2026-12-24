@@ -1750,7 +1750,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.880",
+  version:"3.881",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -2202,7 +2202,24 @@ async function runRealModelManifestAudit(){
   add('端末GPU API','WebGPU '+(gpu?'検出':'なし')+' / WebGL '+(webgl?'検出':'なし'),gpu||webgl?'warn':'bad');
   add('ONNX Runtime iOS経路','公式表：iOS WebGPU EP非対応。WASM CPU対応','warn');
   add('今回の取得量','0 MB（重み未取得）','good');
-  result.manifestVerified=true;result.structureOK=true;result.runtimeMetadataVerified=!!(result.runtimeMetadata&&result.runtimeMetadata.ok);result.quantization=manifest.quantization;result.opset=manifest.opset;result.fileProbes=probes;result.storage={quota,usage,free};result.runtime={webgpuDetected:gpu,webglDetected:webgl,ortWebGPUOnIOS:false,wasmCPUOnIOS:true};result.downloadedBytes=0;result.actualWeightsDownloaded=false;
+  result.manifestVerified=true;result.structureOK=true;result.runtimeMetadataVerified=!!(result.runtimeMetadata&&result.runtimeMetadata.ok);result.quantization=manifest.quantization;result.opset=manifest.opset;result.fileProbes=probes;result.storage={quota,usage,free};result.runtime={webgpuDetected:gpu,webglDetected:webgl,ortWebGPUOnIOS:false,wasmCPUOnIOS:true};
+  const measuredModelBytes=binaryProbe.totalModelBytes||NEMU_TINY_SD_MODEL_SOURCE.estimatedTotalBytes;
+  const conservativeRequiredFreeBytes=Math.ceil(measuredModelBytes*2.25);
+  const storageEstimateAvailable=free!==null;
+  const storageGate=storageEstimateAvailable&&free>=conservativeRequiredFreeBytes;
+  const runtimeKernelGate=false; // 実モデルのMatMulNBits/GatherBlockQuantized演算は未実行
+  result.executionGate={
+   modelBytes:measuredModelBytes,conservativeRequiredFreeBytes,reportedBrowserFreeBytes:free,
+   storageEstimateAvailable,storageGate,iosWebGpuExecutionProvider:false,wasmCpuAvailable:true,
+   quantizedKernelRuntimeVerified:runtimeKernelGate,realOnnxSessionVerified:false,
+   fullPipelineVerified:false,downloadAllowed:false,localImageGenerationReady:false,
+   recommendedRoute:'quantized-kernel-smoke-test; if unsupported, evaluate server-gpu-inference'
+  };
+  add('実モデル実行ゲート','量子化演算の実モデル互換性が未検証のため重み取得を停止','warn');
+  add('安全な空き容量条件',(conservativeRequiredFreeBytes/1048576).toFixed(0)+' MB以上を要求（概算2.25倍）',storageGate?'good':'warn');
+  add('ローカル実行判定','未検証のためダウンロード不可','warn');
+  add('次の実装経路','量子化演算の最小実モデル試験 → 不成立ならGPUサーバー方式','warn');
+  result.downloadedBytes=0;result.actualWeightsDownloaded=false;
   result.ok=weightProbes.every(x=>x.ok)&&smallProbes.every(x=>x.ok);result.binaryHeaderProbeOK=!!binaryProbe.ok;result.binaryHeaderProbeBytes=binaryProbe.bytesRead;
   result.reason=result.ok?'pinned-manifest-and-all-component-heads-ok':'one-or-more-component-heads-failed';
   status.textContent=result.ok?(binaryProbe.ok?'固定リビジョン・実ONNXヘッダー確認成功。モデル重みは未取得。':'配布情報確認済み。ONNX Rangeヘッダーは一部未確認。'):'配布情報は検証済み。一部ファイルの応答を確認できません。';
