@@ -2753,7 +2753,7 @@ async function ensureTinySdImageModelsReady(){
  const missing=[!text?.sessionCreated||!text.session?"Text Encoder":null,!parts.unet?.session?"U-Net":null,!parts.vaeDecoder?.session?"VAE Decoder":null].filter(Boolean);
  if(!missing.length)return {ok:true,alreadyLoaded:true};
  if(activeTextEncoderLoadController||activeComponentLoadController)return {ok:false,reason:"model-loading-already-in-progress"};
- const approved=window.confirm("NEMUの端末内AI画像生成に必要な学習済みONNXモデル（合計約707MiB）を取得します。外部画像生成APIや有料サービスは使用しません。モデルは端末内で推論し、取得データはキャッシュせず一時メモリ上で扱います。Safariのサイト別保存容量は端末の空き容量・RAMを表さないため、ここでは参考値として扱います。端末の空き容量が極端に少ない場合や他のアプリが重い場合は中止してください。続行しますか？");
+ const approved=window.confirm("NEMUの端末内AI画像生成に必要な学習済みONNXモデル（合計約707MiB）を取得します。外部画像生成APIや有料サービスは使用しません。モデルは端末内で推論し、取得したモデルは可能な場合、端末内IndexedDBへ最大約707MiB保存し、次回以降はSHA-256検証後に再利用します。iOSが保存データを消去した場合や保存容量不足時は再取得が必要です。Safariのサイト別保存容量は端末の空き容量・RAMを表さないため、ここでは参考値として扱います。端末の空き容量が極端に少ない場合や他のアプリが重い場合は中止してください。続行しますか？");
  if(!approved)return {ok:false,reason:"model-download-not-approved"};
  const controller=new AbortController();
  activeTextEncoderLoadController=controller;activeComponentLoadController=controller;
@@ -2777,7 +2777,7 @@ async function ensureTinySdImageModelsReady(){
    const r=await runTinySdLoadComponentSession("vaeDecoder","vae_decoder/model.onnx",{userApproved:true,signal:controller.signal,onProgress:p=>{if(status)status.textContent="VAE Decoder取得中 "+(p.downloadedBytes/1048576).toFixed(1)+" / "+(p.totalBytes/1048576).toFixed(1)+" MiB";}});
    if(!r.ok||!window.__NEMU_TINY_SD_COMPONENT_SESSIONS__?.vaeDecoder?.session){window.__NEMU_TINY_SD_LAST_MODEL_PREP__={ok:false,component:"VAE Decoder",reason:r.reason||"vae-decoder-session-not-created",storage:r.storage||null,downloadedBytes:r.downloadedBytes||0};throw Error(r.reason||"vae-decoder-session-not-created");}
   }
-  window.__NEMU_TINY_SD_LAST_MODEL_PREP__={ok:true,completedAt:new Date().toISOString(),backend:window.__NEMU_TINY_SD_ORT_BACKEND__||"wasm"};
+  window.__NEMU_TINY_SD_LAST_MODEL_PREP__={ok:true,completedAt:new Date().toISOString(),backend:window.__NEMU_TINY_SD_ORT_BACKEND__||"wasm",cache:await getNemuModelCacheStatus()};
   return {ok:true,alreadyLoaded:false};
  }catch(error){
   window.__NEMU_TINY_SD_LAST_MODEL_PREP__={...(window.__NEMU_TINY_SD_LAST_MODEL_PREP__||{}),ok:false,reason:String(error?.message||error),completedAt:new Date().toISOString()};
@@ -3795,28 +3795,84 @@ async function runTinySdEmbeddedModelPreflight(componentId,componentPath,options
  const requiredFreeBytes=Math.ceil(probe.sizeBytes*2.25)+67108864;
  const storage={free,requiredFreeBytes,ok:free!==null&&free>=requiredFreeBytes,estimateAvailable:free!==null};
  const kernelGate=window.__NEMU_TINY_SD_QUANTIZED_KERNEL_GATE__?.ok===true;
- const acquisitionAllowed=storage.ok&&kernelGate;
- const files=[probe],result={ok:acquisitionAllowed,component:componentId,path:expectedPath,files,externalFilesTotalBytes:probe.sizeBytes,modelFileBytes:probe.sizeBytes,initializerRequiredBytes:0,downloadBytes:probe.sizeBytes,networkProbeBytes:1+(manifestResult.downloadedBytes||0),rangePlan:{ok:true,rangeCount:1,totalBytes:probe.sizeBytes,mode:'single-embedded-onnx-file'},storage,kernelGate,manifestBytes:manifestResult.downloadedBytes||0,weightsDownloaded:false,sessionCreated:false,downloadAllowed:acquisitionAllowed,integrityMode:'pinned-immutable-revision-and-HTTPS-origin',reason:!storage.ok?'storage-quota-below-safety-margin':!kernelGate?'quantized-kernel-runtime-gate-not-passed':'preflight-passed-no-model-weights-downloaded'};
+ const acquisitionAllowed=kernelGate;
+ const files=[probe],result={ok:acquisitionAllowed,component:componentId,path:expectedPath,files,externalFilesTotalBytes:probe.sizeBytes,modelFileBytes:probe.sizeBytes,initializerRequiredBytes:0,downloadBytes:probe.sizeBytes,networkProbeBytes:1+(manifestResult.downloadedBytes||0),rangePlan:{ok:true,rangeCount:1,totalBytes:probe.sizeBytes,mode:'single-embedded-onnx-file'},storage,kernelGate,manifestBytes:manifestResult.downloadedBytes||0,weightsDownloaded:false,sessionCreated:false,downloadAllowed:acquisitionAllowed,integrityMode:'pinned-immutable-revision-and-HTTPS-origin',reason:!kernelGate?'quantized-kernel-runtime-gate-not-passed':'preflight-passed-no-model-weights-downloaded'};
  window.__NEMU_TINY_SD_EMBEDDED_MODEL_PREFLIGHT__=result;
  return result;
 }
-async function fetchTinySdEmbeddedModelBytes(componentId,componentPath,maxBytes,options={}){
- const fail=reason=>({ok:false,reason,component:componentId,bytes:null,downloadedBytes:0});
- if(options.signal?.aborted)return fail('embedded-model-download-cancelled');
- let url;try{url=new URL(componentPath,NEMU_TINY_SD_MODEL_SOURCE.baseUrl);}catch{return fail('embedded-model-url-invalid');}
- const get=typeof options.fetchImpl==='function'?options.fetchImpl:fetch;
- let response;try{response=await get(url.href,{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',redirect:'follow',signal:options.signal});}
- catch(error){return fail(options.signal?.aborted?'embedded-model-download-cancelled':'embedded-model-download-network:'+String(error?.message||error));}
- if(!response||response.status!==200||!isTrustedTinySdModelResponse(response,url.href)){try{await response?.body?.cancel();}catch{}return fail('embedded-model-download-response-invalid-'+(response?.status||0));}
- const declared=Number(response.headers?.get?.('content-length'))||0;
- if(declared>maxBytes){try{await response.body?.cancel();}catch{}return fail('embedded-model-content-length-cap-exceeded');}
- let buffer;try{buffer=await response.arrayBuffer();}catch(error){return fail(options.signal?.aborted?'embedded-model-download-cancelled':'embedded-model-body-read:'+String(error?.message||error));}
- if(options.signal?.aborted){try{new Uint8Array(buffer).fill(0);}catch{}return fail('embedded-model-download-cancelled');}
- if(buffer.byteLength<1024||buffer.byteLength>maxBytes||declared>0&&buffer.byteLength!==declared){try{new Uint8Array(buffer).fill(0);}catch{}return fail('embedded-model-body-size-invalid');}
- if(typeof options.onProgress==='function')options.onProgress({component:componentId,downloadedBytes:buffer.byteLength,totalBytes:buffer.byteLength,completedRanges:1,totalRanges:1});
- return {ok:true,component:componentId,bytes:new Uint8Array(buffer),downloadedBytes:buffer.byteLength,declaredBytes:declared||null};
+/* 3.962: verified IndexedDB model cache. Best-effort persistence; inference remains local. */
+const NEMU_MODEL_CACHE_DB="nemu-local-image-models-v1";
+const NEMU_MODEL_CACHE_STORE="models";
+let nemuModelCacheDbPromise=null;
+function openNemuModelCacheDb(){
+ if(typeof indexedDB==="undefined")return Promise.reject(Error("indexeddb-unavailable"));
+ if(nemuModelCacheDbPromise)return nemuModelCacheDbPromise;
+ nemuModelCacheDbPromise=new Promise((resolve,reject)=>{
+  const req=indexedDB.open(NEMU_MODEL_CACHE_DB,1);
+  req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(NEMU_MODEL_CACHE_STORE))db.createObjectStore(NEMU_MODEL_CACHE_STORE,{keyPath:"key"});};
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error("model-cache-open-failed"));
+  req.onblocked=()=>reject(Error("model-cache-open-blocked"));
+ }).catch(error=>{nemuModelCacheDbPromise=null;throw error;});
+ return nemuModelCacheDbPromise;
 }
-async function getTinySdLocalOrtRuntime(options={}){
+function nemuModelCacheKey(componentId){return [NEMU_TINY_SD_MODEL_SOURCE.id,NEMU_TINY_SD_MODEL_SOURCE.revision,componentId].join("::");}
+async function readNemuCachedModel(componentId,expectedBytes){
+ if(!Number.isSafeInteger(expectedBytes)||expectedBytes<=0)return null;
+ const db=await openNemuModelCacheDb(),key=nemuModelCacheKey(componentId);
+ const row=await new Promise((resolve,reject)=>{const tx=db.transaction(NEMU_MODEL_CACHE_STORE,"readonly"),r=tx.objectStore(NEMU_MODEL_CACHE_STORE).get(key);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error||Error("model-cache-read-failed"));});
+ if(!row||!(row.blob instanceof Blob)||row.blob.size!==expectedBytes||row.bytes!==expectedBytes||typeof row.sha256!=="string")return null;
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await row.blob.arrayBuffer())),b=>b.toString(16).padStart(2,"0")).join("");
+ if(digest!==row.sha256){await deleteNemuCachedModel(componentId);return null;}
+ return {blob:row.blob,sha256:digest,bytes:row.bytes};
+}
+async function deleteNemuCachedModel(componentId){
+ const db=await openNemuModelCacheDb(),key=nemuModelCacheKey(componentId);
+ await new Promise((resolve,reject)=>{const tx=db.transaction(NEMU_MODEL_CACHE_STORE,"readwrite");tx.objectStore(NEMU_MODEL_CACHE_STORE).delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("model-cache-delete-failed"));});
+}
+async function writeNemuCachedModel(componentId,blob,sha256){
+ const db=await openNemuModelCacheDb(),key=nemuModelCacheKey(componentId);
+ await new Promise((resolve,reject)=>{const tx=db.transaction(NEMU_MODEL_CACHE_STORE,"readwrite");tx.objectStore(NEMU_MODEL_CACHE_STORE).put({key,componentId,modelId:NEMU_TINY_SD_MODEL_SOURCE.id,revision:NEMU_TINY_SD_MODEL_SOURCE.revision,bytes:blob.size,sha256,blob,savedAt:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error("model-cache-write-failed"));tx.onabort=()=>reject(tx.error||Error("model-cache-write-aborted"));});
+}
+async function getNemuModelCacheStatus(){
+ try{const db=await openNemuModelCacheDb();return await new Promise((resolve,reject)=>{const tx=db.transaction(NEMU_MODEL_CACHE_STORE,"readonly"),r=tx.objectStore(NEMU_MODEL_CACHE_STORE).getAll();r.onsuccess=()=>resolve({supported:true,components:(r.result||[]).map(x=>({componentId:x.componentId,bytes:x.bytes,savedAt:x.savedAt})),usedBytes:(r.result||[]).reduce((n,x)=>n+(x.bytes||0),0)});r.onerror=()=>reject(r.error);});}
+ catch(error){return {supported:false,reason:String(error?.message||error),components:[],usedBytes:0};}
+}
+window.__NEMU_LOCAL_MODEL_CACHE_STATUS__=getNemuModelCacheStatus;
+async function fetchTinySdEmbeddedModelBytes(componentId,componentPath,maxBytes,options={}){
+ const fail=reason=>({ok:false,reason,component:componentId,bytes:null,downloadedBytes:0,cacheHit:false});
+ if(options.signal?.aborted)return fail("embedded-model-download-cancelled");
+ let url;try{url=new URL(componentPath,NEMU_TINY_SD_MODEL_SOURCE.baseUrl);}catch{return fail("embedded-model-url-invalid");}
+ const get=typeof options.fetchImpl==="function"?options.fetchImpl:fetch;
+ try{
+  const cached=await readNemuCachedModel(componentId,options.expectedBytes||0);
+  if(cached&&cached.bytes>0&&cached.bytes<=maxBytes){
+   const bytes=new Uint8Array(await cached.blob.arrayBuffer());
+   if(options.signal?.aborted){bytes.fill(0);return fail("embedded-model-download-cancelled");}
+   if(typeof options.onProgress==="function")options.onProgress({component:componentId,downloadedBytes:0,totalBytes:bytes.byteLength,completedRanges:1,totalRanges:1,source:"verified-local-cache"});
+   return {ok:true,bytes,downloadedBytes:0,declaredBytes:bytes.byteLength,cacheHit:true,cacheVerified:true,sha256:cached.sha256};
+  }
+ }catch(error){window.__NEMU_MODEL_CACHE_LAST_ERROR__="read:"+String(error?.message||error);}
+ let response;try{response=await get(url.href,{method:"GET",mode:"cors",credentials:"omit",cache:"no-store",redirect:"follow",signal:options.signal});}
+ catch(error){return fail(options.signal?.aborted?"embedded-model-download-cancelled":"embedded-model-download-network:"+String(error?.message||error));}
+ if(!response||response.status!==200||!isTrustedTinySdModelResponse(response,url.href)){try{await response?.body?.cancel();}catch{}return fail("embedded-model-download-response-invalid-"+(response?.status||0));}
+ const declared=Number(response.headers?.get?.("content-length"))||0;
+ if(declared>maxBytes){try{await response.body?.cancel();}catch{}return fail("embedded-model-content-length-cap-exceeded");}
+ let buffer;try{buffer=await response.arrayBuffer();}catch(error){return fail(options.signal?.aborted?"embedded-model-download-cancelled":"embedded-model-body-read:"+String(error?.message||error));}
+ if(options.signal?.aborted){try{new Uint8Array(buffer).fill(0);}catch{}return fail("embedded-model-download-cancelled");}
+ if(buffer.byteLength<1024||buffer.byteLength>maxBytes||declared>0&&buffer.byteLength!==declared){try{new Uint8Array(buffer).fill(0);}catch{}return fail("embedded-model-body-size-invalid");}
+ const blob=new Blob([buffer],{type:"application/octet-stream"});
+ const sha256=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buffer)),b=>b.toString(16).padStart(2,"0")).join("");
+ let cacheSaved=false,cacheReason=null;
+ try{
+  const estimate=await navigator.storage?.estimate?.();
+  const quota=Number.isFinite(estimate?.quota)?estimate.quota:null,usage=Number.isFinite(estimate?.usage)?estimate.usage:0;
+  if(quota!==null&&quota-usage<blob.size*1.15)throw Error("origin-quota-insufficient-for-persistent-copy");
+  await writeNemuCachedModel(componentId,blob,sha256);cacheSaved=true;
+  try{await navigator.storage?.persist?.();}catch{}
+ }catch(error){cacheReason=String(error?.message||error);window.__NEMU_MODEL_CACHE_LAST_ERROR__="write:"+cacheReason;}
+ if(typeof options.onProgress==="function")options.onProgress({component:componentId,downloadedBytes:buffer.byteLength,totalBytes:buffer.byteLength,completedRanges:1,totalRanges:1,source:"network"});
+ return {ok:true,bytes:new Uint8Array(buffer),downloadedBytes:buffer.byteLength,declaredBytes:declared||null,cacheHit:false,cacheSaved,cacheReason,sha256};
+}async function getTinySdLocalOrtRuntime(options={}){
  if(window.__NEMU_TINY_SD_ORT__&&Array.isArray(window.__NEMU_TINY_SD_ORT_PROVIDERS__))return {ok:true,ort:window.__NEMU_TINY_SD_ORT__,providers:window.__NEMU_TINY_SD_ORT_PROVIDERS__.slice(),backend:window.__NEMU_TINY_SD_ORT_BACKEND__||"wasm"};
  let ort=null,providers=["wasm"],backend="wasm";
  if(options.forceWasm!==true&&typeof navigator!=="undefined"&&navigator.gpu){
