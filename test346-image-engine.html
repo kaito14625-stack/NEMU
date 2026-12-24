@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.930</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.931</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
@@ -949,7 +949,7 @@ function inspectOnnxModelGraph(modelBytes,options={}){
  const decodeString=b=>{try{return new TextDecoder('utf-8',{fatal:true}).decode(b);}catch(e){throw Error('onnx-protobuf-invalid-utf8');}};
  const parseNode=b=>{let op='',domain='',name='',inputs=[],outputs=[];fields(b,0,b.length,(f,w,v)=>{if(w===2&&f===1)inputs.push(decodeString(v));else if(w===2&&f===2)outputs.push(decodeString(v));else if(w===2&&f===3)name=decodeString(v);else if(w===2&&f===4)op=decodeString(v);else if(w===2&&f===7)domain=decodeString(v);});if(!op)throw Error('onnx-node-op-type-missing');if(!outputs.length||outputs.some(x=>!x))throw Error('onnx-node-output-missing');return {op,domain:domain||'ai.onnx',name,inputs,outputs};};
  const parseOpset=b=>{let domain='',version=0;fields(b,0,b.length,(f,w,v)=>{if(w===2&&f===1)domain=decodeString(v);else if(w===0&&f===2)version=v;});if(!version)throw Error('onnx-opset-version-missing');return {domain:domain||'ai.onnx',version};};
- const safeExternalPath=x=>typeof x==='string'&&x.length>0&&x.length<=4096&&!x.startsWith('/')&&!x.includes('\\')&&!/^[a-z][a-z0-9+.-]*:/i.test(x)&&!x.split('/').some(p=>p==='..'||p==='.'||p==='');
+ const safeExternalPath=x=>typeof x==='string'&&x.length>0&&x.length<=4096&&!x.startsWith('/')&&!x.includes('\\')&&!/^[a-z][a-z0-9+.-]*:/i.test(x)&&!x.replace(/^\.\//,'').split('/').some(p=>p==='..'||p==='.'||p==='');
  const parseTensor=b=>{
   const dimensions=[],externalData={};let dataType=null,name='',dataLocation=0,rawDataBytes=0;
   const addDim=n=>{if(!Number.isSafeInteger(n)||n<0)throw Error('onnx-initializer-dimension-invalid');dimensions.push(n);};
@@ -967,7 +967,8 @@ function inspectOnnxModelGraph(modelBytes,options={}){
   if(dataLocation!==0&&dataLocation!==1)throw Error('onnx-initializer-data-location-invalid');
   if(hasExternalFields&&dataLocation!==1)throw Error('onnx-external-data-location-flag-missing');
   const isExternal=dataLocation===1;
-  const location=externalData.location||'';
+  const rawLocation=externalData.location||'';
+  const location=rawLocation.startsWith('./')?rawLocation.slice(2):rawLocation;
   const offset=externalData.offset===undefined?0:(externalData.offset.trim()===''?NaN:Number(externalData.offset));
   const length=externalData.length===undefined?null:(externalData.length.trim()===''?NaN:Number(externalData.length));
   const checksum=externalData.checksum===undefined?null:externalData.checksum;
@@ -1183,7 +1184,9 @@ function validateModelPackageForInference(manifest,session,options={}){
  if(!exact(session.outputNames,outputNames))return fail('inference-session-output-name-mismatch');
  return {ok:true,verified:true,bindings:signature.bindings,totalBytes:total,shards:manifest.shards.length,tensors:manifest.tensors.length};
 }
+function normalizeTinySdExternalDataLocation(path){if(typeof path!=='string'||path.length===0||path.length>4096)return null;const normalized=path.startsWith('./')?path.slice(2):path;return safeModelPath(normalized)?normalized:null;}
 function safeModelPath(path){return typeof path==='string'&&path.length>0&&!path.startsWith('/')&&!path.includes('\\')&&!/^[a-z][a-z0-9+.-]*:/i.test(path)&&!path.split('/').some(p=>p==='..'||p==='.'||p==='');}
+window.__NEMU_NORMALIZE_TINY_SD_EXTERNAL_PATH__=normalizeTinySdExternalDataLocation;
 function modelTensorBytes(dtype,shape){const size={float32:4,float16:2,int8:1,uint8:1,int32:4,int64:8}[dtype];if(!size||!Array.isArray(shape)||!shape.length||shape.some(n=>!Number.isSafeInteger(n)||n<=0))return null;let n=1;for(const d of shape){if(n>Number.MAX_SAFE_INTEGER/d)return null;n*=d;}const bytes=n*size;return Number.isSafeInteger(bytes)?bytes:null;}
 window.__NEMU_MODEL_INFERENCE_CONTRACT__=validateModelPackageForInference;
 
@@ -2684,7 +2687,7 @@ $('runRealOnnxGraphAudit').addEventListener('click',async()=>{const b=$('runReal
 $('runTextEncoderRangePreflight').addEventListener('click',async()=>{
  const b=$('runTextEncoderRangePreflight'),host=$('realOnnxGraphRows'),status=$('realOnnxGraphStatus');b.disabled=true;host.replaceChildren();status.textContent='Text Encoderの構造と外部重み容量を検査中（重み本体は取得しません）…';
  const add=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),z=document.createElement('span');a.textContent=k;z.className='value '+c;z.textContent=v;d.append(a,z);host.append(d);};
- try{const r=await runTinySdTextEncoderExternalRangePreflight();add('Text Encoder',r.ok?'グラフ解析成功':'失敗: '+r.reason,r.ok?'good':'bad');for(const f of r.files||[])add(f.path,f.ok?(f.sizeBytes/1048576).toFixed(2)+' MiB':'失敗: '+f.reason,f.ok?'good':'bad');if(r.rangePlan)add('テンソル範囲',r.rangePlan.ok?r.rangePlan.rangeCount+' ranges / '+(r.rangePlan.totalBytes/1048576).toFixed(2)+' MiB':'計画不可: '+r.rangePlan.reason,r.rangePlan.ok?'good':'warn');if(r.storage)add('必要空き容量',(r.storage.requiredFreeBytes/1048576).toFixed(0)+' MiB / 現在 '+(r.storage.free===null?'取得不可':(r.storage.free/1048576).toFixed(0)+' MiB'),r.storage.ok?'good':'warn');add('量子化演算ゲート',r.kernelGate?'合格':'未検証',r.kernelGate?'good':'warn');add('重みダウンロード','未取得','good');status.textContent='事前検査終了。モデル重みとセッションは未取得です。';}catch(err){status.textContent='事前検査失敗: '+(err.message||String(err));}finally{b.disabled=false;}
+ try{const r=await runTinySdTextEncoderExternalRangePreflight();add('Text Encoder',r.ok?'グラフ解析成功':'失敗: '+r.reason,r.ok?'good':'bad');for(const f of r.files||[])add(f.path,f.ok?(f.sizeBytes/1048576).toFixed(2)+' MiB':'失敗: '+f.reason,f.ok?'good':'bad');if(r.rangePlan)add('テンソル範囲',r.rangePlan?.ok?r.rangePlan.rangeCount+' ranges / '+(r.rangePlan.totalBytes/1048576).toFixed(2)+' MiB':'計画不可: '+(r.rangePlan?.reason||r.reason),r.rangePlan?.ok?'good':'bad');if(r.storage)add('必要空き容量',(r.storage.requiredFreeBytes/1048576).toFixed(0)+' MiB / 現在 '+(r.storage.free===null?'取得不可':(r.storage.free/1048576).toFixed(0)+' MiB'),r.storage.ok?'good':'warn');if(r.externalFilesTotalBytes!==undefined)add('外部ファイル合計',(r.externalFilesTotalBytes/1048576).toFixed(2)+' MiB / initializer範囲 '+(r.initializerRequiredBytes/1048576).toFixed(2)+' MiB','good');if(r.networkProbeBytes!==undefined)add('事前検査通信量',r.networkProbeBytes+' bytes（重み未取得）','good');add('量子化演算ゲート',r.kernelGate?'合格':'未検証',r.kernelGate?'good':'warn');add('重みダウンロード','未取得','good');status.textContent='事前検査終了。モデル重みとセッションは未取得です。';}catch(err){status.textContent='事前検査失敗: '+(err.message||String(err));}finally{b.disabled=false;}
 });
 $('runOrt').addEventListener('click',runOrtInference);
 $('run').addEventListener('click',run);
@@ -3303,42 +3306,64 @@ function parseTinySdContentRange(value){
  return {ok:true,sizeBytes:size};
 }
 async function probeTinySdExternalFileSize(location,modelUrl,options={}){
- const fail=reason=>({ok:false,path:location,reason,sizeBytes:null,rangeSupported:false});
- if(!safeModelPath(location))return fail('external-file-path-invalid');
- let base,url;try{base=new URL(modelUrl);url=new URL(location,base);}catch{return fail('external-file-url-invalid');}
+ const normalized=normalizeTinySdExternalDataLocation(location);
+ const fail=reason=>({ok:false,path:normalized||location,reason,sizeBytes:null,rangeSupported:false,rangeProbeBytes:0});
+ if(!normalized)return fail('external-file-path-invalid');
+ let base,url;try{base=new URL(modelUrl);url=new URL(normalized,base);}catch{return fail('external-file-url-invalid');}
  if(url.protocol!=='https:'||url.origin!==base.origin||url.username||url.password||url.search||url.hash)return fail('external-file-origin-invalid');
  const get=typeof options.fetchImpl==='function'?options.fetchImpl:fetch;
- let response;try{response=await get(url.href,{method:'GET',headers:{Range:'bytes=0-0'},mode:'cors',credentials:'omit',cache:'no-store',redirect:'follow',signal:options.signal});}catch(error){return fail('external-file-network:'+String(error&&error.message||error));}
- if(!response||response.status!==206||response.type==='opaque'||response.redirected===true||(response.url&&response.url!==url.href)){try{if(response&&response.body)await response.body.cancel();}catch{}return fail('external-file-range-response-invalid');}
+ let response;try{response=await get(url.href,{method:'GET',headers:{Range:'bytes=0-0'},mode:'cors',credentials:'omit',cache:'no-store',redirect:'follow',signal:options.signal});}catch(error){return fail(options.signal?.aborted?'external-file-probe-cancelled':'external-file-network:'+String(error&&error.message||error));}
+ if(!response||response.status!==206||response.type==='opaque'||response.type==='opaqueredirect'||response.redirected===true||(response.url&&response.url!==url.href)){try{if(response&&response.body)await response.body.cancel();}catch{}return fail('external-file-range-response-invalid-or-redirected');}
  const parsed=parseTinySdContentRange(response.headers&&response.headers.get('content-range'));
  if(!parsed.ok){try{if(response.body)await response.body.cancel();}catch{}return fail(parsed.reason);}
  try{if(response.body&&response.body.cancel)await response.body.cancel();}catch{}
- return {ok:true,path:location,sizeBytes:parsed.sizeBytes,rangeSupported:true,rangeProbeBytes:1};
+ return {ok:true,path:normalized,sizeBytes:parsed.sizeBytes,rangeSupported:true,rangeProbeBytes:1,finalUrl:url.href,redirectsAllowed:false};
 }
 async function runTinySdTextEncoderExternalRangePreflight(options={}){
- const fail=reason=>({ok:false,reason,component:'textEncoder',weightsDownloaded:false,downloadedBytes:0,files:[],downloadAllowed:false});
+ const fail=(reason,extra={})=>({ok:false,reason,component:'textEncoder',weightsDownloaded:false,downloadedBytes:0,networkProbeBytes:0,files:[],downloadAllowed:false,...extra});
+ if(options.signal?.aborted)return fail('preflight-cancelled-before-start');
  const graph=await fetchAndInspectTinySdOnnxComponent({id:'textEncoder',path:'text_encoder/model.onnx'},{signal:options.signal,fetchImpl:options.fetchImpl,maxModelBytes:33554432});
- if(!graph.ok)return fail('text-encoder-graph:'+graph.reason);
- const initializers=graph.graph.externalInitializers||[],locations=[...new Set(initializers.map(x=>x.location))];
- if(!locations.length)return fail('text-encoder-no-external-initializers');
- if(locations.length>16)return fail('external-file-count-limit');
+ if(!graph.ok)return fail('text-encoder-graph:'+graph.reason,{graphDownloadedBytes:graph.downloadedBytes||0});
+ const rawInitializers=graph.graph.externalInitializers||[];
+ if(!rawInitializers.length)return fail('text-encoder-no-external-initializers',{graphDownloadedBytes:graph.downloadedBytes||0});
+ const initializers=[];
+ for(const item of rawInitializers){
+  const path=normalizeTinySdExternalDataLocation(item?.location);
+  if(!path)return fail('external-file-path-invalid',{graphDownloadedBytes:graph.downloadedBytes||0});
+  initializers.push({...item,location:path});
+ }
+ const locations=[...new Set(initializers.map(x=>x.location))];
+ if(locations.length>16)return fail('external-file-count-limit',{graphDownloadedBytes:graph.downloadedBytes||0});
  const modelUrl=new URL('text_encoder/model.onnx',NEMU_TINY_SD_MODEL_SOURCE.baseUrl).href,files=[];
- for(const path of locations){const item=await probeTinySdExternalFileSize(path,modelUrl,{signal:options.signal,fetchImpl:options.fetchImpl});files.push(item);if(!item.ok)return {...fail('external-file-probe:'+item.reason),files};}
+ for(const path of locations){
+  if(options.signal?.aborted)return fail('preflight-cancelled',{graphDownloadedBytes:graph.downloadedBytes||0,files});
+  const item=await probeTinySdExternalFileSize(path,modelUrl,{signal:options.signal,fetchImpl:options.fetchImpl});
+  files.push(item);
+  if(!item.ok)return fail('external-file-probe:'+item.reason,{graphDownloadedBytes:graph.downloadedBytes||0,files,networkProbeBytes:files.reduce((n,x)=>n+(x.rangeProbeBytes||0),0)});
+ }
  const metadata=Object.fromEntries(files.map(x=>[x.path,{sizeBytes:x.sizeBytes,rangeSupported:true}]));
  const rangePlan=planOnnxExternalDataRanges(initializers,metadata,{maxFiles:16,maxTotalBytes:536870912,maxRangeBytes:536870912});
- const downloadBytes=files.reduce((sum,x)=>sum+x.sizeBytes,0);
+ const networkProbeBytes=(graph.downloadedBytes||0)+files.reduce((n,x)=>n+(x.rangeProbeBytes||0),0);
+ if(!rangePlan.ok)return fail('external-range-plan:'+rangePlan.reason,{graphDownloadedBytes:graph.downloadedBytes||0,externalInitializerCount:initializers.length,files,rangePlan,networkProbeBytes,externalFilesTotalBytes:files.reduce((n,x)=>n+x.sizeBytes,0),initializerRequiredBytes:0});
+ const externalFilesTotalBytes=files.reduce((sum,x)=>sum+x.sizeBytes,0);
  let estimate=null;try{if(navigator.storage&&navigator.storage.estimate)estimate=await navigator.storage.estimate();}catch{}
  const free=Number.isFinite(estimate&&estimate.quota)&&Number.isFinite(estimate&&estimate.usage)?Math.max(0,estimate.quota-estimate.usage):null;
- const requiredFreeBytes=Math.ceil(downloadBytes*2.25)+67108864;
- const result={ok:true,component:'textEncoder',graphDownloadedBytes:graph.downloadedBytes,externalInitializerCount:initializers.length,files,downloadBytes,rangePlan,storage:{free,requiredFreeBytes,ok:free!==null&&free>=requiredFreeBytes},kernelGate:window.__NEMU_TINY_SD_QUANTIZED_KERNEL_GATE__&&window.__NEMU_TINY_SD_QUANTIZED_KERNEL_GATE__.ok===true,weightsDownloaded:false,sessionCreated:false,downloadAllowed:false,reason:'preflight-only-no-weights-downloaded'};
+ // The current verified-session bridge assembles complete external files, so storage uses full-file bytes,
+ // not only the subset of initializer ranges. This is intentionally conservative.
+ const requiredFreeBytes=Math.ceil(externalFilesTotalBytes*2.25)+67108864;
+ const result={ok:true,component:'textEncoder',graphDownloadedBytes:graph.downloadedBytes,externalInitializerCount:initializers.length,files,externalFilesTotalBytes,initializerRequiredBytes:rangePlan.totalBytes,downloadBytes:externalFilesTotalBytes,networkProbeBytes,rangePlan,storage:{free,requiredFreeBytes,ok:free!==null&&free>=requiredFreeBytes,estimateAvailable:free!==null},kernelGate:window.__NEMU_TINY_SD_QUANTIZED_KERNEL_GATE__&&window.__NEMU_TINY_SD_QUANTIZED_KERNEL_GATE__.ok===true,weightsDownloaded:false,sessionCreated:false,downloadAllowed:false,reason:'preflight-only-no-weights-downloaded',redirectsAllowed:false};
  window.__NEMU_TINY_SD_TEXT_ENCODER_RANGE_PREFLIGHT__=result;return result;
 }
 window.__NEMU_RUN_TINY_SD_TEXT_ENCODER_RANGE_PREFLIGHT__=runTinySdTextEncoderExternalRangePreflight;
 function runTinySdTextEncoderRangePreflightSelfTest(){
  const a=parseTinySdContentRange('bytes 0-0/123456'),b=parseTinySdContentRange('bytes 1-1/123456'),c=parseTinySdContentRange('bytes 0-0/*');
- const plan=planOnnxExternalDataRanges([{name:'a',location:'w.bin',offset:0,length:32},{name:'b',location:'w.bin',offset:64,length:16}],{'w.bin':{sizeBytes:128,rangeSupported:true}},{maxTotalBytes:1024,maxRangeBytes:1024});
- const bad=planOnnxExternalDataRanges([{name:'x',location:'w.bin',offset:120,length:16}],{'w.bin':{sizeBytes:128,rangeSupported:true}},{maxTotalBytes:1024,maxRangeBytes:1024});
- return {ok:a.ok&&!b.ok&&!c.ok&&plan.ok&&!bad.ok,rangeParser:a.sizeBytes===123456,planner:plan.totalBytes===48,outOfBoundsRejected:!bad.ok};
+ const normalize=normalizeTinySdExternalDataLocation;
+ const normalized=normalize('./weights/text_encoder.bin'),plain=normalize('weights/text_encoder.bin');
+ const traversal=normalize('./../escape.bin'),absolute=normalize('/tmp/weights.bin'),scheme=normalize('https://evil.example/weights.bin');
+ const plan=planOnnxExternalDataRanges([{name:'a',location:'weights/text.bin',offset:0,length:32},{name:'b',location:'weights/text.bin',offset:64,length:16}],{'weights/text.bin':{sizeBytes:128,rangeSupported:true}},{maxTotalBytes:1024,maxRangeBytes:1024});
+ const bad=planOnnxExternalDataRanges([{name:'x',location:'weights/text.bin',offset:120,length:16}],{'weights/text.bin':{sizeBytes:128,rangeSupported:true}},{maxTotalBytes:1024,maxRangeBytes:1024});
+ const overlap=planOnnxExternalDataRanges([{name:'x',location:'weights/text.bin',offset:0,length:64},{name:'y',location:'weights/text.bin',offset:32,length:64}],{'weights/text.bin':{sizeBytes:128,rangeSupported:true}},{maxTotalBytes:1024,maxRangeBytes:1024});
+ return {ok:a.ok&&!b.ok&&!c.ok&&normalized==='weights/text_encoder.bin'&&plain==='weights/text_encoder.bin'&&!traversal&&!absolute&&!scheme&&plan.ok&&!bad.ok&&!overlap.ok,rangeParser:a.sizeBytes===123456,pathPrefixNormalized:normalized==='weights/text_encoder.bin',unsafePathsRejected:!traversal&&!absolute&&!scheme,planner:plan.totalBytes===48,outOfBoundsRejected:!bad.ok,overlapRejected:!overlap.ok};
 }
 window.__NEMU_TINY_SD_TEXT_ENCODER_RANGE_PREFLIGHT_SELF_TEST__=runTinySdTextEncoderRangePreflightSelfTest;
 function runTinySdRealGraphManifestAuditSelfTest(){
@@ -3393,7 +3418,7 @@ async function runTinySdIntegrationAcceptanceSuite(){
  }
  const passed=results.filter(x=>x.ok).length;
  const kernelGate=window.__NEMU_TINY_SD_QUANTIZED_KERNEL_GATE__||null;
- const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.930-text-encoder-range-preflight',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
+ const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.931-range-preflight-hardening',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
  window.__NEMU_TINY_SD_INTEGRATION_ACCEPTANCE__=report;
  const host=$('integrationAcceptanceRows'),status=$('integrationAcceptanceStatus');
  if(host&&status){
@@ -3579,7 +3604,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.930-text-encoder-range-preflight",
+    version:"3.931-range-preflight-hardening",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
