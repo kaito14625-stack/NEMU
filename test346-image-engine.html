@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.959</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.961</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
@@ -2753,7 +2753,7 @@ async function ensureTinySdImageModelsReady(){
  const missing=[!text?.sessionCreated||!text.session?"Text Encoder":null,!parts.unet?.session?"U-Net":null,!parts.vaeDecoder?.session?"VAE Decoder":null].filter(Boolean);
  if(!missing.length)return {ok:true,alreadyLoaded:true};
  if(activeTextEncoderLoadController||activeComponentLoadController)return {ok:false,reason:"model-loading-already-in-progress"};
- const approved=window.confirm("NEMUの端末内AI画像生成に必要な学習済みONNXモデル（合計約707MiB）を取得します。外部画像生成APIや有料サービスは使用しません。モデルは端末内で推論します。端末の保存領域・メモリ検査に不合格なら取得を中止します。続行しますか？");
+ const approved=window.confirm("NEMUの端末内AI画像生成に必要な学習済みONNXモデル（合計約707MiB）を取得します。外部画像生成APIや有料サービスは使用しません。モデルは端末内で推論し、取得データはキャッシュせず一時メモリ上で扱います。Safariのサイト別保存容量は端末の空き容量・RAMを表さないため、ここでは参考値として扱います。端末の空き容量が極端に少ない場合や他のアプリが重い場合は中止してください。続行しますか？");
  if(!approved)return {ok:false,reason:"model-download-not-approved"};
  const controller=new AbortController();
  activeTextEncoderLoadController=controller;activeComponentLoadController=controller;
@@ -2765,22 +2765,22 @@ async function ensureTinySdImageModelsReady(){
   if(!window.__NEMU_TINY_SD_TEXT_ENCODER_SESSION__?.session){
    if(textStatus)textStatus.textContent="端末内AIモデル準備 1/3：Text Encoderを取得・検証中…";
    const r=await runTinySdLoadTextEncoderSession({userApproved:true,signal:controller.signal,onProgress:p=>{if(textStatus)textStatus.textContent="Text Encoder取得中 "+(p.downloadedBytes/1048576).toFixed(1)+" / "+(p.totalBytes/1048576).toFixed(1)+" MiB";}});
-   if(!r.ok||!window.__NEMU_TINY_SD_TEXT_ENCODER_SESSION__?.session)throw Error(r.reason||"text-encoder-session-not-created");
+   if(!r.ok||!window.__NEMU_TINY_SD_TEXT_ENCODER_SESSION__?.session){window.__NEMU_TINY_SD_LAST_MODEL_PREP__={ok:false,component:"Text Encoder",reason:r.reason||"text-encoder-session-not-created",preflight:r.preflight||null};throw Error(r.reason||"text-encoder-session-not-created");}
   }
   if(!window.__NEMU_TINY_SD_COMPONENT_SESSIONS__?.unet?.session){
    if(status)status.textContent="端末内AIモデル準備 2/3：U-Netを取得・検証中…";
    const r=await runTinySdLoadComponentSession("unet","unet/model.onnx",{userApproved:true,signal:controller.signal,onProgress:p=>{if(status)status.textContent="U-Net取得中 "+(p.downloadedBytes/1048576).toFixed(1)+" / "+(p.totalBytes/1048576).toFixed(1)+" MiB";}});
-   if(!r.ok||!window.__NEMU_TINY_SD_COMPONENT_SESSIONS__?.unet?.session)throw Error(r.reason||"unet-session-not-created");
+   if(!r.ok||!window.__NEMU_TINY_SD_COMPONENT_SESSIONS__?.unet?.session){window.__NEMU_TINY_SD_LAST_MODEL_PREP__={ok:false,component:"U-Net",reason:r.reason||"unet-session-not-created",storage:r.storage||null,downloadedBytes:r.downloadedBytes||0};throw Error(r.reason||"unet-session-not-created");}
   }
   if(!window.__NEMU_TINY_SD_COMPONENT_SESSIONS__?.vaeDecoder?.session){
    if(status)status.textContent="端末内AIモデル準備 3/3：VAE Decoderを取得・検証中…";
    const r=await runTinySdLoadComponentSession("vaeDecoder","vae_decoder/model.onnx",{userApproved:true,signal:controller.signal,onProgress:p=>{if(status)status.textContent="VAE Decoder取得中 "+(p.downloadedBytes/1048576).toFixed(1)+" / "+(p.totalBytes/1048576).toFixed(1)+" MiB";}});
-   if(!r.ok||!window.__NEMU_TINY_SD_COMPONENT_SESSIONS__?.vaeDecoder?.session)throw Error(r.reason||"vae-decoder-session-not-created");
+   if(!r.ok||!window.__NEMU_TINY_SD_COMPONENT_SESSIONS__?.vaeDecoder?.session){window.__NEMU_TINY_SD_LAST_MODEL_PREP__={ok:false,component:"VAE Decoder",reason:r.reason||"vae-decoder-session-not-created",storage:r.storage||null,downloadedBytes:r.downloadedBytes||0};throw Error(r.reason||"vae-decoder-session-not-created");}
   }
   window.__NEMU_TINY_SD_LAST_MODEL_PREP__={ok:true,completedAt:new Date().toISOString(),backend:window.__NEMU_TINY_SD_ORT_BACKEND__||"wasm"};
   return {ok:true,alreadyLoaded:false};
  }catch(error){
-  window.__NEMU_TINY_SD_LAST_MODEL_PREP__={ok:false,reason:String(error?.message||error),completedAt:new Date().toISOString()};
+  window.__NEMU_TINY_SD_LAST_MODEL_PREP__={...(window.__NEMU_TINY_SD_LAST_MODEL_PREP__||{}),ok:false,reason:String(error?.message||error),completedAt:new Date().toISOString()};
   return {ok:false,reason:String(error?.message||error)};
  }finally{
   activeTextEncoderLoadController=null;activeComponentLoadController=null;
@@ -2789,7 +2789,7 @@ async function ensureTinySdImageModelsReady(){
  }
 }
 
-/* 3.959: local-only bridge with one-step model preparation. */
+/* 3.961: local-only bridge with one-step model preparation. */
 window.addEventListener('message',async event=>{
  const data=event.data;
  if(event.origin!==location.origin||event.source!==window.parent||!data||data.type!=='NEMU_TINY_SD_GENERATE')return;
@@ -2800,7 +2800,14 @@ window.addEventListener('message',async event=>{
  const text=window.__NEMU_TINY_SD_TEXT_ENCODER_SESSION__,parts=window.__NEMU_TINY_SD_COMPONENT_SESSIONS__||{};
  if(!text?.sessionCreated||!text.session||!parts.unet?.session||!parts.vaeDecoder?.session){
   const prepared=await ensureTinySdImageModelsReady();
-  if(!prepared.ok){reply({ok:false,reason:prepared.reason,detail:"端末内モデルの準備を完了できませんでした。保存領域・通信・実行環境の状態を画像エンジン画面で確認してください。"});return;}
+  if(!prepared.ok){
+   const diagnostic=window.__NEMU_TINY_SD_LAST_MODEL_PREP__||{};
+   const stage=diagnostic.component||diagnostic.stage||"model-preparation";
+   const storage=diagnostic.storage;
+   const storageText=storage?(" originQuota="+(storage.free===null?"unknown":Math.round(storage.free/1048576)+"MiB")+", advisoryRequired="+Math.round((storage.requiredFreeBytes||0)/1048576)+"MiB"):"";
+   reply({ok:false,reason:prepared.reason,detail:"端末内モデル準備失敗 ["+stage+"]: "+prepared.reason+storageText+"。画像エンジン画面の検査ログに詳細を表示しました。"});
+   return;
+  }
  }
  if(activeRealTinySdPipelineController){reply({ok:false,reason:'generation-busy'});return;}
  $('tinySdPrompt').value=prompt;
@@ -3590,10 +3597,11 @@ async function runTinySdLoadTextEncoderSession(options={}){
  if(options.signal?.aborted)return fail('text-encoder-load-cancelled-before-start');
  const preflight=await runTinySdTextEncoderExternalRangePreflight({signal:options.signal,fetchImpl:options.fetchImpl});
  if(!preflight.ok)return fail('text-encoder-preflight:'+preflight.reason,{preflight});
- if(!preflight.storage?.ok||!Number.isFinite(preflight.storage.free))return fail('text-encoder-storage-gate-failed',{preflight});
+ /* navigator.storage.estimate() reports this site's origin quota, not the iPhone's physical free space.
+    Model shards are fetched with cache:no-store and assembled transiently in memory, so this value is advisory only. */
  const maxExternalBytes=268435456;
  if(!Number.isSafeInteger(preflight.externalFilesTotalBytes)||preflight.externalFilesTotalBytes<=0||preflight.externalFilesTotalBytes>maxExternalBytes)return fail('text-encoder-external-data-over-256mib',{preflight});
- if(preflight.storage.free<preflight.storage.requiredFreeBytes)return fail('text-encoder-free-storage-below-safety-margin',{preflight});
+
  const fetchedManifest=await fetchTinySdPinnedManifest({signal:options.signal,fetchImpl:options.fetchImpl});
  if(!fetchedManifest.ok)return fail('text-encoder-manifest:'+fetchedManifest.reason,{preflight});
  const componentManifest=resolveTinySdComponentExternalManifest(fetchedManifest.manifest,'textEncoder','text_encoder/model.onnx');
@@ -3672,10 +3680,12 @@ async function runTinySdLoadComponentSession(componentId,componentPath,options={
   let estimate=null;try{estimate=await navigator.storage?.estimate?.();}catch{}
   const free=Number.isFinite(estimate?.quota)&&Number.isFinite(estimate?.usage)?Math.max(0,estimate.quota-estimate.usage):null;
   const requiredFreeBytes=Math.ceil(externalFilesTotalBytes*2.25)+67108864;
-  if(free===null||free<requiredFreeBytes)return fail('component-storage-safety-gate-failed',{externalFilesTotalBytes,storage:{free,requiredFreeBytes,ok:false},files});
+  /* This is origin quota, not device free storage or available RAM. Keep it as diagnostic data;
+     do not reject a transient cache:no-store, in-memory model load based on an unrelated quota. */
+  const storage={free,requiredFreeBytes,ok:free===null?null:free>=requiredFreeBytes,estimateAvailable:free!==null,gate:'advisory-origin-quota-only'};
   if(options.signal?.aborted)return fail('component-cancelled-before-manifest');
   const fetchedManifest=await fetchTinySdPinnedManifest({signal:options.signal,fetchImpl:options.fetchImpl});
-  if(!fetchedManifest.ok)return fail('component-manifest:'+fetchedManifest.reason,{storage:{free,requiredFreeBytes,ok:true}});
+  if(!fetchedManifest.ok)return fail('component-manifest:'+fetchedManifest.reason,{storage});
   const manifest=resolveTinySdComponentExternalManifest(fetchedManifest.manifest,componentId,componentPath);
   if(!manifest)return fail('component-shard-map-missing',{storage:{free,requiredFreeBytes,ok:true}});
   const validation=validateTinySdExternalDataManifestAgainstGraph({ok:true,graph:{externalInitializers:initializers}},manifest,{component:componentId,maxBytes:maxExternalBytes,maxFiles:32});
@@ -3686,7 +3696,7 @@ async function runTinySdLoadComponentSession(componentId,componentPath,options={
   if(!plan.ok)return fail('component-range-plan:'+plan.reason);
   if(options.signal?.aborted)return fail('component-cancelled-before-download');
   const runtime=options.ort?{ok:true,ort:options.ort,providers:['webgpu','wasm'],backend:'provided'}:await getTinySdLocalOrtRuntime({signal:options.signal});
-  if(!runtime.ok)return fail('component-runtime:'+runtime.reason,{externalFilesTotalBytes,storage:{free,requiredFreeBytes,ok:true}});
+  if(!runtime.ok)return fail('component-runtime:'+runtime.reason,{externalFilesTotalBytes,storage});
   const ort=runtime.ort;
   const bridge=await fetchAssembleAndCreateVerifiedOrtSession(ort,modelBytes,manifest,plan,metadata,new URL(componentPath.replace(/model\.onnx$/,''),NEMU_TINY_SD_MODEL_SOURCE.baseUrl).href,{
    signal:options.signal,fetchImpl:options.fetchImpl,onProgress:options.onProgress,maxExternalDataBytes:maxExternalBytes,maxExternalDataFiles:32,maxExternalShardBytes:maxExternalBytes,
@@ -4056,7 +4066,7 @@ async function runTinySdIntegrationAcceptanceSuite(){
  }
  const passed=results.filter(x=>x.ok).length;
  const kernelGate=window.__NEMU_TINY_SD_QUANTIZED_KERNEL_GATE__||null;
- const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.959-embedded-q4f16-model-audit',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
+ const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.961-embedded-q4f16-model-audit',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
  window.__NEMU_TINY_SD_INTEGRATION_ACCEPTANCE__=report;
  const host=$('integrationAcceptanceRows'),status=$('integrationAcceptanceStatus');
  if(host&&status){
@@ -4242,7 +4252,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.959-q4f16-block32-probe",
+    version:"3.961-q4f16-block32-probe",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
