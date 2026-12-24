@@ -269,6 +269,12 @@ const planInferenceTensorMemory=(specs,manifest,maxBytes)=>{let decodedBytes=0,p
  let factoryFailureCleaned=false;try{await bytePool.acquire('FAIL',async()=>{throw Error('synthetic-factory-failure');},{estimatedBytes:40});}catch(e){factoryFailureCleaned=bytePool.residentBytes===60&&bytePool.size===1;}
  await bytePool.disposeAll();
  const sessionPoolMemoryChecksOK=byteBudgetTracked&&byteActiveProtected&&byteLruEvicted&&byteOversizeRejected&&factoryFailureCleaned&&bytePool.residentBytes===0&&bytePool.activeLeaseBytes===0&&bytePoolReleased===2;
+ let concurrentRuns=0,maxConcurrentRuns=0;
+ const lockSession={};
+ const lockTask=()=>runOrtSessionExclusive(lockSession,async()=>{concurrentRuns++;maxConcurrentRuns=Math.max(maxConcurrentRuns,concurrentRuns);await new Promise(resolve=>setTimeout(resolve,8));concurrentRuns--;return true;});
+ const lockResults=await Promise.all([lockTask(),lockTask(),lockTask()]);
+ const inferenceLockChecksOK=lockResults.every(Boolean)&&maxConcurrentRuns===1&&concurrentRuns===0;
+ add('ONNX推論セッション排他制御',inferenceLockChecksOK?'同一セッションの同時実行を直列化':'失敗',inferenceLockChecksOK?'good':'bad');
  add('ONNXセッションメモリ予算',sessionPoolMemoryChecksOK?'容量追跡・使用中保護・LRU解放・失敗時回収を検証':'失敗',sessionPoolMemoryChecksOK?'good':'bad');
  let externalOptionsConflict=false;try{await createOrtSessionWithExternalData(mockOrtFactory,mockModel,extFixture,{'ext-1':mockShard},{externalData:[]});}catch(e){externalOptionsConflict=String(e.message).includes('options-conflict');}
 
@@ -394,6 +400,34 @@ function createOrtSessionPool(options={}){
  return {acquire,dispose,disposeAll,get size(){return entries.size;},get activeLeases(){return [...entries.values()].reduce((n,x)=>n+x.refs,0);},get residentBytes(){return residentBytes();},get activeLeaseBytes(){return activeLeaseBytes();},get maxSessions(){return maxSessions;},get maxTotalBytes(){return maxTotalBytes;}};
 }
 window.__NEMU_ORT_SESSION_POOL_FACTORY__=createOrtSessionPool;
+const ortSessionRunQueues=new WeakMap();
+async function runOrtSessionExclusive(session,run,signal){
+ if(!session||typeof session!=='object'||typeof run!=='function')throw Error('ort-session-run-lock-arguments-invalid');
+ if(signal?.aborted)throw Error('ort-session-run-cancelled');
+ const previous=ortSessionRunQueues.get(session)||Promise.resolve();
+ let unlock;const gate=new Promise(resolve=>{unlock=resolve;});
+ const tail=previous.catch(()=>{}).then(()=>gate);
+ ortSessionRunQueues.set(session,tail);
+ let abortHandler=null,aborted=false;
+ try{
+  if(signal){
+   const abortedPromise=new Promise((_,reject)=>{
+    abortHandler=()=>{aborted=true;reject(Error('ort-session-run-cancelled'));};
+    signal.addEventListener('abort',abortHandler,{once:true});
+   });
+   await Promise.race([previous.catch(()=>{}),abortedPromise]);
+  }else await previous.catch(()=>{});
+  if(signal?.aborted||aborted)throw Error('ort-session-run-cancelled');
+  return await run();
+ }finally{
+  if(signal&&abortHandler)signal.removeEventListener('abort',abortHandler);
+  if(aborted)previous.finally(()=>unlock());
+  else unlock();
+  if(ortSessionRunQueues.get(session)===tail)tail.finally(()=>{if(ortSessionRunQueues.get(session)===tail)ortSessionRunQueues.delete(session);});
+ }
+}
+window.__NEMU_ORT_SESSION_RUN_LOCK__=runOrtSessionExclusive;
+
 
 
 
@@ -1097,7 +1131,7 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
   if(!materialized||materialized.ok!==true)throw Error(materialized?.reason||'verified-inference-materialization-failed');
   if(options.signal?.aborted)throw Error('verified-inference-cancelled');
   inputs=makeInputs(args.ort,args.session,args.manifest.signature.inputs,materialized.tensors,options.maxTensorBytes||67108864);
-  outputs=await run(args.session,inputs);
+  outputs=await runOrtSessionExclusive(args.session,()=>run(args.session,inputs),options.signal);
   if(options.signal?.aborted)throw Error('verified-inference-cancelled');
   const outputReport=validate(args.session,outputs,args.manifest.signature.outputs,options.maxOutputBytes||67108864);
   return {ok:true,status:'completed',outputs,outputReport,materializedBytes:materialized.materializedBytes,integrityScope:materialized.integrityScope||'per-chunk',warning:'Runtime-internal copies and output allocation are outside the materialization budget.'};
@@ -1446,7 +1480,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.866",
+  version:"3.867",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
