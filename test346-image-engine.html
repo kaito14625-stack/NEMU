@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.917</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.918</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
@@ -2198,7 +2198,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.917",
+  version:"3.918",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -2712,10 +2712,12 @@ async function fetchTinySdRuntimeMetadata(){
  const configIds=["textEncoder","unet","vaeEncoder","vaeDecoder"];
  const configsOK=configIds.every(id=>Object.keys(byId[id].json).length>0);
  const tokenizer=byId.tokenizer.json;
+ const tokenizerRuntime=createTinySdClipTokenizer(tokenizer,{maxLength:byId.textEncoder.json.max_position_embeddings||77});
  const vocab=tokenizer.model&&tokenizer.model.vocab;
  const vocabSize=vocab&&typeof vocab==="object"?Object.keys(vocab).length:0;
  const merges=tokenizer.model&&Array.isArray(tokenizer.model.merges)?tokenizer.model.merges:[];
- const tokenizerOK=!!(vocab&&typeof vocab==="object"&&vocabSize>0&&merges.length>0);
+ const tokenizerSelfTest=runTinySdTokenizerSelfTest();
+ const tokenizerOK=!!(vocab&&typeof vocab==="object"&&vocabSize>0&&merges.length>0&&tokenizerRuntime.ok&&tokenizerSelfTest.ok);
  const scheduler=byId.scheduler.json;
  const schedulerOK=typeof scheduler._class_name==="string"&&Number.isFinite(scheduler.num_train_timesteps)&&scheduler.num_train_timesteps>0;
  const index=byId.modelIndex.json;
@@ -2742,9 +2744,43 @@ async function fetchTinySdRuntimeMetadata(){
   tokenizer:{vocabSize,mergeCount:merges.length},
   consistency
  };
- return {ok:configsOK&&tokenizerOK&&schedulerOK&&indexOK&&consistencyOK,configsOK,tokenizerOK,schedulerOK,indexOK,consistencyOK,componentContract,files:rows.map(({id,path,bytes})=>({id,path,bytes})),schedulerClass:scheduler._class_name,trainTimesteps:scheduler.num_train_timesteps,tokenizerModel:tokenizer.model.type||"unknown",tokenizerVocabSize:vocabSize,tokenizerMergeCount:merges.length,modelClass:index._class_name,totalMetadataBytes:rows.reduce((n,x)=>n+x.bytes,0)};
+ return {ok:configsOK&&tokenizerOK&&schedulerOK&&indexOK&&consistencyOK,configsOK,tokenizerOK,schedulerOK,indexOK,consistencyOK,componentContract,files:rows.map(({id,path,bytes})=>({id,path,bytes})),schedulerClass:scheduler._class_name,trainTimesteps:scheduler.num_train_timesteps,tokenizerModel:tokenizer.model.type||"unknown",tokenizerRuntime:tokenizerRuntime.ok?{ok:true,vocabSize:tokenizerRuntime.vocabSize,mergeCount:tokenizerRuntime.mergeCount,maxLength:tokenizerRuntime.maxLength,bosId:tokenizerRuntime.bosId,eosId:tokenizerRuntime.eosId}:tokenizerRuntime,tokenizerVocabSize:vocabSize,tokenizerMergeCount:merges.length,modelClass:index._class_name,totalMetadataBytes:rows.reduce((n,x)=>n+x.bytes,0)};
 }
 window.__NEMU_TINY_SD_RUNTIME_METADATA__=fetchTinySdRuntimeMetadata;
+function createTinySdClipTokenizer(tokenizerJson,options={}){
+ const fail=reason=>({ok:false,reason,encode:()=>{throw Error(reason);}});
+ if(!tokenizerJson||!tokenizerJson.model||!tokenizerJson.model.vocab||!Array.isArray(tokenizerJson.model.merges))return fail('clip-tokenizer-model-invalid');
+ const vocab=tokenizerJson.model.vocab,merges=tokenizerJson.model.merges,ids=new Map(Object.entries(vocab)),mergeRanks=new Map();
+ for(let i=0;i<merges.length;i++){const pair=Array.isArray(merges[i])?merges[i].join(' '):String(merges[i]);if(pair.trim())mergeRanks.set(pair,i);}
+ const added=Array.isArray(tokenizerJson.added_tokens)?tokenizerJson.added_tokens:[];
+ const addedByContent=new Map(added.filter(x=>x&&typeof x.content==='string'&&Number.isSafeInteger(x.id)).map(x=>[x.content,x.id]));
+ const bosToken=options.bosToken||'<|startoftext|>',eosToken=options.eosToken||'<|endoftext|>';
+ const bosId=addedByContent.get(bosToken)??vocab[bosToken],eosId=addedByContent.get(eosToken)??vocab[eosToken];
+ if(!Number.isSafeInteger(bosId)||!Number.isSafeInteger(eosId))return fail('clip-tokenizer-special-token-missing');
+ const byteEncoder=(()=>{const bs=[];for(let i=33;i<=126;i++)bs.push(i);for(let i=161;i<=172;i++)bs.push(i);for(let i=174;i<=255;i++)bs.push(i);const cs=bs.slice(),seen=new Set(bs);let n=0;for(let b=0;b<256;b++)if(!seen.has(b)){bs.push(b);cs.push(256+n++);}return new Map(bs.map((b,i)=>[b,String.fromCodePoint(cs[i])]));})();
+ const byteEncode=text=>{const bytes=new TextEncoder().encode(text);let out='';for(const b of bytes)out+=byteEncoder.get(b);return out;};
+ const normalizer=tokenizerJson.normalizer;
+ const normalize=text=>{let out=String(text??'');const visit=node=>{if(!node)return;if(node.type==='Lowercase')out=out.toLowerCase();else if(node.type==='Strip')out=out.trim();else if(node.type==='Sequence'&&Array.isArray(node.normalizers))node.normalizers.forEach(visit);};visit(normalizer);return out;};
+ const splitPattern=/(?:<\|startoftext\|>|<\|endoftext\|>)|'s|'t|'re|'ve|'m|'ll|'d|[\p{L}]+|[\p{N}]|[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/giu;
+ const bpeCache=new Map();
+ const bpe=token=>{if(bpeCache.has(token))return bpeCache.get(token);let parts=Array.from(token);if(!parts.length)return [];parts[parts.length-1]+='</w>';while(parts.length>1){let bestRank=Infinity,best=-1;for(let i=0;i<parts.length-1;i++){const rank=mergeRanks.get(parts[i]+' '+parts[i+1]);if(rank!==undefined&&rank<bestRank){bestRank=rank;best=i;}}if(best<0)break;parts.splice(best,2,parts[best]+parts[best+1]);}bpeCache.set(token,parts);return parts;};
+ const maxLength=Number.isSafeInteger(options.maxLength)?Math.max(2,Math.min(512,options.maxLength)):77;
+ const encode=text=>{const normalized=normalize(text),tokens=[];splitPattern.lastIndex=0;let match;while((match=splitPattern.exec(normalized))!==null){const raw=match[0];if(!raw)continue;for(const piece of bpe(byteEncode(raw))){const id=ids.get(piece);if(!Number.isSafeInteger(id))throw Error('clip-tokenizer-vocab-miss:'+piece.slice(0,24));tokens.push(id);}}
+ const truncated=tokens.length>maxLength-2,body=tokens.slice(0,maxLength-2),inputIds=[bosId,...body,eosId],attentionMask=new Array(inputIds.length).fill(1);while(inputIds.length<maxLength){inputIds.push(eosId);attentionMask.push(0);}return {inputIds,attentionMask,tokenCount:body.length,truncated,maxLength,bosId,eosId};};
+ return {ok:true,encode,vocabSize:ids.size,mergeCount:mergeRanks.size,maxLength,bosId,eosId,modelType:tokenizerJson.model.type||'BPE',normalizer:normalizer?.type||null};
+}
+window.__NEMU_CREATE_TINY_SD_TOKENIZER__=createTinySdClipTokenizer;
+function runTinySdTokenizerSelfTest(){
+ const vocab={'<|startoftext|>':0,'<|endoftext|>':1,'h':2,'e':3,'l':4,'o</w>':5,'he':6,'hel':7,'hell':8,'hello</w>':9,'!</w>':10};
+ const fixture={model:{type:'BPE',vocab,merges:['h e','he l','hel l','hell o</w>']},added_tokens:[{id:0,content:'<|startoftext|>'},{id:1,content:'<|endoftext|>'}],normalizer:{type:'Lowercase'}};
+ const tokenizer=createTinySdClipTokenizer(fixture,{maxLength:8});
+ if(!tokenizer.ok)return {ok:false,reason:tokenizer.reason};
+ let encoded;try{encoded=tokenizer.encode('HELLO');}catch(e){return {ok:false,reason:String(e&&e.message||e)};}
+ const overflow=createTinySdClipTokenizer(fixture,{maxLength:3}).encode('hello!');
+ const valid=encoded.inputIds[0]===0&&encoded.inputIds[1]===9&&encoded.inputIds[2]===1&&encoded.attentionMask.slice(0,3).every(x=>x===1)&&encoded.attentionMask.slice(3).every(x=>x===0);
+ return {ok:valid&&overflow.truncated&&overflow.inputIds.length===3&&overflow.attentionMask.length===3,tokenIds:encoded.inputIds,mask:encoded.attentionMask,truncation:overflow.truncated,paddingLength:encoded.inputIds.length};
+}
+window.__NEMU_TINY_SD_TOKENIZER_SELF_TEST__=runTinySdTokenizerSelfTest;
 async function probeTinySdOnnxHeaders(){
  const files=NEMU_TINY_SD_MODEL_SOURCE.modelFiles;
  const results=await Promise.all(files.map(async path=>{
@@ -2836,6 +2872,7 @@ async function runRealModelManifestAudit(){
   result.runtimeMetadata=runtimeMetadata;
   add('Text Encoder / U-Net / VAE設定',runtimeMetadata.configsOK?'4系統の実設定JSON取得成功':'設定不足',runtimeMetadata.configsOK?'good':'bad');
   add('Tokenizer実体検査',runtimeMetadata.tokenizerOK?'vocab '+runtimeMetadata.tokenizerVocabSize+'件 / merges '+runtimeMetadata.tokenizerMergeCount+'件':'Tokenizer vocab / merges 不足',runtimeMetadata.tokenizerOK?'good':'bad');
+  add('CLIP Prompt Tokenizer',runtimeMetadata.tokenizerRuntime?.ok?'BPE実装・最大長 '+runtimeMetadata.tokenizerRuntime.maxLength+' / 自動テスト成功':'Tokenizer実装・検証失敗',runtimeMetadata.tokenizerRuntime?.ok?'good':'bad');
   add('Scheduler設定',runtimeMetadata.schedulerOK?runtimeMetadata.schedulerClass+' / '+runtimeMetadata.trainTimesteps+' steps':'Scheduler設定不一致',runtimeMetadata.schedulerOK?'good':'bad');
   add('Pipeline構成',runtimeMetadata.indexOK?runtimeMetadata.modelClass+' / 必須コンポーネント確認':'構成不一致',runtimeMetadata.indexOK?'good':'bad');
   const cc=runtimeMetadata.componentContract||{};
@@ -2979,7 +3016,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.917-intermediate-tensor-metadata",
+    version:"3.918-clip-tokenizer-runtime",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
