@@ -498,7 +498,7 @@ async function fetchOnnxExternalDataRanges(plan,baseUrl,options={}){
   try{
    response=await fetchImpl(url,{method:'GET',headers:{Range:request.header},mode:'cors',credentials:'omit',cache:'no-store',redirect:'follow',signal:options.signal});
   }catch(error){return fail(options.signal&&options.signal.aborted?'range-fetch-cancelled':'range-fetch-network-error:'+String(error&&error.message||error));}
-  if(!response||response.type==='opaque'||response.type==='opaqueredirect'||response.redirected===true||(response.url&&response.url!==url)){
+  if(!isTrustedTinySdModelResponse(response,url)){
    try{await response?.body?.cancel();}catch{};return fail('range-fetch-response-origin-or-redirect-invalid');
   }
   const headers=response.headers;
@@ -1186,6 +1186,8 @@ function validateModelPackageForInference(manifest,session,options={}){
  return {ok:true,verified:true,bindings:signature.bindings,totalBytes:total,shards:manifest.shards.length,tensors:manifest.tensors.length};
 }
 function normalizeTinySdExternalDataLocation(path){if(typeof path!=='string'||path.length===0||path.length>4096)return null;const normalized=path.startsWith('./')?path.slice(2):path;return safeModelPath(normalized)?normalized:null;}
+function isTrustedTinySdModelResponse(response,requestedUrl){if(!response||response.type==='opaque'||response.type==='opaqueredirect')return false;let requested,final;try{requested=new URL(requestedUrl);final=new URL(response.url||requestedUrl);}catch{return false;}const host=final.hostname.toLowerCase(),trustedHost=host==='huggingface.co'||host.endsWith('.huggingface.co')||host==='hf.co'||host.endsWith('.hf.co')||host.endsWith('.xethub.hf.co');if(final.protocol!=='https:'||final.username||final.password)return false;if(response.redirected===true&&final.origin===requested.origin&&final.href!==requested.href)return false;return final.origin===requested.origin||trustedHost;}
+window.__NEMU_TINY_SD_TRUSTED_RESPONSE__=isTrustedTinySdModelResponse;
 function safeModelPath(path){return typeof path==='string'&&path.length>0&&!path.startsWith('/')&&!path.includes('\\')&&!/^[a-z][a-z0-9+.-]*:/i.test(path)&&!path.split('/').some(p=>p==='..'||p==='.'||p==='');}
 window.__NEMU_NORMALIZE_TINY_SD_EXTERNAL_PATH__=normalizeTinySdExternalDataLocation;
 function modelTensorBytes(dtype,shape){const size={float32:4,float16:2,int8:1,uint8:1,int32:4,int64:8}[dtype];if(!size||!Array.isArray(shape)||!shape.length||shape.some(n=>!Number.isSafeInteger(n)||n<=0))return null;let n=1;for(const d of shape){if(n>Number.MAX_SAFE_INTEGER/d)return null;n*=d;}const bytes=n*size;return Number.isSafeInteger(bytes)?bytes:null;}
@@ -3322,11 +3324,11 @@ async function probeTinySdExternalFileSize(location,modelUrl,options={}){
  if(url.protocol!=='https:'||url.origin!==base.origin||url.username||url.password||url.search||url.hash)return fail('external-file-origin-invalid');
  const get=typeof options.fetchImpl==='function'?options.fetchImpl:fetch;
  let response;try{response=await get(url.href,{method:'GET',headers:{Range:'bytes=0-0'},mode:'cors',credentials:'omit',cache:'no-store',redirect:'follow',signal:options.signal});}catch(error){return fail(options.signal?.aborted?'external-file-probe-cancelled':'external-file-network:'+String(error&&error.message||error));}
- if(!response||response.status!==206||response.type==='opaque'||response.type==='opaqueredirect'||response.redirected===true||(response.url&&response.url!==url.href)){try{if(response&&response.body)await response.body.cancel();}catch{}return fail('external-file-range-response-invalid-or-redirected');}
+ if(!response||response.status!==206||!isTrustedTinySdModelResponse(response,url.href)){try{if(response&&response.body)await response.body.cancel();}catch{}return fail('external-file-range-response-invalid-or-untrusted-redirect');}
  const parsed=parseTinySdContentRange(response.headers&&response.headers.get('content-range'));
  if(!parsed.ok){try{if(response.body)await response.body.cancel();}catch{}return fail(parsed.reason);}
  try{if(response.body&&response.body.cancel)await response.body.cancel();}catch{}
- return {ok:true,path:normalized,sizeBytes:parsed.sizeBytes,rangeSupported:true,rangeProbeBytes:1,finalUrl:url.href,redirectsAllowed:false};
+ return {ok:true,path:normalized,sizeBytes:parsed.sizeBytes,rangeSupported:true,rangeProbeBytes:1,finalUrl:response.url||url.href,redirectsAllowed:true,trustedFinalOrigin:true};
 }
 async function runTinySdTextEncoderExternalRangePreflight(options={}){
  const fail=(reason,extra={})=>({ok:false,reason,component:'textEncoder',weightsDownloaded:false,downloadedBytes:0,networkProbeBytes:0,files:[],downloadAllowed:false,...extra});
