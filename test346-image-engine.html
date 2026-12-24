@@ -4026,8 +4026,7 @@ runTinySdLoadTextEncoderSession=async function(options={}){
  if(options.userApproved!==true)return fail('explicit-download-approval-required');
  const preflight=await runTinySdEmbeddedModelPreflight('textEncoder','text_encoder/model.onnx',{signal:options.signal,fetchImpl:options.fetchImpl});
  if(!preflight.ok)return fail('text-encoder-embedded-preflight:'+preflight.reason,{preflight});
- if(!preflight.storage.ok)return fail('text-encoder-storage-quota-below-safety-margin',{preflight});
- const fetched=await fetchTinySdEmbeddedModelBytes('textEncoder','text_encoder/model.onnx',96*1048576,{signal:options.signal,fetchImpl:options.fetchImpl,onProgress:options.onProgress});
+ const fetched=await fetchTinySdEmbeddedModelBytes('textEncoder','text_encoder/model.onnx',96*1048576,{signal:options.signal,fetchImpl:options.fetchImpl,onProgress:options.onProgress,expectedBytes:preflight.files?.[0]?.sizeBytes});
  if(!fetched.ok)return fail(fetched.reason,{preflight,downloadedBytes:fetched.downloadedBytes||0});
  const modelBytes=fetched.bytes;
  try{
@@ -4062,8 +4061,7 @@ runTinySdLoadComponentSession=async function(componentId,componentPath,options={
  if(!caps[componentId]||options.userApproved!==true)return fail('component-load-not-approved-or-unsupported');
  const preflight=await runTinySdEmbeddedModelPreflight(componentId,componentPath,{signal:options.signal,fetchImpl:options.fetchImpl});
  if(!preflight.ok)return fail('component-embedded-preflight:'+preflight.reason,{preflight});
- if(!preflight.storage.ok)return fail('component-storage-quota-below-safety-margin',{preflight});
- const fetched=await fetchTinySdEmbeddedModelBytes(componentId,componentPath,caps[componentId],{signal:options.signal,fetchImpl:options.fetchImpl,onProgress:options.onProgress});
+ const fetched=await fetchTinySdEmbeddedModelBytes(componentId,componentPath,caps[componentId],{signal:options.signal,fetchImpl:options.fetchImpl,onProgress:options.onProgress,expectedBytes:preflight.files?.[0]?.sizeBytes});
  if(!fetched.ok)return fail(fetched.reason,{preflight,downloadedBytes:fetched.downloadedBytes||0});
  const modelBytes=fetched.bytes;
  try{
