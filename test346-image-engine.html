@@ -1539,6 +1539,19 @@ async function materializeVerifiedInferenceTensors(manifest,session,bufferMap,lo
  return {ok:finalOK,structureOK,schemaOK,uniqueShardIds,shardValid,pathSafetyOK,uniqueTensorNames,tensorValid,noOverlap,totalBytes,downloadedBytes:0,hashAvailable,hashVerified,fixtureHash,expectedFixtureHash,hashError,actualModelWeights:false,synthetic:true,loader:{ok:loaderTests.ok,states:loaderTests.states},verifiedBufferTest:{ok:realBufferTest,verifiedBytes:verifiedLoad.verifiedBytes,verifiedShards:verifiedLoad.verifiedShards,corruptRejected:!corruptLoad.ok,sizeMismatchRejected:!wrongSizeLoad.ok},memoryPlan,checks:['schema','shard-id','safe-relative-path','sha256-format','tensor-name-unique','tensor-byte-length','alignment','safe-integer-range','shard-boundary','overlap','sha256-known-vector','loader-state-machine','chunk-memory-plan','real-buffer-sha256','corrupt-buffer-rejection','size-mismatch-rejection','blob-chunk-stream-hash','chunk-corruption-rejection','chunk-gap-rejection','chunk-memory-budget-enforcement','blob-backed-package-loader-integration','verified-tensor-range-streaming','tensor-corruption-rejection','tensor-bounds-rejection','ort-tensor-dtype-decoding','ort-input-name-validation','ort-input-shape-validation','ort-input-missing-rejection','ort-input-unexpected-rejection','ort-output-name-validation','ort-output-type-validation','ort-output-shape-validation','ort-output-data-length-validation','ort-output-memory-limit','verified-shard-cache-hash','verified-shard-cache-budget','verified-shard-cache-corruption-rejection','shard-fetch-url-same-origin','shard-fetch-path-traversal-rejection','shard-fetch-https-only','shard-fetch-retry-policy','shard-fetch-timeout-cancellation']};
 }
 
+function planNemuCacheEviction(records,incomingBytes,maxBytes,replaceKey){
+ if(!Array.isArray(records)||!Number.isSafeInteger(incomingBytes)||incomingBytes<=0||!Number.isSafeInteger(maxBytes)||maxBytes<=0)return {ok:false,reason:'invalid-budget',evictKeys:[],usedBytes:0};
+ const valid=records.filter(r=>r&&typeof r.key==='string'&&Number.isSafeInteger(r.bytes)&&r.bytes>=0);
+ const current=valid.filter(r=>r.key!==replaceKey);
+ let used=current.reduce((n,r)=>n+r.bytes,0),needed=used+incomingBytes;
+ const candidates=current.slice().sort((a,b)=>(Number(a.savedAt)||0)-(Number(b.savedAt)||0));
+ const evictKeys=[];
+ for(const row of candidates){if(needed<=maxBytes)break;needed-=row.bytes;evictKeys.push(row.key);}
+ if(needed>maxBytes)return {ok:false,reason:'incoming-exceeds-budget',evictKeys:[],usedBytes:used};
+ return {ok:true,evictKeys,usedBytes:needed};
+}
+window.__NEMU_CACHE_EVICTION_PLAN__=planNemuCacheEviction;
+
 function createNemuVerifiedShardCache(options={}){
  const dbName=typeof options.dbName==='string'&&options.dbName?options.dbName:'nemu-verified-model-shards-v1';
  const maxBytes=Number.isSafeInteger(options.maxBytes)&&options.maxBytes>0?Math.min(options.maxBytes,536870912):134217728;
@@ -1564,12 +1577,17 @@ function createNemuVerifiedShardCache(options={}){
   if(!key||!shard||!Number.isSafeInteger(shard.sizeBytes)||shard.sizeBytes<=0||! /^[a-f0-9]{64}$/i.test(shard.sha256||'')||!(blob instanceof Blob)||blob.size!==shard.sizeBytes)throw Error('cache-shard-contract-invalid');
   if(blob.size>maxBytes)throw Error('cache-shard-exceeds-budget');
   const actual=await digest(blob);if(actual.toLowerCase()!==shard.sha256.toLowerCase())throw Error('cache-shard-hash-mismatch');
-  const records=await all();const used=records.reduce((n,r)=>n+(Number.isSafeInteger(r.bytes)?r.bytes:0),0);
-  const prior=records.find(r=>r.key===key);const next=used-(prior?prior.bytes:0)+blob.size;
-  if(next>maxBytes)throw Error('cache-budget-exceeded-no-eviction');
+  const records=await all();
+  const eviction=planNemuCacheEviction(records,blob.size,maxBytes,key);
+  if(!eviction.ok)throw Error('cache-budget-exceeded-no-eviction');
   const db=await open();
-  await new Promise((resolve,reject)=>{const tx=db.transaction('shards','readwrite');tx.objectStore('shards').put({key,modelId,revision,shardId:shard.id,bytes:blob.size,sha256:actual,blob,savedAt:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('cache-write-failed'));tx.onabort=()=>reject(tx.error||Error('cache-write-aborted'));});
-  return {ok:true,key,bytes:blob.size,verified:true,usedBytes:next,maxBytes};
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction('shards','readwrite'),store=tx.objectStore('shards');
+   eviction.evictKeys.forEach(oldKey=>store.delete(oldKey));
+   store.put({key,modelId,revision,shardId:shard.id,bytes:blob.size,sha256:actual,blob,savedAt:Date.now()});
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('cache-write-failed'));tx.onabort=()=>reject(tx.error||Error('cache-write-aborted'));
+  });
+  return {ok:true,key,bytes:blob.size,verified:true,usedBytes:eviction.usedBytes,maxBytes,evictedEntries:eviction.evictKeys.length,evictedKeys:eviction.evictKeys};
  };
  const get=async(modelId,revision,shard)=>{
   const key=keyOf(modelId,revision,shard&&shard.id);if(!key||!shard)throw Error('cache-key-invalid');
@@ -1594,8 +1612,13 @@ async function auditVerifiedShardCacheContract(){
  const oversized=createNemuVerifiedShardCache({maxBytes:2});
  let budgetRejected=false;try{await oversized.put('fixture','r1',{id:'s1',sizeBytes:3,sha256:hash},blob);}catch(err){budgetRejected=String(err.message).includes('exceeds-budget');}
  let badHashRejected=false;try{await cache.put('fixture','r1',{id:'s1',sizeBytes:3,sha256:'0'.repeat(64)},blob);}catch(err){badHashRejected=String(err.message).includes('hash-mismatch');}
- const ok=hash==='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'&&budgetRejected&&badHashRejected;
- return {ok,sha256KnownVector:hash,budgetRejected,badHashRejected,indexedDBAvailable:cache.supported,persistentCacheRuntimeTested:false};
+ const evictionPlan=planNemuCacheEviction([
+  {key:'old-a',bytes:7,savedAt:1},{key:'newer-b',bytes:6,savedAt:2},{key:'replace-c',bytes:5,savedAt:3}
+ ],8,16,'replace-c');
+ const evictionOrderOK=evictionPlan.ok&&evictionPlan.evictKeys.length===1&&evictionPlan.evictKeys[0]==='old-a'&&evictionPlan.usedBytes===14;
+ const oversizedRejected=!planNemuCacheEviction([{key:'x',bytes:4,savedAt:1}],20,16,'').ok;
+ const ok=hash==='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'&&budgetRejected&&badHashRejected&&evictionOrderOK&&oversizedRejected;
+ return {ok,sha256KnownVector:hash,budgetRejected,badHashRejected,evictionOrderOK,oversizedRejected,indexedDBAvailable:cache.supported,persistentCacheRuntimeTested:false};
 }
 
 
@@ -1727,7 +1750,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.873",
+  version:"3.874",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
