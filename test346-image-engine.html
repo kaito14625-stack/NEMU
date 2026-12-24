@@ -615,6 +615,53 @@ async function createOrtSessionWithExternalData(ort,modelBytes,manifest,shardBuf
  return {session,externalDataFiles:built.fileCount,externalDataBytes:built.totalBytes};
 }
 window.__NEMU_CREATE_ORT_SESSION_WITH_EXTERNAL_DATA__=createOrtSessionWithExternalData;
+async function verifyOnnxExternalShardIntegrity(manifest,shardBuffers,options={}){
+ const fail=reason=>({ok:false,reason,verifiedShards:0,verifiedBytes:0});
+ if(!manifest||!Array.isArray(manifest.shards)||!shardBuffers||typeof shardBuffers!=='object')return fail('integrity-manifest-contract-invalid');
+ const maxFiles=Number.isSafeInteger(options.maxFiles)?Math.min(32,options.maxFiles):16;
+ const maxSingleBytes=Number.isSafeInteger(options.maxSingleBytes)?Math.min(268435456,options.maxSingleBytes):134217728;
+ const maxTotalBytes=Number.isSafeInteger(options.maxTotalBytes)?Math.min(536870912,options.maxTotalBytes):268435456;
+ if(manifest.shards.length>maxFiles)return fail('integrity-file-count-limit');
+ const digestBytes=options.digestBytes;
+ const cryptoObject=typeof crypto!=='undefined'?crypto:null;
+ if(typeof digestBytes!=='function'&&(!cryptoObject||!cryptoObject.subtle||typeof cryptoObject.subtle.digest!=='function'))return fail('integrity-webcrypto-unavailable');
+ let total=0,verified=0;const seen=new Set();
+ for(const shard of manifest.shards){
+  if(!shard||typeof shard.id!=='string'||!shard.id||seen.has(shard.id)||typeof shard.sha256!=='string'||! /^[a-f0-9]{64}$/i.test(shard.sha256))return fail('integrity-shard-metadata-invalid');
+  seen.add(shard.id);
+  const payload=shardBuffers[shard.id];let size=0;
+  if(typeof Blob!=='undefined'&&payload instanceof Blob)size=payload.size;
+  else if(payload instanceof Uint8Array)size=payload.byteLength;
+  else if(payload instanceof ArrayBuffer)size=payload.byteLength;
+  else return fail('integrity-shard-payload-invalid');
+  if(!Number.isSafeInteger(size)||size<=0||size>maxSingleBytes)return fail('integrity-single-file-size-limit');
+  total+=size;if(!Number.isSafeInteger(total)||total>maxTotalBytes)return fail('integrity-total-size-limit');
+  let bytes;
+  try{bytes=payload instanceof Uint8Array?payload:(payload instanceof ArrayBuffer?new Uint8Array(payload):new Uint8Array(await payload.arrayBuffer()));}catch(e){return fail('integrity-payload-read-failed');}
+  if(bytes.byteLength!==size)return fail('integrity-payload-size-changed');
+  let digest;
+  try{digest=typeof digestBytes==='function'?await digestBytes(bytes):await cryptoObject.subtle.digest('SHA-256',bytes);}catch(e){return fail('integrity-digest-failed');}
+  const hex=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+  if(hex.toLowerCase()!==shard.sha256.toLowerCase())return fail('integrity-sha256-mismatch');
+  verified++;
+ }
+ if(verified!==manifest.shards.length)return fail('integrity-shard-count-mismatch');
+ return {ok:true,verifiedShards:verified,verifiedBytes:total,algorithm:'SHA-256',allShardsVerified:true};
+}
+window.__NEMU_VERIFY_ONNX_EXTERNAL_SHARDS__=verifyOnnxExternalShardIntegrity;
+async function createVerifiedOrtSessionWithExternalData(ort,modelBytes,manifest,shardBuffers,sessionOptions={}){
+ const integrity=await verifyOnnxExternalShardIntegrity(manifest,shardBuffers,{
+  maxFiles:sessionOptions.maxExternalDataFiles,
+  maxSingleBytes:sessionOptions.maxExternalShardBytes,
+  maxTotalBytes:sessionOptions.maxExternalDataBytes,
+  digestBytes:sessionOptions.digestBytes
+ });
+ if(!integrity.ok)throw Error(integrity.reason);
+ const safeOptions={...sessionOptions};delete safeOptions.digestBytes;
+ const created=await createOrtSessionWithExternalData(ort,modelBytes,manifest,shardBuffers,safeOptions);
+ return {...created,integrityVerified:true,integrityAlgorithm:'SHA-256',verifiedExternalDataBytes:integrity.verifiedBytes};
+}
+window.__NEMU_CREATE_VERIFIED_ORT_SESSION__=createVerifiedOrtSessionWithExternalData;
 function createOrtSessionPool(options={}){
  const maxSessions=Number.isSafeInteger(options.maxSessions)?Math.max(1,Math.min(8,options.maxSessions)):2;
  const hardByteCap=4294967296;
@@ -2084,7 +2131,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.909",
+  version:"3.910",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -2782,7 +2829,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.909-image-external-range-receiver",
+    version:"3.910-image-shard-integrity-bridge",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
