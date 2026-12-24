@@ -518,7 +518,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.885 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.886 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -556,7 +556,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · IMAGE STUDIO 3.885 · ANIME FINISH</footer>
+<footer>NEMU TEST · IMAGE STUDIO 3.886 · ANIME FINISH</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1119,7 +1119,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.885";
+const VERSION="3.886";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -7426,20 +7426,37 @@ document.addEventListener("visibilitychange",()=>{
  /* 復帰時も自動回帰テストを実行せず、UI応答性を優先する。 */
 });
 
-if(document.readyState==="loading"){
- const safeBoot=()=>{
- try{init();}
- catch(error){
+const safeBoot=()=>{
+ if(window.__NEMU360_INIT__)return;
+ try{
+  init();
+ }catch(error){
   console.error("NEMU startup failed:",error);
-  const status=$("llmStatusText");
-  if(status)status.textContent="起動処理でエラーが発生しました。再読み込みしてください。";
-  const search=$("searchStatus");
-  if(search)search.textContent="起動エラー："+String(error&&error.message||error);
   window.__NEMU360_INIT__=false;
+  const status=$("llmStatusText");
+  if(status)status.textContent="起動エラー：基本操作の復旧を試みています。";
+  const search=$("searchStatus");
+  if(search)search.textContent="初期化エラー："+String(error&&error.message||error);
+  /* 初期化の途中で失敗しても、送信操作だけは独立して復旧する */
+  const input=$("input"),button=$("sendButton");
+  if(input&&button&&!button.dataset.emergencyBound){
+   button.dataset.emergencyBound="1";
+   button.addEventListener("click",()=>{
+    try{if(typeof sendMessage==="function")sendMessage();}catch(e){console.error("NEMU emergency send:",e);}
+   });
+   input.addEventListener("keydown",e=>{
+    if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)&&!e.isComposing){
+     e.preventDefault();
+     try{if(typeof sendMessage==="function")sendMessage();}catch(err){console.error("NEMU emergency send:",err);}
+    }
+   });
+  }
  }
 };
 if(document.readyState==="loading"){
  document.addEventListener("DOMContentLoaded",safeBoot,{once:true});
+ /* DOMContentLoadedの取りこぼしや初期化競合に備えた一度だけの保険 */
+ setTimeout(()=>{if(!window.__NEMU360_INIT__)safeBoot();},1200);
 }else{
  safeBoot();
 }
