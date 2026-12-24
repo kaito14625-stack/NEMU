@@ -1533,8 +1533,9 @@ async function materializeVerifiedInferenceTensors(manifest,session,bufferMap,lo
  const memoryPlan=planModelChunks(96*1048576,32*1048576);
  add('ローダー状態遷移',loaderTests.ok?'検証→確認済み→準備完了／失敗・取消を確認':'状態遷移テスト失敗',loaderTests.ok?'good':'bad');
  add('メモリ段階処理','最大 '+memoryPlan.chunkBytes/1048576+' MB/chunk・総量 '+memoryPlan.totalChunks+' chunk','');
- const cacheContract=await auditVerifiedShardCacheContract();add('検証済みShard永続キャッシュ契約',cacheContract.ok?'SHA-256・容量上限・不正ハッシュ拒否を確認（IndexedDB保存自体は未実行）':'失敗: '+JSON.stringify(cacheContract),cacheContract.ok?'good':'bad');\n const finalOK=ok&&loaderTests.ok&&memoryPlan.ok&&realBufferTest&&rejectTests&&chunkTests&&chunkPackageOK&&tensorStreamOK&&ortAdapterOK&&ortOutputOK&&cacheContract.ok;
- return {ok:finalOK,structureOK,schemaOK,uniqueShardIds,shardValid,pathSafetyOK,uniqueTensorNames,tensorValid,noOverlap,totalBytes,downloadedBytes:0,hashAvailable,hashVerified,fixtureHash,expectedFixtureHash,hashError,actualModelWeights:false,synthetic:true,loader:{ok:loaderTests.ok,states:loaderTests.states},verifiedBufferTest:{ok:realBufferTest,verifiedBytes:verifiedLoad.verifiedBytes,verifiedShards:verifiedLoad.verifiedShards,corruptRejected:!corruptLoad.ok,sizeMismatchRejected:!wrongSizeLoad.ok},memoryPlan,checks:['schema','shard-id','safe-relative-path','sha256-format','tensor-name-unique','tensor-byte-length','alignment','safe-integer-range','shard-boundary','overlap','sha256-known-vector','loader-state-machine','chunk-memory-plan','real-buffer-sha256','corrupt-buffer-rejection','size-mismatch-rejection','blob-chunk-stream-hash','chunk-corruption-rejection','chunk-gap-rejection','chunk-memory-budget-enforcement','blob-backed-package-loader-integration','verified-tensor-range-streaming','tensor-corruption-rejection','tensor-bounds-rejection','ort-tensor-dtype-decoding','ort-input-name-validation','ort-input-shape-validation','ort-input-missing-rejection','ort-input-unexpected-rejection','ort-output-name-validation','ort-output-type-validation','ort-output-shape-validation','ort-output-data-length-validation','ort-output-memory-limit','verified-shard-cache-hash','verified-shard-cache-budget','verified-shard-cache-corruption-rejection']};
+ const cacheContract=await auditVerifiedShardCacheContract();add('検証済みShard永続キャッシュ契約',cacheContract.ok?'SHA-256・容量上限・不正ハッシュ拒否を確認（IndexedDB保存自体は未実行）':'失敗: '+JSON.stringify(cacheContract),cacheContract.ok?'good':'bad');
+ const shardUrlContract=await auditNemuShardUrlContract();add('Shard取得URL・通信安全性',shardUrlContract.ok?'HTTPS・同一オリジン・相対パス制約を確認（実通信は未実行）':'失敗: '+JSON.stringify(shardUrlContract),shardUrlContract.ok?'good':'bad');\n const finalOK=ok&&loaderTests.ok&&memoryPlan.ok&&realBufferTest&&rejectTests&&chunkTests&&chunkPackageOK&&tensorStreamOK&&ortAdapterOK&&ortOutputOK&&cacheContract.ok&&shardUrlContract.ok;
+ return {ok:finalOK,structureOK,schemaOK,uniqueShardIds,shardValid,pathSafetyOK,uniqueTensorNames,tensorValid,noOverlap,totalBytes,downloadedBytes:0,hashAvailable,hashVerified,fixtureHash,expectedFixtureHash,hashError,actualModelWeights:false,synthetic:true,loader:{ok:loaderTests.ok,states:loaderTests.states},verifiedBufferTest:{ok:realBufferTest,verifiedBytes:verifiedLoad.verifiedBytes,verifiedShards:verifiedLoad.verifiedShards,corruptRejected:!corruptLoad.ok,sizeMismatchRejected:!wrongSizeLoad.ok},memoryPlan,checks:['schema','shard-id','safe-relative-path','sha256-format','tensor-name-unique','tensor-byte-length','alignment','safe-integer-range','shard-boundary','overlap','sha256-known-vector','loader-state-machine','chunk-memory-plan','real-buffer-sha256','corrupt-buffer-rejection','size-mismatch-rejection','blob-chunk-stream-hash','chunk-corruption-rejection','chunk-gap-rejection','chunk-memory-budget-enforcement','blob-backed-package-loader-integration','verified-tensor-range-streaming','tensor-corruption-rejection','tensor-bounds-rejection','ort-tensor-dtype-decoding','ort-input-name-validation','ort-input-shape-validation','ort-input-missing-rejection','ort-input-unexpected-rejection','ort-output-name-validation','ort-output-type-validation','ort-output-shape-validation','ort-output-data-length-validation','ort-output-memory-limit','verified-shard-cache-hash','verified-shard-cache-budget','verified-shard-cache-corruption-rejection','shard-fetch-url-same-origin','shard-fetch-path-traversal-rejection','shard-fetch-https-only']};
 }
 
 function createNemuVerifiedShardCache(options={}){
@@ -1596,6 +1597,65 @@ async function auditVerifiedShardCacheContract(){
  return {ok,sha256KnownVector:hash,budgetRejected,badHashRejected,indexedDBAvailable:cache.supported,persistentCacheRuntimeTested:false};
 }
 
+
+function resolveNemuShardUrl(baseUrl,relativeFile){
+ if(typeof baseUrl!=='string'||!baseUrl.trim()||!safeModelPath(relativeFile))throw Error('shard-url-contract-invalid');
+ const base=new URL(baseUrl,location.href);
+ if(base.protocol!=='https:'||base.username||base.password)throw Error('shard-base-url-must-be-https');
+ if(!base.pathname.endsWith('/'))base.pathname+='/';
+ const resolved=new URL(relativeFile,base);
+ if(resolved.origin!==base.origin||resolved.username||resolved.password||resolved.hash)throw Error('shard-url-origin-or-path-rejected');
+ return resolved.href;
+}
+window.__NEMU_RESOLVE_SHARD_URL__=resolveNemuShardUrl;
+async function fetchVerifiedModelPackage(manifest,options={}){
+ const signal=options.signal,check=()=>{if(signal&&signal.aborted)throw Error('model-fetch-cancelled');};
+ if(!manifest||manifest.schema!=='nemu.model.package.v1'||!Array.isArray(manifest.shards)||!manifest.shards.length)throw Error('model-fetch-manifest-invalid');
+ if(typeof fetch!=='function'||!globalThis.crypto?.subtle)throw Error('model-fetch-runtime-unavailable');
+ const baseUrl=options.baseUrl;if(typeof baseUrl!=='string'||!baseUrl.trim())throw Error('model-fetch-base-url-required');
+ const cache=options.cache===true?createNemuVerifiedShardCache(options.cacheOptions||{}):(options.cache&&typeof options.cache.get==='function'?options.cache:null);
+ const cacheRequired=options.cacheRequired===true;
+ const payloads=Object.create(null),report={cacheHits:0,downloadedShards:0,downloadedBytes:0,cacheWrites:0,cacheWriteFailures:[],shards:[]};
+ for(let i=0;i<manifest.shards.length;i++){
+  check();const shard=manifest.shards[i];if(!shard||typeof shard.id!=='string'||!Number.isSafeInteger(shard.sizeBytes)||shard.sizeBytes<=0||!validHash(shard.sha256))throw Error('model-fetch-shard-metadata-invalid');
+  let blob=null,source='network';
+  if(cache){
+   try{const hit=await cache.get(manifest.modelId,manifest.revision,shard);if(hit&&hit.hit&&hit.verified){blob=hit.blob;source='verified-cache';report.cacheHits++;}}
+   catch(err){report.cacheWriteFailures.push({shardId:shard.id,stage:'cache-read',reason:String(err&&err.message||err)});if(cacheRequired)throw err;}
+  }
+  if(!blob){
+   const url=resolveNemuShardUrl(baseUrl,shard.file);
+   let response;try{response=await fetch(url,{method:'GET',signal,credentials:'omit',cache:'no-store',redirect:'error'});}catch(err){throw Error('model-shard-fetch-failed-'+shard.id+':'+String(err&&err.message||err));}
+   if(!response||!response.ok||response.type==='opaque')throw Error('model-shard-http-failed-'+shard.id+'-'+(response?response.status:'no-response'));
+   const declared=response.headers&&response.headers.get?response.headers.get('content-length'):null;
+   if(declared!==null&&declared!==''&&Number(declared)!==shard.sizeBytes)throw Error('model-shard-content-length-mismatch-'+shard.id);
+   blob=await response.blob();check();
+   if(blob.size!==shard.sizeBytes)throw Error('model-shard-size-mismatch-'+shard.id);
+   const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+   if(actual!==shard.sha256.toLowerCase())throw Error('model-shard-sha256-mismatch-'+shard.id);
+   report.downloadedShards++;report.downloadedBytes+=blob.size;
+   if(cache){
+    try{await cache.put(manifest.modelId,manifest.revision,shard,blob);report.cacheWrites++;}
+    catch(err){report.cacheWriteFailures.push({shardId:shard.id,stage:'cache-write',reason:String(err&&err.message||err)});if(cacheRequired)throw err;}
+   }
+  }
+  payloads[shard.id]=blob;report.shards.push({id:shard.id,source,bytes:blob.size});
+  if(typeof options.onProgress==='function'){try{options.onProgress({phase:'shard-ready',index:i+1,total:manifest.shards.length,shardId:shard.id,source,downloadedBytes:report.downloadedBytes});}catch(err){}}
+ }
+ check();
+ const loaded=await loadVerifiedModelPackage(manifest,payloads,options.loader,{...(options.loaderOptions||{}),signal,onProgress:options.onProgress});
+ if(!loaded||!loaded.ok)throw Error('model-package-verification-failed-'+(loaded&&loaded.reason||'unknown'));
+ return {ok:true,loaded,report,payloads,persistentCacheUsed:!!cache,downloadedBytes:report.downloadedBytes,cacheHits:report.cacheHits,actualModelWeights:false,networkAndCachePipeline:true};
+}
+window.__NEMU_FETCH_VERIFIED_MODEL_PACKAGE__=fetchVerifiedModelPackage;
+async function auditNemuShardUrlContract(){
+ let safe=false,escapeRejected=false,nonHttpsRejected=false;
+ try{const u=resolveNemuShardUrl('https://models.example.test/weights/','part-01.bin');safe=new URL(u).href==='https://models.example.test/weights/part-01.bin';}catch(err){}
+ try{resolveNemuShardUrl('https://models.example.test/weights/','../secret.bin');}catch(err){escapeRejected=true;}
+ try{resolveNemuShardUrl('http://models.example.test/weights/','part-01.bin');}catch(err){nonHttpsRejected=true;}
+ return {ok:safe&&escapeRejected&&nonHttpsRejected,sameOriginHttps:safe,pathTraversalRejected:escapeRejected,httpRejected:nonHttpsRejected,networkFetchExecuted:false};
+}
+
 function createNemuModelLoader(){
  const allowed={idle:['validating'],validating:['verified','failed','cancelled'],verified:['ready','failed','cancelled'],ready:['idle'],failed:['idle','validating'],cancelled:['idle','validating']};
  let state='idle',generation=0,reason='';
@@ -1620,7 +1680,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.871",
+  version:"3.872",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
