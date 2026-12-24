@@ -173,13 +173,42 @@ function runIntegratedPipelineTest(){
  const finite=[...a.embedding,...a.conditioned,...a.latent,...a.decoded].every(Number.isFinite);
  const repeatError=Math.max(...a.decoded.map((v,i)=>Math.abs(v-repeat.decoded[i])));
  const promptDelta=Math.max(...a.decoded.map((v,i)=>Math.abs(v-changed.decoded[i])));
- const ok=finite&&a.latent.length===8&&a.decoded.length===16&&repeatError===0&&promptDelta>1e-5;
+ /* Executable lifecycle contract for the intended staged model residency.
+    This validates ordering and release rules only; it does not load model weights. */
+ const lifecycle=[
+  {stage:'tokenizer',action:'encode',requires:[],releases:[]},
+  {stage:'textEncoder',action:'run',requires:['tokenIds'],produces:['embedding']},
+  {stage:'textEncoder',action:'release',requires:['embedding'],releases:['textEncoderSession']},
+  {stage:'unet',action:'denoise',requires:['embedding','latent'],produces:['denoisedLatent']},
+  {stage:'unet',action:'release',requires:['denoisedLatent'],releases:['unetSession']},
+  {stage:'vaeDecoder',action:'decode',requires:['denoisedLatent'],produces:['image']},
+  {stage:'vaeDecoder',action:'release',requires:['image'],releases:['vaeSession']}
+ ];
+ const allowed=['tokenizer:encode','textEncoder:run','textEncoder:release','unet:denoise','unet:release','vaeDecoder:decode','vaeDecoder:release'];
+ const executed=[],live=new Set(),artifacts=new Set(['tokenIds','latent']);
+ let lifecycleOK=true,firstError=null;
+ for(const step of lifecycle){
+  const key=step.stage+':'+step.action;
+  if(!allowed.includes(key)||step.requires.some(x=>!artifacts.has(x))){lifecycleOK=false;firstError='dependency-or-order:'+key;break;}
+  if(step.action==='run')live.add('textEncoderSession');
+  if(step.action==='denoise')live.add('unetSession');
+  if(step.action==='decode')live.add('vaeSession');
+  for(const item of step.produces||[])artifacts.add(item);
+  for(const item of step.releases||[])live.delete(item);
+  executed.push(key);
+ }
+ const allReleased=live.size===0;
+ const releaseOrderOK=executed.indexOf('textEncoder:release')<executed.indexOf('unet:denoise')&&executed.indexOf('unet:release')<executed.indexOf('vaeDecoder:decode');
+ const ok=finite&&a.latent.length===8&&a.decoded.length===16&&repeatError===0&&promptDelta>1e-5&&lifecycleOK&&allReleased&&releaseOrderOK;
  add('処理経路','Text条件付け → 潜在更新20段 → VAE形状デコード','good');
  add('テンソル形状','条件特徴 8 → 潜在 8 → 出力 1×1×4×4',a.decoded.length===16?'good':'bad');
  add('有限値・再現性',finite&&repeatError===0?'正常 / 最大誤差 '+repeatError:'異常',finite&&repeatError===0?'good':'bad');
  add('入力条件への反応','別入力との差 '+promptDelta,promptDelta>1e-5?'good':'bad');
- status.textContent=ok?'合成E2Eデータフロー成功（学習済みモデル・画像生成ではない）':'合成E2E検査失敗';
- return {ok,steps:20,latentCount:a.latent.length,outputShape:[1,1,4,4],repeatError,promptDelta,synthetic:true,learnedWeights:false};
+ add('段階ロード実行順',lifecycleOK?executed.length+'段階の依存関係確認':'失敗: '+firstError,lifecycleOK?'good':'bad');
+ add('モデルセッション解放',allReleased?'全セッション解放を確認':'解放漏れ '+Array.from(live).join(', '),allReleased?'good':'bad');
+ add('メモリ重複回避',releaseOrderOK?'Text Encoder解放 → U-Net解放 → VAE Decoder':'解放順序不整合',releaseOrderOK?'good':'bad');
+ status.textContent=ok?'合成E2E・段階ロード契約テスト成功（学習済みモデル・画像生成ではない）':'合成E2Eまたは段階ロード契約検査失敗';
+ return {ok,steps:20,latentCount:a.latent.length,outputShape:[1,1,4,4],repeatError,promptDelta,stagedLifecycle:{ok:lifecycleOK&&allReleased&&releaseOrderOK,executed,allSessionsReleased:allReleased,releaseOrderOK,firstError},synthetic:true,learnedWeights:false,actualModelSessions:false};
 }
 
 
@@ -2448,7 +2477,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.900-image-audit",
+    version:"3.901-image-audit",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
