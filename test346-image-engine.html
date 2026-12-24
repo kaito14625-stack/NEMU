@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.924</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.925</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
@@ -2669,7 +2669,7 @@ window.__NEMU_IMAGE_PREFLIGHT_READY__=Promise.resolve({
 });
 window.__NEMU_IMAGE_PREFLIGHT__={status:'deferred',reason:'heavy-tests-disabled-on-startup'};
 $('runRealModelAudit').addEventListener('click',async()=>{const b=$('runRealModelAudit');b.disabled=true;try{await runRealModelManifestAudit();}catch(e){console.error(e);}finally{b.disabled=false;}});
-$('runRealOnnxGraphAudit').addEventListener('click',async()=>{const b=$('runRealOnnxGraphAudit'),host=$('realOnnxGraphRows'),status=$('realOnnxGraphStatus');b.disabled=true;host.replaceChildren();status.textContent='実ONNXグラフを順番に取得・解析中（重みは取得しません）…';const add=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),z=document.createElement('span');a.textContent=k;z.className='value '+c;z.textContent=v;d.append(a,z);host.append(d);};try{const report=await runTinySdRealOnnxGraphAudit({onProgress:p=>{status.textContent=p.component+' グラフ取得中 '+(p.receivedBytes/1048576).toFixed(1)+' MB';}});for(const part of report.components){add(part.component,part.ok?'解析成功 / '+part.graph.nodeCount+' nodes / '+part.graph.externalInitializerCount+' external tensors':part.reason,part.ok?'good':'bad');if(part.ok){add(part.component+' I/O',part.graph.inputs.map(x=>x.name+':'+x.dimensions.join('×')).join(' / ')+' → '+part.graph.outputs.map(x=>x.name+':'+x.dimensions.join('×')).join(' / '),'good');add(part.component+' 量子化演算',part.quantizedOperators.length?part.quantizedOperators.map(x=>x.name+'×'+x.count).join(' / '):'対象演算子を確認できず','warn');}}for(const check of report.ioChecks||[])add('接続検査 '+check.id,check.ok?'一致':'不一致',check.ok?'good':'bad');add('取得量',(report.downloadedBytes/1048576).toFixed(2)+' MB（ONNX構造のみ）','good');add('学習済み重み','未取得','good');status.textContent=report.ok?'実ONNXグラフ解析完了。演算実行は未検証です。':'グラフ構造の検査に失敗：'+report.reason;}catch(e){status.textContent='検査失敗：'+(e?.message||String(e));}finally{b.disabled=false;}});$('runOrt').addEventListener('click',runOrtInference);
+$('runRealOnnxGraphAudit').addEventListener('click',async()=>{const b=$('runRealOnnxGraphAudit'),host=$('realOnnxGraphRows'),status=$('realOnnxGraphStatus');b.disabled=true;host.replaceChildren();status.textContent='実ONNXグラフを順番に取得・解析中（重みは取得しません）…';const add=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),z=document.createElement('span');a.textContent=k;z.className='value '+c;z.textContent=v;d.append(a,z);host.append(d);};try{const report=await runTinySdRealOnnxGraphAudit({onProgress:p=>{status.textContent=p.component+' グラフ取得中 '+(p.receivedBytes/1048576).toFixed(1)+' MB';}});const registryTest=runTinySdOrtSessionRegistrySelfTest();add('ORT実セッション結合契約',registryTest.ok?'3ステージの入出力照合テスト成功':'失敗',registryTest.ok?'good':'bad');for(const part of report.components){add(part.component,part.ok?'解析成功 / '+part.graph.nodeCount+' nodes / '+part.graph.externalInitializerCount+' external tensors':part.reason,part.ok?'good':'bad');if(part.ok){add(part.component+' I/O',part.graph.inputs.map(x=>x.name+':'+x.dimensions.join('×')).join(' / ')+' → '+part.graph.outputs.map(x=>x.name+':'+x.dimensions.join('×')).join(' / '),'good');add(part.component+' 量子化演算',part.quantizedOperators.length?part.quantizedOperators.map(x=>x.name+'×'+x.count).join(' / '):'対象演算子を確認できず','warn');}}for(const check of report.ioChecks||[])add('接続検査 '+check.id,check.ok?'一致':'不一致',check.ok?'good':'bad');add('取得量',(report.downloadedBytes/1048576).toFixed(2)+' MB（ONNX構造のみ）','good');add('学習済み重み','未取得','good');status.textContent=report.ok?'実ONNXグラフ解析完了。演算実行は未検証です。':'グラフ構造の検査に失敗：'+report.reason;}catch(e){status.textContent='検査失敗：'+(e?.message||String(e));}finally{b.disabled=false;}});$('runOrt').addEventListener('click',runOrtInference);
 $('run').addEventListener('click',run);
 $('runTop').addEventListener('click',()=>{$('topStatus').textContent='テスト実行中…';run().then(()=>{$('topStatus').textContent='診断結果を下の一覧で確認してください。'}).catch(err=>{$('topStatus').textContent='失敗: '+err.message});});
 
@@ -3125,6 +3125,64 @@ async function runTinySdRealOnnxGraphAuditSelfTest(){
 }
 window.__NEMU_TINY_SD_REAL_ONNX_GRAPH_AUDIT_SELF_TEST__=runTinySdRealOnnxGraphAuditSelfTest;
 
+function validateTinySdOrtSessionAgainstGraph(session,graphReport){
+ const fail=reason=>({ok:false,reason,graphContractVerified:false,runtimeSessionNamesVerified:false,actualInferenceVerified:false});
+ if(!session||!Array.isArray(session.inputNames)||!Array.isArray(session.outputNames)||!graphReport?.ok||!graphReport.graph||!Array.isArray(graphReport.graph.inputs)||!Array.isArray(graphReport.graph.outputs))return fail('ort-graph-session-contract-input-invalid');
+ const unique=a=>new Set(a).size===a.length;
+ if(!unique(session.inputNames)||!unique(session.outputNames))return fail('ort-session-duplicate-io-name');
+ const graphInputs=graphReport.graph.inputs.map(x=>x.name),graphOutputs=graphReport.graph.outputs.map(x=>x.name);
+ const same=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
+ if(!same(session.inputNames,graphInputs))return {...fail('ort-session-input-names-differ-from-graph'),expected:graphInputs,actual:session.inputNames.slice()};
+ if(!same(session.outputNames,graphOutputs))return {...fail('ort-session-output-names-differ-from-graph'),expected:graphOutputs,actual:session.outputNames.slice()};
+ const typeMap={1:'float32',2:'uint8',3:'int8',4:'uint16',5:'int16',6:'int32',7:'int64',8:'string',9:'bool',10:'float16',11:'float64',12:'uint32',13:'uint64',16:'bfloat16'};
+ const inspectMetadata=(kind,infos,raw)=>{
+  if(!raw)return {available:false,ok:true,checked:0,issues:[]};
+  const entries=Array.isArray(raw)?raw.map(x=>[x?.name,x]):Object.entries(raw);
+  const byName=new Map(entries.filter(x=>typeof x[0]==='string').map(([name,value])=>[name,value]));
+  const issues=[];let checked=0;
+  for(const info of infos){const meta=byName.get(info.name);if(!meta)continue;checked++;
+   const type=meta.type||meta.dataType||meta.tensorType;
+   if(type&&typeMap[info.elemType]&&String(type).toLowerCase()!==typeMap[info.elemType])issues.push({name:info.name,field:'type',graph:typeMap[info.elemType],session:String(type)});
+   const dims=meta.dimensions||meta.dims||meta.shape;
+   if(Array.isArray(dims)&&Array.isArray(info.dimensions)&&dims.length===info.dimensions.length){for(let i=0;i<dims.length;i++){const expected=info.dimensions[i];if(Number.isSafeInteger(expected)&&Number.isSafeInteger(dims[i])&&expected!==dims[i])issues.push({name:info.name,field:'dimension-'+i,graph:expected,session:dims[i]});}}
+  }
+  return {available:true,ok:issues.length===0,checked,issues};
+ };
+ const inputMeta=inspectMetadata('input',graphReport.graph.inputs,session.inputMetadata);
+ const outputMeta=inspectMetadata('output',graphReport.graph.outputs,session.outputMetadata);
+ if(!inputMeta.ok||!outputMeta.ok)return {...fail('ort-session-tensor-metadata-mismatch'),inputMetadata:inputMeta,outputMetadata:outputMeta};
+ return {ok:true,graphContractVerified:true,runtimeSessionNamesVerified:true,actualInferenceVerified:false,inputNames:session.inputNames.slice(),outputNames:session.outputNames.slice(),inputMetadata:inputMeta,outputMetadata:outputMeta};
+}
+window.__NEMU_VALIDATE_ORT_SESSION_GRAPH_CONTRACT__=validateTinySdOrtSessionAgainstGraph;
+function createTinySdOrtSessionRegistry(sessions,graphReports){
+ const fail=reason=>({ok:false,reason,registry:null,actualInferenceVerified:false});
+ if(!sessions||!Array.isArray(graphReports)||graphReports.length!==3)return fail('ort-session-registry-input-invalid');
+ const registry={},checks=[];
+ for(const id of ['textEncoder','unet','vaeDecoder']){
+  const report=graphReports.find(x=>x.component===id),session=sessions[id];
+  const check=validateTinySdOrtSessionAgainstGraph(session,report);checks.push({component:id,...check});
+  if(!check.ok)return {...fail('ort-session-registry-contract-failed:'+id),checks};
+  registry[id]={session,graphReport:report,contract:check};
+ }
+ return {ok:true,registry,checks,graphContractVerified:true,sessionNamesVerified:true,actualInferenceVerified:false,weightsDownloaded:false};
+}
+window.__NEMU_CREATE_TINY_SD_ORT_SESSION_REGISTRY__=createTinySdOrtSessionRegistry;
+function runTinySdOrtSessionRegistrySelfTest(){
+ const report=(component,inputs,outputs)=>({ok:true,component,graph:{inputs:inputs.map(name=>({name,elemType:1,dimensions:[1,2]})),outputs:outputs.map(name=>({name,elemType:1,dimensions:[1,2]}))}});
+ const reports=[report('textEncoder',['input_ids'],['last_hidden_state']),report('unet',['sample','timestep','encoder_hidden_states'],['out_sample']),report('vaeDecoder',['latent_sample'],['sample'])];
+ const sessions={
+  textEncoder:{inputNames:['input_ids'],outputNames:['last_hidden_state']},
+  unet:{inputNames:['sample','timestep','encoder_hidden_states'],outputNames:['out_sample']},
+  vaeDecoder:{inputNames:['latent_sample'],outputNames:['sample']}
+ };
+ const registry=createTinySdOrtSessionRegistry(sessions,reports);
+ const bad=createTinySdOrtSessionRegistry({...sessions,unet:{inputNames:['sample','timestep'],outputNames:['out_sample']}},reports);
+ const metaMismatch=validateTinySdOrtSessionAgainstGraph({inputNames:['input_ids'],outputNames:['last_hidden_state'],inputMetadata:{input_ids:{type:'float32',dimensions:[1,3]}}},reports[0]);
+ return {ok:registry.ok&&!bad.ok&&!metaMismatch.ok&&registry.actualInferenceVerified===false,registered:Object.keys(registry.registry||{}),badSessionRejected:!bad.ok,metadataMismatchRejected:!metaMismatch.ok};
+}
+window.__NEMU_TINY_SD_ORT_SESSION_REGISTRY_SELF_TEST__=runTinySdOrtSessionRegistrySelfTest;
+
+
 async function runRealModelManifestAudit(){
  const host=$('realModelRows'),status=$('realModelStatus');
  if(!host||!status)return {ok:false,reason:'real-model-audit-ui-missing'};
@@ -3296,7 +3354,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.924-onnx-graph-runtime-audit",
+    version:"3.925-graph-bound-session-registry",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
