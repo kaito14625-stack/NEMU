@@ -3172,8 +3172,9 @@ async function createChatImage(prompt){
  details.open=true;
  if(!frame.contentWindow)throw Error("画像エンジンiframeを起動できません");
  const expectedEngineVersion="3.970";
- const engineIsCurrent=()=>{try{const w=frame.contentWindow;return !!(w&&w.__NEMU_IMAGE_ENGINE_VERSION__===expectedEngineVersion&&typeof w.__NEMU_RUN_REAL_TINY_SD_IMAGE_GENERATION__==="function"&&typeof w.__NEMU_ONNX_GRAPH_INSPECTOR__==="function"&&typeof w.safeModelPath==="function");}catch{return false;}};
+ const engineIsCurrent=()=>{try{const w=frame.contentWindow;return !!(w&&w.__NEMU_IMAGE_ENGINE_VERSION__===expectedEngineVersion&&typeof w.__NEMU_RUN_REAL_TINY_SD_IMAGE_GENERATION__==="function");}catch{return false;}};
  if(!engineIsCurrent()){
+  frame.loading="eager";
   frame.dataset.nemuBridgeReady="";
   frame.src="./test346-image-engine.html?v=20261225-970b&boot="+Date.now();
  }
@@ -3206,7 +3207,7 @@ async function createChatImage(prompt){
      return;
     }
     if(Date.now()-startedAt>=timeoutMs){
-     finish(Error("画像エンジン3.970の起動が60秒以内に完了しませんでした。古いエンジンを誤って実行しないよう停止しました。"));
+     const w=frame.contentWindow;const diag={readyState:(()=>{try{return w.document.readyState;}catch{return "unavailable";}})(),version:(()=>{try{return w.__NEMU_IMAGE_ENGINE_VERSION__||null;}catch{return null;}})(),entrypoint:(()=>{try{return typeof w.__NEMU_RUN_REAL_TINY_SD_IMAGE_GENERATION__;}catch{return "unavailable";}})(),inspector:(()=>{try{return typeof w.__NEMU_ONNX_GRAPH_INSPECTOR__;}catch{return "unavailable";}})(),safePath:(()=>{try{return typeof w.safeModelPath;}catch{return "unavailable";}})(),url:frame.src};finish(Error("画像エンジン起動失敗（60秒）。診断："+JSON.stringify(diag)));
      return;
     }
     pollTimer=setTimeout(checkReady,120);
