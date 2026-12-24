@@ -2329,6 +2329,49 @@ async function runRealModelManifestAudit(){
    includesScales:false,includesActivations:false,measuredRuntimeMemory:false
   };
 
+  /* Integration planning: staged component residency, not a claim of measured RAM. */
+  const componentFiles=[
+   {id:'textEncoder',label:'Text Encoder',path:'text_encoder/model.onnx',phase:'prompt-encoding',releaseAfter:true},
+   {id:'unet',label:'U-Net',path:'unet/model.onnx',phase:'denoising-loop',releaseAfter:true},
+   {id:'vaeDecoder',label:'VAE Decoder',path:'vae_decoder/model.onnx',phase:'image-decoding',releaseAfter:true}
+  ];
+  const headByPath=new Map(weightProbes.map(x=>[x.path,x]));
+  const stagePlan=componentFiles.map((part,index)=>{
+   const file=headByPath.get(part.path);
+   const bytes=file&&Number.isFinite(file.bytes)&&file.bytes>0?file.bytes:null;
+   return {
+    order:index+1,id:part.id,label:part.label,path:part.path,phase:part.phase,
+    sourceBytes:bytes,
+    fp16WeightFloorBytes:bytes===null?null:Math.ceil(bytes*4),
+    fp32WeightFloorBytes:bytes===null?null:Math.ceil(bytes*8),
+    releaseAfter:part.releaseAfter,
+    requiresRuntimeProof:true
+   };
+  });
+  const stageSizesKnown=stagePlan.every(x=>x.sourceBytes!==null);
+  const stagedFp16PeakFloor=stageSizesKnown?Math.max(...stagePlan.map(x=>x.fp16WeightFloorBytes)):null;
+  const stagedFp32PeakFloor=stageSizesKnown?Math.max(...stagePlan.map(x=>x.fp32WeightFloorBytes)):null;
+  const stagedPlan={
+   strategy:'sequential-component-residency',
+   stages:stagePlan,
+   excludes:['VAE Encoder (text-to-image path does not require image encoding)','tokenizer assets are small metadata'],
+   requiresReleaseBetweenStages:true,
+   sourceSizesKnown:stageSizesKnown,
+   fp16PeakWeightFloorBytes:stagedFp16PeakFloor,
+   fp32PeakWeightFloorBytes:stagedFp32PeakFloor,
+   confidence:'weight-only-lower-bound',
+   excludesRuntimeSessionOverhead:true,
+   excludesActivations:true,
+   excludesU_NET_DenoisingActivations:true,
+   excludesVaeDecodeBuffers:true,
+   verified:false,
+   downloadAllowed:false
+  };
+  result.stagedPipelinePlan=stagedPlan;
+  add('統合方式','Text Encoder → U-Net反復 → VAE Decoder の段階ロード案','good');
+  add('段階ロードのFP16重み下限',stagedFp16PeakFloor===null?'実ファイルサイズ未取得':toMiB(stagedFp16PeakFloor)+'（最大単一コンポーネント）','warn');
+  add('段階ロードの制約','各セッション解放・活性値・U-Net反復RAMは未検証','warn');
+
 
   const smallProbes=probes.filter(x=>NEMU_TINY_SD_MODEL_SOURCE.smallFiles.includes(x.path));
   add('学習済みONNXファイル応答',weightProbes.filter(x=>x.ok).length+'/'+weightProbes.length,weightProbes.every(x=>x.ok)?'good':'warn');
@@ -2376,7 +2419,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.898-image-audit",
+    version:"3.899-image-audit",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
