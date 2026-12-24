@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.956</title>
+<title>NEMU TEST · 3.957</title>
 
 <style>
 *{box-sizing:border-box}
@@ -458,7 +458,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.956</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.957</p>
 </header>
 
 <section class="character-stage">
@@ -518,7 +518,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.956 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.957 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -556,7 +556,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · IMAGE STUDIO 3.956 · ANIME FINISH</footer>
+<footer>NEMU TEST · IMAGE STUDIO 3.957 · ANIME FINISH</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -711,8 +711,8 @@ footer{
    <details id="nemuAiImageEngineTest">
     <summary style="cursor:pointer;font-weight:700;padding:8px 0">🧪 AI画像生成エンジンの接続・モデル読込検証</summary>
     <p class="panel-text">端末内で動作する小型モデルの実行環境を段階検証します。現段階では実画像生成の成功は確認できていません。モデル本体は自動ダウンロードされず、下の画面で明示的に操作した場合のみText Encoderを読み込みます。推定容量・通信量・端末メモリを確認してから実行してください。</p>
-    <iframe title="NEMU TEST 画像生成エンジン検証" src="./test346-image-engine.html?v=20261225-956a" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:100%;height:min(78svh,760px);border:1px solid #8bbfff66;border-radius:14px;background:#101b3b"></iframe>
-    <p class="panel-text"><a href="./test346-image-engine.html?v=20261225-956a" target="_blank" rel="noopener" style="color:#b9ddff">GPU計算・反復テンソルテストを直接開く</a></p>
+    <iframe title="NEMU TEST 画像生成エンジン検証" src="./test346-image-engine.html?v=20261225-957a" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:100%;height:min(78svh,760px);border:1px solid #8bbfff66;border-radius:14px;background:#101b3b"></iframe>
+    <p class="panel-text"><a href="./test346-image-engine.html?v=20261225-957a" target="_blank" rel="noopener" style="color:#b9ddff">GPU計算・反復テンソルテストを直接開く</a></p>
    </details>
   </div>
  </div>
@@ -1119,7 +1119,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.956";
+const VERSION="3.957";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3162,35 +3162,6 @@ function extractChatImagePrompt(text){
  .replace(/[のをがは、。\s]+$/,"")
  .trim()||"NEMUのオリジナルイラスト";
 }
-async function generateNemuRemoteImage(prompt,localError){
- const disclosure="画像生成プロンプトは外部サービス Pollinations AI に送信されます。端末内モデルは未準備のため、無料クラシックAPI（最大768×768・IP単位45秒間隔）へ切り替えます。";
- const status=$("searchStatus");if(status)status.textContent=disclosure;
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),180000);
- try{
-  const endpoint="https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt)+"?width=768&height=768&nologo=true&private=true&safe=true";
-  const response=await fetch(endpoint,{method:"GET",mode:"cors",credentials:"omit",cache:"no-store",signal:controller.signal,headers:{Accept:"application/json, image/*;q=0.9"}});
-  const blob=await response.blob();
-  if(!response.ok){
-   let detail="HTTP "+response.status;
-   if(blob.size<12000){try{detail=(await blob.text()).slice(0,500)||detail;}catch{}}
-   throw Error("外部画像サービス応答エラー: "+detail);
-  }
-  if(!["image/png","image/jpeg","image/webp"].includes(String(blob.type).toLowerCase())||blob.size<12000)throw Error("外部画像サービスから有効な画像データが返りませんでした（"+(blob.type||"content-type不明")+" / "+blob.size+" bytes）");
-  const dataUrl=await new Promise((resolve,reject)=>{
-   const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(Error("画像データ変換に失敗しました"));reader.readAsDataURL(blob);
-  });
-  const verified=await new Promise((resolve,reject)=>{
-   const image=new Image();image.onload=()=>image.naturalWidth>=256&&image.naturalHeight>=256?resolve(true):reject(Error("生成画像の解像度が不足しています"));image.onerror=()=>reject(Error("生成画像をデコードできませんでした"));image.src=dataUrl;
-  });
-  if(!verified)throw Error("画像検証に失敗しました");
-  window.__NEMU_LAST_IMAGE_SOURCE__="pollinations-classic";
-  window.__NEMU_LAST_IMAGE_REMOTE_NOTICE__=disclosure;
-  return dataUrl;
- }catch(error){
-  const reason=String(error?.message||error);
-  throw Error("端末内生成も外部生成も完了できませんでした。外部側: "+reason+"。端末内側: "+String(localError?.message||localError));
- }finally{clearTimeout(timer);}
-}
 async function createChatImage(prompt){
  const p=String(prompt||"").trim();
  if(!p)throw Error("描画内容が空です");
@@ -3211,33 +3182,25 @@ async function createChatImage(prompt){
   frame.dataset.nemuBridgeReady="1";
  }
  const requestId="nemu-img-"+Date.now()+"-"+Math.random().toString(36).slice(2);
- try{
-  const localImage=await new Promise((resolve,reject)=>{
-   const timer=setTimeout(()=>{cleanup();reject(Error("学習済みモデルの推論がタイムアウトしました"));},600000);
-   const cleanup=()=>{clearTimeout(timer);window.removeEventListener("message",onMessage);};
-   const onMessage=event=>{
-    if(event.origin!==location.origin||event.source!==frame.contentWindow||event.data?.type!=="NEMU_TINY_SD_RESULT"||event.data?.requestId!==requestId)return;
-    cleanup();
-    if(!event.data.ok){const reason=event.data.detail||event.data.reason||"unknown";reject(Error(reason==="models-not-loaded"?"端末内モデル未読込":String(reason)));return;}
-    const url=event.data.imageDataUrl;
-    if(typeof url!=="string"||!url.startsWith("data:image/png;base64,")){reject(Error("端末内AIモデルから画像データを受け取れませんでした"));return;}
-    resolve(url);
-   };
-   window.addEventListener("message",onMessage);
-   frame.contentWindow.postMessage({type:"NEMU_TINY_SD_GENERATE",requestId,prompt:p,steps:2},location.origin);
-  });
-  window.__NEMU_LAST_IMAGE_SOURCE__="local-onnx";
-  return localImage;
- }catch(localError){
-  const status=$("searchStatus");
-  if(status)status.textContent="端末内モデルが未準備のため、外部AI画像サービスへ切り替えています…";
-  return await generateNemuRemoteImage(p,localError);
- }
+ return await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{cleanup();reject(Error("学習済みモデルの推論がタイムアウトしました"));},600000);
+  const cleanup=()=>{clearTimeout(timer);window.removeEventListener("message",onMessage);};
+  const onMessage=event=>{
+   if(event.origin!==location.origin||event.source!==frame.contentWindow||event.data?.type!=="NEMU_TINY_SD_RESULT"||event.data?.requestId!==requestId)return;
+   cleanup();
+   if(!event.data.ok){const reason=event.data.detail||event.data.reason||"unknown";reject(Error(reason==="models-not-loaded"?"実モデル未読込です。創作画面内のAI画像エンジンでText Encoder・U-Net・VAE Decoderを個別に読み込んでください。":String(reason)));return;}
+   const url=event.data.imageDataUrl;
+   if(typeof url!=="string"||!url.startsWith("data:image/png;base64,")){reject(Error("AIモデルから画像データを受け取れませんでした"));return;}
+   resolve(url);
+  };
+  window.addEventListener("message",onMessage);
+  frame.contentWindow.postMessage({type:"NEMU_TINY_SD_GENERATE",requestId,prompt:p,steps:2},location.origin);
+ });
 }
 function addChatImageMessage(prompt,imageUrl){
  const box=$("messages");if(!box)return;
  const d=document.createElement("div");d.className="message bot";
- const caption=document.createElement("div");caption.textContent=window.__NEMU_LAST_IMAGE_SOURCE__==="pollinations-classic"?"外部AIサービスで生成した画像だよ（Pollinations AI）。プロンプトは外部サービスに送信されています。":"端末内の学習済みAIモデルで生成した画像だよ。";d.append(caption);
+ const caption=document.createElement("div");caption.textContent="学習済みAIモデルで生成した画像だよ。";d.append(caption);
  const img=document.createElement("img");img.src=imageUrl;img.alt=prompt;img.loading="lazy";
  img.style.cssText="display:block;width:100%;max-width:560px;height:auto;border-radius:14px;margin-top:9px;border:1px solid rgba(255,255,255,.18)";
  d.append(img);
@@ -5739,8 +5702,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.956と画面表示の同期",()=>{
-  assert(VERSION==="3.956");
+ test("バージョン3.957と画面表示の同期",()=>{
+  assert(VERSION==="3.957");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -5750,8 +5713,8 @@ function runTests(){
   assert(styles.length>=1,"style要素が見つからない");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.956と画面表示の同期",()=>{
-  assert(VERSION==="3.956");
+ test("バージョン3.957と画面表示の同期",()=>{
+  assert(VERSION==="3.957");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -7491,7 +7454,7 @@ function startImageEngineBackgroundValidation(){
  if(window.__NEMU_IMAGE_ENGINE_BG__)return;
  const frame=document.createElement("iframe");
  frame.title="NEMU TEST 画像生成エンジン自動検証";
- frame.src="./test346-image-engine.html?v=20261225-956a";
+ frame.src="./test346-image-engine.html?v=20261225-957a";
  frame.setAttribute("aria-hidden","true");
  frame.tabIndex=-1;
  frame.style.cssText="position:fixed;left:-20px;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none;border:0;z-index:-1";
@@ -8546,7 +8509,7 @@ function runTests(){
  test("音声API例外時に次の文節へ進む",()=>speak.toString().includes("Speech segment failed")&&speak.toString().includes("setTimeout(next,80)"));
  test("画像スタジオがCanvas描画とモード選択を備える",()=>typeof drawArtwork==="function"&&!!$("artCanvas")&&!!$("artMode"));
  test("トークから画像作成を呼び出せる",()=>typeof isChatImageRequest==="function"&&isChatImageRequest("白い猫の画像を作って")&&isChatImageRequest("この画像が欲しい")&&!isChatImageRequest("画像生成の仕組みを教えて"));
- test("チャット画像生成は端末内ONNXを優先し、失敗時は外部画像生成へ切替",()=>createChatImage.toString().includes("NEMU_TINY_SD_GENERATE")&&createChatImage.toString().includes("generateNemuRemoteImage")&&typeof generateNemuRemoteImage==="function"&&!createChatImage.toString().includes("drawArtwork("));
+ test("チャット画像生成は学習済みONNX推論ブリッジを使用しCanvas疑似描画へ退避しない",()=>createChatImage.toString().includes("NEMU_TINY_SD_GENERATE")&&!createChatImage.toString().includes("drawArtwork(")&&!createChatImage.toString().includes("toDataURL("));
  test("画像アイデア提案と参考画像検索UIを備える",()=>!!$("suggestArtButton")&&!!$("searchArtRefsButton")&&!!$("artReferenceResults")&&window.NEMU_ART_REFERENCE_3730?.selfTest?.());
  test("参考画像の検索は描画処理から独立",()=>!drawArtwork.toString().includes("commons.wikimedia.org")&&!drawArtwork.toString().includes("fetch("));
  test("画像プロンプトを主役・色・場所・時間・動作に分解",()=>window.NEMU_ARTWORK_PARSER_3720?.selfTest?.().every(x=>x.ok)===true);
