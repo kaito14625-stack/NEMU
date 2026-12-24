@@ -1750,7 +1750,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.879",
+  version:"3.880",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -2097,6 +2097,47 @@ async function fetchTinySdRuntimeMetadata(){
  return {ok:configsOK&&tokenizerOK&&schedulerOK&&indexOK,configsOK,tokenizerOK,schedulerOK,indexOK,files:rows.map(({id,path,bytes})=>({id,path,bytes})),schedulerClass:scheduler._class_name,trainTimesteps:scheduler.num_train_timesteps,tokenizerModel:tokenizer.model.type||"unknown",modelClass:index._class_name,totalMetadataBytes:rows.reduce((n,x)=>n+x.bytes,0)};
 }
 window.__NEMU_TINY_SD_RUNTIME_METADATA__=fetchTinySdRuntimeMetadata;
+async function probeTinySdOnnxHeaders(){
+ const files=NEMU_TINY_SD_MODEL_SOURCE.modelFiles;
+ const results=await Promise.all(files.map(async path=>{
+  const controller=new AbortController();
+  let response=null,bytes=null,reason=null,range=null,totalBytes=null,irVersion=null;
+  try{
+   const url=new URL(path,NEMU_TINY_SD_MODEL_SOURCE.baseUrl).href;
+   response=await fetch(url,{method:'GET',headers:{Range:'bytes=0-63'},mode:'cors',credentials:'omit',cache:'no-store',signal:controller.signal});
+   const status=response.status;
+   const contentRange=response.headers.get('content-range')||'';
+   const match=contentRange.match(/^bytes\s+(\d+)-(\d+)\/(\d+)$/i);
+   if(match)totalBytes=Number(match[3]);
+   if(status!==206){reason=status===200?'range-ignored-full-response-cancelled':'range-http-'+status;try{await response.body?.cancel();}catch{};return {path,ok:false,status,reason,totalBytes};}
+   if(!match||Number(match[1])!==0||Number(match[2])>63){reason='content-range-invalid';try{await response.body?.cancel();}catch{};return {path,ok:false,status,reason,totalBytes};}
+   const reader=response.body?.getReader();
+   if(!reader){reason='response-stream-unavailable';return {path,ok:false,status,reason,totalBytes};}
+   const chunks=[];let size=0;
+   try{
+    while(size<64){
+     const part=await reader.read();if(part.done)break;
+     const take=part.value.subarray(0,64-size);chunks.push(take);size+=take.byteLength;
+     if(size>=64)break;
+    }
+   }finally{try{await reader.cancel();}catch{}}
+   bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+   if(bytes.length<2||bytes[0]!==8){reason='onnx-protobuf-ir-version-field-missing';}
+   else{
+    let value=0,shift=0,done=false;
+    for(let i=1;i<Math.min(bytes.length,7);i++){const b=bytes[i];value|=(b&127)<<shift;if(!(b&128)){done=true;break;}shift+=7;}
+    if(done&&value>0)irVersion=value;else reason='onnx-ir-version-varint-invalid';
+   }
+   return {path,ok:!reason,status,range:contentRange,totalBytes,headerBytes:bytes.length,irVersion,reason};
+  }catch(error){
+   reason=String(error&&error.message||error);
+   try{controller.abort();}catch{}
+   return {path,ok:false,status:response?.status||0,reason,totalBytes};
+  }finally{try{controller.abort();}catch{}}
+ }));
+ return {ok:results.length===files.length&&results.every(x=>x.ok),files:results,bytesRead:results.reduce((n,x)=>n+(x.headerBytes||0),0),totalModelBytes:results.reduce((n,x)=>n+(x.totalBytes||0),0),rangeRequests:results.length};
+}
+window.__NEMU_TINY_SD_ONNX_HEADER_PROBE__=probeTinySdOnnxHeaders;
 async function runRealModelManifestAudit(){
  const host=$('realModelRows'),status=$('realModelStatus');
  if(!host||!status)return {ok:false,reason:'real-model-audit-ui-missing'};
@@ -2141,6 +2182,13 @@ async function runRealModelManifestAudit(){
    }catch(e){return {path,ok:false,status:0,bytes:null,error:String(e&&e.message||e)};}
   }));
   const weightProbes=probes.filter(x=>NEMU_TINY_SD_MODEL_SOURCE.modelFiles.includes(x.path));
+  add('ONNX実ファイル先頭64 bytes','Range取得・Protobufヘッダーを検証中…','warn');
+  const binaryProbe=await probeTinySdOnnxHeaders();
+  result.onnxHeaderProbe=binaryProbe;
+  add('ONNX実データ確認',binaryProbe.ok?'4ファイルの先頭バイトを取得・IR version検証成功':'一部未確認：'+binaryProbe.files.filter(x=>!x.ok).map(x=>x.path.split('/')[0]+':'+x.reason).join(' / '),binaryProbe.ok?'good':'warn');
+  add('ヘッダー通信量',binaryProbe.bytesRead+' bytes / モデル重み全体は未取得','good');
+  add('ONNXファイル実サイズ',(binaryProbe.totalModelBytes/1048576).toFixed(1)+' MB（Range応答から算出）',binaryProbe.totalModelBytes>0?'good':'warn');
+
   const smallProbes=probes.filter(x=>NEMU_TINY_SD_MODEL_SOURCE.smallFiles.includes(x.path));
   add('学習済みONNXファイル応答',weightProbes.filter(x=>x.ok).length+'/'+weightProbes.length,weightProbes.every(x=>x.ok)?'good':'warn');
   add('Tokenizer・構成ファイル',smallProbes.filter(x=>x.ok).length+'/'+smallProbes.length,smallProbes.every(x=>x.ok)?'good':'warn');
@@ -2155,9 +2203,9 @@ async function runRealModelManifestAudit(){
   add('ONNX Runtime iOS経路','公式表：iOS WebGPU EP非対応。WASM CPU対応','warn');
   add('今回の取得量','0 MB（重み未取得）','good');
   result.manifestVerified=true;result.structureOK=true;result.runtimeMetadataVerified=!!(result.runtimeMetadata&&result.runtimeMetadata.ok);result.quantization=manifest.quantization;result.opset=manifest.opset;result.fileProbes=probes;result.storage={quota,usage,free};result.runtime={webgpuDetected:gpu,webglDetected:webgl,ortWebGPUOnIOS:false,wasmCPUOnIOS:true};result.downloadedBytes=0;result.actualWeightsDownloaded=false;
-  result.ok=weightProbes.every(x=>x.ok)&&smallProbes.every(x=>x.ok);
+  result.ok=weightProbes.every(x=>x.ok)&&smallProbes.every(x=>x.ok);result.binaryHeaderProbeOK=!!binaryProbe.ok;result.binaryHeaderProbeBytes=binaryProbe.bytesRead;
   result.reason=result.ok?'pinned-manifest-and-all-component-heads-ok':'one-or-more-component-heads-failed';
-  status.textContent=result.ok?'固定リビジョンの全モデルファイルを確認。実推論・重み取得は次段階。':'配布情報は検証済み。一部ファイルの応答を確認できません。';
+  status.textContent=result.ok?(binaryProbe.ok?'固定リビジョン・実ONNXヘッダー確認成功。モデル重みは未取得。':'配布情報確認済み。ONNX Rangeヘッダーは一部未確認。'):'配布情報は検証済み。一部ファイルの応答を確認できません。';
  }catch(error){
   result.ok=false;result.manifestVerified=false;result.reason=String(error&&error.message||error);
   add('実モデル接続','確認できません：'+result.reason,'bad');
