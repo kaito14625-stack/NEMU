@@ -2131,7 +2131,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.910",
+  version:"3.911",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -2668,6 +2668,30 @@ async function probeTinySdOnnxHeaders(){
  return {ok:results.length===files.length&&results.every(x=>x.ok),files:results,bytesRead:results.reduce((n,x)=>n+(x.headerBytes||0),0),totalModelBytes:results.reduce((n,x)=>n+(x.totalBytes||0),0),rangeRequests:results.length};
 }
 window.__NEMU_TINY_SD_ONNX_HEADER_PROBE__=probeTinySdOnnxHeaders;
+
+function planSequentialModelAcquisition(stages,storageFreeBytes,options={}){
+ const fail=reason=>({ok:false,reason,stages:[],totalDownloadBytes:0,peakStageBytes:0,requiredFreeBytes:0,downloadAllowed:false});
+ if(!Array.isArray(stages)||!stages.length||stages.length>8)return fail('acquisition-stage-list-invalid');
+ const multiplier=Number.isFinite(options.safetyMultiplier)?Math.max(1.5,Math.min(4,options.safetyMultiplier)):2.25;
+ const reserve=Number.isSafeInteger(options.reserveBytes)?Math.max(0,options.reserveBytes):67108864;
+ const maxTotal=Number.isSafeInteger(options.maxTotalDownloadBytes)?Math.min(2147483648,options.maxTotalDownloadBytes):1073741824;
+ const seen=new Set();let total=0,peak=0;const planned=[];
+ for(let i=0;i<stages.length;i++){
+  const stage=stages[i];
+  if(!stage||typeof stage.id!=='string'||!stage.id||seen.has(stage.id)||!safeModelPath(stage.path)||!Number.isSafeInteger(stage.sourceBytes)||stage.sourceBytes<=0)return fail('acquisition-stage-metadata-invalid');
+  seen.add(stage.id);total+=stage.sourceBytes;if(!Number.isSafeInteger(total)||total>maxTotal)return fail('acquisition-total-download-limit');
+  peak=Math.max(peak,stage.sourceBytes);
+  planned.push({order:i+1,id:stage.id,path:stage.path,sourceBytes:stage.sourceBytes,estimatedTemporaryBytes:Math.ceil(stage.sourceBytes*multiplier),releaseBeforeNext:true,deleteDownloadedFileAfterSessionRelease:true});
+ }
+ const required=Math.ceil(peak*multiplier)+reserve;
+ const storageKnown=Number.isSafeInteger(storageFreeBytes)&&storageFreeBytes>=0;
+ const storageOK=storageKnown&&storageFreeBytes>=required;
+ const kernelOK=options.quantizedKernelVerified===true;
+ const sessionOK=options.realSessionVerified===true;
+ const allowed=storageOK&&kernelOK&&sessionOK&&options.explicitUserApproval===true;
+ return {ok:true,stages:planned,totalDownloadBytes:total,peakStageBytes:peak,requiredFreeBytes:required,reportedFreeBytes:storageKnown?storageFreeBytes:null,storageKnown,storageOK,safetyMultiplier:multiplier,reserveBytes:reserve,sequential:true,requiresDeleteDownloadedFileAfterSessionRelease:true,requiresRuntimeKernelVerification:true,requiresRealSessionVerification:true,requiresExplicitUserApproval:true,quantizedKernelVerified:kernelOK,realSessionVerified:sessionOK,downloadAllowed:allowed,reason:allowed?'all-acquisition-gates-passed':!storageKnown?'storage-estimate-unavailable':!storageOK?'insufficient-storage-headroom':!kernelOK?'quantized-kernel-unverified':!sessionOK?'real-session-unverified':'explicit-user-approval-required'};
+}
+window.__NEMU_PLAN_SEQUENTIAL_MODEL_ACQUISITION__=planSequentialModelAcquisition;
 async function runRealModelManifestAudit(){
  const host=$('realModelRows'),status=$('realModelStatus');
  if(!host||!status)return {ok:false,reason:'real-model-audit-ui-missing'};
@@ -2801,6 +2825,14 @@ async function runRealModelManifestAudit(){
   const storageEstimateAvailable=free!==null;
   const storageGate=storageEstimateAvailable&&free>=conservativeRequiredFreeBytes;
   const runtimeKernelGate=false; // 実モデルのMatMulNBits/GatherBlockQuantized演算は未実行
+  const acquisitionPlan=planSequentialModelAcquisition(stagePlan.filter(x=>x.sourceBytes!==null),free,{
+   safetyMultiplier:2.25,reserveBytes:64*1048576,maxTotalDownloadBytes:1073741824,
+   quantizedKernelVerified:runtimeKernelGate,realSessionVerified:false,explicitUserApproval:false
+  });
+  result.acquisitionPlan=acquisitionPlan;
+  add('段階取得の必要空き容量',acquisitionPlan.ok?(acquisitionPlan.requiredFreeBytes/1048576).toFixed(0)+' MB（最大単一ファイル×2.25＋予備64MB）':'ファイル容量未確定','warn');
+  add('段階取得の可否',acquisitionPlan.downloadAllowed?'取得可能':'保留：'+acquisitionPlan.reason,'warn');
+  add('段階取得の設計','1コンポーネントずつ取得 → セッション解放 → ファイル削除','good');
   result.executionGate={
    modelBytes:measuredModelBytes,conservativeRequiredFreeBytes,reportedBrowserFreeBytes:free,
    storageEstimateAvailable,storageGate,iosWebGpuExecutionProvider:false,wasmCpuAvailable:true,
@@ -2829,7 +2861,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.910-image-shard-integrity-bridge",
+    version:"3.911-image-sequential-acquisition-planner",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
