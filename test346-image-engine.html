@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.927</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.928</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
@@ -3193,6 +3193,73 @@ function runTinySdOrtSessionRegistrySelfTest(){
 }
 window.__NEMU_TINY_SD_ORT_SESSION_REGISTRY_SELF_TEST__=runTinySdOrtSessionRegistrySelfTest;
 
+
+function validateTinySdExternalDataManifestAgainstGraph(graphReport,componentManifest,options={}){
+ const fail=reason=>({ok:false,reason,component:options.component||null,verifiedFiles:0,verifiedInitializers:0,requiredBytes:0,files:[]});
+ if(!graphReport?.ok||!graphReport.graph||!Array.isArray(graphReport.graph.externalInitializers)||!componentManifest||!Array.isArray(componentManifest.externalData)||!Array.isArray(componentManifest.shards))return fail('external-graph-manifest-input-invalid');
+ const maxFiles=Number.isSafeInteger(options.maxFiles)?Math.min(32,options.maxFiles):16;
+ const maxBytes=Number.isSafeInteger(options.maxBytes)?Math.min(536870912,options.maxBytes):268435456;
+ const normalize=p=>typeof p==='string'?p.replace(/^\.\//,''):null;
+ const entries=new Map(),shards=new Map();let totalDeclared=0;
+ for(const shard of componentManifest.shards){
+  if(!shard||typeof shard.id!=='string'||!shard.id||shards.has(shard.id)||!Number.isSafeInteger(shard.sizeBytes)||shard.sizeBytes<=0||typeof shard.sha256!=='string'||!/^[a-f0-9]{64}$/i.test(shard.sha256))return fail('external-manifest-shard-invalid');
+  shards.set(shard.id,shard);
+ }
+ if(componentManifest.externalData.length>maxFiles||shards.size>maxFiles)return fail('external-manifest-file-count-limit');
+ for(const entry of componentManifest.externalData){
+  const path=normalize(entry?.path);
+  if(!path||!safeModelPath(path)||entries.has(path)||typeof entry.shardId!=='string'||!shards.has(entry.shardId))return fail('external-manifest-entry-invalid');
+  const shard=shards.get(entry.shardId);
+  if(entry.sizeBytes!==undefined&&entry.sizeBytes!==shard.sizeBytes)return fail('external-manifest-entry-size-mismatch');
+  entries.set(path,{path,shardId:entry.shardId,sizeBytes:shard.sizeBytes,sha256:shard.sha256,ranges:[]});
+  totalDeclared+=shard.sizeBytes;
+  if(!Number.isSafeInteger(totalDeclared)||totalDeclared>maxBytes)return fail('external-manifest-byte-budget-exceeded');
+ }
+ const initializers=graphReport.graph.externalInitializers;
+ if(!initializers.length)return fail('external-graph-has-no-external-initializers');
+ for(const item of initializers){
+  const path=normalize(item?.location),file=entries.get(path);
+  if(!path||!file||!Number.isSafeInteger(item.offset)||item.offset<0||!Number.isSafeInteger(item.length)||item.length<=0||item.offset+item.length>file.sizeBytes)return fail('external-initializer-range-or-mapping-invalid');
+  if(item.checksum!==null&&item.checksum!==undefined&&!/^[a-f0-9]{40}$/i.test(item.checksum))return fail('external-initializer-checksum-invalid');
+  file.ranges.push({name:item.name,start:item.offset,end:item.offset+item.length});
+ }
+ if(entries.size===0||[...entries.values()].some(x=>x.ranges.length===0))return fail('external-manifest-contains-unreferenced-file');
+ let requiredBytes=0;
+ const files=[];
+ for(const file of entries.values()){
+  file.ranges.sort((a,b)=>a.start-b.start||a.end-b.end);
+  for(let i=1;i<file.ranges.length;i++){
+   const a=file.ranges[i-1],b=file.ranges[i];
+   if(b.start<a.end&&!(b.start===a.start&&b.end===a.end))return fail('external-initializer-overlap-conflict');
+  }
+  const merged=[];
+  for(const range of file.ranges){const last=merged[merged.length-1];if(last&&range.start<=last.end)last.end=Math.max(last.end,range.end);else merged.push({start:range.start,end:range.end});}
+  const bytes=merged.reduce((n,x)=>n+x.end-x.start,0);
+  requiredBytes+=bytes;
+  files.push({path:file.path,shardId:file.shardId,sizeBytes:file.sizeBytes,initializerCount:file.ranges.length,coveredBytes:bytes,rangeCount:merged.length,sha256:file.sha256});
+ }
+ if(!Number.isSafeInteger(requiredBytes)||requiredBytes>maxBytes)return fail('external-initializer-required-byte-limit');
+ return {ok:true,status:'external-data-map-verified',component:options.component||null,verifiedFiles:files.length,verifiedInitializers:initializers.length,requiredBytes,declaredShardBytes:totalDeclared,files,weightsDownloaded:false,sessionCreated:false};
+}
+window.__NEMU_VALIDATE_TINY_SD_EXTERNAL_DATA_MANIFEST__=validateTinySdExternalDataManifestAgainstGraph;
+function runTinySdExternalDataManifestSelfTest(){
+ const graph={ok:true,graph:{externalInitializers:[
+  {name:'weight.a',location:'weights/text.bin',offset:0,length:64,checksum:null},
+  {name:'weight.b',location:'weights/text.bin',offset:64,length:32,checksum:null},
+  {name:'weight.shared',location:'weights/text.bin',offset:0,length:64,checksum:null}
+ ]}};
+ const manifest={externalData:[{path:'./weights/text.bin',shardId:'text-shard',sizeBytes:128}],shards:[{id:'text-shard',sizeBytes:128,sha256:'a'.repeat(64)}]};
+ const good=validateTinySdExternalDataManifestAgainstGraph(graph,manifest,{component:'textEncoder',maxBytes:1024});
+ const badRange=validateTinySdExternalDataManifestAgainstGraph({...graph,graph:{externalInitializers:[{name:'bad',location:'weights/text.bin',offset:120,length:16,checksum:null}]}},manifest,{maxBytes:1024});
+ const badPath=validateTinySdExternalDataManifestAgainstGraph(graph,{...manifest,externalData:[{path:'../escape.bin',shardId:'text-shard'}]},{maxBytes:1024});
+ const badOverlap=validateTinySdExternalDataManifestAgainstGraph({...graph,graph:{externalInitializers:[
+  {name:'a',location:'weights/text.bin',offset:0,length:64,checksum:null},
+  {name:'b',location:'weights/text.bin',offset:32,length:64,checksum:null}
+ ]}},manifest,{maxBytes:1024});
+ return {ok:good.ok&&good.requiredBytes===96&&good.verifiedInitializers===3&&!badRange.ok&&!badPath.ok&&!badOverlap.ok,good,badRangeRejected:!badRange.ok,badPathRejected:!badPath.ok,badOverlapRejected:!badOverlap.ok};
+}
+window.__NEMU_TINY_SD_EXTERNAL_DATA_MANIFEST_SELF_TEST__=runTinySdExternalDataManifestSelfTest;
+
 async function runTinySdIntegrationAcceptanceSuite(){
  const tests=[
   {id:'onnx-topology',label:'ONNX topology',run:()=>window.__NEMU_ONNX_TOPOLOGY_SELF_TEST__()},
@@ -3205,7 +3272,7 @@ async function runTinySdIntegrationAcceptanceSuite(){
   {id:'stage-bundle',label:'Pipeline stage bundle contracts',run:()=>window.__NEMU_TINY_SD_PIPELINE_STAGE_BUNDLE_SELF_TEST__()},
   {id:'euler-scheduler',label:'Euler scheduler',run:()=>window.__NEMU_TINY_SD_EULER_SCHEDULER_SELF_TEST__()},
   {id:'real-onnx-graph-parser',label:'Bounded real ONNX graph parser',run:()=>window.__NEMU_TINY_SD_REAL_ONNX_GRAPH_AUDIT_SELF_TEST__()},
-  {id:'ort-session-registry',label:'ORT session-to-graph contract registry',run:()=>window.__NEMU_TINY_SD_ORT_SESSION_REGISTRY_SELF_TEST__()}
+  {id:'ort-session-registry',label:'ORT session-to-graph contract registry',run:()=>window.__NEMU_TINY_SD_ORT_SESSION_REGISTRY_SELF_TEST__()},\n  {id:'external-data-manifest',label:'External-data graph/manifest binding',run:()=>window.__NEMU_TINY_SD_EXTERNAL_DATA_MANIFEST_SELF_TEST__()}
  ];
  const results=[];
  for(const test of tests){
@@ -3214,7 +3281,7 @@ async function runTinySdIntegrationAcceptanceSuite(){
  }
  const passed=results.filter(x=>x.ok).length;
  const kernelGate=window.__NEMU_TINY_SD_QUANTIZED_KERNEL_GATE__||null;
- const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.927-quantized-kernel-runtime-gate',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
+ const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.928-quantized-kernel-runtime-gate',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
  window.__NEMU_TINY_SD_INTEGRATION_ACCEPTANCE__=report;
  const host=$('integrationAcceptanceRows'),status=$('integrationAcceptanceStatus');
  if(host&&status){
@@ -3400,7 +3467,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.927-quantized-kernel-runtime-gate",
+    version:"3.928-quantized-kernel-runtime-gate",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
