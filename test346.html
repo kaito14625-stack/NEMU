@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.891</title>
+<title>NEMU TEST · 3.892</title>
 
 <style>
 *{box-sizing:border-box}
@@ -458,7 +458,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.891</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.892</p>
 </header>
 
 <section class="character-stage">
@@ -1119,7 +1119,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.891";
+const VERSION="3.892";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3137,13 +3137,9 @@ function restoreFailedDraft(input,text){
  return true;
 }
 
-/* Model-free chat image rendering: no model download or inference API. */
-async function createChatImage(prompt){
- drawArtwork(prompt);
- const canvas=$("artCanvas");
- if(!canvas)throw Error("画像キャンバスを利用できません");
- return canvas.toDataURL("image/png");
-}
+/* Chat image rendering adapter.
+   Yield one frame before synchronous canvas work so the sending state can paint.
+   This remains a procedural renderer; it does not run learned diffusion weights. */
 /* NEMU chat-native image creation: explicit user intent only */
 function isChatImageRequest(text){
  const t=String(text||"").trim();
@@ -3168,11 +3164,16 @@ function extractChatImagePrompt(text){
  .replace(/[のをがは、。\s]+$/,"")
  .trim()||"NEMUのオリジナルイラスト";
 }
-function createChatImage(prompt){
- const canvas=$("artCanvas");
- if(!canvas)throw Error("画像描画キャンバスが見つかりません");
+async function createChatImage(prompt){
  const p=String(prompt||"").trim();
  if(!p)throw Error("描画内容が空です");
+ /* Let Safari paint the progress state before entering the CPU-heavy renderer. */
+ await new Promise(resolve=>{
+  if(typeof requestAnimationFrame==="function")requestAnimationFrame(()=>resolve());
+  else setTimeout(resolve,0);
+ });
+ const canvas=$("artCanvas");
+ if(!canvas)throw Error("画像描画キャンバスが見つかりません");
  try{
   /* The benchmark renderer is invoked directly for moonlit-cat requests,
      independent of the current Creative Studio panel mode. */
