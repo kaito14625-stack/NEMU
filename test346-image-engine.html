@@ -281,6 +281,19 @@ const planInferenceTensorMemory=(specs,manifest,maxBytes)=>{let decodedBytes=0,p
  let unhealthyRejected=false;try{await runOrtSessionExclusive(healthSession,async()=>true);}catch(e){unhealthyRejected=String(e.message).includes('unhealthy-recreate-required');}
  const sessionHealthChecksOK=healthInitiallyOK&&!isOrtSessionHealthy(healthSession)&&unhealthyRejected;
  add('ONNXセッション異常隔離',sessionHealthChecksOK?'推論失敗後の再利用を拒否':'失敗',sessionHealthChecksOK?'good':'bad');
+ let releaseHeldRun,heldStartedResolve;
+ const heldStarted=new Promise(resolve=>{heldStartedResolve=resolve;});
+ const heldSession={};
+ const heldRun=runOrtSessionExclusive(heldSession,()=>new Promise(resolve=>{releaseHeldRun=resolve;heldStartedResolve();}));
+ await heldStarted;
+ const waitingAbort=new AbortController();let cancelledCallbackCalls=0,afterCancelRuns=0;
+ const cancelledWait=runOrtSessionExclusive(heldSession,async()=>{cancelledCallbackCalls++;},waitingAbort.signal).then(()=>false,err=>String(err.message).includes('cancelled'));
+ const afterCancel=runOrtSessionExclusive(heldSession,async()=>{afterCancelRuns++;return true;});
+ waitingAbort.abort();
+ const cancellationObserved=await cancelledWait;
+ releaseHeldRun(true);await heldRun;const afterCancelResult=await afterCancel;
+ const queuedCancellationChecksOK=cancellationObserved&&cancelledCallbackCalls===0&&afterCancelResult===true&&afterCancelRuns===1;
+ add('推論待機中キャンセル復旧',queuedCancellationChecksOK?'待機キャンセル後もキュー継続':'失敗',queuedCancellationChecksOK?'good':'bad');
  add('ONNXセッションメモリ予算',sessionPoolMemoryChecksOK?'容量追跡・使用中保護・LRU解放・失敗時回収を検証':'失敗',sessionPoolMemoryChecksOK?'good':'bad');
  let externalOptionsConflict=false;try{await createOrtSessionWithExternalData(mockOrtFactory,mockModel,extFixture,{'ext-1':mockShard},{externalData:[]});}catch(e){externalOptionsConflict=String(e.message).includes('options-conflict');}
 
@@ -1501,7 +1514,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.868",
+  version:"3.869",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
