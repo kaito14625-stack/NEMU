@@ -72,7 +72,7 @@ jobs:
               raise SystemExit("Image engine bootstrap audit missing")
           if 'typeof w.__NEMU_ONNX_GRAPH_INSPECTOR__==="function"' not in main:
               raise SystemExit("Main page does not validate ONNX graph inspector")
-          if re.search(r"__NEMU_ONNX_GRAPH_INSPECTOR__\\s*\\(", engine):
+          if re.search("__NEMU_ONNX_GRAPH_INSPECTOR__[ ]*[(]", engine):
               raise SystemExit("Legacy global inspector call remains")
           if "window.__NEMU_ONNX_GRAPH_INSPECTOR__=inspectOnnxModelGraph" not in engine:
               raise SystemExit("ONNX graph inspector export missing")
