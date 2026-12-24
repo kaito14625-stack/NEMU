@@ -284,11 +284,16 @@ const planInferenceTensorMemory=(specs,manifest,maxBytes)=>{let decodedBytes=0,p
  const rangeBodyShort=await readOnnxRangeBody({body:{getReader:()=>({read:async()=>({done:true}),cancel:async()=>{}})}},16);
  const rangeBodyLong=await readOnnxRangeBody({body:{getReader:()=>({read:async()=>({done:false,value:new Uint8Array(17)}),cancel:async()=>{}})}},16);
  const rangeBodyTrailing=await readOnnxRangeBody({body:{getReader:()=>{let i=0;return {read:async()=>i++===0?{done:false,value:new Uint8Array(16)}:{done:false,value:new Uint8Array([1])},cancel:async()=>{}};}}},16);
- const fetchRangeMock=async(url,init)=>({status:206,headers:{get:key=>key==='content-range'?'bytes 8-23/128':key==='content-length'?'16':null},body:{getReader:()=>{let sent=false;return {read:async()=>sent?{done:true}:{done:false,value:new Uint8Array(16).fill(9)},cancel:async()=>{}};}}});
+ const fetchRangeMock=async(url,init)=>({url,redirected:false,type:'basic',status:206,headers:{get:key=>key==='content-range'?'bytes 8-23/128':key==='content-length'?'16':null},body:{getReader:()=>{let sent=false;return {read:async()=>sent?{done:true}:{done:false,value:new Uint8Array(16).fill(9)},cancel:async()=>{}};}}});
  const fetchedRange=await fetchOnnxExternalDataRanges({ok:true,totalBytes:16,requests:[rangePlan.requests[0]]},'https://models.example/revision/',{fetchImpl:fetchRangeMock,maxTotalBytes:32});
- const fetchRangeRejectMock=async()=>({status:200,headers:{get:()=>null},body:{cancel:async()=>{}}});
+ const fetchRangeRejectMock=async(url)=>({url,redirected:false,type:'basic',status:200,headers:{get:()=>null},body:{cancel:async()=>{}}});
  const rejectedFullResponse=await fetchOnnxExternalDataRanges({ok:true,totalBytes:16,requests:[rangePlan.requests[0]]},'https://models.example/revision/',{fetchImpl:fetchRangeRejectMock,maxTotalBytes:32});
- const externalRangeReceiveChecksOK=validRangeResponse.ok&&!ignoredRangeResponse.ok&&!forgedRangeResponse.ok&&!wrongLengthResponse.ok&&rangeBodyOK.ok&&rangeBodyOK.byteLength===16&&!rangeBodyShort.ok&&!rangeBodyLong.ok&&!rangeBodyTrailing.ok&&fetchedRange.ok&&fetchedRange.downloadedBytes===16&&fetchedRange.allPartialContentVerified&&!rejectedFullResponse.ok&&rejectedFullResponse.reason==='range-server-ignored-request';
+ const fetchRangePlanMismatch=await fetchOnnxExternalDataRanges({ok:true,totalBytes:15,requests:[rangePlan.requests[0]]},'https://models.example/revision/',{fetchImpl:fetchRangeMock,maxTotalBytes:32});
+ const fetchRangeBadBase=await fetchOnnxExternalDataRanges({ok:true,totalBytes:16,requests:[rangePlan.requests[0]]},'http://models.example/revision/',{fetchImpl:fetchRangeMock,maxTotalBytes:32});
+ const fetchRangeRedirect=await fetchOnnxExternalDataRanges({ok:true,totalBytes:16,requests:[rangePlan.requests[0]]},'https://models.example/revision/',{fetchImpl:async(url)=>({url:'https://evil.example/weights/encoder.data',redirected:true,type:'cors',status:206,headers:{get:key=>key==='content-range'?'bytes 8-23/128':key==='content-length'?'16':null},body:{getReader:()=>({read:async()=>({done:true}),cancel:async()=>{}})}}),maxTotalBytes:32});
+ const fetchRangeOpaque=await fetchOnnxExternalDataRanges({ok:true,totalBytes:16,requests:[rangePlan.requests[0]]},'https://models.example/revision/',{fetchImpl:async(url)=>({url,redirected:false,type:'opaque',status:206,headers:{get:()=>null},body:{cancel:async()=>{}}}),maxTotalBytes:32});
+ const fetchRangePathEscape=await fetchOnnxExternalDataRanges({ok:true,totalBytes:16,requests:[{...rangePlan.requests[0],path:'%2e%2e/evil.data'}]},'https://models.example/revision/',{fetchImpl:fetchRangeMock,maxTotalBytes:32});
+ const externalRangeReceiveChecksOK=validRangeResponse.ok&&!ignoredRangeResponse.ok&&!forgedRangeResponse.ok&&!wrongLengthResponse.ok&&rangeBodyOK.ok&&rangeBodyOK.byteLength===16&&!rangeBodyShort.ok&&!rangeBodyLong.ok&&!rangeBodyTrailing.ok&&fetchedRange.ok&&fetchedRange.downloadedBytes===16&&fetchedRange.allPartialContentVerified&&!rejectedFullResponse.ok&&rejectedFullResponse.reason==='range-server-ignored-request'&&!fetchRangePlanMismatch.ok&&fetchRangePlanMismatch.reason==='range-fetch-plan-total-mismatch'&&!fetchRangeBadBase.ok&&fetchRangeBadBase.reason==='range-fetch-base-url-not-secure'&&!fetchRangeRedirect.ok&&fetchRangeRedirect.reason==='range-fetch-response-origin-or-redirect-invalid'&&!fetchRangeOpaque.ok&&fetchRangeOpaque.reason==='range-fetch-response-origin-or-redirect-invalid'&&!fetchRangePathEscape.ok;
  const mockOrtFactory={InferenceSession:{create:async(model,options)=>({inputNames:['input'],outputNames:['output'],receivedModel:model,receivedOptions:options})}};
  const mockModel=new Uint8Array([9,8,7]),mockShard=new Uint8Array([1,2,3,4]);
  const externalSession=await createOrtSessionWithExternalData(mockOrtFactory,mockModel,extFixture,{'ext-1':mockShard},{executionProviders:['wasm'],maxExternalDataBytes:16});
@@ -461,22 +466,44 @@ async function fetchOnnxExternalDataRanges(plan,baseUrl,options={}){
  const maxTotalBytes=Number.isSafeInteger(options.maxTotalBytes)?options.maxTotalBytes:536870912;
  const fetchImpl=typeof options.fetchImpl==='function'?options.fetchImpl:globalThis.fetch;
  if(typeof fetchImpl!=='function'||!Number.isSafeInteger(plan.totalBytes)||plan.totalBytes<=0||plan.totalBytes>maxTotalBytes)return fail('range-fetch-capability-or-budget-invalid');
- const ranges=[];let downloadedBytes=0;
+ let base;
+ try{base=new URL(baseUrl);}catch{return fail('range-fetch-base-url-invalid');}
+ if(base.protocol!=='https:'||base.username||base.password||base.search||base.hash)return fail('range-fetch-base-url-not-secure');
+ const basePath=base.pathname.endsWith('/')?base.pathname:base.pathname+'/';
+ const allowedOrigins=new Set([base.origin,...(Array.isArray(options.allowedOrigins)?options.allowedOrigins:[])]);
+ if([...allowedOrigins].some(origin=>{try{return new URL(origin).origin!==origin||new URL(origin).protocol!=='https:';}catch{return true;}}))return fail('range-fetch-allowed-origin-invalid');
+ const requests=[];let declaredTotal=0;
  for(const request of plan.requests){
-  if(!request||!safeModelPath(request.path)||!Number.isSafeInteger(request.length)||request.length<=0||request.length>maxTotalBytes-downloadedBytes)return fail('range-fetch-request-invalid');
-  let response;
+  if(!request||!safeModelPath(request.path)||request.path.length>512||/%(?:2e|2f|5c)/i.test(request.path)||/[\u0000-\u001f\u007f]/.test(request.path)||!Number.isSafeInteger(request.start)||!Number.isSafeInteger(request.endInclusive)||!Number.isSafeInteger(request.fileSizeBytes)||request.start<0||request.endInclusive<request.start||request.endInclusive>=request.fileSizeBytes||!Number.isSafeInteger(request.length)||request.length!==request.endInclusive-request.start+1||request.header!=='bytes='+request.start+'-'+request.endInclusive)return fail('range-fetch-request-invalid');
+  let url;
+  try{url=new URL(request.path,base.href);}catch{return fail('range-fetch-request-url-invalid');}
+  if(!allowedOrigins.has(url.origin)||url.origin!==base.origin||!url.pathname.startsWith(basePath)||url.search||url.hash)return fail('range-fetch-request-origin-or-path-invalid');
+  declaredTotal+=request.length;
+  if(!Number.isSafeInteger(declaredTotal)||declaredTotal>maxTotalBytes)return fail('range-fetch-request-total-invalid');
+  requests.push({request,url:url.href});
+ }
+ if(declaredTotal!==plan.totalBytes)return fail('range-fetch-plan-total-mismatch');
+ const ranges=[];let downloadedBytes=0;
+ for(const item of requests){
+  if(options.signal&&options.signal.aborted)return fail('range-fetch-cancelled');
+  const {request,url}=item;let response;
   try{
-   const url=new URL(request.path,baseUrl).href;
-   response=await fetchImpl(url,{method:'GET',headers:{Range:request.header},mode:'cors',credentials:'omit',cache:'no-store',signal:options.signal});
-  }catch(error){return fail('range-fetch-network-error:'+String(error&&error.message||error));}
-  const metadata=validateOnnxPartialContent(response.status,response.headers&&response.headers.get('content-range'),response.headers&&response.headers.get('content-length'),request);
+   response=await fetchImpl(url,{method:'GET',headers:{Range:request.header},mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',signal:options.signal});
+  }catch(error){return fail(options.signal&&options.signal.aborted?'range-fetch-cancelled':'range-fetch-network-error:'+String(error&&error.message||error));}
+  if(!response||response.type==='opaque'||response.type==='opaqueredirect'||response.redirected===true||(response.url&&response.url!==url)){
+   try{await response?.body?.cancel();}catch{};return fail('range-fetch-response-origin-or-redirect-invalid');
+  }
+  const headers=response.headers;
+  if(!headers||typeof headers.get!=='function'){try{await response.body?.cancel();}catch{};return fail('range-fetch-response-headers-invalid');}
+  const metadata=validateOnnxPartialContent(response.status,headers.get('content-range'),headers.get('content-length'),request);
   if(!metadata.ok){try{await response.body?.cancel();}catch{};return fail(metadata.reason);}
   const body=await readOnnxRangeBody(response,request.length);
   if(!body.ok)return fail(body.reason);
   downloadedBytes+=body.byteLength;
-  ranges.push({path:request.path,names:request.names,start:request.start,endInclusive:request.endInclusive,bytes:body.bytes});
+  ranges.push({path:request.path,names:Array.isArray(request.names)?request.names.slice():[],start:request.start,endInclusive:request.endInclusive,bytes:body.bytes});
  }
- return {ok:true,ranges,downloadedBytes,allPartialContentVerified:true,fullFileResponsesAccepted:false};
+ if(downloadedBytes!==plan.totalBytes)return fail('range-fetch-downloaded-total-mismatch');
+ return {ok:true,ranges,downloadedBytes,allPartialContentVerified:true,fullFileResponsesAccepted:false,origin:base.origin,redirectsAllowed:false,planTotalVerified:true};
 }
 window.__NEMU_FETCH_ONNX_EXTERNAL_RANGES__=fetchOnnxExternalDataRanges;
 window.__NEMU_VALIDATE_ONNX_PARTIAL_CONTENT__=validateOnnxPartialContent;
@@ -1990,7 +2017,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.907",
+  version:"3.908",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -2688,7 +2715,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.907-image-external-range-receiver",
+    version:"3.908-image-external-range-receiver",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
