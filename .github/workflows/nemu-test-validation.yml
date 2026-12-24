@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "test346.html"
+      - "test346-image-engine.html"
       - "engineering.js"
       - ".github/workflows/nemu-test-validation.yml"
   workflow_dispatch:
@@ -31,16 +32,22 @@ jobs:
           from pathlib import Path
           import re
 
-          html = Path("test346.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, flags=re.I | re.S)
-          if not scripts:
-              raise SystemExit("No inline JavaScript found in test346.html")
-          Path("/tmp/nemu-test346.js").write_text("\n".join(scripts), encoding="utf-8")
-          print(f"Extracted {len(scripts)} inline script block(s)")
-          PY
-
+          total = 0
+          for source in ("test346.html", "test346-image-engine.html"):
+              html = Path(source).read_text(encoding="utf-8")
+              scripts = re.findall(r"<script\\b[^>]*>(.*?)</script\\s*>", html, flags=re.I | re.S)
+              if not scripts:
+                  raise SystemExit(f"No inline JavaScript found in {source}")
+              output = Path("/tmp") / (Path(source).stem + ".js")
+              output.write_text("\\n".join(scripts), encoding="utf-8")
+              total += len(scripts)
+              print(f"{source}: extracted {len(scripts)} inline script block(s)")
+          print(f"Extracted {total} inline script block(s) total")
       - name: Check JavaScript syntax
         run: node --check /tmp/nemu-test346.js
+
+      - name: Check image engine syntax
+        run: node --check /tmp/test346-image-engine.js
 
       - name: Check engineering module syntax
         run: node --check engineering.js
