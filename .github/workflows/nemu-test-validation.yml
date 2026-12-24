@@ -76,5 +76,14 @@ jobs:
               raise SystemExit("Legacy global inspector call remains")
           if "window.__NEMU_ONNX_GRAPH_INSPECTOR__=inspectOnnxModelGraph" not in engine:
               raise SystemExit("ONNX graph inspector export missing")
+          fetch_start = engine.find("async function fetchAndInspectTinySdOnnxComponent")
+          fetch_end = engine.find("window.__NEMU_FETCH_INSPECT_TINY_SD_ONNX_COMPONENT__=", fetch_start)
+          fetch_body = engine[fetch_start:fetch_end]
+          if "const graphInspector=window.__NEMU_ONNX_GRAPH_INSPECTOR__" not in fetch_body:
+              raise SystemExit("Image fetch path does not bind the exported graph inspector")
+          if "const graph=graphInspector(bytes," not in fetch_body:
+              raise SystemExit("Image fetch path does not call the exported graph inspector")
+          if "typeof inspectOnnxModelGraph" in fetch_body or "inspectOnnxModelGraph(bytes" in fetch_body:
+              raise SystemExit("Image fetch path still depends on lexical graph inspector scope")
           print("Image engine bridge version, bootstrap audit, and ONNX inspector contract verified.")
           PY
