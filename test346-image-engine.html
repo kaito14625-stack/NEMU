@@ -3120,7 +3120,7 @@ async function runTinySdRealOnnxGraphAuditSelfTest(){
  const bodies={'text_encoder/model.onnx':makeModel('input_ids','last_hidden_state','Gather'),'unet/model.onnx':makeModel(['sample','timestep','encoder_hidden_states'],'out_sample','MatMulNBits'),'vae_decoder/model.onnx':makeModel('latent_sample','sample','Conv')};
  const fetchImpl=async url=>{const path=Object.keys(bodies).find(x=>url.endsWith(x));const bytes=bodies[path];return {status:200,type:'basic',redirected:false,url,headers:{get:()=>String(bytes.length)},body:new ReadableStream({start(c){c.enqueue(bytes);c.close();}})};};
  const reports=await runTinySdRealOnnxGraphAudit({components:Object.keys(bodies).map((path,i)=>({id:['textEncoder','unet','vaeDecoder'][i],path})),fetchImpl,maxTotalBytes:1048576});
- const over=await fetchAndInspectTinySdOnnxComponent({id:'over',path:'vae_decoder/model.onnx'},{fetchImpl,maxModelBytes:1024});
+ const overFetch=async url=>({status:200,type:'basic',redirected:false,url,headers:{get:()=>String(2048)},body:{cancel:async()=>{}}});const over=await fetchAndInspectTinySdOnnxComponent({id:'over',path:'vae_decoder/model.onnx'},{fetchImpl:overFetch,maxModelBytes:1024});
  return {ok:reports.ok&&reports.downloadedBytes>0&&reports.weightsDownloaded===false&&reports.ioChecks.every(x=>x.ok)&&!over.ok&&over.reason==='onnx-component-content-length-limit',components:reports.components.length,ioChecks:reports.ioChecks,downloadedBytes:reports.downloadedBytes,oversizeRejected:!over.ok};
 }
 window.__NEMU_TINY_SD_REAL_ONNX_GRAPH_AUDIT_SELF_TEST__=runTinySdRealOnnxGraphAuditSelfTest;
