@@ -673,7 +673,7 @@ function runOnnxGraphIoParserSelfTest(){
  const valueInfo=(name,dims,elemType=1)=>{
   const shape=dims.map(d=>fb(1,typeof d==='number'?dimValue(d):dimParam(d))).flat();
   const tensor=[...fv(1,elemType),...fb(2,shape)];
-  const type=fb(1,fb(1,tensor));
+  const type=fb(1,tensor);
   return [...fb(1,st(name)),...fb(2,type)];
  };
  const node=[...fb(1,st('input_tensor')),...fb(2,st('output_tensor')),...fb(4,st('Identity'))];
