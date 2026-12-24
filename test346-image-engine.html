@@ -931,7 +931,7 @@ window.__NEMU_ONNX_VALUE_METADATA_ANALYZER__=analyzeOnnxValueMetadata;
 function runOnnxValueMetadataSelfTest(){
  const graph={nodes:[{op:'MatMul',name:'projection',inputs:['x','w'],outputs:['hidden']},{op:'Add',name:'bias',inputs:['hidden','b'],outputs:['y']}],inputInfos:[{name:'x',elemType:1,dimensions:[1,4],rank:2,shapeKnown:true}],outputInfos:[{name:'y',elemType:1,dimensions:[1,4],rank:2,shapeKnown:true}],valueInfos:[{name:'hidden',elemType:1,dimensions:[1,4],rank:2,shapeKnown:true}],initializerInfos:[{name:'w',dataType:1,dimensions:[4,4]},{name:'b',dataType:1,dimensions:[4]}]};
  const valid=analyzeOnnxValueMetadata(graph);
- const conflict=analyzeOnnxValueMetadata({...graph,valueInfos:[{name:'hidden',elemType:1,dimensions:[1,8],rank:2,shapeKnown:true}]});
+ const conflict=analyzeOnnxValueMetadata({...graph,valueInfos:[{name:'hidden',elemType:1,dimensions:[1,4],rank:2,shapeKnown:true},{name:'hidden',elemType:1,dimensions:[1,8],rank:2,shapeKnown:true}]});
  const missing=analyzeOnnxValueMetadata({...graph,valueInfos:[]});
  return {ok:valid.ok&&valid.annotatedValueCount===2&&valid.totalNodeOutputs===2&&valid.unannotatedValueCount===0&&!conflict.ok&&conflict.conflicts.length===1&&missing.ok&&missing.unannotatedValueCount===1,valid:valid.ok,intermediateShapeResolved:valid.nodeOutputMetadata[0]?.metadata?.dimensions?.join(',')==='1,4',initializerShapeResolved:valid.nodeOutputMetadata[1]?.metadata?.dimensions?.join(',')==='1,4',conflictRejected:!conflict.ok,missingMetadataReported:missing.unannotatedValueCount===1,coverage:valid.coverage};
 }
