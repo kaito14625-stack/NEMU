@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.915</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.916</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
@@ -886,6 +886,33 @@ function estimateOnnxExecutionResources(graph,tensors=[],options={}){
  return {ok:true,status:withinBudget?'estimated-within-budget':'estimated-over-budget',parameterBytes,activationEstimateBytes,runtimeOverheadBytes,peakEstimateBytes,memoryBudgetBytes:budget,withinBudget,confidence:'structural-estimate',warning:'Activation and runtime allocations are estimates; actual ONNX Runtime copies, graph-specific workspaces, and device pressure may differ.',nodeCount:graph.nodeCount,operatorCount:Array.isArray(graph.operators)?graph.operators.reduce((n,x)=>n+(Number.isSafeInteger(x.count)?x.count:0),0):0};
 }
 window.__NEMU_ONNX_RESOURCE_ESTIMATOR__=estimateOnnxExecutionResources;
+function analyzeOnnxGraphTopology(graph){
+ const fail=(reason,details={})=>({ok:false,reason,definedValues:0,checkedNodeInputs:0,unresolvedInputs:[],duplicateDefinitions:[],topologicalViolations:[],...details});
+ if(!graph||!Array.isArray(graph.nodes)||!Array.isArray(graph.inputInfos)||!Array.isArray(graph.outputInfos)||!Array.isArray(graph.initializerInfos))return fail('onnx-topology-input-invalid');
+ const defined=new Set(),graphInputs=new Set(),initializerNames=new Set(),nodeOutputs=new Set(),unresolvedInputs=[],duplicateDefinitions=[],topologicalViolations=[];let checkedNodeInputs=0;
+ const define=(name,kind)=>{if(typeof name!=='string'||!name)return false;if(defined.has(name)){duplicateDefinitions.push({name,kind});return false;}defined.add(name);return true;};
+ for(const x of graph.inputInfos){if(!x||typeof x.name!=='string'||!x.name)return fail('onnx-topology-graph-input-invalid');if(!define(x.name,'graph-input'))return fail('onnx-topology-duplicate-graph-input',{duplicateDefinitions});graphInputs.add(x.name);}
+ for(const x of graph.initializerInfos){if(!x||typeof x.name!=='string'||!x.name)return fail('onnx-topology-initializer-invalid');if(initializerNames.has(x.name))return fail('onnx-topology-duplicate-initializer',{duplicateDefinitions:[...duplicateDefinitions,{name:x.name,kind:'initializer'}]});initializerNames.add(x.name);if(!defined.has(x.name))define(x.name,'initializer');}
+ for(let i=0;i<graph.nodes.length;i++){const node=graph.nodes[i];if(!node||typeof node.op!=='string'||!Array.isArray(node.inputs)||!Array.isArray(node.outputs)||!node.outputs.length)return fail('onnx-topology-node-invalid',{nodeIndex:i});
+  for(const input of node.inputs){if(input==='')continue;checkedNodeInputs++;if(!defined.has(input))unresolvedInputs.push({nodeIndex:i,nodeName:node.name||'',input});}
+  for(const output of node.outputs){if(nodeOutputs.has(output)||defined.has(output)){duplicateDefinitions.push({name:output,nodeIndex:i,kind:'node-output'});continue;}nodeOutputs.add(output);defined.add(output);}
+ }
+ const outputNames=new Set();for(const output of graph.outputInfos){if(!output||typeof output.name!=='string'||!output.name)return fail('onnx-topology-graph-output-invalid');if(outputNames.has(output.name))return fail('onnx-topology-duplicate-graph-output',{duplicateDefinitions});outputNames.add(output.name);if(!defined.has(output.name))unresolvedInputs.push({nodeIndex:null,nodeName:'',input:output.name,kind:'graph-output'});}
+ if(duplicateDefinitions.length)return fail('onnx-topology-duplicate-value-definition',{definedValues:defined.size,checkedNodeInputs,duplicateDefinitions,unresolvedInputs,topologicalViolations});
+ if(unresolvedInputs.length)return fail('onnx-topology-unresolved-value',{definedValues:defined.size,checkedNodeInputs,unresolvedInputs,duplicateDefinitions,topologicalViolations});
+ return {ok:true,reason:'graph-values-resolved',definedValues:defined.size,graphInputCount:graphInputs.size,initializerCount:initializerNames.size,nodeCount:graph.nodes.length,nodeOutputCount:nodeOutputs.size,graphOutputCount:outputNames.size,checkedNodeInputs,unresolvedInputs,duplicateDefinitions,topologicalViolations,topologicalOrderVerified:true};
+}
+window.__NEMU_ONNX_TOPOLOGY_ANALYZER__=analyzeOnnxGraphTopology;
+
+function runOnnxGraphTopologySelfTest(){
+ const graph={inputInfos:[{name:'x'}],initializerInfos:[{name:'weight'}],nodes:[{op:'MatMul',name:'mm',inputs:['x','weight'],outputs:['hidden']},{op:'Add',name:'bias',inputs:['hidden','bias_value'],outputs:['y']}],outputInfos:[{name:'y'}]};
+ const valid=analyzeOnnxGraphTopology({...graph,initializerInfos:[...graph.initializerInfos,{name:'bias_value'}]});
+ const dangling=analyzeOnnxGraphTopology(graph);
+ const duplicate=analyzeOnnxGraphTopology({...graph,initializerInfos:[...graph.initializerInfos,{name:'bias_value'}],nodes:[...graph.nodes,{op:'Identity',inputs:['y'],outputs:['y']} ]});
+ const order=analyzeOnnxGraphTopology({...graph,initializerInfos:[...graph.initializerInfos,{name:'bias_value'}],nodes:[{op:'Add',inputs:['not_yet_defined'],outputs:['y']},...graph.nodes.slice(0,1)],outputInfos:[{name:'y'}]});
+ return {ok:valid.ok&&!dangling.ok&&dangling.reason==='onnx-topology-unresolved-value'&&!duplicate.ok&&duplicate.reason==='onnx-topology-duplicate-value-definition'&&!order.ok&&order.reason==='onnx-topology-unresolved-value',valid:valid.ok,danglingRejected:!dangling.ok,duplicateRejected:!duplicate.ok,forwardReferenceRejected:!order.ok,checkedNodeInputs:valid.checkedNodeInputs,definedValues:valid.definedValues};
+}
+window.__NEMU_ONNX_TOPOLOGY_SELF_TEST__=runOnnxGraphTopologySelfTest;
 function inspectOnnxModelGraph(modelBytes,options={}){
  const fail=reason=>({ok:false,reason,nodeCount:0,operators:[],opsets:[],inputs:0,outputs:0,initializers:0,initializerInfos:[],externalInitializers:[]});
  const bytes=modelBytes instanceof Uint8Array?modelBytes:ArrayBuffer.isView(modelBytes)?new Uint8Array(modelBytes.buffer,modelBytes.byteOffset,modelBytes.byteLength):modelBytes instanceof ArrayBuffer?new Uint8Array(modelBytes):null;
@@ -897,7 +924,7 @@ function inspectOnnxModelGraph(modelBytes,options={}){
  const readVarint=(b,state,end)=>{let value=0,mul=1;for(let i=0;i<10;i++){if(state.i>=end)throw Error('onnx-protobuf-truncated-varint');const x=b[state.i++];value+=(x&127)*mul;if(!Number.isSafeInteger(value))throw Error('onnx-protobuf-varint-overflow');if(!(x&128))return value;mul*=128;}throw Error('onnx-protobuf-varint-too-long');};
  const fields=(b,start=0,end=b.length,visit)=>{const state={i:start};while(state.i<end){const tag=readVarint(b,state,end),field=Math.floor(tag/8),wire=tag&7;if(field<=0)throw Error('onnx-protobuf-invalid-tag');let value;if(wire===0)value=readVarint(b,state,end);else if(wire===1){if(state.i+8>end)throw Error('onnx-protobuf-truncated-fixed64');value=b.subarray(state.i,state.i+8);state.i+=8;}else if(wire===2){const n=readVarint(b,state,end);if(n>end-state.i)throw Error('onnx-protobuf-truncated-bytes');value=b.subarray(state.i,state.i+n);state.i+=n;}else if(wire===5){if(state.i+4>end)throw Error('onnx-protobuf-truncated-fixed32');value=b.subarray(state.i,state.i+4);state.i+=4;}else throw Error('onnx-protobuf-unsupported-wire-type');visit(field,wire,value);}if(state.i!==end)throw Error('onnx-protobuf-range-mismatch');};
  const decodeString=b=>{try{return new TextDecoder('utf-8',{fatal:true}).decode(b);}catch(e){throw Error('onnx-protobuf-invalid-utf8');}};
- const parseNode=b=>{let op='',domain='';fields(b,0,b.length,(f,w,v)=>{if(w===2&&f===4)op=decodeString(v);else if(w===2&&f===7)domain=decodeString(v);});if(!op)throw Error('onnx-node-op-type-missing');return {op,domain:domain||'ai.onnx'};};
+ const parseNode=b=>{let op='',domain='',name='',inputs=[],outputs=[];fields(b,0,b.length,(f,w,v)=>{if(w===2&&f===1)inputs.push(decodeString(v));else if(w===2&&f===2)outputs.push(decodeString(v));else if(w===2&&f===3)name=decodeString(v);else if(w===2&&f===4)op=decodeString(v);else if(w===2&&f===7)domain=decodeString(v);});if(!op)throw Error('onnx-node-op-type-missing');if(!outputs.length||outputs.some(x=>!x))throw Error('onnx-node-output-missing');return {op,domain:domain||'ai.onnx',name,inputs,outputs};};
  const parseOpset=b=>{let domain='',version=0;fields(b,0,b.length,(f,w,v)=>{if(w===2&&f===1)domain=decodeString(v);else if(w===0&&f===2)version=v;});if(!version)throw Error('onnx-opset-version-missing');return {domain:domain||'ai.onnx',version};};
  const safeExternalPath=x=>typeof x==='string'&&x.length>0&&x.length<=4096&&!x.startsWith('/')&&!x.includes('\\')&&!/^[a-z][a-z0-9+.-]*:/i.test(x)&&!x.split('/').some(p=>p==='..'||p==='.'||p==='');
  const parseTensor=b=>{
@@ -957,7 +984,8 @@ function inspectOnnxModelGraph(modelBytes,options={}){
   });
   const customDomains=Array.from(new Set(nodes.map(n=>n.domain).filter(d=>d!=='ai.onnx'&&d!=='')));
   const externalInitializers=initializerInfos.filter(x=>x.external);
-  return {ok:true,irVersion,graphName,nodeCount:nodes.length,inputs,outputs,initializers,inputInfos,outputInfos,initializerInfos,externalInitializers,externalDataCount:externalInitializers.length,ioMetadataComplete:inputInfos.length===inputs&&outputInfos.length===outputs,initializerMetadataComplete:initializerInfos.length===initializers,opsets,operators:Array.from(operatorCounts,([name,count])=>({name,count})),customDomains,requiresCustomOperator:customDomains.length>0,modelBytes:bytes.byteLength,staticInspection:true,executionSupportVerified:false};
+  const topology=analyzeOnnxGraphTopology({nodes,inputInfos,outputInfos,initializerInfos});
+  return {ok:true,irVersion,graphName,nodeCount:nodes.length,inputs,outputs,initializers,inputInfos,outputInfos,initializerInfos,externalInitializers,externalDataCount:externalInitializers.length,ioMetadataComplete:inputInfos.length===inputs&&outputInfos.length===outputs,initializerMetadataComplete:initializerInfos.length===initializers,topology,opsets,operators:Array.from(operatorCounts,([name,count])=>({name,count})),customDomains,requiresCustomOperator:customDomains.length>0,modelBytes:bytes.byteLength,staticInspection:true,executionSupportVerified:false};
  }catch(e){return fail(String(e&&e.message||e));}
 }
 
@@ -2142,7 +2170,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.915",
+  version:"3.916",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -2153,6 +2181,7 @@ function publishImageEngineReport(statusText,failed=false){
   tiling:window.__NEMU_IMAGE_TILING__||null,
   modelPackage:window.__NEMU_MODEL_PACKAGE_AUDIT__||null,
   graphInspection:window.__NEMU_ONNX_GRAPH_INSPECTION__||null,
+  graphTopology:window.__NEMU_ONNX_GRAPH_TOPOLOGY_TEST__||null,
   compatibility:window.__NEMU_ONNX_COMPATIBILITY_REPORT__||null,
   status:String(statusText||""),
   failed:!!failed,
@@ -2210,6 +2239,10 @@ async function runOrtInference(){
   const graph=[...fb(1,node),...fb(2,s('nemu_instance_norm')),...fb(5,tensor('scale',2)),...fb(5,tensor('bias',0.5)),...fb(11,vi('x',[1,1,2,2])),...fb(12,vi('y',[1,1,2,2]))];
   const model=new Uint8Array([...fv(1,8),...fb(7,graph),...fb(8,fv(2,13))]);
   const graphInspection=inspectOnnxModelGraph(model);
+  const topologyTest=runOnnxGraphTopologySelfTest();
+  window.__NEMU_ONNX_GRAPH_TOPOLOGY_TEST__=topologyTest;
+  add('ONNXグラフ接続・実行順序解析',topologyTest.ok?'未定義入力・重複出力・順序違反の検出成功':'失敗',topologyTest.ok?'good':'bad');
+  if(!topologyTest.ok)throw Error('onnx-graph-topology-selftest-failed');
 
   const compatibility=assessOnnxRuntimeCompatibility(graphInspection);
   const unknownFixture=assessOnnxRuntimeCompatibility({...graphInspection,operators:[{name:'ai.onnx:ImaginaryOp',count:1}]});
@@ -2913,7 +2946,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.915-serialized-session-pool-admission",
+    version:"3.916-onnx-graph-topology-validation",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
