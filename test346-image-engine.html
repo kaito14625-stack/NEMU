@@ -662,6 +662,32 @@ async function createVerifiedOrtSessionWithExternalData(ort,modelBytes,manifest,
  return {...created,integrityVerified:true,integrityAlgorithm:'SHA-256',verifiedExternalDataBytes:integrity.verifiedBytes};
 }
 window.__NEMU_CREATE_VERIFIED_ORT_SESSION__=createVerifiedOrtSessionWithExternalData;
+async function fetchAssembleAndCreateVerifiedOrtSession(ort,modelBytes,manifest,basePlan,fileMetadata,baseUrl,sessionOptions={}){
+ const fail=(reason,extra={})=>({ok:false,reason,...extra});
+ if(!manifest||!Array.isArray(manifest.externalData)||!Array.isArray(manifest.shards)||!basePlan||typeof baseUrl!=='string')return fail('pipeline-bridge-input-invalid');
+ const maxBytes=Number.isSafeInteger(sessionOptions.maxExternalDataBytes)?Math.min(536870912,sessionOptions.maxExternalDataBytes):268435456;
+ const completion=planOnnxExternalDataFileCompletion(basePlan,fileMetadata,{maxTotalBytes:maxBytes,maxRangeBytes:sessionOptions.maxRangeBytes});
+ if(!completion.ok)return fail('pipeline-completion-plan:'+completion.reason);
+ const fetched=await fetchOnnxExternalDataRanges(completion,baseUrl,{maxTotalBytes:maxBytes,signal:sessionOptions.signal,fetchImpl:sessionOptions.fetchImpl});
+ if(!fetched.ok)return fail('pipeline-range-fetch:'+fetched.reason,{downloadedBytes:fetched.downloadedBytes||0});
+ const assembled=assembleOnnxExternalDataFiles(completion,fetched,fileMetadata,{maxTotalBytes:maxBytes});
+ if(!assembled.ok)return fail('pipeline-assembly:'+assembled.reason,{downloadedBytes:fetched.downloadedBytes});
+ const shardBuffers={};const mapped=new Set();
+ for(const entry of manifest.externalData){
+  if(!entry||typeof entry.path!=='string'||typeof entry.shardId!=='string'||mapped.has(entry.shardId)||!Object.prototype.hasOwnProperty.call(assembled.shards,entry.path))return fail('pipeline-external-data-map-invalid',{downloadedBytes:fetched.downloadedBytes});
+  const declared=manifest.shards.find(x=>x&&x.id===entry.shardId);
+  if(!declared||declared.sizeBytes!==undefined&&declared.sizeBytes!==assembled.shards[entry.path].size)return fail('pipeline-shard-metadata-mismatch',{downloadedBytes:fetched.downloadedBytes});
+  mapped.add(entry.shardId);shardBuffers[entry.shardId]=assembled.shards[entry.path];
+ }
+ if(mapped.size!==manifest.shards.length||Object.keys(assembled.shards).length!==manifest.externalData.length)return fail('pipeline-unmapped-external-file',{downloadedBytes:fetched.downloadedBytes});
+ const safeOptions={...sessionOptions,maxExternalDataBytes:maxBytes};
+ delete safeOptions.signal;delete safeOptions.fetchImpl;delete safeOptions.maxRangeBytes;
+ let created;
+ try{created=await createVerifiedOrtSessionWithExternalData(ort,modelBytes,manifest,shardBuffers,safeOptions);}
+ catch(error){return fail('pipeline-session-create:'+String(error&&error.message||error),{downloadedBytes:fetched.downloadedBytes,integrityVerified:false});}
+ return {ok:true,session:created.session,externalDataFiles:created.externalDataFiles,externalDataBytes:created.externalDataBytes,downloadedBytes:fetched.downloadedBytes,integrityVerified:true,integrityAlgorithm:'SHA-256',fullFileCoverage:true,rangeResponsesVerified:true,sessionCreated:true};
+}
+window.__NEMU_FETCH_AND_CREATE_VERIFIED_ORT_SESSION__=fetchAssembleAndCreateVerifiedOrtSession;
 function createOrtSessionPool(options={}){
  const maxSessions=Number.isSafeInteger(options.maxSessions)?Math.max(1,Math.min(8,options.maxSessions)):2;
  const hardByteCap=4294967296;
@@ -2131,7 +2157,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.911",
+  version:"3.912",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -2861,7 +2887,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.911-image-sequential-acquisition-planner",
+    version:"3.912-image-end-to-end-external-session-bridge",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
