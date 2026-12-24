@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.967</title>
+<title>NEMU TEST · 3.968</title>
 
 <style>
 *{box-sizing:border-box}
@@ -458,7 +458,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.967</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.968</p>
 </header>
 
 <section class="character-stage">
@@ -518,7 +518,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.967 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.968 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -556,7 +556,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · IMAGE STUDIO 3.967 · ANIME FINISH</footer>
+<footer>NEMU TEST · IMAGE STUDIO 3.968 · ANIME FINISH</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -711,8 +711,8 @@ footer{
    <details id="nemuAiImageEngineTest">
     <summary style="cursor:pointer;font-weight:700;padding:8px 0">🧪 AIAI画像生成エンジン・端末内モデル管理</summary>
     <p class="panel-text">端末内で動作する小型モデルの実行環境を段階検証します。モデルは明示的な確認後に端末内へ取得します。保存に成功したモデルは次回以降の再取得を避け、保存データの整合性を確認して再利用します。保存領域が不足する場合は一時利用となることがあります。</p>
-    <iframe title="NEMU TEST 画像生成エンジン検証" src="./test346-image-engine.html?v=20261225-967b" loading="eager" referrerpolicy="no-referrer" style="display:block;width:100%;height:min(78svh,760px);border:1px solid #8bbfff66;border-radius:14px;background:#101b3b"></iframe>
-    <p class="panel-text"><a href="./test346-image-engine.html?v=20261225-967b" target="_blank" rel="noopener" style="color:#b9ddff">GPU計算・反復テンソルテストを直接開く</a></p>
+    <iframe title="NEMU TEST 画像生成エンジン検証" src="./test346-image-engine.html?v=20261225-968c" loading="eager" referrerpolicy="no-referrer" style="display:block;width:100%;height:min(78svh,760px);border:1px solid #8bbfff66;border-radius:14px;background:#101b3b"></iframe>
+    <p class="panel-text"><a href="./test346-image-engine.html?v=20261225-968c" target="_blank" rel="noopener" style="color:#b9ddff">GPU計算・反復テンソルテストを直接開く</a></p>
    </details>
   </div>
  </div>
@@ -1119,7 +1119,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.967";
+const VERSION="3.968";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3171,9 +3171,14 @@ async function createChatImage(prompt){
  if(!details||!frame)throw Error("AI画像エンジン画面が見つかりません");
  details.open=true;
  if(!frame.contentWindow)throw Error("画像エンジンiframeを起動できません");
- if(!frame.dataset.nemuBridgeReady){
-  /* iOS Safariではlazy iframeのloadイベントが待機登録より先に発火する場合がある。
-     loadイベントだけに依存せず、実行関数が公開されるまで状態を確認する。 */
+ const expectedEngineVersion="3.968";
+ const engineIsCurrent=()=>{try{return frame.contentWindow&&frame.contentWindow.__NEMU_IMAGE_ENGINE_VERSION__===expectedEngineVersion&&typeof frame.contentWindow.__NEMU_RUN_REAL_TINY_SD_IMAGE_GENERATION__==="function";}catch{return false;}};
+ if(!engineIsCurrent()){
+  frame.dataset.nemuBridgeReady="";
+  frame.src="./test346-image-engine.html?v=20261225-968c&boot="+Date.now();
+ }
+ if(!frame.dataset.nemuBridgeReady||!engineIsCurrent()){
+  /* iOS Safariの古いiframe実体を使い回さず、版番号を照合してから推論要求を送る。 */
   frame.loading="eager";
   await new Promise((resolve,reject)=>{
    let settled=false;
@@ -3191,7 +3196,7 @@ async function createChatImage(prompt){
    };
    const checkReady=()=>{
     try{
-     if(frame.contentWindow&&typeof frame.contentWindow.__NEMU_RUN_REAL_TINY_SD_IMAGE_GENERATION__==="function"){
+     if(engineIsCurrent()){
       frame.dataset.nemuBridgeReady="1";
       finish();
       return;
@@ -3201,7 +3206,7 @@ async function createChatImage(prompt){
      return;
     }
     if(Date.now()-startedAt>=timeoutMs){
-     finish(Error("画像エンジンの初期化が60秒以内に完了しませんでした。通信またはページ読込を確認してください。"));
+     finish(Error("画像エンジン3.968の起動が60秒以内に完了しませんでした。古いエンジンを誤って実行しないよう停止しました。"));
      return;
     }
     pollTimer=setTimeout(checkReady,120);
@@ -5732,8 +5737,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.967と画面表示の同期",()=>{
-  assert(VERSION==="3.967");
+ test("バージョン3.968と画面表示の同期",()=>{
+  assert(VERSION==="3.968");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -5743,8 +5748,8 @@ function runTests(){
   assert(styles.length>=1,"style要素が見つからない");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.967と画面表示の同期",()=>{
-  assert(VERSION==="3.967");
+ test("バージョン3.968と画面表示の同期",()=>{
+  assert(VERSION==="3.968");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -7484,7 +7489,7 @@ function startImageEngineBackgroundValidation(){
  if(window.__NEMU_IMAGE_ENGINE_BG__)return;
  const frame=document.createElement("iframe");
  frame.title="NEMU TEST 画像生成エンジン自動検証";
- frame.src="./test346-image-engine.html?v=20261225-967b";
+ frame.src="./test346-image-engine.html?v=20261225-968c";
  frame.setAttribute("aria-hidden","true");
  frame.tabIndex=-1;
  frame.style.cssText="position:fixed;left:-20px;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none;border:0;z-index:-1";
