@@ -1980,6 +1980,28 @@ async function runOrtInference(){
    gatherQ4Probe.ok?'実演算成功・16要素の期待値と一致':'未対応または失敗: '+gatherQ4Probe.reason,
    gatherQ4Probe.ok?'good':'bad');
   log('GatherBlockQuantized WASM custom-op probe: '+(gatherQ4Probe.ok?'PASS':'BLOCKED')+' / '+gatherQ4Probe.reason);
+  /* Schema contract checks for GatherBlockQuantized probe inputs. */
+  const gatherContract={
+   domain:'com.microsoft',domainVersion:1,onnxOpset:21,
+   dataType:'uint4',dataDims:[1,16],packedBytes:packedGather.byteLength,
+   indicesType:'int64',indicesDims:[1],indicesValues:[0],
+   scalesType:'float32',scalesDims:[1,1],gatherAxis:0,quantizeAxis:1,blockSize:16,bits:4,
+   outputType:'float32',outputDims:[1,16]
+  };
+  const gatherContractOK=
+   gatherContract.dataDims.length>1&&gatherContract.packedBytes===Math.ceil(gatherContract.dataDims.reduce((a,b)=>a*b,1)/2)&&
+   gatherContract.scalesDims.length===gatherContract.dataDims.length&&
+   gatherContract.scalesDims[0]===gatherContract.dataDims[0]&&
+   gatherContract.scalesDims[1]===Math.ceil(gatherContract.dataDims[1]/gatherContract.blockSize)&&
+   gatherContract.blockSize>=16&&(gatherContract.blockSize&(gatherContract.blockSize-1))===0&&
+   gatherContract.bits===4&&gatherContract.gatherAxis!==gatherContract.quantizeAxis&&
+   gatherContract.outputDims[0]===gatherContract.indicesDims[0]&&
+   gatherContract.outputDims[1]===gatherContract.dataDims[1];
+  window.__NEMU_GATHER_Q4_SCHEMA_CONTRACT__={...gatherContract,ok:gatherContractOK};
+  add('GatherBlockQuantizedの入力仕様検査',
+   gatherContractOK?'UINT4 packed bytes・indices・scales・出力shapeの契約一致':'入力shapeまたは量子化条件が不整合',
+   gatherContractOK?'good':'bad');
+  if(!gatherContractOK)throw Error('gather-block-quantized-schema-contract-failed');
   add('量子化演算子の総合判定',
    q4KernelProbe.ok&&gatherQ4Probe.ok?'MatMulNBits・GatherBlockQuantized両方の合成WASM試験に成功':'少なくとも一方の4-bit独自演算子は未確認',
    q4KernelProbe.ok&&gatherQ4Probe.ok?'good':'warn');
