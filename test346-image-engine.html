@@ -275,6 +275,12 @@ const planInferenceTensorMemory=(specs,manifest,maxBytes)=>{let decodedBytes=0,p
  const lockResults=await Promise.all([lockTask(),lockTask(),lockTask()]);
  const inferenceLockChecksOK=lockResults.every(Boolean)&&maxConcurrentRuns===1&&concurrentRuns===0;
  add('ONNX推論セッション排他制御',inferenceLockChecksOK?'同一セッションの同時実行を直列化':'失敗',inferenceLockChecksOK?'good':'bad');
+ const healthSession={run:async()=>({})};
+ const healthInitiallyOK=isOrtSessionHealthy(healthSession);
+ markOrtSessionUnhealthy(healthSession,'synthetic-run-failure');
+ let unhealthyRejected=false;try{await runOrtSessionExclusive(healthSession,async()=>true);}catch(e){unhealthyRejected=String(e.message).includes('unhealthy-recreate-required');}
+ const sessionHealthChecksOK=healthInitiallyOK&&!isOrtSessionHealthy(healthSession)&&unhealthyRejected;
+ add('ONNXセッション異常隔離',sessionHealthChecksOK?'推論失敗後の再利用を拒否':'失敗',sessionHealthChecksOK?'good':'bad');
  add('ONNXセッションメモリ予算',sessionPoolMemoryChecksOK?'容量追跡・使用中保護・LRU解放・失敗時回収を検証':'失敗',sessionPoolMemoryChecksOK?'good':'bad');
  let externalOptionsConflict=false;try{await createOrtSessionWithExternalData(mockOrtFactory,mockModel,extFixture,{'ext-1':mockShard},{externalData:[]});}catch(e){externalOptionsConflict=String(e.message).includes('options-conflict');}
 
@@ -401,9 +407,17 @@ function createOrtSessionPool(options={}){
 }
 window.__NEMU_ORT_SESSION_POOL_FACTORY__=createOrtSessionPool;
 const ortSessionRunQueues=new WeakMap();
+const ortUnhealthySessions=new WeakSet();
+function markOrtSessionUnhealthy(session,reason){
+ if(session&&typeof session==='object')ortUnhealthySessions.add(session);
+ return {healthy:false,reason:String(reason||'runtime-session-failure').slice(0,240)};
+}
+function isOrtSessionHealthy(session){return !!session&&typeof session==='object'&&!ortUnhealthySessions.has(session);}
+window.__NEMU_ORT_SESSION_HEALTH__={isHealthy:isOrtSessionHealthy,markUnhealthy:markOrtSessionUnhealthy};
 async function runOrtSessionExclusive(session,run,signal){
  if(!session||typeof session!=='object'||typeof run!=='function')throw Error('ort-session-run-lock-arguments-invalid');
  if(signal?.aborted)throw Error('ort-session-run-cancelled');
+ if(!isOrtSessionHealthy(session))throw Error('ort-session-unhealthy-recreate-required');
  const previous=ortSessionRunQueues.get(session)||Promise.resolve();
  let unlock;const gate=new Promise(resolve=>{unlock=resolve;});
  const tail=previous.catch(()=>{}).then(()=>gate);
@@ -1122,20 +1136,27 @@ window.__NEMU_MODEL_LOADER__||createNemuModelLoader();
  const makeInputs=options.createInputs||createOrtInputsFromVerifiedTensors;
  const validate=options.validateOutputs||validateOrtOutputs;
  const run=options.run||((session,inputs)=>session.run(inputs));
- let materialized=null,inputs=null,outputs=null;
+ let materialized=null,inputs=null,outputs=null,phase='preflight',runFailed=false;const phaseTimes={};let phaseStarted=Date.now();
+ const markPhase=name=>{phaseTimes[phase]=Math.max(0,Date.now()-phaseStarted);phase=name;phaseStarted=Date.now();};
  const zeroMap=map=>{if(!map||typeof map!=='object')return;for(const key of Object.keys(map)){const data=map[key]?.data;if(data&&typeof data.fill==='function')data.fill(0);}};
  try{
   if(typeof materialize!=='function'||typeof makeInputs!=='function'||typeof validate!=='function'||typeof run!=='function')throw Error('verified-inference-dependency-invalid');
   if(options.signal?.aborted)throw Error('verified-inference-cancelled');
+  markPhase('materialize');
   materialized=await materialize(args.manifest,args.session,args.bufferMap,args.loadResult,{...options,signal:options.signal});
   if(!materialized||materialized.ok!==true)throw Error(materialized?.reason||'verified-inference-materialization-failed');
   if(options.signal?.aborted)throw Error('verified-inference-cancelled');
+  markPhase('prepare-inputs');
   inputs=makeInputs(args.ort,args.session,args.manifest.signature.inputs,materialized.tensors,options.maxTensorBytes||67108864);
-  outputs=await runOrtSessionExclusive(args.session,()=>run(args.session,inputs),options.signal);
+  markPhase('inference');
+  try{outputs=await runOrtSessionExclusive(args.session,()=>run(args.session,inputs,{signal:options.signal}),options.signal);}
+  catch(runError){if(!String(runError?.message||runError).includes('cancelled')){runFailed=true;markOrtSessionUnhealthy(args.session,runError?.message||runError);}throw runError;}
   if(options.signal?.aborted)throw Error('verified-inference-cancelled');
+  markPhase('validate-output');
   const outputReport=validate(args.session,outputs,args.manifest.signature.outputs,options.maxOutputBytes||67108864);
-  return {ok:true,status:'completed',outputs,outputReport,materializedBytes:materialized.materializedBytes,integrityScope:materialized.integrityScope||'per-chunk',warning:'Runtime-internal copies and output allocation are outside the materialization budget.'};
- }catch(error){return fail(error?.message||String(error),materialized?.progress||null);}
+  phaseTimes[phase]=Math.max(0,Date.now()-phaseStarted);
+  return {ok:true,status:'completed',outputs,outputReport,phaseTimes,materializedBytes:materialized.materializedBytes,integrityScope:materialized.integrityScope||'per-chunk',warning:'Runtime-internal copies and output allocation are outside the materialization budget.'};
+ }catch(error){phaseTimes[phase]=Math.max(0,Date.now()-phaseStarted);return {...fail(error?.message||String(error),materialized?.progress||null),phase,phaseTimes,sessionRecoveryRequired:runFailed||!isOrtSessionHealthy(args.session)};}
  finally{
   zeroMap(inputs);
   zeroMap(materialized?.tensors);
@@ -1480,7 +1501,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.867",
+  version:"3.868",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
