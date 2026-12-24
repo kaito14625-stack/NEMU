@@ -1890,6 +1890,44 @@ async function runOrtInference(){
 
   await attSession.release();
 
+  /* Real custom-op compatibility probe: MatMulNBits on the exact WASM EP used by iOS. */
+  let q4KernelProbe={ok:false,status:'not-run',reason:'probe-not-run',provider:'wasm'};
+  try{
+   const q4Packed=new Uint8Array(16).fill(0x99);
+   const q4TensorU8=(name,dims,data)=>[...dims.flatMap(d=>fv(1,d)),...fv(2,2),...fb(8,s(name)),...fb(9,[...data])];
+   const q4Node=[
+    ...['A','B','scales'].map(name=>fb(1,s(name))),
+    ...fb(2,s('Y')),...fb(4,s('MatMulNBits')),
+    ...[
+     attrInt('K',32),attrInt('N',1),attrInt('bits',4),attrInt('block_size',32)
+    ].map(a=>fb(5,a)).flat()
+   ];
+   const q4Graph=[
+    ...fb(1,q4Node),...fb(2,s('nemu_matmul_nbits_wasm_probe')),
+    ...fb(5,q4TensorU8('B',[1,1,16],q4Packed)),
+    ...fb(5,tdata('scales',[1,1],[0.5])),
+    ...fb(11,vi('A',[1,32])),...fb(12,vi('Y',[1,1]))
+   ];
+   const q4Model=new Uint8Array([
+    ...fv(1,8),...fb(7,q4Graph),...fb(8,fv(2,21)),
+    ...fb(8,[...fb(1,s('com.microsoft')),...fv(2,1)])
+   ]);
+   let q4Session=null;
+   try{
+    q4Session=await ort.InferenceSession.create(q4Model,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+    const q4Out=await q4Session.run({A:new ort.Tensor('float32',new Float32Array(32).fill(1),[1,32])});
+    const q4Value=Number(q4Out.Y?.data?.[0]);
+    const q4Error=Math.abs(q4Value-16);
+    q4KernelProbe={ok:Number.isFinite(q4Value)&&q4Error<1e-4,status:'executed',reason:Number.isFinite(q4Value)&&q4Error<1e-4?'output-match':'output-mismatch',provider:'wasm',expected:16,actual:q4Value,maxError:q4Error,modelBytes:q4Model.byteLength};
+   }finally{if(q4Session&&typeof q4Session.release==='function')await q4Session.release();}
+  }catch(q4Error){
+   q4KernelProbe={ok:false,status:'failed',reason:String(q4Error?.message||q4Error),provider:'wasm'};
+  }
+  window.__NEMU_Q4_KERNEL_PROBE__=q4KernelProbe;
+  add('MatMulNBits 4-bit WASM実演算',q4KernelProbe.ok?'実演算成功・期待値16と一致':'未対応または失敗: '+q4KernelProbe.reason,q4KernelProbe.ok?'good':'bad');
+  log('MatMulNBits WASM custom-op probe: '+(q4KernelProbe.ok?'PASS':'BLOCKED')+' / '+q4KernelProbe.reason);
+  add('量子化推論の残課題','GatherBlockQuantizedは別途未検証。成功しても実モデル実行許可には直結しません。','warn');
+
   /* U-Net residual block: Conv → InstanceNorm → SiLU → Conv → InstanceNorm → Add → SiLU */
   const blockAttrFloat=(name,value)=>[...fb(1,s(name)),...f32(5,value),...fv(20,1)];
   const convAttrs=[{name:'kernel_shape',values:[3,3]},{name:'pads',values:[1,1,1,1]}].map(x=>[...fb(1,s(x.name)),...x.values.flatMap(v=>fv(8,v)),...fv(20,7)]);
