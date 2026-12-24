@@ -3315,7 +3315,7 @@ window.__NEMU_PLAN_SEQUENTIAL_MODEL_ACQUISITION__=planSequentialModelAcquisition
 async function fetchAndInspectTinySdOnnxComponent(component,options={}){
  const fail=reason=>({ok:false,component,reason,downloadedBytes:0,graph:null});
  if(!component||typeof component.id!=='string'||!window.safeModelPath(component.path))return fail('onnx-component-request-invalid');
- const maxBytes=Number.isSafeInteger(options.maxModelBytes)?Math.min(100663296,options.maxModelBytes):33554432;
+ const maxBytes=Number.isSafeInteger(options.maxModelBytes)?Math.min(536870912,options.maxModelBytes):33554432;
  if(maxBytes<1024)return fail('onnx-component-byte-cap-invalid');
  if(options.signal?.aborted)return fail('onnx-component-cancelled-before-fetch');
  const fetchImpl=typeof options.fetchImpl==='function'?options.fetchImpl:fetch;
