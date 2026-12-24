@@ -3272,7 +3272,8 @@ async function runTinySdIntegrationAcceptanceSuite(){
   {id:'stage-bundle',label:'Pipeline stage bundle contracts',run:()=>window.__NEMU_TINY_SD_PIPELINE_STAGE_BUNDLE_SELF_TEST__()},
   {id:'euler-scheduler',label:'Euler scheduler',run:()=>window.__NEMU_TINY_SD_EULER_SCHEDULER_SELF_TEST__()},
   {id:'real-onnx-graph-parser',label:'Bounded real ONNX graph parser',run:()=>window.__NEMU_TINY_SD_REAL_ONNX_GRAPH_AUDIT_SELF_TEST__()},
-  {id:'ort-session-registry',label:'ORT session-to-graph contract registry',run:()=>window.__NEMU_TINY_SD_ORT_SESSION_REGISTRY_SELF_TEST__()},\n  {id:'external-data-manifest',label:'External-data graph/manifest binding',run:()=>window.__NEMU_TINY_SD_EXTERNAL_DATA_MANIFEST_SELF_TEST__()}
+  {id:'ort-session-registry',label:'ORT session-to-graph contract registry',run:()=>window.__NEMU_TINY_SD_ORT_SESSION_REGISTRY_SELF_TEST__()},
+  {id:'external-data-manifest',label:'External-data graph/manifest binding',run:()=>window.__NEMU_TINY_SD_EXTERNAL_DATA_MANIFEST_SELF_TEST__()}
  ];
  const results=[];
  for(const test of tests){
