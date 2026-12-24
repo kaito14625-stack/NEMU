@@ -267,6 +267,15 @@ const planInferenceTensorMemory=(specs,manifest,maxBytes)=>{let decodedBytes=0,p
  const extShardSizeMismatch=buildOrtExternalData({...extFixture,shards:[{id:'ext-1',sizeBytes:99}]},{'ext-1':new Uint8Array([1,2,3,4])});
  const extOverBudget=buildOrtExternalData(extFixture,{'ext-1':new Uint8Array([1,2,3,4])},{maxTotalBytes:3});
  const externalDataChecksOK=extBuilt.ok&&extBuilt.totalBytes===4&&extBuilt.externalData[0].path==='weights/model.data'&&!extBadPath.ok&&!extBadSize.ok&&!extDuplicate.ok&&!extOverBudget.ok&&!extMissingPath.ok&&!extAbsolutePath.ok&&!extShardSizeMismatch.ok;
+ const rangeFixture=[{name:'encoder.weight',location:'weights/encoder.data',offset:8,length:16},{name:'encoder.bias',location:'weights/encoder.data',offset:32,length:8}];
+ const rangeMeta={'weights/encoder.data':{sizeBytes:128,rangeSupported:true}};
+ const rangePlan=planOnnxExternalDataRanges(rangeFixture,rangeMeta,{maxTotalBytes:64,maxRangeBytes:32});
+ const rangeOutOfBounds=planOnnxExternalDataRanges([{name:'bad',location:'weights/encoder.data',offset:120,length:16}],rangeMeta);
+ const rangeMissingLength=planOnnxExternalDataRanges([{name:'bad',location:'weights/encoder.data',offset:0,length:null}],rangeMeta);
+ const rangeOverlap=planOnnxExternalDataRanges([{name:'a',location:'weights/encoder.data',offset:0,length:16},{name:'b',location:'weights/encoder.data',offset:8,length:16}],rangeMeta);
+ const rangeUnsupported=planOnnxExternalDataRanges(rangeFixture,{'weights/encoder.data':{sizeBytes:128,rangeSupported:false}});
+ const rangeOverBudget=planOnnxExternalDataRanges(rangeFixture,rangeMeta,{maxTotalBytes:20});
+ const externalRangeChecksOK=rangePlan.ok&&rangePlan.totalBytes===24&&rangePlan.requests.length===2&&rangePlan.requests[0].header==='bytes=8-23'&&rangePlan.downloadStarted===false&&!rangeOutOfBounds.ok&&!rangeMissingLength.ok&&!rangeOverlap.ok&&!rangeUnsupported.ok&&!rangeOverBudget.ok;
  const mockOrtFactory={InferenceSession:{create:async(model,options)=>({inputNames:['input'],outputNames:['output'],receivedModel:model,receivedOptions:options})}};
  const mockModel=new Uint8Array([9,8,7]),mockShard=new Uint8Array([1,2,3,4]);
  const externalSession=await createOrtSessionWithExternalData(mockOrtFactory,mockModel,extFixture,{'ext-1':mockShard},{executionProviders:['wasm'],maxExternalDataBytes:16});
@@ -346,11 +355,12 @@ const planInferenceTensorMemory=(specs,manifest,maxBytes)=>{let decodedBytes=0,p
  const rangeIndexChecksOK=rangeBulk.ok&&rangeBulk.checked===5000&&!rangeOverlap.ok&&rangeOverlap.reason==='tensor-overlap'&&rangeMultiShard.ok;
  add('Tensor範囲インデックス',rangeIndexChecksOK?'5,000件・重複・複数Shard検査 OK':'失敗',rangeIndexChecksOK?'good':'bad');
  const totalBytes=sample.shards.reduce((n,x)=>n+x.sizeBytes,0);
- const ok=structureOK&&graphIoSelfTest.ok&&(!hashAvailable||hashVerified);
+ const ok=structureOK&&graphIoSelfTest.ok&&externalDataChecksOK&&externalRangeChecksOK&&(!hashAvailable||hashVerified);
  add('パッケージ形式',schemaOK?'schema・ID・revision OK':'不正',schemaOK?'good':'bad');
  add('Shard検査',uniqueShardIds&&shardValid&&pathSafetyOK?'一意ID・安全パス・SHA形式 OK':'不正',uniqueShardIds&&shardValid&&pathSafetyOK?'good':'bad');
  add('Tensor配置',uniqueTensorNames&&tensorValid&&noOverlap?'一意名・dtype・整列・範囲・重複なし':'不正',uniqueTensorNames&&tensorValid&&noOverlap?'good':'bad');
  add('ONNX外部重みデータ経路',externalDataChecksOK?'Blob/Uint8Array・相対パス・容量・重複を検証':'失敗',externalDataChecksOK?'good':'bad');
+ add('外部重みRange計画',externalRangeChecksOK?'範囲・実ファイル境界・重複・容量・206条件を検証':'失敗',externalRangeChecksOK?'good':'bad');
  add('外部重み付きONNXセッション生成',externalSessionBridgeOK&&!externalOptionsConflict?'正式externalDataオプションへ接続（mock factory検証）':'失敗',externalSessionBridgeOK&&!externalOptionsConflict?'good':'bad');
  add('ONNXセッション共有・解放',sessionPoolChecksOK?'同時要求統合・参照数・再利用・解放を検証':'失敗',sessionPoolChecksOK?'good':'bad');
  add('SHA-256既知値照合',hashAvailable?(hashVerified?'[1,2,3] の既知SHA-256一致':'不一致'):'Web Crypto利用不可',hashAvailable?(hashVerified?'good':'bad'):'warn');
@@ -366,6 +376,38 @@ const planInferenceTensorMemory=(specs,manifest,maxBytes)=>{let decodedBytes=0,p
  if(!globalThis.crypto||!crypto.subtle||typeof crypto.subtle.digest!=='function')return {ok:false,reason:'sha256-unavailable',byteLength:bytes.byteLength,hashVerified:false};
  try{const digest=await crypto.subtle.digest('SHA-256',bytes);const actual=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');return {ok:actual===expected.sha256.toLowerCase(),reason:actual===expected.sha256.toLowerCase()?'verified':'hash-mismatch',byteLength:bytes.byteLength,actualHash:actual,expectedHash:expected.sha256.toLowerCase(),hashVerified:actual===expected.sha256.toLowerCase()};}catch(e){return {ok:false,reason:'digest-error',byteLength:bytes.byteLength,error:String(e&&e.message||e),hashVerified:false};}
 }
+
+function planOnnxExternalDataRanges(initializers,fileMetadata,options={}){
+ const fail=reason=>({ok:false,reason,requests:[],totalBytes:0,fileCount:0});
+ const maxFiles=Number.isSafeInteger(options.maxFiles)?Math.max(1,Math.min(128,options.maxFiles)):32;
+ const maxTotalBytes=Number.isSafeInteger(options.maxTotalBytes)?options.maxTotalBytes:536870912;
+ const maxRangeBytes=Number.isSafeInteger(options.maxRangeBytes)?options.maxRangeBytes:268435456;
+ if(!Array.isArray(initializers)||!initializers.length||!fileMetadata||typeof fileMetadata!=='object'||maxTotalBytes<=0||maxRangeBytes<=0)return fail('onnx-external-range-contract-invalid');
+ const files=new Map(),names=new Set();let totalBytes=0;
+ for(const item of initializers){
+  if(!item||typeof item.name!=='string'||!item.name||names.has(item.name)||!safeModelPath(item.location)||!Number.isSafeInteger(item.offset)||item.offset<0||!Number.isSafeInteger(item.length)||item.length<=0)return fail('onnx-external-range-entry-invalid');
+  names.add(item.name);
+  if(item.length>maxRangeBytes)return fail('onnx-external-range-single-limit');
+  const end=item.offset+item.length;
+  if(!Number.isSafeInteger(end))return fail('onnx-external-range-overflow');
+  const meta=fileMetadata[item.location];
+  if(!meta||!Number.isSafeInteger(meta.sizeBytes)||meta.sizeBytes<=0||end>meta.sizeBytes)return fail('onnx-external-range-out-of-file-bounds');
+  if(meta.rangeSupported!==true)return fail('onnx-external-range-not-confirmed');
+  totalBytes+=item.length;
+  if(!Number.isSafeInteger(totalBytes)||totalBytes>maxTotalBytes)return fail('onnx-external-range-total-limit');
+  if(!files.has(item.location))files.set(item.location,[]);
+  files.get(item.location).push({name:item.name,start:item.offset,end,length:item.length});
+ }
+ if(files.size>maxFiles)return fail('onnx-external-range-file-count-limit');
+ const requests=[];
+ for(const [path,ranges] of files){
+  ranges.sort((a,b)=>a.start-b.start||a.end-b.end);
+  for(let i=1;i<ranges.length;i++)if(ranges[i].start<ranges[i-1].end)return fail('onnx-external-range-overlap');
+  for(const range of ranges)requests.push({path,names:[range.name],start:range.start,endInclusive:range.end-1,length:range.length,header:'bytes='+range.start+'-'+(range.end-1),fileSizeBytes:fileMetadata[path].sizeBytes});
+ }
+ return {ok:true,requests,totalBytes,fileCount:files.size,rangeCount:requests.length,downloadStarted:false,requiresPartialContent:true};
+}
+window.__NEMU_ONNX_EXTERNAL_RANGE_PLANNER__=planOnnxExternalDataRanges;
 
 function buildOrtExternalData(manifest,shardBuffers,options={}){
  const fail=reason=>({ok:false,reason,externalData:[],totalBytes:0});
@@ -1876,7 +1918,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.905",
+  version:"3.906",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -2574,7 +2616,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.905-image-external-data-hardening",
+    version:"3.906-image-external-range-planner",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
