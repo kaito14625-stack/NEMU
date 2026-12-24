@@ -3559,7 +3559,7 @@ async function probeTinySdExternalFileSize(location,modelUrl,options={}){
 async function runTinySdTextEncoderExternalRangePreflight(options={}){
  const fail=(reason,extra={})=>({ok:false,reason,component:'textEncoder',weightsDownloaded:false,downloadedBytes:0,networkProbeBytes:0,files:[],downloadAllowed:false,...extra});
  if(options.signal?.aborted)return fail('preflight-cancelled-before-start');
- const graph=await fetchAndInspectTinySdOnnxComponent({id:'textEncoder',path:'text_encoder/model.onnx'},{signal:options.signal,fetchImpl:options.fetchImpl,maxModelBytes:33554432});
+ const graph=await fetchAndInspectTinySdOnnxComponent({id:'textEncoder',path:'text_encoder/model.onnx'},{signal:options.signal,fetchImpl:options.fetchImpl,maxModelBytes:100663296});
  if(!graph.ok)return fail('text-encoder-graph:'+graph.reason,{graphDownloadedBytes:graph.downloadedBytes||0});
  const rawInitializers=graph.graph.externalInitializers||[];
  if(!rawInitializers.length)return fail('text-encoder-no-external-initializers',{graphDownloadedBytes:graph.downloadedBytes||0});
@@ -3607,7 +3607,7 @@ async function runTinySdLoadTextEncoderSession(options={}){
  if(!fetchedManifest.ok)return fail('text-encoder-manifest:'+fetchedManifest.reason,{preflight});
  const componentManifest=resolveTinySdComponentExternalManifest(fetchedManifest.manifest,'textEncoder','text_encoder/model.onnx');
  if(!componentManifest)return fail('text-encoder-manifest-shard-map-missing',{preflight,manifestBytes:fetchedManifest.downloadedBytes});
- const graphReport=await fetchAndInspectTinySdOnnxComponent({id:'textEncoder',path:'text_encoder/model.onnx'},{signal:options.signal,fetchImpl:options.fetchImpl,maxModelBytes:33554432,retainModelBytes:true});
+ const graphReport=await fetchAndInspectTinySdOnnxComponent({id:'textEncoder',path:'text_encoder/model.onnx'},{signal:options.signal,fetchImpl:options.fetchImpl,maxModelBytes:100663296,retainModelBytes:true});
  if(!graphReport.ok||!(graphReport.modelBytes instanceof Uint8Array))return fail('text-encoder-graph:'+graphReport.reason,{preflight,manifestBytes:fetchedManifest.downloadedBytes});
  const modelBytes=graphReport.modelBytes;
  try{
