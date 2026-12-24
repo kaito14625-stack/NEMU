@@ -2713,6 +2713,7 @@ async function fetchTinySdRuntimeMetadata(){
  const configsOK=configIds.every(id=>Object.keys(byId[id].json).length>0);
  const tokenizer=byId.tokenizer.json;
  const tokenizerRuntime=createTinySdClipTokenizer(tokenizer,{maxLength:byId.textEncoder.json.max_position_embeddings||77});
+ window.__NEMU_TINY_SD_PROMPT_TOKENIZER__=tokenizerRuntime.ok?tokenizerRuntime:null;
  const vocab=tokenizer.model&&tokenizer.model.vocab;
  const vocabSize=vocab&&typeof vocab==="object"?Object.keys(vocab).length:0;
  const merges=tokenizer.model&&Array.isArray(tokenizer.model.merges)?tokenizer.model.merges:[];
