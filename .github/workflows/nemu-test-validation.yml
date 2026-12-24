@@ -65,14 +65,14 @@ jobs:
           main = Path("test346.html").read_text(encoding="utf-8")
           engine = Path("test346-image-engine.html").read_text(encoding="utf-8")
           main_version = re.search(r'const expectedEngineVersion="([^"]+)"', main)
-          engine_version = re.search(r"window\\.__NEMU_IMAGE_ENGINE_VERSION__='([^']+)'", engine)
+          engine_version = re.search(r"__NEMU_IMAGE_ENGINE_VERSION__='([^']+)'", engine)
           if not main_version or not engine_version or main_version.group(1) != engine_version.group(1):
               raise SystemExit("Image engine version mismatch")
           if "window.__NEMU_IMAGE_ENGINE_BOOTSTRAP_AUDIT__" not in engine:
               raise SystemExit("Image engine bootstrap audit missing")
-          if "typeof w.__NEMU_ONNX_GRAPH_INSPECTOR__===\\"function\\"" not in main:
+          if 'typeof w.__NEMU_ONNX_GRAPH_INSPECTOR__==="function"' not in main:
               raise SystemExit("Main page does not validate ONNX graph inspector")
-          if re.search(r"window\\.__NEMU_ONNX_GRAPH_INSPECTOR__\\s*\\(", engine):
+          if re.search(r"__NEMU_ONNX_GRAPH_INSPECTOR__\\s*\\(", engine):
               raise SystemExit("Legacy global inspector call remains")
           if "window.__NEMU_ONNX_GRAPH_INSPECTOR__=inspectOnnxModelGraph" not in engine:
               raise SystemExit("ONNX graph inspector export missing")
