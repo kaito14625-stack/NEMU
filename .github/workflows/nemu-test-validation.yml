@@ -70,8 +70,8 @@ jobs:
               raise SystemExit("Image engine version mismatch")
           if "window.__NEMU_IMAGE_ENGINE_BOOTSTRAP_AUDIT__" not in engine:
               raise SystemExit("Image engine bootstrap audit missing")
-          if 'typeof w.__NEMU_ONNX_GRAPH_INSPECTOR__==="function"' not in main:
-              raise SystemExit("Main page does not validate ONNX graph inspector")
+          if 'typeof w.__NEMU_RUN_REAL_TINY_SD_IMAGE_GENERATION__==="function"' not in main:
+              raise SystemExit("Main page does not validate the real image generation entrypoint")
           if re.search("__NEMU_ONNX_GRAPH_INSPECTOR__[ ]*[(]", engine):
               raise SystemExit("Legacy global inspector call remains")
           if "window.__NEMU_ONNX_GRAPH_INSPECTOR__=inspectOnnxModelGraph" not in engine:
