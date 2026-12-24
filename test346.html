@@ -518,7 +518,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.640 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.884 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -556,7 +556,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · IMAGE STUDIO 3.880 · ANIME FINISH</footer>
+<footer>NEMU TEST · IMAGE STUDIO 3.884 · ANIME FINISH</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1119,7 +1119,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.883";
+const VERSION="3.884";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -7305,17 +7305,21 @@ function init(){
  });
 
  /* 初期画面 */
+ /* 最初の画面を先に操作可能にし、端末内データの描画を分割してSafariの長時間ブロックを避ける。 */
  renderHistory();
- renderTasks();
- renderLearningCenter();
-
  Core.label();
- updateStorageStatus();
-
  if(!history.length){
-  addMessage(
-   "おかえり！今日も一緒にお話ししようね。ぼくは少しずつ新しい知識も学んでいくよ！"
-  );
+  addMessage("おかえり！今日も一緒にお話ししようね。");
+ }
+ const startupRender=()=>{
+  try{renderTasks();}catch(e){console.error("NEMU startup tasks render:",e);}
+  try{renderLearningCenter();}catch(e){console.error("NEMU startup learning render:",e);}
+  try{updateStorageStatus();}catch(e){console.error("NEMU startup storage status:",e);}
+ };
+ if("requestIdleCallback" in window){
+  requestIdleCallback(startupRender,{timeout:1800});
+ }else{
+  setTimeout(startupRender,350);
  }
 
  setupMic();
@@ -7420,9 +7424,21 @@ document.addEventListener("visibilitychange",()=>{
 });
 
 if(document.readyState==="loading"){
- document.addEventListener("DOMContentLoaded",init,{once:true});
+ const safeBoot=()=>{
+ try{init();}
+ catch(error){
+  console.error("NEMU startup failed:",error);
+  const status=$("llmStatusText");
+  if(status)status.textContent="起動処理でエラーが発生しました。再読み込みしてください。";
+  const search=$("searchStatus");
+  if(search)search.textContent="起動エラー："+String(error&&error.message||error);
+  window.__NEMU360_INIT__=false;
+ }
+};
+if(document.readyState==="loading"){
+ document.addEventListener("DOMContentLoaded",safeBoot,{once:true});
 }else{
- init();
+ safeBoot();
 }
 scheduleAutomaticRegression();
 
