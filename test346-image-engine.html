@@ -2722,7 +2722,8 @@ async function loadImageComponentFromButton(componentId){
 $('runUnetSessionLoad').addEventListener('click',()=>loadImageComponentFromButton('unet'));
 $('runVaeSessionLoad').addEventListener('click',()=>loadImageComponentFromButton('vaeDecoder'));
 $('cancelComponentSessionLoad').addEventListener('click',()=>{if(activeComponentLoadController&&!activeComponentLoadController.signal.aborted){activeComponentLoadController.abort();$('componentSessionStatus').textContent='中止要求を送信しました。処理停止を待っています…';}});
-\nlet activeTextEncoderLoadController=null;
+
+let activeTextEncoderLoadController=null;
 $('runTextEncoderSessionLoad').addEventListener('click',async()=>{
  const b=$('runTextEncoderSessionLoad'),cancel=$('cancelTextEncoderSessionLoad'),status=$('textEncoderSessionStatus');b.disabled=true;
  try{
@@ -3526,7 +3527,8 @@ async function runTinySdLoadComponentSession(componentId,componentPath,options={
  }finally{try{modelBytes.fill(0);}catch{};try{graphReport.modelBytes=null;}catch{}}
 }
 window.__NEMU_RUN_TINY_SD_LOAD_COMPONENT_SESSION__=runTinySdLoadComponentSession;
-\nfunction runTinySdTextEncoderRangePreflightSelfTest(){
+
+function runTinySdTextEncoderRangePreflightSelfTest(){
  const a=parseTinySdContentRange('bytes 0-0/123456'),b=parseTinySdContentRange('bytes 1-1/123456'),c=parseTinySdContentRange('bytes 0-0/*');
  const normalize=normalizeTinySdExternalDataLocation;
  const normalized=normalize('./weights/text_encoder.bin'),plain=normalize('weights/text_encoder.bin');
