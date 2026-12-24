@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.888</title>
+<title>NEMU TEST · 3.889</title>
 
 <style>
 *{box-sizing:border-box}
@@ -458,7 +458,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.888</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.889</p>
 </header>
 
 <section class="character-stage">
@@ -1119,7 +1119,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.888";
+const VERSION="3.889";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -6896,22 +6896,20 @@ function runTests(){
    UI / PANEL
 ========================================= */
 
+function reportUIError(message,error){
+ console.error("NEMU UI:",message,error||"");
+ const status=$("searchStatus");
+ if(status)status.textContent=message+(error?"："+String(error.message||error):"");
+}
 function bind(id,fn){
  const el=$(id);
- if(!el)return;
-
+ if(!el||el.dataset.nemuBound==="1")return;
+ el.dataset.nemuBound="1";
  el.addEventListener("click",async e=>{
   e.preventDefault();
-
   if(el.disabled)return;
-
-  try{
-   await fn(e);
-  }catch(err){
-   console.error("NEMU button error:",id,err);
-   $("searchStatus").textContent=
-    "操作エラー："+String(err.message||err);
-  }
+  try{await fn(e);}
+  catch(err){reportUIError("操作エラー",err);}
  });
 }
 
@@ -6976,14 +6974,17 @@ function init(){
  /* 会話 */
  bind("sendButton",sendMessage);
 
- $("input").addEventListener("input",resizeChatInput);
- $("input").addEventListener("keydown",e=>{
+ const chatInput=$("input");
+ if(chatInput){
+ chatInput.addEventListener("input",resizeChatInput);
+ chatInput.addEventListener("keydown",e=>{
   /* Enterは改行。Cmd/Ctrl+Enterのみ送信ショートカット */
   if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)&&!e.isComposing){
    e.preventDefault();
    sendMessage();
   }
  });
+ }
  resizeChatInput();
 
  /* 音声 */
@@ -7025,7 +7026,8 @@ function init(){
   }
  });
 
- $("voiceSelect").addEventListener("change",e=>{
+ const voiceSelect=$("voiceSelect");
+ if(voiceSelect)voiceSelect.addEventListener("change",e=>{
   voice.voiceURI=e.target.value;
   safeWrite(KEY.voice,voice);
  });
@@ -7047,6 +7049,7 @@ function init(){
   const range=$(k+"Range");
   const value=$(k+"Value");
 
+  if(!range||!value)return;
   range.value=voice[k];
   value.textContent=Number(voice[k]).toFixed(2);
 
@@ -7210,7 +7213,8 @@ function init(){
  bind("exportButton",backup);
  bind("importButton",()=>$("importFile").click());
 
- $("importFile").addEventListener("change",restore);
+ const importFile=$("importFile");
+ if(importFile)importFile.addEventListener("change",restore);
 
  /* 会話履歴だけを消去 */
  bind("resetChatButton",()=>{
