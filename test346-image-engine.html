@@ -652,7 +652,7 @@ function inspectOnnxModelGraph(modelBytes,options={}){
     dims.push(dimValue!==null?dimValue:dimParam!==null?dimParam:null);
    });
   });
-  return {name,elemType,dimensions:dims,rank:dims.length,shapeKnown:dims.length>0&&dims.every(x=>x!==null)};
+  return {name,elemType,dimensions:dims,rank:dims.length,shapeKnown:dims.length>0&&dims.every(x=>typeof x==='number'),shapeComplete:dims.length>0&&dims.every(x=>x!==null)};
  };
  const nodes=[],operatorCounts=new Map(),inputInfos=[],outputInfos=[];let inputs=0,outputs=0,initializers=0,graphName='';
   fields(graph,0,graph.length,(f,w,v)=>{if(f===1&&w===2){if(nodes.length>=maxNodes)throw Error('onnx-node-count-limit');const node=parseNode(v);nodes.push(node);operatorCounts.set(node.domain+':'+node.op,(operatorCounts.get(node.domain+':'+node.op)||0)+1);}else if(f===2&&w===2)graphName=decodeString(v);else if(f===5&&w===2)initializers++;else if(f===11&&w===2){inputs++;if(inputInfos.length<512)inputInfos.push(parseValueInfo(v));}else if(f===12&&w===2){outputs++;if(outputInfos.length<512)outputInfos.push(parseValueInfo(v));}});
@@ -684,7 +684,7 @@ function runOnnxGraphIoParserSelfTest(){
  const input=parsed.inputInfos?.[0],output=parsed.outputInfos?.[0];
  const valid=parsed.ok&&parsed.ioMetadataComplete&&parsed.nodeCount===1&&parsed.opsets.some(x=>x.version===18)&&
   input?.name==='input_tensor'&&input.elemType===1&&input.rank===4&&input.shapeKnown&&input.dimensions.join(',')==='1,3,64,64'&&
-  output?.name==='output_tensor'&&output.elemType===1&&output.rank===3&&!output.shapeKnown&&output.dimensions[1]==='height'&&output.dimensions[2]==='width';
+  output?.name==='output_tensor'&&output.elemType===1&&output.rank===3&&!output.shapeKnown&&output.shapeComplete&&output.dimensions[1]==='height'&&output.dimensions[2]==='width';
  const malformed=inspectOnnxModelGraph(new Uint8Array([8,8,58,5,1]),{maxModelBytes:1024});
  return {ok:valid&&!malformed.ok,validFixture:valid,malformedRejected:!malformed.ok,parsed:{inputs:parsed.inputs,outputs:parsed.outputs,input,output,opsets:parsed.opsets},failure:valid?null:parsed.reason||'onnx-io-fixture-mismatch'};
 }
