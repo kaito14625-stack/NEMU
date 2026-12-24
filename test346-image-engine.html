@@ -294,7 +294,7 @@ const planInferenceTensorMemory=(specs,manifest,maxBytes)=>{let decodedBytes=0,p
  const fetchRangeOpaque=await fetchOnnxExternalDataRanges({ok:true,totalBytes:16,requests:[rangePlan.requests[0]]},'https://models.example/revision/',{fetchImpl:async(url)=>({url,redirected:false,type:'opaque',status:206,headers:{get:()=>null},body:{cancel:async()=>{}}}),maxTotalBytes:32});
  const fetchRangePathEscape=await fetchOnnxExternalDataRanges({ok:true,totalBytes:16,requests:[{...rangePlan.requests[0],path:'%2e%2e/evil.data'}]},'https://models.example/revision/',{fetchImpl:fetchRangeMock,maxTotalBytes:32});
  const fullFilePlan=planOnnxExternalDataFileCompletion(rangePlan,rangeMeta,{maxTotalBytes:256,maxRangeBytes:64});
- const fullFileExpected=fullFilePlan.ok&&fullFilePlan.totalBytes===128&&fullFilePlan.requests.length===5&&fullFilePlan.requests.every((r,i)=>i===0||fullFilePlan.requests[i-1].endInclusive+1===r.start);
+ const fullFileExpected=fullFilePlan.ok&&fullFilePlan.totalBytes===128&&fullFilePlan.requests.length===6&&fullFilePlan.requests.every((r,i)=>i===0||fullFilePlan.requests[i-1].endInclusive+1===r.start);
  const fullFileFixtureRanges=fullFilePlan.requests.map(r=>({path:r.path,start:r.start,endInclusive:r.endInclusive,bytes:new Uint8Array(r.length).fill((r.start+1)%251)}));
  const fullFileAssembly=assembleOnnxExternalDataFiles(fullFilePlan,{ok:true,allPartialContentVerified:true,ranges:fullFileFixtureRanges},rangeMeta,{maxTotalBytes:256});
  const fullFileAssemblyOK=fullFileAssembly.ok&&fullFileAssembly.totalBytes===128&&fullFileAssembly.shards['weights/encoder.data'] instanceof Blob&&fullFileAssembly.shards['weights/encoder.data'].size===128;
