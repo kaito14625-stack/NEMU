@@ -665,7 +665,6 @@ window.__NEMU_CREATE_VERIFIED_ORT_SESSION__=createVerifiedOrtSessionWithExternal
 async function fetchAssembleAndCreateVerifiedOrtSession(ort,modelBytes,manifest,basePlan,fileMetadata,baseUrl,sessionOptions={}){
  const fail=(reason,extra={})=>({ok:false,reason,...extra});
  const cancelled=()=>!!(sessionOptions.signal&&sessionOptions.signal.aborted);
- const downloaded=()=>Number.isSafeInteger(fetched?.downloadedBytes)?fetched.downloadedBytes:0;
  if(!manifest||!Array.isArray(manifest.externalData)||!Array.isArray(manifest.shards)||!basePlan||typeof baseUrl!=='string')return fail('pipeline-bridge-input-invalid');
  if(cancelled())return fail('pipeline-cancelled-before-planning');
  const maxBytes=Number.isSafeInteger(sessionOptions.maxExternalDataBytes)?Math.min(536870912,sessionOptions.maxExternalDataBytes):268435456;
