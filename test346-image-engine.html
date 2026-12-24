@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.946</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.947</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
@@ -2418,8 +2418,8 @@ async function runOrtInference(){
   /* Separate contrib-op probe: GatherBlockQuantized with packed UINT4 data. */
   let gatherQ4Probe={ok:false,status:'not-run',reason:'probe-not-run',provider:'wasm'};
   try{
-   const packedGather=new Uint8Array(8);
-   for(let i=0;i<16;i++)packedGather[i>>1]|=(i&15)<<((i&1)*4);
+   const packedGather=new Uint8Array(16);
+   for(let i=0;i<32;i++)packedGather[i>>1]|=(i&15)<<((i&1)*4);
    const rawTensor=(name,dims,dtype,raw)=>[
     ...fv(1,dtype),...fb(2,dims.flatMap(d=>fb(1,fv(1,d))).flat()),
     ...fb(8,s(name)),...fb(9,[...raw])
@@ -2434,15 +2434,15 @@ async function runOrtInference(){
     ...fb(2,s('Y')),...fb(4,s('GatherBlockQuantized')),
     ...[
      attrInt('gather_axis',0),attrInt('quantize_axis',1),
-     attrInt('block_size',16),attrInt('bits',4)
+     attrInt('block_size',32),attrInt('bits',4)
     ].map(a=>fb(5,a)).flat()
    ];
    const gatherGraph=[
     ...fb(1,gatherNode),...fb(2,s('nemu_gather_block_quantized_wasm_probe')),
-    ...fb(5,rawTensor('data',[1,16],21,packedGather)),
+    ...fb(5,rawTensor('data',[1,32],21,packedGather)),
     ...fb(5,tdata('scales',[1,1],[0.5])),
     ...fb(11,valueInfoType('indices',[1],7)),
-    ...fb(12,valueInfoType('Y',[1,16],1))
+    ...fb(12,valueInfoType('Y',[1,32],1))
    ];
    const gatherModel=new Uint8Array([
     ...fv(1,8),...fb(7,gatherGraph),...fb(8,fv(2,21)),
@@ -2455,8 +2455,8 @@ async function runOrtInference(){
      indices:new ort.Tensor('int64',BigInt64Array.from([0n]),[1])
     });
     const got=Array.from(gatherOut.Y?.data||[]);
-    const expected=Array.from({length:16},(_,i)=>i*0.5);
-    const err=got.length===16?Math.max(...got.map((v,i)=>Math.abs(Number(v)-expected[i]))):Infinity;
+    const expected=Array.from({length:32},(_,i)=>(i%16)*0.5);
+    const err=got.length===32?Math.max(...got.map((v,i)=>Math.abs(Number(v)-expected[i]))):Infinity;
     gatherQ4Probe={ok:Number.isFinite(err)&&err<1e-5&&got.every(Number.isFinite),status:'executed',
      reason:Number.isFinite(err)&&err<1e-5?'output-match':'output-mismatch',
      provider:'wasm',expected,actual:got,maxError:err,modelBytes:gatherModel.byteLength};
@@ -2483,17 +2483,17 @@ add('量子化演算ゲート',quantizedKernelGate.ok?'両演算子のWASM実行
   /* Schema contract checks for GatherBlockQuantized probe inputs. */
   const gatherContract={
    domain:'com.microsoft',domainVersion:1,onnxOpset:21,
-   dataType:'uint4',dataDims:[1,16],packedBytes:packedGather.byteLength,
+   dataType:'uint4',dataDims:[1,32],packedBytes:packedGather.byteLength,
    indicesType:'int64',indicesDims:[1],indicesValues:[0],
-   scalesType:'float32',scalesDims:[1,1],gatherAxis:0,quantizeAxis:1,blockSize:16,bits:4,
-   outputType:'float32',outputDims:[1,16]
+   scalesType:'float32',scalesDims:[1,1],gatherAxis:0,quantizeAxis:1,blockSize:32,bits:4,
+   outputType:'float32',outputDims:[1,32]
   };
   const gatherContractOK=
    gatherContract.dataDims.length>1&&gatherContract.packedBytes===Math.ceil(gatherContract.dataDims.reduce((a,b)=>a*b,1)/2)&&
    gatherContract.scalesDims.length===gatherContract.dataDims.length&&
    gatherContract.scalesDims[0]===gatherContract.dataDims[0]&&
    gatherContract.scalesDims[1]===Math.ceil(gatherContract.dataDims[1]/gatherContract.blockSize)&&
-   gatherContract.blockSize>=16&&(gatherContract.blockSize&(gatherContract.blockSize-1))===0&&
+   gatherContract.blockSize===32&&(gatherContract.blockSize&(gatherContract.blockSize-1))===0&&
    gatherContract.bits===4&&gatherContract.gatherAxis!==gatherContract.quantizeAxis&&
    gatherContract.outputDims[0]===gatherContract.indicesDims[0]&&
    gatherContract.outputDims[1]===gatherContract.dataDims[1];
@@ -4115,7 +4115,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.944-q4f16-scheduler-path-fix",
+    version:"3.947-q4f16-block32-probe",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
