@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.920</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.921</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
@@ -2723,6 +2723,8 @@ async function fetchTinySdRuntimeMetadata(){
  const schedulerRuntime=createTinySdEulerScheduler(scheduler);
  const schedulerSelfTest=runTinySdEulerSchedulerSelfTest();
  const textEncoderStageSelfTest=await runTinySdTextEncoderStageSelfTest();
+ const unetStageSelfTest=await runTinySdUnetStageSelfTest();
+ const unetStageOK=unetStageSelfTest.ok===true;
  const textEncoderStageOK=textEncoderStageSelfTest.ok===true;
  window.__NEMU_TINY_SD_SCHEDULER__=schedulerRuntime.ok?schedulerRuntime:null;
  const schedulerOK=typeof scheduler._class_name==="string"&&Number.isFinite(scheduler.num_train_timesteps)&&scheduler.num_train_timesteps>0&&schedulerRuntime.ok&&schedulerSelfTest.ok;
@@ -2750,7 +2752,7 @@ async function fetchTinySdRuntimeMetadata(){
   tokenizer:{vocabSize,mergeCount:merges.length},
   consistency
  };
- return {ok:configsOK&&tokenizerOK&&schedulerOK&&textEncoderStageOK&&indexOK&&consistencyOK,configsOK,tokenizerOK,schedulerOK,textEncoderStageOK,textEncoderStageSelfTest,indexOK,consistencyOK,componentContract,files:rows.map(({id,path,bytes})=>({id,path,bytes})),schedulerClass:scheduler._class_name,schedulerRuntime:schedulerRuntime.ok?{ok:true,className:schedulerRuntime.className,predictionType:schedulerRuntime.predictionType,betaSchedule:schedulerRuntime.betaSchedule}:schedulerRuntime,trainTimesteps:scheduler.num_train_timesteps,tokenizerModel:tokenizer.model.type||"unknown",tokenizerRuntime:tokenizerRuntime.ok?{ok:true,vocabSize:tokenizerRuntime.vocabSize,mergeCount:tokenizerRuntime.mergeCount,maxLength:tokenizerRuntime.maxLength,bosId:tokenizerRuntime.bosId,eosId:tokenizerRuntime.eosId}:tokenizerRuntime,tokenizerVocabSize:vocabSize,tokenizerMergeCount:merges.length,modelClass:index._class_name,totalMetadataBytes:rows.reduce((n,x)=>n+x.bytes,0)};
+ return {ok:configsOK&&tokenizerOK&&schedulerOK&&textEncoderStageOK&&unetStageOK&&indexOK&&consistencyOK,configsOK,tokenizerOK,schedulerOK,textEncoderStageOK,textEncoderStageSelfTest,unetStageOK,unetStageSelfTest,indexOK,consistencyOK,componentContract,files:rows.map(({id,path,bytes})=>({id,path,bytes})),schedulerClass:scheduler._class_name,schedulerRuntime:schedulerRuntime.ok?{ok:true,className:schedulerRuntime.className,predictionType:schedulerRuntime.predictionType,betaSchedule:schedulerRuntime.betaSchedule}:schedulerRuntime,trainTimesteps:scheduler.num_train_timesteps,tokenizerModel:tokenizer.model.type||"unknown",tokenizerRuntime:tokenizerRuntime.ok?{ok:true,vocabSize:tokenizerRuntime.vocabSize,mergeCount:tokenizerRuntime.mergeCount,maxLength:tokenizerRuntime.maxLength,bosId:tokenizerRuntime.bosId,eosId:tokenizerRuntime.eosId}:tokenizerRuntime,tokenizerVocabSize:vocabSize,tokenizerMergeCount:merges.length,modelClass:index._class_name,totalMetadataBytes:rows.reduce((n,x)=>n+x.bytes,0)};
 }
 window.__NEMU_TINY_SD_RUNTIME_METADATA__=fetchTinySdRuntimeMetadata;
 function createTinySdClipTokenizer(tokenizerJson,options={}){
@@ -2829,6 +2831,47 @@ async function runTinySdTextEncoderStageSelfTest(){
  return {ok:valid&&adapter.ok&&out instanceof Float32Array&&out.length===8&&!!captured,inputNames:session.inputNames,outputShape:cfg.metadata.outputShape,ortType:feeds.input_ids.type};
 }
 window.__NEMU_TINY_SD_TEXT_ENCODER_STAGE_SELF_TEST__=runTinySdTextEncoderStageSelfTest;
+function createTinySdUnetStageConfig(session,ort,config,conditioningShape,options={}){
+ const fail=reason=>({ok:false,reason});
+ if(!session||typeof session.run!=='function'||!Array.isArray(session.inputNames)||!Array.isArray(session.outputNames)||!ort||typeof ort.Tensor!=='function'||!config)return fail('tiny-sd-unet-contract-invalid');
+ const channels=options.latentChannels||config.in_channels,sampleSize=options.sampleSize||config.sample_size,seq=Array.isArray(conditioningShape)?conditioningShape:[];
+ if(!Number.isSafeInteger(channels)||channels<1||!Number.isSafeInteger(sampleSize)||sampleSize<1||seq.length!==3||seq.some(x=>!Number.isSafeInteger(x)||x<1))return fail('tiny-sd-unet-shape-config-invalid');
+ const find=patterns=>session.inputNames.find(n=>patterns.some(p=>p.test(n)));
+ const sampleName=options.sampleName||find([/^sample$/i,/latent/i,/hidden_states/i]),timestepName=options.timestepName||find([/^timestep$/i,/time_step/i]),encoderName=options.encoderHiddenStatesName||find([/encoder_hidden_states/i,/text_embeds/i]),outputName=options.outputName||session.outputNames.find(n=>/out_sample|sample|noise_pred/i.test(n))||session.outputNames[0];
+ if(!sampleName||!timestepName||!encoderName||new Set([sampleName,timestepName,encoderName]).size!==3||!session.inputNames.every(n=>[sampleName,timestepName,encoderName].includes(n))||!session.outputNames.includes(outputName))return fail('tiny-sd-unet-io-contract-unsupported');
+ const latentShape=[1,channels,sampleSize,sampleSize],conditionShape=seq.slice();
+ const buildInputs=payload=>{const sample=payload&&payload.sample,embedding=payload&&payload.encoderHiddenStates,timestep=payload&&payload.timestep,expected=channels*sampleSize*sampleSize,conditionCount=conditionShape.reduce((a,b)=>a*b,1);if(!(sample instanceof Float32Array)||sample.length!==expected||!(embedding instanceof Float32Array)||embedding.length!==conditionCount||!Number.isFinite(timestep))throw Error('tiny-sd-unet-input-data-invalid');const timeType=options.timestepType||'float32',timeData=timeType==='int64'?new BigInt64Array([BigInt(Math.trunc(timestep))]):new Float32Array([timestep]);return {[sampleName]:new ort.Tensor('float32',sample,latentShape),[timestepName]:new ort.Tensor(timeType,timeData,[1]),[encoderName]:new ort.Tensor('float32',embedding,conditionShape)};};
+ return {ok:true,session,buildInputs,outputName,latentShape,conditioningShape:conditionShape,metadata:{dtype:'float32',outputShape:latentShape},inputNames:{sample:sampleName,timestep:timestepName,encoderHiddenStates:encoderName}};
+}
+window.__NEMU_CREATE_TINY_SD_UNET_STAGE__=createTinySdUnetStageConfig;
+function createTinySdLatentNoise(shape,scheduler,options={}){
+ if(!Array.isArray(shape)||!shape.length||shape.some(x=>!Number.isSafeInteger(x)||x<1))return {ok:false,reason:'tiny-sd-latent-shape-invalid'};
+ const length=shape.reduce((a,b)=>a*b,1),max=Number.isSafeInteger(options.maxElements)?options.maxElements:4*1024*1024;if(!Number.isSafeInteger(length)||length>max)return {ok:false,reason:'tiny-sd-latent-memory-limit'};
+ if(!scheduler||!Number.isFinite(scheduler.initNoiseSigma)||scheduler.initNoiseSigma<=0)return {ok:false,reason:'tiny-sd-latent-scheduler-invalid'};
+ const rng=typeof options.random==='function'?options.random:Math.random;let spare=null;const gaussian=typeof options.randomNormal==='function'?options.randomNormal:()=>{if(spare!==null){const x=spare;spare=null;return x;}let u=0,v=0;while(u<=Number.EPSILON)u=rng();while(v<=Number.EPSILON)v=rng();const m=Math.sqrt(-2*Math.log(u)),a=2*Math.PI*v;spare=m*Math.sin(a);return m*Math.cos(a);};
+ const data=new Float32Array(length);for(let i=0;i<length;i++){const x=gaussian()*scheduler.initNoiseSigma;if(!Number.isFinite(x))return {ok:false,reason:'tiny-sd-latent-rng-invalid'};data[i]=x;}return {ok:true,data,shape:shape.slice(),elements:length,scaledByInitNoiseSigma:true};
+}
+window.__NEMU_CREATE_TINY_SD_LATENT_NOISE__=createTinySdLatentNoise;
+async function runTinySdDenoisingLoop(options={}){
+ const {unetStage,scheduler,promptEmbeddings,steps=20,signal,onProgress}=options,fail=reason=>({ok:false,status:'failed',reason,completedSteps:0,totalSteps:steps,latents:null});
+ if(!unetStage||!unetStage.ok||!unetStage.session||!scheduler||typeof scheduler.createSchedule!=='function'||!(promptEmbeddings instanceof Float32Array))return fail('tiny-sd-denoising-contract-invalid');
+ const schedule=scheduler.createSchedule(steps);if(!schedule.ok)return fail(schedule.reason);const seed=createTinySdLatentNoise(unetStage.latentShape,schedule,{random:options.random,randomNormal:options.randomNormal});if(!seed.ok)return fail(seed.reason);let latents=seed.data;
+ try{const conditionCount=unetStage.conditioningShape.reduce((a,b)=>a*b,1);if(promptEmbeddings.length!==conditionCount)throw Error('tiny-sd-denoising-conditioning-shape-invalid');
+  for(let index=0;index<steps;index++){if(signal?.aborted)throw Error('diffusion-cancelled');const scaled=scheduler.scaleModelInput(latents,schedule,index),feeds=unetStage.buildInputs({sample:scaled,timestep:schedule.timesteps[index],encoderHiddenStates:promptEmbeddings}),outputs=await unetStage.session.run(feeds),prediction=outputs&&outputs[unetStage.outputName];if(!prediction||prediction.type!=='float32'||!(prediction.data instanceof Float32Array)||prediction.data.length!==latents.length||!Array.isArray(prediction.dims)||prediction.dims.length!==unetStage.latentShape.length||prediction.dims.some((x,i)=>x!==unetStage.latentShape[i]))throw Error('tiny-sd-denoising-unet-output-invalid');const next=scheduler.step(prediction.data,latents,schedule,index);scaled.fill(0);latents.fill(0);latents=next;if(typeof onProgress==='function')onProgress({completedSteps:index+1,totalSteps:steps,timestep:schedule.timesteps[index]});}
+  return {ok:true,status:'completed',completedSteps:steps,totalSteps:steps,latents,shape:unetStage.latentShape.slice(),schedule:{timesteps:schedule.timesteps.slice(),initNoiseSigma:schedule.initNoiseSigma}};
+ }catch(error){latents.fill(0);return fail(error?.message||String(error));}
+}
+window.__NEMU_RUN_TINY_SD_DENOISING_LOOP__=runTinySdDenoisingLoop;
+async function runTinySdUnetStageSelfTest(){
+ class Tensor{constructor(type,data,dims){this.type=type;this.data=data;this.dims=dims;}}
+ const ort={Tensor},session={inputNames:['sample','timestep','encoder_hidden_states'],outputNames:['out_sample'],run:async feeds=>({out_sample:{type:'float32',data:new Float32Array(feeds.sample.data.length),dims:[...feeds.sample.dims]}})};
+ const cfg=createTinySdUnetStageConfig(session,ort,{in_channels:2,sample_size:2},[1,4,3]);if(!cfg.ok)return {ok:false,reason:cfg.reason};
+ const scheduler=createTinySdEulerScheduler({_class_name:'EulerDiscreteScheduler',num_train_timesteps:20,beta_start:0.0001,beta_end:0.02,beta_schedule:'linear',timestep_spacing:'linspace'}),progress=[];
+ const result=await runTinySdDenoisingLoop({unetStage:cfg,scheduler,promptEmbeddings:new Float32Array(12),steps:3,randomNormal:()=>0.1,onProgress:x=>progress.push(x.completedSteps)});
+ const invalid=createTinySdUnetStageConfig({...session,inputNames:['sample','timestep']},ort,{in_channels:2,sample_size:2},[1,4,3]);
+ return {ok:result.ok&&result.completedSteps===3&&result.latents instanceof Float32Array&&result.latents.length===8&&progress.join(',')==='1,2,3'&&!invalid.ok,completedSteps:result.completedSteps,latentElements:result.latents?.length,progress,invalidContractRejected:!invalid.ok};
+}
+window.__NEMU_TINY_SD_UNET_STAGE_SELF_TEST__=runTinySdUnetStageSelfTest;
 function createTinySdEulerScheduler(config,options={}){
  const fail=reason=>({ok:false,reason});
  if(!config||!['EulerDiscreteScheduler','EulerAncestralDiscreteScheduler'].includes(config._class_name))return fail('tiny-sd-scheduler-class-unsupported');
