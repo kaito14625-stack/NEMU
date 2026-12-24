@@ -2841,7 +2841,7 @@ async function fetchTinySdRuntimeMetadata(){
   ["vaeEncoder","vae_encoder/config.json"],
   ["vaeDecoder","vae_decoder/config.json"],
   ["tokenizer","tokenizer/tokenizer.json"],
-  ["scheduler","../tiny-sd-web/scheduler_config.json"],
+  ["scheduler","scheduler/scheduler_config.json"],
   ["modelIndex","model_index.json"]
  ];
  const rows=await Promise.all(files.map(async([id,path])=>{
