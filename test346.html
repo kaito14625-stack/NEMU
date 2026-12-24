@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.890</title>
+<title>NEMU TEST · 3.891</title>
 
 <style>
 *{box-sizing:border-box}
@@ -458,7 +458,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.890</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.891</p>
 </header>
 
 <section class="character-stage">
@@ -1119,7 +1119,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.890";
+const VERSION="3.891";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3855,24 +3855,46 @@ function addMessage(text,role="bot",sources=[],target=null){
  }
 }
 
+let historyRenderGeneration=0;
 function renderHistory(){
  const box=$("messages");
  if(!box)return;
 
- /* Build the visible history off-DOM, then commit it in one operation.
-    This avoids repeated layout/scroll work on iPhone Safari. */
- const fragment=document.createDocumentFragment();
+ /* Render in small idle-time batches so large histories do not monopolize
+    the iPhone's main thread. A generation token prevents stale batches
+    from an earlier render being appended after a newer conversation. */
+ const generation=++historyRenderGeneration;
  const visible=history.slice(-MAX_RENDERED_MESSAGES);
- for(const item of visible){
-  addMessage(
-   item.text,
-   item.role==="user"?"user":"bot",
-   item.sources||[],
-   fragment
-  );
- }
- box.replaceChildren(fragment);
- box.scrollTop=box.scrollHeight;
+ const batchSize=18;
+ let cursor=0;
+ box.replaceChildren();
+
+ const renderBatch=()=>{
+  if(generation!==historyRenderGeneration||!box.isConnected)return;
+  const fragment=document.createDocumentFragment();
+  const end=Math.min(cursor+batchSize,visible.length);
+  for(;cursor<end;cursor++){
+   const item=visible[cursor];
+   addMessage(
+    item.text,
+    item.role==="user"?"user":"bot",
+    item.sources||[],
+    fragment
+   );
+  }
+  box.append(fragment);
+  if(cursor<visible.length){
+   if(typeof window.requestIdleCallback==="function"){
+    window.requestIdleCallback(renderBatch,{timeout:180});
+   }else{
+    window.setTimeout(renderBatch,0);
+   }
+  }else{
+   box.scrollTop=box.scrollHeight;
+  }
+ };
+
+ renderBatch();
 }
 
 /* =========================================
