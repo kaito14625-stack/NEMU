@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.959</title>
+<title>NEMU TEST · 3.960</title>
 
 <style>
 *{box-sizing:border-box}
@@ -458,7 +458,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.959</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.960</p>
 </header>
 
 <section class="character-stage">
@@ -518,7 +518,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.959 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.960 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -556,7 +556,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · IMAGE STUDIO 3.959 · ANIME FINISH</footer>
+<footer>NEMU TEST · IMAGE STUDIO 3.960 · ANIME FINISH</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -711,8 +711,8 @@ footer{
    <details id="nemuAiImageEngineTest">
     <summary style="cursor:pointer;font-weight:700;padding:8px 0">🧪 AI画像生成エンジンの接続・モデル読込検証</summary>
     <p class="panel-text">端末内で動作する小型モデルの実行環境を段階検証します。現段階では実画像生成の成功は確認できていません。モデル本体は自動ダウンロードされず、下の画面で明示的に操作した場合のみText Encoderを読み込みます。推定容量・通信量・端末メモリを確認してから実行してください。</p>
-    <iframe title="NEMU TEST 画像生成エンジン検証" src="./test346-image-engine.html?v=20261225-959a" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:100%;height:min(78svh,760px);border:1px solid #8bbfff66;border-radius:14px;background:#101b3b"></iframe>
-    <p class="panel-text"><a href="./test346-image-engine.html?v=20261225-959a" target="_blank" rel="noopener" style="color:#b9ddff">GPU計算・反復テンソルテストを直接開く</a></p>
+    <iframe title="NEMU TEST 画像生成エンジン検証" src="./test346-image-engine.html?v=20261225-960a" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:100%;height:min(78svh,760px);border:1px solid #8bbfff66;border-radius:14px;background:#101b3b"></iframe>
+    <p class="panel-text"><a href="./test346-image-engine.html?v=20261225-960a" target="_blank" rel="noopener" style="color:#b9ddff">GPU計算・反復テンソルテストを直接開く</a></p>
    </details>
   </div>
  </div>
@@ -1119,7 +1119,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.959";
+const VERSION="3.960";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3172,14 +3172,44 @@ async function createChatImage(prompt){
  details.open=true;
  if(!frame.contentWindow)throw Error("画像エンジンiframeを起動できません");
  if(!frame.dataset.nemuBridgeReady){
+  /* iOS Safariではlazy iframeのloadイベントが待機登録より先に発火する場合がある。
+     loadイベントだけに依存せず、実行関数が公開されるまで状態を確認する。 */
+  frame.loading="eager";
   await new Promise((resolve,reject)=>{
-   const timer=setTimeout(()=>{cleanup();reject(Error("画像エンジンの起動がタイムアウトしました"));},30000);
-   const cleanup=()=>{clearTimeout(timer);frame.removeEventListener("load",onload);};
-   const onload=()=>{cleanup();resolve();};
-   if(frame.contentDocument?.readyState==="complete"&&frame.contentWindow.__NEMU_RUN_REAL_TINY_SD_IMAGE_GENERATION__)resolve();
-   else frame.addEventListener("load",onload,{once:true});
+   let settled=false;
+   const timeoutMs=60000,startedAt=Date.now();
+   let pollTimer=null,timeoutTimer=null;
+   const cleanup=()=>{
+    if(pollTimer!==null)clearTimeout(pollTimer);
+    if(timeoutTimer!==null)clearTimeout(timeoutTimer);
+    frame.removeEventListener("load",checkReady);
+   };
+   const finish=(error)=>{
+    if(settled)return;
+    settled=true;cleanup();
+    if(error)reject(error);else resolve();
+   };
+   const checkReady=()=>{
+    try{
+     if(frame.contentWindow&&typeof frame.contentWindow.__NEMU_RUN_REAL_TINY_SD_IMAGE_GENERATION__==="function"){
+      frame.dataset.nemuBridgeReady="1";
+      finish();
+      return;
+     }
+    }catch(error){
+     finish(Error("画像エンジンへの同一オリジン接続に失敗しました："+String(error&&error.message||error)));
+     return;
+    }
+    if(Date.now()-startedAt>=timeoutMs){
+     finish(Error("画像エンジンの初期化が60秒以内に完了しませんでした。通信またはページ読込を確認してください。"));
+     return;
+    }
+    pollTimer=setTimeout(checkReady,120);
+   };
+   frame.addEventListener("load",checkReady);
+   timeoutTimer=setTimeout(()=>finish(Error("画像エンジンの起動待ちがタイムアウトしました")),timeoutMs+250);
+   checkReady();
   });
-  frame.dataset.nemuBridgeReady="1";
  }
  const requestId="nemu-img-"+Date.now()+"-"+Math.random().toString(36).slice(2);
  return await new Promise((resolve,reject)=>{
@@ -5702,8 +5732,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.959と画面表示の同期",()=>{
-  assert(VERSION==="3.959");
+ test("バージョン3.960と画面表示の同期",()=>{
+  assert(VERSION==="3.960");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -5713,8 +5743,8 @@ function runTests(){
   assert(styles.length>=1,"style要素が見つからない");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.959と画面表示の同期",()=>{
-  assert(VERSION==="3.959");
+ test("バージョン3.960と画面表示の同期",()=>{
+  assert(VERSION==="3.960");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -7454,7 +7484,7 @@ function startImageEngineBackgroundValidation(){
  if(window.__NEMU_IMAGE_ENGINE_BG__)return;
  const frame=document.createElement("iframe");
  frame.title="NEMU TEST 画像生成エンジン自動検証";
- frame.src="./test346-image-engine.html?v=20261225-959a";
+ frame.src="./test346-image-engine.html?v=20261225-960a";
  frame.setAttribute("aria-hidden","true");
  frame.tabIndex=-1;
  frame.style.cssText="position:fixed;left:-20px;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none;border:0;z-index:-1";
