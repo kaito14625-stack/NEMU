@@ -668,8 +668,8 @@ function runOnnxGraphIoParserSelfTest(){
  const fv=(id,n)=>[...vi(id*8),...vi(n)];
  const fb=(id,b)=>[...vi(id*8+2),...vi(b.length),...b];
  const st=x=>Array.from(enc.encode(x));
- const dimValue=n=>fb(1,fv(1,n));
- const dimParam=x=>fb(1,fb(2,st(x)));
+ const dimValue=n=>fv(1,n);
+ const dimParam=x=>fb(2,st(x));
  const valueInfo=(name,dims,elemType=1)=>{
   const shape=dims.map(d=>fb(1,typeof d==='number'?dimValue(d):dimParam(d))).flat();
   const tensor=[...fv(1,elemType),...fb(2,shape)];
