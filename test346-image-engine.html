@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.952</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.953</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
@@ -2746,6 +2746,34 @@ async function runRealTinySdImageGeneration(){
  }catch(error){status.textContent='実画像生成停止：'+(error?.message||String(error));window.__NEMU_TINY_SD_LAST_REAL_IMAGE_REPORT__={ok:false,reason:error?.message||String(error),modelWeightsUsed:false};}
  finally{try{result?.imageTensor?.fill(0);}catch{};cancel.disabled=true;button.disabled=false;activeRealTinySdPipelineController=null;window.__NEMU_TINY_SD_PIPELINE_ABORT__=null;}
 }
+
+/* 3.953: same-origin bridge to learned-weight inference. No weights or sessions are loaded automatically. */
+window.addEventListener('message',async event=>{
+ const data=event.data;
+ if(event.origin!==location.origin||event.source!==window.parent||!data||data.type!=='NEMU_TINY_SD_GENERATE')return;
+ const requestId=typeof data.requestId==='string'&&data.requestId.length<=100?data.requestId:'';
+ const reply=payload=>{try{window.parent.postMessage({type:'NEMU_TINY_SD_RESULT',requestId,...payload},event.origin);}catch{}};
+ const prompt=typeof data.prompt==='string'?data.prompt.trim():'';
+ if(!requestId||!prompt||prompt.length>3000){reply({ok:false,reason:'prompt-invalid'});return;}
+ const text=window.__NEMU_TINY_SD_TEXT_ENCODER_SESSION__,parts=window.__NEMU_TINY_SD_COMPONENT_SESSIONS__||{};
+ if(!text?.sessionCreated||!text.session||!parts.unet?.session||!parts.vaeDecoder?.session){
+  reply({ok:false,reason:'models-not-loaded',detail:'Text Encoder・U-Net・VAE Decoderの実セッションが必要です。画像エンジン画面で各モデルを個別に読み込んでください。'});
+  return;
+ }
+ if(activeRealTinySdPipelineController){reply({ok:false,reason:'generation-busy'});return;}
+ $('tinySdPrompt').value=prompt;
+ const requestedSteps=Number(data.steps),steps=Number.isSafeInteger(requestedSteps)?Math.max(1,Math.min(4,requestedSteps)):2;
+ $('tinySdSteps').value=String(steps);
+ try{
+  await runRealTinySdImageGeneration();
+  const report=window.__NEMU_TINY_SD_LAST_REAL_IMAGE_REPORT__;
+  if(!report?.ok||report.modelWeightsUsed!==true){reply({ok:false,reason:report?.reason||'learned-model-inference-failed'});return;}
+  const canvas=$('realTinySdOutput'),imageDataUrl=canvas?.toDataURL('image/png');
+  if(typeof imageDataUrl!=='string'||!imageDataUrl.startsWith('data:image/png;base64,')){reply({ok:false,reason:'generated-image-export-failed'});return;}
+  reply({ok:true,imageDataUrl,report:{width:report.width,height:report.height,steps:report.steps,source:report.source,modelWeightsUsed:true}});
+ }catch(error){reply({ok:false,reason:String(error?.message||error)});}
+});
+
 window.__NEMU_RUN_REAL_TINY_SD_IMAGE_GENERATION__=runRealTinySdImageGeneration;
 async function releaseTinySdLoadedSessions(){
  if(activeRealTinySdPipelineController||activeComponentLoadController||activeTextEncoderLoadController)throw Error('モデル処理中のため解放できません。先に処理を停止してください。');
@@ -3960,7 +3988,7 @@ async function runTinySdIntegrationAcceptanceSuite(){
  }
  const passed=results.filter(x=>x.ok).length;
  const kernelGate=window.__NEMU_TINY_SD_QUANTIZED_KERNEL_GATE__||null;
- const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.952-embedded-q4f16-model-audit',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
+ const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.953-embedded-q4f16-model-audit',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
  window.__NEMU_TINY_SD_INTEGRATION_ACCEPTANCE__=report;
  const host=$('integrationAcceptanceRows'),status=$('integrationAcceptanceStatus');
  if(host&&status){
@@ -4146,7 +4174,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.952-q4f16-block32-probe",
+    version:"3.953-q4f16-block32-probe",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
