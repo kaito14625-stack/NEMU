@@ -1750,7 +1750,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.878",
+  version:"3.879",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -2062,6 +2062,41 @@ const NEMU_TINY_SD_MODEL_SOURCE={
  modelFiles:["text_encoder/model.onnx","unet/model.onnx","vae_encoder/model.onnx","vae_decoder/model.onnx"],
  smallFiles:["text_encoder/config.json","unet/config.json","vae_encoder/config.json","vae_decoder/config.json","tokenizer/tokenizer.json","tokenizer/vocab.json","tokenizer/merges.txt","tokenizer/tokenizer_config.json","tokenizer/special_tokens_map.json","model_index.json"]
 };
+async function fetchTinySdRuntimeMetadata(){
+ const base=NEMU_TINY_SD_MODEL_SOURCE.baseUrl;
+ const files=[
+  ["textEncoder","text_encoder/config.json"],
+  ["unet","unet/config.json"],
+  ["vaeEncoder","vae_encoder/config.json"],
+  ["vaeDecoder","vae_decoder/config.json"],
+  ["tokenizer","tokenizer/tokenizer.json"],
+  ["scheduler","../tiny-sd-web/scheduler_config.json"],
+  ["modelIndex","model_index.json"]
+ ];
+ const rows=await Promise.all(files.map(async([id,path])=>{
+  const url=new URL(path,base).href;
+  const response=await fetch(url,{mode:"cors",credentials:"omit",cache:"force-cache"});
+  if(!response.ok)throw Error("metadata-http-"+id+"-"+response.status);
+  const declared=Number(response.headers.get("content-length"))||0;
+  if(declared>8*1024*1024)throw Error("metadata-size-limit-"+id);
+  const raw=await response.text();
+  if(raw.length>8*1024*1024)throw Error("metadata-size-limit-"+id);
+  let json;try{json=JSON.parse(raw);}catch(e){throw Error("metadata-json-invalid-"+id);}
+  if(!json||typeof json!=="object"||Array.isArray(json))throw Error("metadata-object-invalid-"+id);
+  return {id,path,bytes:new TextEncoder().encode(raw).byteLength,json};
+ }));
+ const byId=Object.fromEntries(rows.map(x=>[x.id,x]));
+ const configIds=["textEncoder","unet","vaeEncoder","vaeDecoder"];
+ const configsOK=configIds.every(id=>Object.keys(byId[id].json).length>0);
+ const tokenizer=byId.tokenizer.json;
+ const tokenizerOK=!!(tokenizer.model&&tokenizer.model.vocab&&typeof tokenizer.model.vocab==="object");
+ const scheduler=byId.scheduler.json;
+ const schedulerOK=typeof scheduler._class_name==="string"&&Number.isFinite(scheduler.num_train_timesteps)&&scheduler.num_train_timesteps>0;
+ const index=byId.modelIndex.json;
+ const indexOK=!!(index._class_name&&index.text_encoder&&index.tokenizer&&index.unet&&index.vae);
+ return {ok:configsOK&&tokenizerOK&&schedulerOK&&indexOK,configsOK,tokenizerOK,schedulerOK,indexOK,files:rows.map(({id,path,bytes})=>({id,path,bytes})),schedulerClass:scheduler._class_name,trainTimesteps:scheduler.num_train_timesteps,tokenizerModel:tokenizer.model.type||"unknown",modelClass:index._class_name,totalMetadataBytes:rows.reduce((n,x)=>n+x.bytes,0)};
+}
+window.__NEMU_TINY_SD_RUNTIME_METADATA__=fetchTinySdRuntimeMetadata;
 async function runRealModelManifestAudit(){
  const host=$('realModelRows'),status=$('realModelStatus');
  if(!host||!status)return {ok:false,reason:'real-model-audit-ui-missing'};
@@ -2082,6 +2117,17 @@ async function runRealModelManifestAudit(){
   const opsetOK=opset.textEncoder===21&&opset.unet===18&&opset.vaeEncoder===18&&opset.vaeDecoder===18;
   const structureOK=manifest.architecture==='stable-diffusion'&&Array.isArray(manifest.pipeline)&&manifest.pipeline.includes('text-to-image')&&manifest.tokenizer==='tokenizer'&&pathOK&&quantOK&&opsetOK&&manifest.scheduler==='../tiny-sd-web/scheduler_config.json';
   if(!structureOK)throw Error('pinned-manifest-contract-mismatch');
+  add('固定モデル構成','manifest / 4-bit / opset 検証成功','good');
+  add('実パイプライン設定','Tokenizer・Scheduler・4系統ONNX設定を取得中…','warn');
+  const runtimeMetadata=await fetchTinySdRuntimeMetadata();
+  result.runtimeMetadata=runtimeMetadata;
+  add('Text Encoder / U-Net / VAE設定',runtimeMetadata.configsOK?'4系統の実設定JSON取得成功':'設定不足',runtimeMetadata.configsOK?'good':'bad');
+  add('Tokenizer設定',runtimeMetadata.tokenizerOK?'実tokenizer.json解析成功':'Tokenizer構造不一致',runtimeMetadata.tokenizerOK?'good':'bad');
+  add('Scheduler設定',runtimeMetadata.schedulerOK?runtimeMetadata.schedulerClass+' / '+runtimeMetadata.trainTimesteps+' steps':'Scheduler設定不一致',runtimeMetadata.schedulerOK?'good':'bad');
+  add('Pipeline構成',runtimeMetadata.indexOK?runtimeMetadata.modelClass+' / 必須コンポーネント確認':'構成不一致',runtimeMetadata.indexOK?'good':'bad');
+  add('軽量メタデータ取得量',(runtimeMetadata.totalMetadataBytes/1048576).toFixed(2)+' MB（重みは未取得）','good');
+  if(!runtimeMetadata.ok)throw Error('runtime-metadata-contract-mismatch');
+
   add('実モデル','Tiny-SD Q4F16 / 学習済みONNX','good');
   add('固定リビジョン',NEMU_TINY_SD_MODEL_SOURCE.revision.slice(0,12),'good');
   add('量子化仕様','4-bit / block 32 / FP16実行','good');
@@ -2108,7 +2154,7 @@ async function runRealModelManifestAudit(){
   add('端末GPU API','WebGPU '+(gpu?'検出':'なし')+' / WebGL '+(webgl?'検出':'なし'),gpu||webgl?'warn':'bad');
   add('ONNX Runtime iOS経路','公式表：iOS WebGPU EP非対応。WASM CPU対応','warn');
   add('今回の取得量','0 MB（重み未取得）','good');
-  result.manifestVerified=true;result.structureOK=true;result.quantization=manifest.quantization;result.opset=manifest.opset;result.fileProbes=probes;result.storage={quota,usage,free};result.runtime={webgpuDetected:gpu,webglDetected:webgl,ortWebGPUOnIOS:false,wasmCPUOnIOS:true};result.downloadedBytes=0;result.actualWeightsDownloaded=false;
+  result.manifestVerified=true;result.structureOK=true;result.runtimeMetadataVerified=!!(result.runtimeMetadata&&result.runtimeMetadata.ok);result.quantization=manifest.quantization;result.opset=manifest.opset;result.fileProbes=probes;result.storage={quota,usage,free};result.runtime={webgpuDetected:gpu,webglDetected:webgl,ortWebGPUOnIOS:false,wasmCPUOnIOS:true};result.downloadedBytes=0;result.actualWeightsDownloaded=false;
   result.ok=weightProbes.every(x=>x.ok)&&smallProbes.every(x=>x.ok);
   result.reason=result.ok?'pinned-manifest-and-all-component-heads-ok':'one-or-more-component-heads-failed';
   status.textContent=result.ok?'固定リビジョンの全モデルファイルを確認。実推論・重み取得は次段階。':'配布情報は検証済み。一部ファイルの応答を確認できません。';
