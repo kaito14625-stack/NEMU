@@ -1533,9 +1533,69 @@ async function materializeVerifiedInferenceTensors(manifest,session,bufferMap,lo
  const memoryPlan=planModelChunks(96*1048576,32*1048576);
  add('ローダー状態遷移',loaderTests.ok?'検証→確認済み→準備完了／失敗・取消を確認':'状態遷移テスト失敗',loaderTests.ok?'good':'bad');
  add('メモリ段階処理','最大 '+memoryPlan.chunkBytes/1048576+' MB/chunk・総量 '+memoryPlan.totalChunks+' chunk','');
- const finalOK=ok&&loaderTests.ok&&memoryPlan.ok&&realBufferTest&&rejectTests&&chunkTests&&chunkPackageOK&&tensorStreamOK&&ortAdapterOK&&ortOutputOK;
- return {ok:finalOK,structureOK,schemaOK,uniqueShardIds,shardValid,pathSafetyOK,uniqueTensorNames,tensorValid,noOverlap,totalBytes,downloadedBytes:0,hashAvailable,hashVerified,fixtureHash,expectedFixtureHash,hashError,actualModelWeights:false,synthetic:true,loader:{ok:loaderTests.ok,states:loaderTests.states},verifiedBufferTest:{ok:realBufferTest,verifiedBytes:verifiedLoad.verifiedBytes,verifiedShards:verifiedLoad.verifiedShards,corruptRejected:!corruptLoad.ok,sizeMismatchRejected:!wrongSizeLoad.ok},memoryPlan,checks:['schema','shard-id','safe-relative-path','sha256-format','tensor-name-unique','tensor-byte-length','alignment','safe-integer-range','shard-boundary','overlap','sha256-known-vector','loader-state-machine','chunk-memory-plan','real-buffer-sha256','corrupt-buffer-rejection','size-mismatch-rejection','blob-chunk-stream-hash','chunk-corruption-rejection','chunk-gap-rejection','chunk-memory-budget-enforcement','blob-backed-package-loader-integration','verified-tensor-range-streaming','tensor-corruption-rejection','tensor-bounds-rejection','ort-tensor-dtype-decoding','ort-input-name-validation','ort-input-shape-validation','ort-input-missing-rejection','ort-input-unexpected-rejection','ort-output-name-validation','ort-output-type-validation','ort-output-shape-validation','ort-output-data-length-validation','ort-output-memory-limit']};
+ const cacheContract=await auditVerifiedShardCacheContract();add('検証済みShard永続キャッシュ契約',cacheContract.ok?'SHA-256・容量上限・不正ハッシュ拒否を確認（IndexedDB保存自体は未実行）':'失敗: '+JSON.stringify(cacheContract),cacheContract.ok?'good':'bad');\n const finalOK=ok&&loaderTests.ok&&memoryPlan.ok&&realBufferTest&&rejectTests&&chunkTests&&chunkPackageOK&&tensorStreamOK&&ortAdapterOK&&ortOutputOK&&cacheContract.ok;
+ return {ok:finalOK,structureOK,schemaOK,uniqueShardIds,shardValid,pathSafetyOK,uniqueTensorNames,tensorValid,noOverlap,totalBytes,downloadedBytes:0,hashAvailable,hashVerified,fixtureHash,expectedFixtureHash,hashError,actualModelWeights:false,synthetic:true,loader:{ok:loaderTests.ok,states:loaderTests.states},verifiedBufferTest:{ok:realBufferTest,verifiedBytes:verifiedLoad.verifiedBytes,verifiedShards:verifiedLoad.verifiedShards,corruptRejected:!corruptLoad.ok,sizeMismatchRejected:!wrongSizeLoad.ok},memoryPlan,checks:['schema','shard-id','safe-relative-path','sha256-format','tensor-name-unique','tensor-byte-length','alignment','safe-integer-range','shard-boundary','overlap','sha256-known-vector','loader-state-machine','chunk-memory-plan','real-buffer-sha256','corrupt-buffer-rejection','size-mismatch-rejection','blob-chunk-stream-hash','chunk-corruption-rejection','chunk-gap-rejection','chunk-memory-budget-enforcement','blob-backed-package-loader-integration','verified-tensor-range-streaming','tensor-corruption-rejection','tensor-bounds-rejection','ort-tensor-dtype-decoding','ort-input-name-validation','ort-input-shape-validation','ort-input-missing-rejection','ort-input-unexpected-rejection','ort-output-name-validation','ort-output-type-validation','ort-output-shape-validation','ort-output-data-length-validation','ort-output-memory-limit','verified-shard-cache-hash','verified-shard-cache-budget','verified-shard-cache-corruption-rejection']};
 }
+
+function createNemuVerifiedShardCache(options={}){
+ const dbName=typeof options.dbName==='string'&&options.dbName?options.dbName:'nemu-verified-model-shards-v1';
+ const maxBytes=Number.isSafeInteger(options.maxBytes)&&options.maxBytes>0?Math.min(options.maxBytes,536870912):134217728;
+ const supported=typeof indexedDB!=='undefined'&&typeof crypto!=='undefined'&&!!crypto.subtle;
+ let dbPromise=null;
+ const keyOf=(modelId,revision,shardId)=>[modelId,revision,shardId].every(x=>typeof x==='string'&&x.length>0&&x.length<=160)?[modelId,revision,shardId].join('::'):null;
+ const digest=async blob=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+ const open=()=>{
+  if(!supported)throw Error('verified-shard-cache-unavailable');
+  if(dbPromise)return dbPromise;
+  dbPromise=new Promise((resolve,reject)=>{
+   const req=indexedDB.open(dbName,1);
+   req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('shards'))db.createObjectStore('shards',{keyPath:'key'});};
+   req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error('cache-open-failed'));
+   req.onblocked=()=>reject(Error('cache-open-blocked'));
+  }).catch(err=>{dbPromise=null;throw err;});
+  return dbPromise;
+ };
+ const request=(store,method,value)=>new Promise((resolve,reject)=>{const r=store[method](value);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error||Error('cache-request-failed'));});
+ const all=async()=>{const db=await open(),tx=db.transaction('shards','readonly');return request(tx.objectStore('shards'),'getAll');};
+ const put=async(modelId,revision,shard,blob)=>{
+  const key=keyOf(modelId,revision,shard&&shard.id);
+  if(!key||!shard||!Number.isSafeInteger(shard.sizeBytes)||shard.sizeBytes<=0||! /^[a-f0-9]{64}$/i.test(shard.sha256||'')||!(blob instanceof Blob)||blob.size!==shard.sizeBytes)throw Error('cache-shard-contract-invalid');
+  if(blob.size>maxBytes)throw Error('cache-shard-exceeds-budget');
+  const actual=await digest(blob);if(actual.toLowerCase()!==shard.sha256.toLowerCase())throw Error('cache-shard-hash-mismatch');
+  const records=await all();const used=records.reduce((n,r)=>n+(Number.isSafeInteger(r.bytes)?r.bytes:0),0);
+  const prior=records.find(r=>r.key===key);const next=used-(prior?prior.bytes:0)+blob.size;
+  if(next>maxBytes)throw Error('cache-budget-exceeded-no-eviction');
+  const db=await open();
+  await new Promise((resolve,reject)=>{const tx=db.transaction('shards','readwrite');tx.objectStore('shards').put({key,modelId,revision,shardId:shard.id,bytes:blob.size,sha256:actual,blob,savedAt:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('cache-write-failed'));tx.onabort=()=>reject(tx.error||Error('cache-write-aborted'));});
+  return {ok:true,key,bytes:blob.size,verified:true,usedBytes:next,maxBytes};
+ };
+ const get=async(modelId,revision,shard)=>{
+  const key=keyOf(modelId,revision,shard&&shard.id);if(!key||!shard)throw Error('cache-key-invalid');
+  const db=await open(),tx=db.transaction('shards','readonly'),record=await request(tx.objectStore('shards'),'get',key);
+  if(!record)return {hit:false,reason:'not-cached'};
+  if(record.bytes!==shard.sizeBytes||record.sha256!==String(shard.sha256||'').toLowerCase()||!(record.blob instanceof Blob)||record.blob.size!==record.bytes){await remove(key);return {hit:false,reason:'cached-metadata-invalid'};}
+  const actual=await digest(record.blob);
+  if(actual!==record.sha256){await remove(key);return {hit:false,reason:'cached-content-corrupt'};}
+  return {hit:true,blob:record.blob,bytes:record.bytes,verified:true};
+ };
+ const remove=async key=>{const db=await open();await new Promise((resolve,reject)=>{const tx=db.transaction('shards','readwrite');tx.objectStore('shards').delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('cache-delete-failed'));});};
+ const clear=async()=>{const db=await open();await new Promise((resolve,reject)=>{const tx=db.transaction('shards','readwrite');tx.objectStore('shards').clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('cache-clear-failed'));});};
+ const stats=async()=>{const rows=await all();return {supported:true,entries:rows.length,usedBytes:rows.reduce((n,r)=>n+(Number.isSafeInteger(r.bytes)?r.bytes:0),0),maxBytes};};
+ return {supported,put,get,delete:async(modelId,revision,shardId)=>{const key=keyOf(modelId,revision,shardId);if(!key)throw Error('cache-key-invalid');return remove(key);},clear,stats,maxBytes};
+}
+window.__NEMU_VERIFIED_SHARD_CACHE__=createNemuVerifiedShardCache;
+async function auditVerifiedShardCacheContract(){
+ if(typeof crypto==='undefined'||!crypto.subtle)return {ok:false,reason:'webcrypto-unavailable'};
+ const blob=new Blob(['abc']);
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+ const cache=createNemuVerifiedShardCache({maxBytes:16});
+ const oversized=createNemuVerifiedShardCache({maxBytes:2});
+ let budgetRejected=false;try{await oversized.put('fixture','r1',{id:'s1',sizeBytes:3,sha256:hash},blob);}catch(err){budgetRejected=String(err.message).includes('exceeds-budget');}
+ let badHashRejected=false;try{await cache.put('fixture','r1',{id:'s1',sizeBytes:3,sha256:'0'.repeat(64)},blob);}catch(err){badHashRejected=String(err.message).includes('hash-mismatch');}
+ const ok=hash==='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'&&budgetRejected&&badHashRejected;
+ return {ok,sha256KnownVector:hash,budgetRejected,badHashRejected,indexedDBAvailable:cache.supported,persistentCacheRuntimeTested:false};
+}
+
 function createNemuModelLoader(){
  const allowed={idle:['validating'],validating:['verified','failed','cancelled'],verified:['ready','failed','cancelled'],ready:['idle'],failed:['idle','validating'],cancelled:['idle','validating']};
  let state='idle',generation=0,reason='';
@@ -1560,7 +1620,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.870",
+  version:"3.871",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
