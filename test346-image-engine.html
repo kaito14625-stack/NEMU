@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.898</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.902</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
@@ -634,13 +634,32 @@ function inspectOnnxModelGraph(modelBytes,options={}){
  try{
   fields(bytes,0,bytes.length,(f,w,v)=>{if(f===1&&w===0)irVersion=v;else if(f===7&&w===2){if(graph)throw Error('onnx-multiple-graphs');graph=v;}else if(f===8&&w===2)opsets.push(parseOpset(v));});
   if(!graph)throw Error('onnx-graph-missing');
-  const nodes=[],operatorCounts=new Map();let inputs=0,outputs=0,initializers=0,graphName='';
-  fields(graph,0,graph.length,(f,w,v)=>{if(f===1&&w===2){if(nodes.length>=maxNodes)throw Error('onnx-node-count-limit');const node=parseNode(v);nodes.push(node);operatorCounts.set(node.domain+':'+node.op,(operatorCounts.get(node.domain+':'+node.op)||0)+1);}else if(f===2&&w===2)graphName=decodeString(v);else if(f===5&&w===2)initializers++;else if(f===11&&w===2)inputs++;else if(f===12&&w===2)outputs++;});
+  const parseValueInfo=b=>{
+  let name='',typeBytes=null;
+  fields(b,0,b.length,(f,w,v)=>{if(f===1&&w===2)name=decodeString(v);else if(f===2&&w===2)typeBytes=v;});
+  if(!name)throw Error('onnx-value-info-name-missing');
+  let tensorBytes=null;
+  if(typeBytes)fields(typeBytes,0,typeBytes.length,(f,w,v)=>{if(f===1&&w===2)tensorBytes=v;});
+  let elemType=null,dims=[];
+  if(tensorBytes)fields(tensorBytes,0,tensorBytes.length,(f,w,v)=>{
+   if(f===1&&w===0)elemType=v;
+   else if(f===2&&w===2)fields(v,0,v.length,(df,dw,dv)=>{
+    if(df!==1||dw!==2)return;
+    let dimValue=null,dimParam=null;
+    fields(dv,0,dv.length,(xf,xw,xv)=>{if(xf===1&&xw===0)dimValue=xv;else if(xf===2&&xw===2)dimParam=decodeString(xv);});
+    dims.push(dimValue!==null?dimValue:dimParam!==null?dimParam:null);
+   });
+  });
+  return {name,elemType,dimensions:dims,rank:dims.length,shapeKnown:dims.length>0&&dims.every(x=>x!==null)};
+ };
+ const nodes=[],operatorCounts=new Map(),inputInfos=[],outputInfos=[];let inputs=0,outputs=0,initializers=0,graphName='';
+  fields(graph,0,graph.length,(f,w,v)=>{if(f===1&&w===2){if(nodes.length>=maxNodes)throw Error('onnx-node-count-limit');const node=parseNode(v);nodes.push(node);operatorCounts.set(node.domain+':'+node.op,(operatorCounts.get(node.domain+':'+node.op)||0)+1);}else if(f===2&&w===2)graphName=decodeString(v);else if(f===5&&w===2)initializers++;else if(f===11&&w===2){inputs++;if(inputInfos.length<512)inputInfos.push(parseValueInfo(v));}else if(f===12&&w===2){outputs++;if(outputInfos.length<512)outputInfos.push(parseValueInfo(v));}});
   const customDomains=Array.from(new Set(nodes.map(n=>n.domain).filter(d=>d!=='ai.onnx'&&d!=='')));
-  return {ok:true,irVersion,graphName,nodeCount:nodes.length,inputs,outputs,initializers,opsets,operators:Array.from(operatorCounts,([name,count])=>({name,count})),customDomains,requiresCustomOperator:customDomains.length>0,modelBytes:bytes.byteLength,staticInspection:true,executionSupportVerified:false};
+  return {ok:true,irVersion,graphName,nodeCount:nodes.length,inputs,outputs,initializers,inputInfos,outputInfos,ioMetadataComplete:inputInfos.length===inputs&&outputInfos.length===outputs,opsets,operators:Array.from(operatorCounts,([name,count])=>({name,count})),customDomains,requiresCustomOperator:customDomains.length>0,modelBytes:bytes.byteLength,staticInspection:true,executionSupportVerified:false};
  }catch(e){return fail(String(e&&e.message||e));}
 }
 window.__NEMU_ONNX_GRAPH_INSPECTOR__=inspectOnnxModelGraph;
+window.__NEMU_ONNX_GRAPH_INSPECTOR_CAPABILITIES__={inputOutputNames:true,tensorElementTypes:true,dimensionValuesAndSymbols:true,fullModelBufferRequired:true,learnedWeightsDownloaded:false};
 
 function assessOnnxRuntimeCompatibility(graph,options={}){
  const fail=(reason,issues=[])=>({ok:false,status:'invalid',reason,issues,knownOperators:0,unknownOperators:0,customDomains:[],executionSupportVerified:false});
@@ -2477,7 +2496,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.901-image-audit",
+    version:"3.902-image-io-inspector",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
