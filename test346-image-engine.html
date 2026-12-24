@@ -255,6 +255,21 @@ const planInferenceTensorMemory=(specs,manifest,maxBytes)=>{let decodedBytes=0,p
  await pooledReused.release();
  const pooledDisposed=await sessionPool.dispose('model-A');
  const sessionPoolChecksOK=pooledSame&&pooledInUseBlocked&&pooledReuseOK&&pooledDisposed&&pooledReleases===1&&sessionPool.size===0;
+ const bytePool=createOrtSessionPool({maxSessions:3,maxTotalBytes:100});
+ let bytePoolReleased=0;
+ const byteFactory=async()=>({run:async()=>({}),release:async()=>{bytePoolReleased++;}});
+ const byteLeaseA=await bytePool.acquire('A',byteFactory,{estimatedBytes:60});
+ const byteBudgetTracked=bytePool.residentBytes===60&&bytePool.activeLeaseBytes===60;
+ let byteActiveProtected=false;try{await bytePool.acquire('B',byteFactory,{estimatedBytes:60});}catch(e){byteActiveProtected=String(e.message).includes('capacity-in-use');}
+ await byteLeaseA.release();
+ const byteLeaseB=await bytePool.acquire('B',byteFactory,{estimatedBytes:60});
+ const byteLruEvicted=bytePool.size===1&&bytePool.residentBytes===60&&bytePool.activeLeaseBytes===60&&bytePool.activeLeases===1&&bytePool.size===1;
+ await byteLeaseB.release();
+ let byteOversizeRejected=false;try{await bytePool.acquire('C',byteFactory,{estimatedBytes:101});}catch(e){byteOversizeRejected=String(e.message).includes('exceeds-byte-budget');}
+ let factoryFailureCleaned=false;try{await bytePool.acquire('FAIL',async()=>{throw Error('synthetic-factory-failure');},{estimatedBytes:40});}catch(e){factoryFailureCleaned=bytePool.residentBytes===60&&bytePool.size===1;}
+ await bytePool.disposeAll();
+ const sessionPoolMemoryChecksOK=byteBudgetTracked&&byteActiveProtected&&byteLruEvicted&&byteOversizeRejected&&factoryFailureCleaned&&bytePool.residentBytes===0&&bytePool.activeLeaseBytes===0&&bytePoolReleased===2;
+ add('ONNXセッションメモリ予算',sessionPoolMemoryChecksOK?'容量追跡・使用中保護・LRU解放・失敗時回収を検証':'失敗',sessionPoolMemoryChecksOK?'good':'bad');
  let externalOptionsConflict=false;try{await createOrtSessionWithExternalData(mockOrtFactory,mockModel,extFixture,{'ext-1':mockShard},{externalData:[]});}catch(e){externalOptionsConflict=String(e.message).includes('options-conflict');}
 
 
@@ -331,23 +346,52 @@ async function createOrtSessionWithExternalData(ort,modelBytes,manifest,shardBuf
 window.__NEMU_CREATE_ORT_SESSION_WITH_EXTERNAL_DATA__=createOrtSessionWithExternalData;
 function createOrtSessionPool(options={}){
  const maxSessions=Number.isSafeInteger(options.maxSessions)?Math.max(1,Math.min(8,options.maxSessions)):2;
+ const hardByteCap=4294967296;
+ const maxTotalBytes=Number.isSafeInteger(options.maxTotalBytes)?Math.max(1,Math.min(hardByteCap,options.maxTotalBytes)):1073741824;
  const entries=new Map();let clock=0;
- const disposeEntry=async(key,entry)=>{if(entry.refs!==0||entry.disposing)throw Error('ort-session-pool-entry-in-use');entry.disposing=true;entries.delete(key);const session=await entry.promise;if(session&&typeof session.release==='function')await session.release();return true;};
- const acquire=async(key,factory)=>{
-  if(typeof key!=='string'||!key||key.length>256||typeof factory!=='function')throw Error('ort-session-pool-arguments-invalid');
-  let entry=entries.get(key);
-  if(!entry){
-   if(entries.size>=maxSessions){const idle=[...entries.entries()].filter(([,v])=>v.refs===0&&!v.disposing&&v.ready).sort((a,b)=>a[1].lastUsed-b[1].lastUsed)[0];if(!idle)throw Error('ort-session-pool-capacity-in-use');await disposeEntry(idle[0],idle[1]);}
-   entry={refs:0,lastUsed:++clock,ready:false,disposing:false,promise:null};entries.set(key,entry);
-   entry.promise=Promise.resolve().then(factory).then(session=>{if(!session||typeof session.run!=='function')throw Error('ort-session-pool-session-invalid');entry.ready=true;return session;}).catch(error=>{if(entries.get(key)===entry)entries.delete(key);throw error;});
+ const residentBytes=()=>[...entries.values()].reduce((n,x)=>n+x.estimatedBytes,0);
+ const activeLeaseBytes=()=>[...entries.values()].reduce((n,x)=>n+(x.refs>0?x.estimatedBytes:0),0);
+ const disposeEntry=async(key,entry)=>{
+  if(entry.refs!==0||entry.disposing)throw Error('ort-session-pool-entry-in-use');
+  entry.disposing=true;if(entries.get(key)===entry)entries.delete(key);
+  const session=await entry.promise;
+  if(session&&typeof session.release==='function')await session.release();
+  return true;
+ };
+ const makeRoom=async(estimatedBytes)=>{
+  if(estimatedBytes>maxTotalBytes)throw Error('ort-session-pool-session-exceeds-byte-budget');
+  while(entries.size>=maxSessions||residentBytes()+estimatedBytes>maxTotalBytes){
+   const idle=[...entries.entries()].filter(([,v])=>v.refs===0&&!v.disposing&&v.ready).sort((a,b)=>a[1].lastUsed-b[1].lastUsed)[0];
+   if(!idle)throw Error('ort-session-pool-capacity-in-use');
+   await disposeEntry(idle[0],idle[1]);
   }
-  if(entry.disposing)throw Error('ort-session-pool-entry-disposing');entry.refs++;entry.lastUsed=++clock;
-  let session;try{session=await entry.promise;}catch(error){entry.refs=Math.max(0,entry.refs-1);throw error;}
-  let released=false;return {session,key,release:async()=>{if(released)return false;released=true;entry.refs=Math.max(0,entry.refs-1);entry.lastUsed=++clock;return true;}};
+ };
+ const acquire=async(key,factory,sessionOptions={})=>{
+  if(typeof key!=='string'||!key||key.length>256||typeof factory!=='function')throw Error('ort-session-pool-arguments-invalid');
+  const estimatedBytes=sessionOptions.estimatedBytes===undefined?0:sessionOptions.estimatedBytes;
+  if(!Number.isSafeInteger(estimatedBytes)||estimatedBytes<0||estimatedBytes>hardByteCap)throw Error('ort-session-pool-estimated-bytes-invalid');
+  let entry=entries.get(key);
+  if(entry){
+   if(entry.estimatedBytes!==estimatedBytes)throw Error('ort-session-pool-estimate-mismatch');
+  }else{
+   await makeRoom(estimatedBytes);
+   entry={refs:0,lastUsed:++clock,ready:false,disposing:false,estimatedBytes,promise:null};
+   entries.set(key,entry);
+   entry.promise=Promise.resolve().then(factory).then(session=>{
+    if(!session||typeof session.run!=='function')throw Error('ort-session-pool-session-invalid');
+    entry.ready=true;return session;
+   }).catch(error=>{if(entries.get(key)===entry)entries.delete(key);throw error;});
+  }
+  if(entry.disposing)throw Error('ort-session-pool-entry-disposing');
+  entry.refs++;entry.lastUsed=++clock;
+  let session;
+  try{session=await entry.promise;}catch(error){entry.refs=Math.max(0,entry.refs-1);throw error;}
+  let released=false;
+  return {session,key,estimatedBytes,release:async()=>{if(released)return false;released=true;entry.refs=Math.max(0,entry.refs-1);entry.lastUsed=++clock;return true;}};
  };
  const dispose=async key=>{const entry=entries.get(key);if(!entry)return false;if(entry.refs!==0)throw Error('ort-session-pool-entry-in-use');await disposeEntry(key,entry);return true;};
  const disposeAll=async()=>{if([...entries.values()].some(x=>x.refs!==0))throw Error('ort-session-pool-active-leases');const keys=[...entries.keys()];for(const key of keys){const entry=entries.get(key);if(entry)await disposeEntry(key,entry);}return {disposed:keys.length,remaining:entries.size};};
- return {acquire,dispose,disposeAll,get size(){return entries.size;},get activeLeases(){return [...entries.values()].reduce((n,x)=>n+x.refs,0);},get maxSessions(){return maxSessions;}};
+ return {acquire,dispose,disposeAll,get size(){return entries.size;},get activeLeases(){return [...entries.values()].reduce((n,x)=>n+x.refs,0);},get residentBytes(){return residentBytes();},get activeLeaseBytes(){return activeLeaseBytes();},get maxSessions(){return maxSessions;},get maxTotalBytes(){return maxTotalBytes;}};
 }
 window.__NEMU_ORT_SESSION_POOL_FACTORY__=createOrtSessionPool;
 
@@ -1402,7 +1446,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.865",
+  version:"3.866",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
