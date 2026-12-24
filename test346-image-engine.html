@@ -1750,7 +1750,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.877",
+  version:"3.878",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -2054,46 +2054,64 @@ const NEMU_TINY_SD_MODEL_SOURCE={
  id:"nemu-tiny-sd-q4f16",
  repository:"cursedhelm/aderpy-deepdreamer-onnx",
  variant:"tiny-sd-web-q4f16",
- manifestUrl:"https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/resolve/main/tiny-sd-web-q4f16/manifest.json",
- expected:{architecture:"stable-diffusion",dtype:"q4f16",textEncoder:"./text_encoder/model.onnx",unet:"./unet/model.onnx",vaeEncoder:"./vae_encoder/model.onnx",vaeDecoder:"./vae_decoder/model.onnx"},
+ revision:"fa62aeaf4ee8a66f77cdc2592983210451857aae",
+ baseUrl:"https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/resolve/fa62aeaf4ee8a66f77cdc2592983210451857aae/tiny-sd-web-q4f16/",
+ manifestUrl:"https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/resolve/fa62aeaf4ee8a66f77cdc2592983210451857aae/tiny-sd-web-q4f16/manifest.json",
+ estimatedTotalBytes:707*1024*1024,
  license:"creativeml-openrail-m",
- estimatedTotalBytes:707*1024*1024
+ modelFiles:["text_encoder/model.onnx","unet/model.onnx","vae_encoder/model.onnx","vae_decoder/model.onnx"],
+ smallFiles:["text_encoder/config.json","unet/config.json","vae_encoder/config.json","vae_decoder/config.json","tokenizer/tokenizer.json","tokenizer/vocab.json","tokenizer/merges.txt","tokenizer/tokenizer_config.json","tokenizer/special_tokens_map.json","model_index.json"]
 };
 async function runRealModelManifestAudit(){
  const host=$('realModelRows'),status=$('realModelStatus');
  if(!host||!status)return {ok:false,reason:'real-model-audit-ui-missing'};
  host.replaceChildren();
  const add=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);host.append(d);};
- status.textContent='公開マニフェストを確認中…';
- const result={modelId:NEMU_TINY_SD_MODEL_SOURCE.id,repository:NEMU_TINY_SD_MODEL_SOURCE.repository,variant:NEMU_TINY_SD_MODEL_SOURCE.variant,downloadedBytes:0,actualWeightsDownloaded:false,license:NEMU_TINY_SD_MODEL_SOURCE.license};
+ status.textContent='固定リビジョンの実モデル情報を確認中…';
+ const result={modelId:NEMU_TINY_SD_MODEL_SOURCE.id,repository:NEMU_TINY_SD_MODEL_SOURCE.repository,revision:NEMU_TINY_SD_MODEL_SOURCE.revision,downloadedBytes:0,actualWeightsDownloaded:false,license:NEMU_TINY_SD_MODEL_SOURCE.license};
  try{
   const response=await fetch(NEMU_TINY_SD_MODEL_SOURCE.manifestUrl,{mode:'cors',credentials:'omit',cache:'no-store'});
   if(!response.ok)throw Error('manifest-http-'+response.status);
-  const manifest=await response.json(),expected=NEMU_TINY_SD_MODEL_SOURCE.expected;
-  const required=['textEncoder','unet','vaeEncoder','vaeDecoder'];
-  const structureOK=manifest&&manifest.architecture===expected.architecture&&manifest.dtype===expected.dtype&&required.every(k=>manifest[k]===expected[k])&&manifest.tokenizer==='tokenizer'&&Array.isArray(manifest.pipeline)&&manifest.pipeline.includes('text-to-image');
-  const paths=required.map(k=>manifest[k]);
-  const pathSafe=paths.every(x=>typeof x==='string'&&x.startsWith('./')&&!x.includes('..')&&!x.includes('\\'));
-  if(!structureOK||!pathSafe)throw Error('remote-manifest-contract-mismatch');
-  add('実モデル配布元','Hugging Face / '+NEMU_TINY_SD_MODEL_SOURCE.repository,'good');
-  add('モデル構成','Tiny-SD / Q4F16 / Text Encoder・U-Net・VAE','good');
-  add('マニフェスト検証','実配布JSONと必須ONNXパス一致','good');
-  const probes=await Promise.all(paths.map(async path=>{
+  const manifest=await response.json();
+  const paths=['textEncoder','unet','vaeEncoder','vaeDecoder'];
+  const expectedPaths={textEncoder:'./text_encoder/model.onnx',unet:'./unet/model.onnx',vaeEncoder:'./vae_encoder/model.onnx',vaeDecoder:'./vae_decoder/model.onnx'};
+  const pathOK=paths.every(k=>manifest[k]===expectedPaths[k]);
+  const quant=manifest.quantization||{};
+  const quantOK=manifest.dtype==='q4f16'&&manifest.modelDataType==='fp16'&&quant.bits===4&&quant.blockSize===32&&quant.format==='MatMulNBits/GatherBlockQuantized';
+  const opset=manifest.opset||{};
+  const opsetOK=opset.textEncoder===21&&opset.unet===18&&opset.vaeEncoder===18&&opset.vaeDecoder===18;
+  const structureOK=manifest.architecture==='stable-diffusion'&&Array.isArray(manifest.pipeline)&&manifest.pipeline.includes('text-to-image')&&manifest.tokenizer==='tokenizer'&&pathOK&&quantOK&&opsetOK&&manifest.scheduler==='../tiny-sd-web/scheduler_config.json';
+  if(!structureOK)throw Error('pinned-manifest-contract-mismatch');
+  add('実モデル','Tiny-SD Q4F16 / 学習済みONNX','good');
+  add('固定リビジョン',NEMU_TINY_SD_MODEL_SOURCE.revision.slice(0,12),'good');
+  add('量子化仕様','4-bit / block 32 / FP16実行','good');
+  add('演算子要件','MatMulNBits・GatherBlockQuantized / opset 21','warn');
+  add('モデル一式','約707 MB（VAE Encoderを含む）','warn');
+  const files=[...NEMU_TINY_SD_MODEL_SOURCE.modelFiles,...NEMU_TINY_SD_MODEL_SOURCE.smallFiles];
+  const probes=await Promise.all(files.map(async path=>{
    try{
-    const url='https://huggingface.co/'+NEMU_TINY_SD_MODEL_SOURCE.repository+'/resolve/main/'+NEMU_TINY_SD_MODEL_SOURCE.variant+'/'+path.slice(2);
-    const r=await fetch(url,{method:'HEAD',mode:'cors',credentials:'omit',cache:'no-store'});
+    const r=await fetch(new URL(path,NEMU_TINY_SD_MODEL_SOURCE.baseUrl).href,{method:'HEAD',mode:'cors',credentials:'omit',cache:'no-store'});
     return {path,ok:r.ok,status:r.status,bytes:Number(r.headers.get('content-length'))||null};
    }catch(e){return {path,ok:false,status:0,bytes:null,error:String(e&&e.message||e)};}
   }));
-  const available=probes.filter(x=>x.ok).length,knownBytes=probes.reduce((n,x)=>n+(x.bytes||0),0);
-  add('実ファイルHEAD応答',available+'/'+probes.length+' 系統',available===probes.length?'good':'warn');
-  probes.forEach(x=>add(x.path,x.ok?(x.bytes?Math.round(x.bytes/1048576)+' MB':'応答OK・サイズ非公開'):'確認不可（HTTP '+x.status+'）',x.ok?'good':'warn'));
-  add('モデル一式の公称容量','約707 MB（配布元の表示値）','warn');
+  const weightProbes=probes.filter(x=>NEMU_TINY_SD_MODEL_SOURCE.modelFiles.includes(x.path));
+  const smallProbes=probes.filter(x=>NEMU_TINY_SD_MODEL_SOURCE.smallFiles.includes(x.path));
+  add('学習済みONNXファイル応答',weightProbes.filter(x=>x.ok).length+'/'+weightProbes.length,weightProbes.every(x=>x.ok)?'good':'warn');
+  add('Tokenizer・構成ファイル',smallProbes.filter(x=>x.ok).length+'/'+smallProbes.length,smallProbes.every(x=>x.ok)?'good':'warn');
+  const storage=await (navigator.storage&&navigator.storage.estimate?navigator.storage.estimate().catch(()=>null):Promise.resolve(null));
+  const quota=storage&&Number.isFinite(storage.quota)?storage.quota:null;
+  const usage=storage&&Number.isFinite(storage.usage)?storage.usage:null;
+  const free=quota!==null&&usage!==null?Math.max(0,quota-usage):null;
+  add('ブラウザ保存領域',free===null?'取得不可':(free/1048576).toFixed(0)+' MB 空き（推定）',free!==null&&free>=NEMU_TINY_SD_MODEL_SOURCE.estimatedTotalBytes*1.5?'good':'warn');
+  const gpu=!!navigator.gpu;
+  const webgl=(()=>{try{const c=document.createElement('canvas');return !!(c.getContext('webgl2')||c.getContext('webgl'));}catch(e){return false;}})();
+  add('端末GPU API','WebGPU '+(gpu?'検出':'なし')+' / WebGL '+(webgl?'検出':'なし'),gpu||webgl?'warn':'bad');
+  add('ONNX Runtime iOS経路','公式表：iOS WebGPU EP非対応。WASM CPU対応','warn');
   add('今回の取得量','0 MB（重み未取得）','good');
-  result.ok=structureOK&&pathSafe&&available===probes.length;
-  result.manifestVerified=true;result.structureOK=structureOK;result.pathSafe=pathSafe;result.fileProbes=probes;result.knownBytes=knownBytes;
-  result.reason=result.ok?'remote-manifest-and-file-head-ok':'manifest-ok-file-probe-incomplete';
-  status.textContent=result.ok?'実モデルの配布マニフェストと全ONNXファイル応答を確認。重みは未取得。':'マニフェスト確認済み。一部ファイル応答は未確認。重みは未取得。';
+  result.manifestVerified=true;result.structureOK=true;result.quantization=manifest.quantization;result.opset=manifest.opset;result.fileProbes=probes;result.storage={quota,usage,free};result.runtime={webgpuDetected:gpu,webglDetected:webgl,ortWebGPUOnIOS:false,wasmCPUOnIOS:true};result.downloadedBytes=0;result.actualWeightsDownloaded=false;
+  result.ok=weightProbes.every(x=>x.ok)&&smallProbes.every(x=>x.ok);
+  result.reason=result.ok?'pinned-manifest-and-all-component-heads-ok':'one-or-more-component-heads-failed';
+  status.textContent=result.ok?'固定リビジョンの全モデルファイルを確認。実推論・重み取得は次段階。':'配布情報は検証済み。一部ファイルの応答を確認できません。';
  }catch(error){
   result.ok=false;result.manifestVerified=false;result.reason=String(error&&error.message||error);
   add('実モデル接続','確認できません：'+result.reason,'bad');
@@ -2104,6 +2122,5 @@ async function runRealModelManifestAudit(){
  return result;
 }
 window.__NEMU_REAL_DIFFUSION_MODEL_SOURCE__=NEMU_TINY_SD_MODEL_SOURCE;
-
 })();
 </script></body></html>
