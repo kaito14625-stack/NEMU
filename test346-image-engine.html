@@ -1534,8 +1534,9 @@ async function materializeVerifiedInferenceTensors(manifest,session,bufferMap,lo
  add('ローダー状態遷移',loaderTests.ok?'検証→確認済み→準備完了／失敗・取消を確認':'状態遷移テスト失敗',loaderTests.ok?'good':'bad');
  add('メモリ段階処理','最大 '+memoryPlan.chunkBytes/1048576+' MB/chunk・総量 '+memoryPlan.totalChunks+' chunk','');
  const cacheContract=await auditVerifiedShardCacheContract();add('検証済みShard永続キャッシュ契約',cacheContract.ok?'SHA-256・容量上限・不正ハッシュ拒否を確認（IndexedDB保存自体は未実行）':'失敗: '+JSON.stringify(cacheContract),cacheContract.ok?'good':'bad');
- const shardUrlContract=await auditNemuShardUrlContract();add('Shard取得URL・通信安全性',shardUrlContract.ok?'HTTPS・同一オリジン・相対パス制約を確認（実通信は未実行）':'失敗: '+JSON.stringify(shardUrlContract),shardUrlContract.ok?'good':'bad');\n const finalOK=ok&&loaderTests.ok&&memoryPlan.ok&&realBufferTest&&rejectTests&&chunkTests&&chunkPackageOK&&tensorStreamOK&&ortAdapterOK&&ortOutputOK&&cacheContract.ok&&shardUrlContract.ok;
- return {ok:finalOK,structureOK,schemaOK,uniqueShardIds,shardValid,pathSafetyOK,uniqueTensorNames,tensorValid,noOverlap,totalBytes,downloadedBytes:0,hashAvailable,hashVerified,fixtureHash,expectedFixtureHash,hashError,actualModelWeights:false,synthetic:true,loader:{ok:loaderTests.ok,states:loaderTests.states},verifiedBufferTest:{ok:realBufferTest,verifiedBytes:verifiedLoad.verifiedBytes,verifiedShards:verifiedLoad.verifiedShards,corruptRejected:!corruptLoad.ok,sizeMismatchRejected:!wrongSizeLoad.ok},memoryPlan,checks:['schema','shard-id','safe-relative-path','sha256-format','tensor-name-unique','tensor-byte-length','alignment','safe-integer-range','shard-boundary','overlap','sha256-known-vector','loader-state-machine','chunk-memory-plan','real-buffer-sha256','corrupt-buffer-rejection','size-mismatch-rejection','blob-chunk-stream-hash','chunk-corruption-rejection','chunk-gap-rejection','chunk-memory-budget-enforcement','blob-backed-package-loader-integration','verified-tensor-range-streaming','tensor-corruption-rejection','tensor-bounds-rejection','ort-tensor-dtype-decoding','ort-input-name-validation','ort-input-shape-validation','ort-input-missing-rejection','ort-input-unexpected-rejection','ort-output-name-validation','ort-output-type-validation','ort-output-shape-validation','ort-output-data-length-validation','ort-output-memory-limit','verified-shard-cache-hash','verified-shard-cache-budget','verified-shard-cache-corruption-rejection','shard-fetch-url-same-origin','shard-fetch-path-traversal-rejection','shard-fetch-https-only']};
+ const retryPolicy=await auditNemuRetryPolicy();add('Shard通信リトライ・タイムアウト制御',retryPolicy.ok?'一時障害のみ再試行・キャンセルは即時停止':'失敗: '+JSON.stringify(retryPolicy),retryPolicy.ok?'good':'bad');
+ const shardUrlContract=await auditNemuShardUrlContract();add('Shard取得URL・通信安全性',shardUrlContract.ok?'HTTPS・同一オリジン・相対パス制約を確認（実通信は未実行）':'失敗: '+JSON.stringify(shardUrlContract),shardUrlContract.ok?'good':'bad');\n const finalOK=ok&&loaderTests.ok&&memoryPlan.ok&&realBufferTest&&rejectTests&&chunkTests&&chunkPackageOK&&tensorStreamOK&&ortAdapterOK&&ortOutputOK&&cacheContract.ok&&shardUrlContract.ok&&retryPolicy.ok;
+ return {ok:finalOK,structureOK,schemaOK,uniqueShardIds,shardValid,pathSafetyOK,uniqueTensorNames,tensorValid,noOverlap,totalBytes,downloadedBytes:0,hashAvailable,hashVerified,fixtureHash,expectedFixtureHash,hashError,actualModelWeights:false,synthetic:true,loader:{ok:loaderTests.ok,states:loaderTests.states},verifiedBufferTest:{ok:realBufferTest,verifiedBytes:verifiedLoad.verifiedBytes,verifiedShards:verifiedLoad.verifiedShards,corruptRejected:!corruptLoad.ok,sizeMismatchRejected:!wrongSizeLoad.ok},memoryPlan,checks:['schema','shard-id','safe-relative-path','sha256-format','tensor-name-unique','tensor-byte-length','alignment','safe-integer-range','shard-boundary','overlap','sha256-known-vector','loader-state-machine','chunk-memory-plan','real-buffer-sha256','corrupt-buffer-rejection','size-mismatch-rejection','blob-chunk-stream-hash','chunk-corruption-rejection','chunk-gap-rejection','chunk-memory-budget-enforcement','blob-backed-package-loader-integration','verified-tensor-range-streaming','tensor-corruption-rejection','tensor-bounds-rejection','ort-tensor-dtype-decoding','ort-input-name-validation','ort-input-shape-validation','ort-input-missing-rejection','ort-input-unexpected-rejection','ort-output-name-validation','ort-output-type-validation','ort-output-shape-validation','ort-output-data-length-validation','ort-output-memory-limit','verified-shard-cache-hash','verified-shard-cache-budget','verified-shard-cache-corruption-rejection','shard-fetch-url-same-origin','shard-fetch-path-traversal-rejection','shard-fetch-https-only','shard-fetch-retry-policy','shard-fetch-timeout-cancellation']};
 }
 
 function createNemuVerifiedShardCache(options={}){
@@ -1608,6 +1609,50 @@ function resolveNemuShardUrl(baseUrl,relativeFile){
  return resolved.href;
 }
 window.__NEMU_RESOLVE_SHARD_URL__=resolveNemuShardUrl;
+
+function isNemuRetryableShardFailure(error){
+ const message=String(error&&error.message||error||'');
+ if(/model-fetch-cancelled|AbortError|model-fetch-timeout/.test(message))return false;
+ const match=message.match(/model-shard-http-failed-[^-]+-(\\d+)/);
+ if(match){const status=Number(match[1]);return status===408||status===425||status===429||status>=500&&status<=599;}
+ return /model-shard-fetch-failed-|model-shard-content-length-mismatch-|model-shard-size-mismatch-|model-shard-sha256-mismatch-/.test(message);
+}
+async function fetchNemuShardWithRetry(url,shard,options={}){
+ const signal=options.signal,maxRetries=Number.isSafeInteger(options.maxRetries)?Math.max(0,Math.min(5,options.maxRetries)):2;
+ const timeoutMs=Number.isSafeInteger(options.timeoutMs)?Math.max(1000,Math.min(120000,options.timeoutMs)):30000;
+ const baseDelayMs=Number.isSafeInteger(options.retryDelayMs)?Math.max(0,Math.min(5000,options.retryDelayMs)):500;
+ const wait=ms=>new Promise((resolve,reject)=>{if(signal&&signal.aborted)return reject(Error('model-fetch-cancelled'));const timer=setTimeout(done,ms);function done(){if(signal)signal.removeEventListener('abort',abort);resolve();}function abort(){clearTimeout(timer);signal.removeEventListener('abort',abort);reject(Error('model-fetch-cancelled'));}if(signal)signal.addEventListener('abort',abort,{once:true});});
+ let lastError=null;
+ for(let attempt=0;attempt<=maxRetries;attempt++){
+  if(signal&&signal.aborted)throw Error('model-fetch-cancelled');
+  const controller=new AbortController();let timedOut=false;
+  const abortFromCaller=()=>controller.abort();
+  if(signal)signal.addEventListener('abort',abortFromCaller,{once:true});
+  const timer=setTimeout(()=>{timedOut=true;controller.abort();},timeoutMs);
+  try{
+   const response=await fetch(url,{method:'GET',signal:controller.signal,credentials:'omit',cache:'no-store',redirect:'error'});
+   if(!response||!response.ok||response.type==='opaque')throw Error('model-shard-http-failed-'+shard.id+'-'+(response?response.status:'no-response'));
+   const declared=response.headers&&response.headers.get?response.headers.get('content-length'):null;
+   if(declared!==null&&declared!==''&&Number(declared)!==shard.sizeBytes)throw Error('model-shard-content-length-mismatch-'+shard.id);
+   const blob=await response.blob();
+   if(signal&&signal.aborted)throw Error('model-fetch-cancelled');
+   if(blob.size!==shard.sizeBytes)throw Error('model-shard-size-mismatch-'+shard.id);
+   const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+   if(actual!==shard.sha256.toLowerCase())throw Error('model-shard-sha256-mismatch-'+shard.id);
+   return {blob,attempts:attempt+1,sha256:actual};
+  }catch(err){
+   if(signal&&signal.aborted)throw Error('model-fetch-cancelled');
+   lastError=timedOut?Error('model-fetch-timeout-'+shard.id):err;
+   if(attempt>=maxRetries||!isNemuRetryableShardFailure(lastError))throw lastError;
+  }finally{
+   clearTimeout(timer);if(signal)signal.removeEventListener('abort',abortFromCaller);
+  }
+  await wait(Math.min(8000,baseDelayMs*Math.pow(2,attempt)));
+ }
+ throw lastError||Error('model-fetch-exhausted');
+}
+window.__NEMU_FETCH_SHARD_RETRY__=fetchNemuShardWithRetry;
+
 async function fetchVerifiedModelPackage(manifest,options={}){
  const signal=options.signal,check=()=>{if(signal&&signal.aborted)throw Error('model-fetch-cancelled');};
  if(!manifest||manifest.schema!=='nemu.model.package.v1'||!Array.isArray(manifest.shards)||!manifest.shards.length)throw Error('model-fetch-manifest-invalid');
@@ -1615,7 +1660,7 @@ async function fetchVerifiedModelPackage(manifest,options={}){
  const baseUrl=options.baseUrl;if(typeof baseUrl!=='string'||!baseUrl.trim())throw Error('model-fetch-base-url-required');
  const cache=options.cache===true?createNemuVerifiedShardCache(options.cacheOptions||{}):(options.cache&&typeof options.cache.get==='function'?options.cache:null);
  const cacheRequired=options.cacheRequired===true;
- const payloads=Object.create(null),report={cacheHits:0,downloadedShards:0,downloadedBytes:0,cacheWrites:0,cacheWriteFailures:[],shards:[]};
+ const payloads=Object.create(null),report={cacheHits:0,downloadedShards:0,downloadedBytes:0,cacheWrites:0,cacheWriteFailures:[],retryAttempts:0,shards:[]};
  for(let i=0;i<manifest.shards.length;i++){
   check();const shard=manifest.shards[i];if(!shard||typeof shard.id!=='string'||!Number.isSafeInteger(shard.sizeBytes)||shard.sizeBytes<=0||!validHash(shard.sha256))throw Error('model-fetch-shard-metadata-invalid');
   let blob=null,source='network';
@@ -1625,15 +1670,9 @@ async function fetchVerifiedModelPackage(manifest,options={}){
   }
   if(!blob){
    const url=resolveNemuShardUrl(baseUrl,shard.file);
-   let response;try{response=await fetch(url,{method:'GET',signal,credentials:'omit',cache:'no-store',redirect:'error'});}catch(err){throw Error('model-shard-fetch-failed-'+shard.id+':'+String(err&&err.message||err));}
-   if(!response||!response.ok||response.type==='opaque')throw Error('model-shard-http-failed-'+shard.id+'-'+(response?response.status:'no-response'));
-   const declared=response.headers&&response.headers.get?response.headers.get('content-length'):null;
-   if(declared!==null&&declared!==''&&Number(declared)!==shard.sizeBytes)throw Error('model-shard-content-length-mismatch-'+shard.id);
-   blob=await response.blob();check();
-   if(blob.size!==shard.sizeBytes)throw Error('model-shard-size-mismatch-'+shard.id);
-   const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
-   if(actual!==shard.sha256.toLowerCase())throw Error('model-shard-sha256-mismatch-'+shard.id);
-   report.downloadedShards++;report.downloadedBytes+=blob.size;
+   let fetched;try{fetched=await fetchNemuShardWithRetry(url,shard,{signal,maxRetries:options.maxRetries,timeoutMs:options.timeoutMs,retryDelayMs:options.retryDelayMs});}catch(err){throw Error('model-shard-fetch-failed-'+shard.id+':'+String(err&&err.message||err));}
+   blob=fetched.blob;check();
+   report.downloadedShards++;report.downloadedBytes+=blob.size;report.retryAttempts=(report.retryAttempts||0)+Math.max(0,fetched.attempts-1);
    if(cache){
     try{await cache.put(manifest.modelId,manifest.revision,shard,blob);report.cacheWrites++;}
     catch(err){report.cacheWriteFailures.push({shardId:shard.id,stage:'cache-write',reason:String(err&&err.message||err)});if(cacheRequired)throw err;}
@@ -1648,6 +1687,14 @@ async function fetchVerifiedModelPackage(manifest,options={}){
  return {ok:true,loaded,report,payloads,persistentCacheUsed:!!cache,downloadedBytes:report.downloadedBytes,cacheHits:report.cacheHits,actualModelWeights:false,networkAndCachePipeline:true};
 }
 window.__NEMU_FETCH_VERIFIED_MODEL_PACKAGE__=fetchVerifiedModelPackage;
+async function auditNemuRetryPolicy(){
+ const retry5xx=isNemuRetryableShardFailure(Error('model-shard-http-failed-fixture-503'));
+ const retry429=isNemuRetryableShardFailure(Error('model-shard-http-failed-fixture-429'));
+ const noRetry404=!isNemuRetryableShardFailure(Error('model-shard-http-failed-fixture-404'));
+ const noRetryCancel=!isNemuRetryableShardFailure(Error('model-fetch-cancelled'));
+ const noRetryTimeout=!isNemuRetryableShardFailure(Error('model-fetch-timeout-fixture'));
+ return {ok:retry5xx&&retry429&&noRetry404&&noRetryCancel&&noRetryTimeout,retry5xx,retry429,noRetry404,noRetryCancel,noRetryTimeout,networkFetchExecuted:false};
+}
 async function auditNemuShardUrlContract(){
  let safe=false,escapeRejected=false,nonHttpsRejected=false;
  try{const u=resolveNemuShardUrl('https://models.example.test/weights/','part-01.bin');safe=new URL(u).href==='https://models.example.test/weights/part-01.bin';}catch(err){}
@@ -1680,7 +1727,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.872",
+  version:"3.873",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
