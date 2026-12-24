@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.955</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.958</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
@@ -2747,7 +2747,7 @@ async function runRealTinySdImageGeneration(){
  finally{try{result?.imageTensor?.fill(0);}catch{};cancel.disabled=true;button.disabled=false;activeRealTinySdPipelineController=null;window.__NEMU_TINY_SD_PIPELINE_ABORT__=null;}
 }
 
-/* 3.955: same-origin bridge to learned-weight inference. No weights or sessions are loaded automatically. */
+/* 3.958: same-origin bridge to learned-weight inference. No weights or sessions are loaded automatically. */
 window.addEventListener('message',async event=>{
  const data=event.data;
  if(event.origin!==location.origin||event.source!==window.parent||!data||data.type!=='NEMU_TINY_SD_GENERATE')return;
@@ -3571,12 +3571,12 @@ async function runTinySdLoadTextEncoderSession(options={}){
   const basePlan=planOnnxExternalDataRanges(graphReport.graph.externalInitializers,fileMetadata,{maxFiles:16,maxTotalBytes:maxExternalBytes,maxRangeBytes:67108864});
   if(!basePlan.ok)return fail('text-encoder-range-plan:'+basePlan.reason,{preflight,validation});
   if(options.signal?.aborted)return fail('text-encoder-load-cancelled-before-download',{preflight,validation});
-  const ort=options.ort||await import('https://esm.run/onnxruntime-web@1.22.0/wasm');
-  ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
-  ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;
+  const runtime=options.ort?{ok:true,ort:options.ort,providers:['webgpu','wasm'],backend:'provided'}:await getTinySdLocalOrtRuntime({signal:options.signal});
+  if(!runtime.ok)return fail('text-encoder-runtime:'+runtime.reason,{preflight,validation});
+  const ort=runtime.ort;
   const bridge=await fetchAssembleAndCreateVerifiedOrtSession(ort,modelBytes,componentManifest,basePlan,fileMetadata,new URL('text_encoder/',NEMU_TINY_SD_MODEL_SOURCE.baseUrl).href,{
    signal:options.signal,fetchImpl:options.fetchImpl,onProgress:options.onProgress,maxExternalDataBytes:maxExternalBytes,maxExternalDataFiles:16,maxExternalShardBytes:maxExternalBytes,
-   executionProviders:['wasm'],graphOptimizationLevel:'all',intraOpNumThreads:1,executionMode:'sequential'
+   executionProviders:runtime.providers,graphOptimizationLevel:'all',intraOpNumThreads:1,executionMode:'sequential'
   });
   if(!bridge.ok)return fail('text-encoder-session-bridge:'+bridge.reason,{preflight,validation,downloadedBytes:bridge.downloadedBytes||0,integrityVerified:bridge.integrityVerified===true});
   if(options.signal?.aborted){try{await bridge.session.release();}catch{}return fail('text-encoder-load-cancelled-after-session-create',{downloadedBytes:bridge.downloadedBytes,sessionReleased:true});}
@@ -3600,9 +3600,9 @@ async function runTinySdLoadTextEncoderSession(options={}){
     }else textEncoderInferenceReason=stage.reason;
    }else textEncoderInferenceReason='runtime-tokenizer-or-hidden-size-unavailable';
   }catch(error){textEncoderInferenceReason='text-encoder-real-inference:'+String(error?.message||error);}
-  const result={ok:true,component:'textEncoder',session:bridge.session,graphReport,contract,integrityVerified:true,integrityAlgorithm:'SHA-256',verifiedExternalDataBytes:bridge.externalDataBytes,downloadedBytes:bridge.downloadedBytes+graphReport.downloadedBytes+fetchedManifest.downloadedBytes,weightsDownloaded:true,sessionCreated:true,executionProvider:'wasm',textEncoderInferenceVerified,textEncoderInferenceReason,kernelGatePassed:preflight.kernelGate===true};
+  const result={ok:true,component:'textEncoder',session:bridge.session,graphReport,contract,integrityVerified:true,integrityAlgorithm:'SHA-256',verifiedExternalDataBytes:bridge.externalDataBytes,downloadedBytes:bridge.downloadedBytes+graphReport.downloadedBytes+fetchedManifest.downloadedBytes,weightsDownloaded:true,sessionCreated:true,executionProvider:runtime.backend,textEncoderInferenceVerified,textEncoderInferenceReason,kernelGatePassed:preflight.kernelGate===true};
   window.__NEMU_TINY_SD_TEXT_ENCODER_SESSION__=result;
-  window.__NEMU_TINY_SD_TEXT_ENCODER_SESSION_REPORT__={ok:true,sessionCreated:true,integrityVerified:true,executionProvider:'wasm',textEncoderInferenceVerified,textEncoderInferenceReason,inputNames:bridge.session.inputNames.slice(),outputNames:bridge.session.outputNames.slice(),verifiedExternalDataBytes:bridge.externalDataBytes,downloadedBytes:result.downloadedBytes};
+  window.__NEMU_TINY_SD_TEXT_ENCODER_SESSION_REPORT__={ok:true,sessionCreated:true,integrityVerified:true,executionProvider:runtime.backend,textEncoderInferenceVerified,textEncoderInferenceReason,inputNames:bridge.session.inputNames.slice(),outputNames:bridge.session.outputNames.slice(),verifiedExternalDataBytes:bridge.externalDataBytes,downloadedBytes:result.downloadedBytes};
   return {...result,session:undefined,graphReport:undefined};
  }finally{try{modelBytes.fill(0);}catch{};try{graphReport.modelBytes=null;}catch{}}
 }
@@ -3643,12 +3643,12 @@ async function runTinySdLoadComponentSession(componentId,componentPath,options={
   const plan=planOnnxExternalDataRanges(initializers,metadata,{maxFiles:32,maxTotalBytes:maxExternalBytes,maxRangeBytes:67108864});
   if(!plan.ok)return fail('component-range-plan:'+plan.reason);
   if(options.signal?.aborted)return fail('component-cancelled-before-download');
-  const ort=options.ort||window.__NEMU_TINY_SD_ORT__||await import('https://esm.run/onnxruntime-web@1.22.0/wasm');
-  ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
-  ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;
+  const runtime=options.ort?{ok:true,ort:options.ort,providers:['webgpu','wasm'],backend:'provided'}:await getTinySdLocalOrtRuntime({signal:options.signal});
+  if(!runtime.ok)return fail('component-runtime:'+runtime.reason,{externalFilesTotalBytes,storage:{free,requiredFreeBytes,ok:true}});
+  const ort=runtime.ort;
   const bridge=await fetchAssembleAndCreateVerifiedOrtSession(ort,modelBytes,manifest,plan,metadata,new URL(componentPath.replace(/model\.onnx$/,''),NEMU_TINY_SD_MODEL_SOURCE.baseUrl).href,{
    signal:options.signal,fetchImpl:options.fetchImpl,onProgress:options.onProgress,maxExternalDataBytes:maxExternalBytes,maxExternalDataFiles:32,maxExternalShardBytes:maxExternalBytes,
-   executionProviders:['wasm'],graphOptimizationLevel:'all',intraOpNumThreads:1,executionMode:'sequential'
+   executionProviders:runtime.providers,graphOptimizationLevel:'all',intraOpNumThreads:1,executionMode:'sequential'
   });
   if(!bridge.ok)return fail('component-session-bridge:'+bridge.reason,{downloadedBytes:bridge.downloadedBytes||0,integrityVerified:bridge.integrityVerified===true});
   if(options.signal?.aborted){try{await bridge.session.release();}catch{}return fail('component-cancelled-after-session-create',{sessionReleased:true});}
@@ -3656,7 +3656,7 @@ async function runTinySdLoadComponentSession(componentId,componentPath,options={
   if(!contract.ok){try{await bridge.session.release();}catch{}return fail('component-session-contract:'+contract.reason,{contract,sessionReleased:true,integrityVerified:true});}
   const sessions=window.__NEMU_TINY_SD_COMPONENT_SESSIONS__||(window.__NEMU_TINY_SD_COMPONENT_SESSIONS__={});
   const prior=sessions[componentId];if(prior?.session?.release){try{await prior.session.release();}catch{}}
-  const result={ok:true,component:componentId,session:bridge.session,contract,integrityVerified:true,executionProvider:'wasm',weightsDownloaded:true,sessionCreated:true,externalDataBytes:bridge.externalDataBytes,downloadedBytes:bridge.downloadedBytes+graphReport.downloadedBytes+fetchedManifest.downloadedBytes,storage:{free,requiredFreeBytes,ok:true},graphInputs:graphReport.graph.inputs,graphOutputs:graphReport.graph.outputs};
+  const result={ok:true,component:componentId,session:bridge.session,contract,integrityVerified:true,executionProvider:runtime.backend,weightsDownloaded:true,sessionCreated:true,externalDataBytes:bridge.externalDataBytes,downloadedBytes:bridge.downloadedBytes+graphReport.downloadedBytes+fetchedManifest.downloadedBytes,storage:{free,requiredFreeBytes,ok:true},graphInputs:graphReport.graph.inputs,graphOutputs:graphReport.graph.outputs};
   sessions[componentId]=result;
   return {...result,session:undefined};
  }finally{try{modelBytes.fill(0);}catch{};try{graphReport.modelBytes=null;}catch{}}
@@ -3764,6 +3764,20 @@ async function fetchTinySdEmbeddedModelBytes(componentId,componentPath,maxBytes,
  if(typeof options.onProgress==='function')options.onProgress({component:componentId,downloadedBytes:buffer.byteLength,totalBytes:buffer.byteLength,completedRanges:1,totalRanges:1});
  return {ok:true,component:componentId,bytes:new Uint8Array(buffer),downloadedBytes:buffer.byteLength,declaredBytes:declared||null};
 }
+async function getTinySdLocalOrtRuntime(options={}){
+ if(window.__NEMU_TINY_SD_ORT__&&Array.isArray(window.__NEMU_TINY_SD_ORT_PROVIDERS__))return {ok:true,ort:window.__NEMU_TINY_SD_ORT__,providers:window.__NEMU_TINY_SD_ORT_PROVIDERS__.slice(),backend:window.__NEMU_TINY_SD_ORT_BACKEND__||"wasm"};
+ let ort=null,providers=["wasm"],backend="wasm";
+ if(options.forceWasm!==true&&typeof navigator!=="undefined"&&navigator.gpu){
+  try{const adapter=await navigator.gpu.requestAdapter();if(adapter){ort=await import("https://esm.run/onnxruntime-web@1.22.0/webgpu");providers=["webgpu","wasm"];backend="webgpu+wasm-fallback";}}
+  catch(error){window.__NEMU_TINY_SD_ORT_PROVIDER_ERROR__=String(error?.message||error);}
+ }
+ if(!ort){try{ort=await import("https://esm.run/onnxruntime-web@1.22.0/wasm");}catch(error){return {ok:false,reason:"onnxruntime-import-failed:"+String(error?.message||error)};}}
+ if(ort.env?.wasm){ort.env.wasm.wasmPaths="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;}
+ window.__NEMU_TINY_SD_ORT__=ort;window.__NEMU_TINY_SD_ORT_PROVIDERS__=providers.slice();window.__NEMU_TINY_SD_ORT_BACKEND__=backend;
+ return {ok:true,ort,providers,backend};
+}
+window.__NEMU_GET_LOCAL_ORT_RUNTIME__=getTinySdLocalOrtRuntime;
+
 async function createTinySdEmbeddedOrtSession(modelBytes,options={}){
  const fail=(reason,attempts=[])=>({ok:false,reason,session:null,ort:null,executionProvider:null,attempts});
  const attempts=[],preferred=options.preferredProvider||null;
@@ -4000,7 +4014,7 @@ async function runTinySdIntegrationAcceptanceSuite(){
  }
  const passed=results.filter(x=>x.ok).length;
  const kernelGate=window.__NEMU_TINY_SD_QUANTIZED_KERNEL_GATE__||null;
- const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.955-embedded-q4f16-model-audit',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
+ const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.958-embedded-q4f16-model-audit',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
  window.__NEMU_TINY_SD_INTEGRATION_ACCEPTANCE__=report;
  const host=$('integrationAcceptanceRows'),status=$('integrationAcceptanceStatus');
  if(host&&status){
@@ -4186,7 +4200,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.955-q4f16-block32-probe",
+    version:"3.958-q4f16-block32-probe",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
