@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.916</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.917</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
@@ -913,6 +913,29 @@ function runOnnxGraphTopologySelfTest(){
  return {ok:valid.ok&&!dangling.ok&&dangling.reason==='onnx-topology-unresolved-value'&&!duplicate.ok&&duplicate.reason==='onnx-topology-duplicate-value-definition'&&!order.ok&&order.reason==='onnx-topology-unresolved-value',valid:valid.ok,danglingRejected:!dangling.ok,duplicateRejected:!duplicate.ok,forwardReferenceRejected:!order.ok,checkedNodeInputs:valid.checkedNodeInputs,definedValues:valid.definedValues};
 }
 window.__NEMU_ONNX_TOPOLOGY_SELF_TEST__=runOnnxGraphTopologySelfTest;
+function analyzeOnnxValueMetadata(graph){
+ const fail=reason=>({ok:false,reason,declaredValueCount:0,annotatedValueCount:0,unannotatedValueCount:0,conflicts:[],nodeOutputMetadata:[]});
+ if(!graph||!Array.isArray(graph.nodes)||!Array.isArray(graph.inputInfos)||!Array.isArray(graph.outputInfos)||!Array.isArray(graph.valueInfos)||!Array.isArray(graph.initializerInfos))return fail('onnx-value-metadata-input-invalid');
+ const byName=new Map(),conflicts=[],sources={graphInput:0,graphOutput:0,intermediate:0,initializer:0};
+ const add=(info,source)=>{if(!info||typeof info.name!=='string'||!info.name)return;const prev=byName.get(info.name);if(prev){const sameType=prev.elemType===null||info.elemType===null||prev.elemType===info.elemType;const sameRank=prev.rank===0||info.rank===0||prev.rank===info.rank;const sameDims=sameRank&&prev.dimensions.every((d,i)=>d===null||info.dimensions[i]===null||d===info.dimensions[i]);if(!sameType||!sameDims)conflicts.push({name:info.name,firstSource:prev.source,secondSource:source,first:{elemType:prev.elemType,dimensions:prev.dimensions},second:{elemType:info.elemType,dimensions:info.dimensions}});else if(prev.rank===0&&info.rank>0)byName.set(info.name,{...info,source});return;}byName.set(info.name,{...info,source});sources[source]++;};
+ for(const x of graph.inputInfos)add(x,'graphInput');for(const x of graph.outputInfos)add(x,'graphOutput');for(const x of graph.valueInfos)add(x,'intermediate');
+ for(const x of graph.initializerInfos){if(!x||!x.name)continue;add({name:x.name,elemType:x.dataType,dimensions:Array.isArray(x.dimensions)?x.dimensions:[],rank:Array.isArray(x.dimensions)?x.dimensions.length:0,shapeKnown:Array.isArray(x.dimensions)&&x.dimensions.length>0,shapeComplete:Array.isArray(x.dimensions)&&x.dimensions.length>0},'initializer');}
+ const nodeOutputMetadata=[];let annotatedNodeOutputs=0,totalNodeOutputs=0;
+ for(let i=0;i<graph.nodes.length;i++){const node=graph.nodes[i];for(const name of node.outputs){if(!name)continue;totalNodeOutputs++;const meta=byName.get(name)||null;if(meta)annotatedNodeOutputs++;nodeOutputMetadata.push({nodeIndex:i,nodeName:node.name||'',op:node.op,name,metadata:meta?{elemType:meta.elemType,dimensions:meta.dimensions,rank:meta.rank,shapeKnown:!!meta.shapeKnown,source:meta.source}:null});}}
+ const graphOutputMetadata=graph.outputInfos.map(x=>({name:x.name,metadata:byName.has(x.name)?byName.get(x.name):null}));
+ const unannotatedValueCount=Math.max(0,totalNodeOutputs-annotatedNodeOutputs);
+ return {ok:conflicts.length===0,reason:conflicts.length?'onnx-value-metadata-conflict':'onnx-value-metadata-consistent',declaredValueCount:byName.size,annotatedValueCount:annotatedNodeOutputs,totalNodeOutputs,unannotatedValueCount,coverage:totalNodeOutputs?annotatedNodeOutputs/totalNodeOutputs:0,sources,conflicts,nodeOutputMetadata,graphOutputMetadata};
+}
+window.__NEMU_ONNX_VALUE_METADATA_ANALYZER__=analyzeOnnxValueMetadata;
+
+function runOnnxValueMetadataSelfTest(){
+ const graph={nodes:[{op:'MatMul',name:'projection',inputs:['x','w'],outputs:['hidden']},{op:'Add',name:'bias',inputs:['hidden','b'],outputs:['y']}],inputInfos:[{name:'x',elemType:1,dimensions:[1,4],rank:2,shapeKnown:true}],outputInfos:[{name:'y',elemType:1,dimensions:[1,4],rank:2,shapeKnown:true}],valueInfos:[{name:'hidden',elemType:1,dimensions:[1,4],rank:2,shapeKnown:true}],initializerInfos:[{name:'w',dataType:1,dimensions:[4,4]},{name:'b',dataType:1,dimensions:[4]}]};
+ const valid=analyzeOnnxValueMetadata(graph);
+ const conflict=analyzeOnnxValueMetadata({...graph,valueInfos:[{name:'hidden',elemType:1,dimensions:[1,8],rank:2,shapeKnown:true}]});
+ const missing=analyzeOnnxValueMetadata({...graph,valueInfos:[]});
+ return {ok:valid.ok&&valid.annotatedValueCount===2&&valid.totalNodeOutputs===2&&valid.unannotatedValueCount===0&&!conflict.ok&&conflict.conflicts.length===1&&missing.ok&&missing.unannotatedValueCount===1,valid:valid.ok,intermediateShapeResolved:valid.nodeOutputMetadata[0]?.metadata?.dimensions?.join(',')==='1,4',initializerShapeResolved:valid.nodeOutputMetadata[1]?.metadata?.dimensions?.join(',')==='1,4',conflictRejected:!conflict.ok,missingMetadataReported:missing.unannotatedValueCount===1,coverage:valid.coverage};
+}
+window.__NEMU_ONNX_VALUE_METADATA_SELF_TEST__=runOnnxValueMetadataSelfTest;
 function inspectOnnxModelGraph(modelBytes,options={}){
  const fail=reason=>({ok:false,reason,nodeCount:0,operators:[],opsets:[],inputs:0,outputs:0,initializers:0,initializerInfos:[],externalInitializers:[]});
  const bytes=modelBytes instanceof Uint8Array?modelBytes:ArrayBuffer.isView(modelBytes)?new Uint8Array(modelBytes.buffer,modelBytes.byteOffset,modelBytes.byteLength):modelBytes instanceof ArrayBuffer?new Uint8Array(modelBytes):null;
@@ -974,18 +997,21 @@ function inspectOnnxModelGraph(modelBytes,options={}){
    });
    return {name,elemType,dimensions:dims,rank:dims.length,shapeKnown:dims.length>0&&dims.every(x=>typeof x==='number'),shapeComplete:dims.length>0&&dims.every(x=>x!==null)};
   };
-  const nodes=[],operatorCounts=new Map(),inputInfos=[],outputInfos=[],initializerInfos=[];let inputs=0,outputs=0,initializers=0,graphName='';
+  const nodes=[],operatorCounts=new Map(),inputInfos=[],outputInfos=[],valueInfos=[],initializerInfos=[];let inputs=0,outputs=0,initializers=0,valueInfoCount=0,graphName='';
+  const maxValueInfos=Number.isSafeInteger(options.maxValueInfos)?Math.max(0,Math.min(100000,options.maxValueInfos)):100000;
   fields(graph,0,graph.length,(f,w,v)=>{
    if(f===1&&w===2){if(nodes.length>=maxNodes)throw Error('onnx-node-count-limit');const node=parseNode(v);nodes.push(node);operatorCounts.set(node.domain+':'+node.op,(operatorCounts.get(node.domain+':'+node.op)||0)+1);}
    else if(f===2&&w===2)graphName=decodeString(v);
    else if(f===5&&w===2){initializers++;if(initializers>maxInitializers)throw Error('onnx-initializer-count-limit');initializerInfos.push(parseTensor(v));}
    else if(f===11&&w===2){inputs++;if(inputInfos.length<512)inputInfos.push(parseValueInfo(v));}
    else if(f===12&&w===2){outputs++;if(outputInfos.length<512)outputInfos.push(parseValueInfo(v));}
+   else if(f===13&&w===2){valueInfoCount++;if(valueInfoCount>maxValueInfos)throw Error('onnx-value-info-count-limit');if(valueInfos.length<maxValueInfos)valueInfos.push(parseValueInfo(v));}
   });
   const customDomains=Array.from(new Set(nodes.map(n=>n.domain).filter(d=>d!=='ai.onnx'&&d!=='')));
   const externalInitializers=initializerInfos.filter(x=>x.external);
   const topology=analyzeOnnxGraphTopology({nodes,inputInfos,outputInfos,initializerInfos});
-  return {ok:true,irVersion,graphName,nodeCount:nodes.length,inputs,outputs,initializers,inputInfos,outputInfos,initializerInfos,externalInitializers,externalDataCount:externalInitializers.length,ioMetadataComplete:inputInfos.length===inputs&&outputInfos.length===outputs,initializerMetadataComplete:initializerInfos.length===initializers,topology,opsets,operators:Array.from(operatorCounts,([name,count])=>({name,count})),customDomains,requiresCustomOperator:customDomains.length>0,modelBytes:bytes.byteLength,staticInspection:true,executionSupportVerified:false};
+  const valueMetadata=analyzeOnnxValueMetadata({nodes,inputInfos,outputInfos,valueInfos,initializerInfos});
+  return {ok:true,irVersion,graphName,nodeCount:nodes.length,inputs,outputs,initializers,inputInfos,outputInfos,valueInfos,valueInfoCount,initializerInfos,externalInitializers,externalDataCount:externalInitializers.length,ioMetadataComplete:inputInfos.length===inputs&&outputInfos.length===outputs,valueInfoMetadataComplete:valueInfos.length===valueInfoCount,initializerMetadataComplete:initializerInfos.length===initializers,topology,valueMetadata,opsets,operators:Array.from(operatorCounts,([name,count])=>({name,count})),customDomains,requiresCustomOperator:customDomains.length>0,modelBytes:bytes.byteLength,staticInspection:true,executionSupportVerified:false};
  }catch(e){return fail(String(e&&e.message||e));}
 }
 
@@ -1013,11 +1039,12 @@ function runOnnxGraphIoParserSelfTest(){
  const overflowOffset=[...fb(8,st('overflow_offset')),...fb(13,entry('location','weights/data.bin')),...fb(13,entry('offset','9007199254740991')),...fb(13,entry('length','1')),...fv(14,1)];
  const missingExternalFlag=[...fb(8,st('missing_flag')),...fb(13,entry('location','weights/data.bin'))];
  const invalidChecksum=[...fb(8,st('bad_checksum')),...fb(13,entry('location','weights/data.bin')),...fb(13,entry('checksum','not-a-sha1')),...fv(14,1)];
- const graph=[...fb(1,node),...fb(2,st('io-fixture')),...fb(5,externalTensor),...fb(11,valueInfo('input_tensor',[1,3,64,64])),...fb(12,valueInfo('output_tensor',[1,'height','width']))];
+ const graph=[...fb(1,node),...fb(2,st('io-fixture')),...fb(5,externalTensor),...fb(11,valueInfo('input_tensor',[1,3,64,64])),...fb(12,valueInfo('output_tensor',[1,'height','width'])),...fb(13,valueInfo('output_tensor',[1,'height','width'])),...fb(13,valueInfo('hidden_tensor',[1,3,64,64]))];
  const model=new Uint8Array([...fv(1,8),...fb(7,graph),...fb(8,fv(2,18))]);
  const parsed=inspectOnnxModelGraph(model,{maxModelBytes:1024*1024,maxNodes:10});
  const input=parsed.inputInfos?.[0],output=parsed.outputInfos?.[0],weight=parsed.initializerInfos?.[0];
- const valid=parsed.ok&&parsed.ioMetadataComplete&&parsed.initializerMetadataComplete&&parsed.nodeCount===1&&parsed.opsets.some(x=>x.version===18)&&
+ const intermediate=parsed.valueInfos?.find(x=>x.name==='hidden_tensor');
+ const valid=parsed.ok&&parsed.ioMetadataComplete&&parsed.valueInfoMetadataComplete&&parsed.valueInfoCount===2&&intermediate?.dimensions.join(',')==='1,3,64,64'&&parsed.initializerMetadataComplete&&parsed.nodeCount===1&&parsed.opsets.some(x=>x.version===18)&&
   input?.name==='input_tensor'&&input.elemType===1&&input.rank===4&&input.shapeKnown&&input.dimensions.join(',')==='1,3,64,64'&&
   output?.name==='output_tensor'&&output.elemType===1&&output.rank===3&&!output.shapeKnown&&output.shapeComplete&&output.dimensions[1]==='height'&&output.dimensions[2]==='width'&&
   weight?.name==='weights'&&weight.external&&weight.location==='weights/encoder.data'&&weight.offset===128&&weight.length===49152&&parsed.externalDataCount===1;
@@ -1031,6 +1058,7 @@ function runOnnxGraphIoParserSelfTest(){
 }
 
 window.__NEMU_ONNX_GRAPH_IO_SELF_TEST__=runOnnxGraphIoParserSelfTest;
+window.__NEMU_ONNX_VALUE_METADATA_SELF_TEST_RESULT__=runOnnxValueMetadataSelfTest();
 window.__NEMU_ONNX_GRAPH_INSPECTOR_CAPABILITIES__={inputOutputNames:true,tensorElementTypes:true,dimensionValuesAndSymbols:true,fullModelBufferRequired:true,learnedWeightsDownloaded:false};
 
 function assessOnnxRuntimeCompatibility(graph,options={}){
@@ -2170,7 +2198,7 @@ window.__NEMU_MODEL_LOADER__=window.__NEMU_MODEL_LOADER__||createNemuModelLoader
 function publishImageEngineReport(statusText,failed=false){
  const report={
   app:"NEMU TEST IMAGE ENGINE",
-  version:"3.916",
+  version:"3.917",
   timestamp:new Date().toISOString(),
   runtime:{secureContext:!!window.isSecureContext,webAssembly:typeof WebAssembly==="object",webgpu:!!navigator.gpu,sharedArrayBuffer:typeof SharedArrayBuffer==="function",backend:"onnxruntime-web WASM CPU (single-thread)"},
   preflight:window.__NEMU_IMAGE_PREFLIGHT__||null,
@@ -2182,6 +2210,7 @@ function publishImageEngineReport(statusText,failed=false){
   modelPackage:window.__NEMU_MODEL_PACKAGE_AUDIT__||null,
   graphInspection:window.__NEMU_ONNX_GRAPH_INSPECTION__||null,
   graphTopology:window.__NEMU_ONNX_GRAPH_TOPOLOGY_TEST__||null,
+  intermediateTensorMetadata:window.__NEMU_ONNX_VALUE_METADATA_SELF_TEST_RESULT__||null,
   compatibility:window.__NEMU_ONNX_COMPATIBILITY_REPORT__||null,
   status:String(statusText||""),
   failed:!!failed,
@@ -2240,6 +2269,10 @@ async function runOrtInference(){
   const model=new Uint8Array([...fv(1,8),...fb(7,graph),...fb(8,fv(2,13))]);
   const graphInspection=inspectOnnxModelGraph(model);
   const topologyTest=runOnnxGraphTopologySelfTest();
+  const valueMetadataTest=runOnnxValueMetadataSelfTest();
+  window.__NEMU_ONNX_VALUE_METADATA_SELF_TEST_RESULT__=valueMetadataTest;
+  add('ONNX中間テンソル形状・型メタデータ',valueMetadataTest.ok?'中間値・初期化子・競合検出成功':'失敗',valueMetadataTest.ok?'good':'bad');
+  if(!valueMetadataTest.ok)throw Error('onnx-value-metadata-selftest-failed');
   window.__NEMU_ONNX_GRAPH_TOPOLOGY_TEST__=topologyTest;
   add('ONNXグラフ接続・実行順序解析',topologyTest.ok?'未定義入力・重複出力・順序違反の検出成功':'失敗',topologyTest.ok?'good':'bad');
   if(!topologyTest.ok)throw Error('onnx-graph-topology-selftest-failed');
@@ -2946,7 +2979,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.916-onnx-graph-topology-validation",
+    version:"3.917-intermediate-tensor-metadata",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
