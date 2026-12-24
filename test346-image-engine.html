@@ -496,7 +496,7 @@ async function fetchOnnxExternalDataRanges(plan,baseUrl,options={}){
   if(options.signal&&options.signal.aborted)return fail('range-fetch-cancelled');
   const {request,url}=item;let response;
   try{
-   response=await fetchImpl(url,{method:'GET',headers:{Range:request.header},mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',signal:options.signal});
+   response=await fetchImpl(url,{method:'GET',headers:{Range:request.header},mode:'cors',credentials:'omit',cache:'no-store',redirect:'follow',signal:options.signal});
   }catch(error){return fail(options.signal&&options.signal.aborted?'range-fetch-cancelled':'range-fetch-network-error:'+String(error&&error.message||error));}
   if(!response||response.type==='opaque'||response.type==='opaqueredirect'||response.redirected===true||(response.url&&response.url!==url)){
    try{await response?.body?.cancel();}catch{};return fail('range-fetch-response-origin-or-redirect-invalid');
@@ -3065,7 +3065,7 @@ async function fetchAndInspectTinySdOnnxComponent(component,options={}){
  let response;
  try{response=await fetchImpl(url,{method:'GET',mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',signal:options.signal});}
  catch(e){return fail(options.signal?.aborted?'onnx-component-cancelled':'onnx-component-fetch:'+String(e?.message||e));}
- if(!response||response.status!==200||response.type==='opaque'||response.redirected===true||(response.url&&response.url!==url)){try{await response?.body?.cancel();}catch{};return fail('onnx-component-response-invalid-'+(response?.status||0));}
+ let finalUrl=null;try{finalUrl=new URL(response?.url||url);}catch{};const finalHost=finalUrl?.hostname||'';const trustedRedirect=!!(finalUrl&&finalUrl.protocol==='https:'&&!finalUrl.username&&!finalUrl.password&&(finalHost==='huggingface.co'||finalHost.endsWith('.huggingface.co')||finalHost==='hf.co'||finalHost.endsWith('.hf.co')||finalHost.endsWith('.xethub.hf.co')));if(!response||response.status!==200||response.type==='opaque'||!trustedRedirect){try{await response?.body?.cancel();}catch{};return fail('onnx-component-response-invalid-'+(response?.status||0));}
  const declared=Number(response.headers?.get?.('content-length'))||0;
  if(declared>maxBytes){try{await response.body?.cancel();}catch{};return fail('onnx-component-content-length-limit');}
  const reader=response.body?.getReader?.();if(!reader)return fail('onnx-component-stream-unavailable');
@@ -3116,8 +3116,8 @@ async function runTinySdRealOnnxGraphAuditSelfTest(){
  const enc=new TextEncoder(),vi=n=>{const a=[];let x=n;while(x>127){a.push((x&127)|128);x=Math.floor(x/128);}a.push(x);return a;},fv=(id,n)=>[...vi(id*8),...vi(n)],fb=(id,b)=>[...vi(id*8+2),...vi(b.length),...b],st=x=>Array.from(enc.encode(x));
  const valueInfo=(name,dims)=>{const shape=dims.map(d=>fb(1,fv(1,d))).flat(),tensor=[...fv(1,1),...fb(2,shape)];return [...fb(1,st(name)),...fb(2,fb(1,tensor))];};
  const node=(input,output,op)=>[...fb(1,st(input)),...fb(2,st(output)),...fb(4,st(op))];
- const makeModel=(input,output,op)=>new Uint8Array([...fv(1,8),...fb(7,[...fb(1,node(input,output,op)),...fb(11,valueInfo(input,[1,1])),...fb(12,valueInfo(output,[1,1]))]),...fb(8,fv(2,18))]);
- const bodies={'text_encoder/model.onnx':makeModel('input_ids','last_hidden_state','Gather'),'unet/model.onnx':makeModel('sample','out_sample','MatMulNBits'),'vae_decoder/model.onnx':makeModel('latent_sample','sample','Conv')};
+ const makeModel=(input,output,op)=>{const inputs=Array.isArray(input)?input:[input];return new Uint8Array([...fv(1,8),...fb(7,[...fb(1,node(inputs[0],output,op)),...inputs.map(x=>fb(11,valueInfo(x,[1,1]))),...fb(12,valueInfo(output,[1,1]))]),...fb(8,fv(2,18))]);};
+ const bodies={'text_encoder/model.onnx':makeModel('input_ids','last_hidden_state','Gather'),'unet/model.onnx':makeModel(['sample','timestep','encoder_hidden_states'],'out_sample','MatMulNBits'),'vae_decoder/model.onnx':makeModel('latent_sample','sample','Conv')};
  const fetchImpl=async url=>{const path=Object.keys(bodies).find(x=>url.endsWith(x));const bytes=bodies[path];return {status:200,type:'basic',redirected:false,url,headers:{get:()=>String(bytes.length)},body:new ReadableStream({start(c){c.enqueue(bytes);c.close();}})};};
  const reports=await runTinySdRealOnnxGraphAudit({components:Object.keys(bodies).map((path,i)=>({id:['textEncoder','unet','vaeDecoder'][i],path})),fetchImpl,maxTotalBytes:1048576});
  const over=await fetchAndInspectTinySdOnnxComponent({id:'over',path:'vae_decoder/model.onnx'},{fetchImpl,maxModelBytes:1024});
