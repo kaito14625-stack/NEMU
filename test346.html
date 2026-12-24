@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · MODEL-FREE CREATIVE ENGINE 1.6 (3.875)</title>
+<title>NEMU TEST · MODEL-FREE CREATIVE ENGINE 1.6 (3.876)</title>
 
 <style>
 *{box-sizing:border-box}
@@ -458,7 +458,7 @@ footer{
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.875</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.876</p>
 </header>
 
 <section class="character-stage">
@@ -556,7 +556,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · IMAGE STUDIO 3.875 · ANIME FINISH</footer>
+<footer>NEMU TEST · IMAGE STUDIO 3.876 · ANIME FINISH</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -711,8 +711,8 @@ footer{
    <details id="nemuAiImageEngineTest">
     <summary style="cursor:pointer;font-weight:700;padding:8px 0">🧪 AI画像生成エンジンの接続・モデル読込検証</summary>
     <p class="panel-text">端末内で動作する小型モデルの実行環境を段階検証します。現段階では実画像生成の成功は確認できていません。モデル本体は自動ダウンロードされず、下の画面で明示的に操作した場合のみText Encoderを読み込みます。推定容量・通信量・端末メモリを確認してから実行してください。</p>
-    <iframe title="NEMU TEST 画像生成エンジン検証" src="./test346-image-engine.html?v=20261224-97" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:100%;height:min(78svh,760px);border:1px solid #8bbfff66;border-radius:14px;background:#101b3b"></iframe>
-    <p class="panel-text"><a href="./test346-image-engine.html?v=20261224-97" target="_blank" rel="noopener" style="color:#b9ddff">GPU計算・反復テンソルテストを直接開く</a></p>
+    <iframe title="NEMU TEST 画像生成エンジン検証" src="./test346-image-engine.html?v=20261224-98" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:100%;height:min(78svh,760px);border:1px solid #8bbfff66;border-radius:14px;background:#101b3b"></iframe>
+    <p class="panel-text"><a href="./test346-image-engine.html?v=20261224-98" target="_blank" rel="noopener" style="color:#b9ddff">GPU計算・反復テンソルテストを直接開く</a></p>
    </details>
   </div>
  </div>
@@ -1119,7 +1119,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.875";
+const VERSION="3.876";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2401,7 +2401,20 @@ function classifyIntent(text){
  else if(creative)type="creative";
  else if(factual)type="factual";
  else if(question)type="question";
- return {type,research:(factual||inheritedResearch)&&!emotional&&!contextShare&&!technical,followup,emotional,contextShare,technical,advice,task,creative,greeting,farewell,gratitude,acknowledgement,question};
+ const intentSignals=[];
+ if(technical)intentSignals.push("technical");
+ if(task)intentSignals.push("task");
+ if(advice)intentSignals.push("advice");
+ if(creative)intentSignals.push("creative");
+ if(factual)intentSignals.push("factual");
+ if(question)intentSignals.push("question");
+ if(followup)intentSignals.push("followup");
+ if(contextShare)intentSignals.push("context_share");
+ if(emotional)intentSignals.push("emotional");
+ const actionableSignals=intentSignals.filter(x=>["technical","task","advice","creative","factual","question"].includes(x));
+ const multiIntent=actionableSignals.length>=2;
+ const confidence=t?Math.min(.96,.58+Math.min(4,intentSignals.length)*.08):0;
+ return {type,research:(factual||inheritedResearch)&&!emotional&&!contextShare&&!technical,followup,emotional,contextShare,technical,advice,task,creative,greeting,farewell,gratitude,acknowledgement,question,intents:intentSignals,actionableIntents:actionableSignals,multiIntent,confidence};
 }
 
 function isCasualConversation(text,sources=[]){
@@ -2666,6 +2679,8 @@ function buildCognitiveQualityContext(text,intent={}){
  if(asksForDecision)rules.push("判断・提案では選択肢、判断基準、利点とリスク、推奨理由を簡潔に示す。");
  if(asksForRecall)rules.push("過去の会話・記憶を参照する場合は実際に確認できた内容だけを使い、見つからない情報を推測で補わない。");
  if(multiPart)rules.push("複数要件を漏れなく処理し、回答の最後に未完了項目が残る場合は明示する。");
+ if(intent.multiIntent)rules.push("この依頼は複数の目的を含む。目的を分解し、相互依存・優先順位・共通条件を整理してから、各目的に対応する。主目的だけに偏らず、完了していない副目的も明示する。");
+ if(typeof intent.confidence==="number"&&intent.confidence<.66)rules.push("依頼の意図が曖昧な場合は、断定的に決めつけず、会話履歴と文面から最も自然な解釈で進める。結論が変わる場合だけ確認する。");
  return rules.join("\n");
 }
 
@@ -5137,7 +5152,7 @@ window.NEMU_IMAGE_3789={
  }
 };
 
-/* NEMU 3.875 — anime illustration finishing and honest scene diagnostics.
+/* NEMU 3.876 — anime illustration finishing and honest scene diagnostics.
    Procedural rendering only: this does not add a pretrained generative model. */
 function nemuSceneAudit3800(prompt){
  const raw=String(prompt||""),p=parseArtworkPrompt(raw);
@@ -5198,7 +5213,7 @@ function nemuAnimeFinish3800(canvas,prompt){
  ctx.restore();return canvas;
 }
 window.NEMU_ANIME_PIPELINE_3800={
- version:"3.875",
+ version:"3.876",
  inspect:nemuSceneAudit3800,
  selfTest(){
   const cases=[
@@ -5795,6 +5810,17 @@ function runTests(){
   assert(decision.includes("判断基準"),"意思決定支援の制御がない");
   assert(recall.includes("実際に確認できた内容"),"記憶参照の幻覚抑制がない");
   assert(casual==="","挨拶に不要な品質指示が混入");
+ });
+ test("意図の複合検出と確信度を分類結果へ反映",()=>{
+  const combined=classifyIntent("機械設計の計算方法を教えて、条件を比較して安全性も確認して");
+  const simple=classifyIntent("こんにちは");
+  assert(combined.multiIntent===true,"複数目的を検出できない");
+  assert(combined.actionableIntents.includes("technical")||combined.actionableIntents.includes("factual"),"専門・事実目的が検出されない");
+  assert(combined.actionableIntents.includes("task")||combined.actionableIntents.includes("question"),"依頼・質問目的が検出されない");
+  assert(combined.confidence>=.66,"複合依頼の確信度が低すぎる");
+  assert(simple.multiIntent===false&&simple.confidence>=.5,"単純な挨拶の分類が不正");
+  const quality=buildCognitiveQualityContext("設計条件を比較して計算方法も教えて",{multiIntent:true,confidence:.82});
+  assert(quality.includes("複数の目的を含む"),"複合依頼の回答制御がない");
  });
  test("複数条件・障害対応・安全確認に構造化ガイドを付与",()=>{
   const compare=buildStructuredTaskContext("AとBを費用と性能で比較して、どちらがおすすめか教えて");
@@ -7331,7 +7357,7 @@ function init(){
 }
 
 /* =========================================
-   AUTONOMOUS REGRESSION MONITOR 3.875
+   AUTONOMOUS REGRESSION MONITOR 3.876
    起動時・復帰時・定期的に既存回帰テストを自動実行する。
    モデル重みの取得や外部送信は行わない。
 ========================================= */
@@ -7371,7 +7397,7 @@ function startImageEngineBackgroundValidation(){
  if(window.__NEMU_IMAGE_ENGINE_BG__)return;
  const frame=document.createElement("iframe");
  frame.title="NEMU TEST 画像生成エンジン自動検証";
- frame.src="./test346-image-engine.html?v=20261224-97";
+ frame.src="./test346-image-engine.html?v=20261224-98";
  frame.setAttribute("aria-hidden","true");
  frame.tabIndex=-1;
  frame.style.cssText="position:fixed;left:-20px;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none;border:0;z-index:-1";
