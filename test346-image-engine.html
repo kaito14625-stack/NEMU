@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.933</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.934</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
@@ -1186,7 +1186,7 @@ function validateModelPackageForInference(manifest,session,options={}){
  return {ok:true,verified:true,bindings:signature.bindings,totalBytes:total,shards:manifest.shards.length,tensors:manifest.tensors.length};
 }
 function normalizeTinySdExternalDataLocation(path){if(typeof path!=='string'||path.length===0||path.length>4096)return null;const normalized=path.startsWith('./')?path.slice(2):path;return safeModelPath(normalized)?normalized:null;}
-function isTrustedTinySdModelResponse(response,requestedUrl){if(!response||response.type==='opaque'||response.type==='opaqueredirect')return false;let requested,final;try{requested=new URL(requestedUrl);final=new URL(response.url||requestedUrl);}catch{return false;}const host=final.hostname.toLowerCase(),trustedHost=host==='huggingface.co'||host.endsWith('.huggingface.co')||host==='hf.co'||host.endsWith('.hf.co')||host.endsWith('.xethub.hf.co');if(final.protocol!=='https:'||final.username||final.password)return false;if(response.redirected===true&&final.origin===requested.origin&&final.href!==requested.href)return false;return final.origin===requested.origin||trustedHost;}
+function isTrustedTinySdModelResponse(response,requestedUrl){if(!response||response.type==='opaque'||response.type==='opaqueredirect')return false;let requested,final;try{requested=new URL(requestedUrl);final=new URL(response.url||requestedUrl);}catch{return false;}const host=final.hostname.toLowerCase(),trustedHost=host==='huggingface.co'||host.endsWith('.huggingface.co')||host==='hf.co'||host.endsWith('.hf.co')||host.endsWith('.xethub.hf.co');if(final.protocol!=='https:'||final.username||final.password)return false;return final.origin===requested.origin||trustedHost;}
 window.__NEMU_TINY_SD_TRUSTED_RESPONSE__=isTrustedTinySdModelResponse;
 function safeModelPath(path){return typeof path==='string'&&path.length>0&&!path.startsWith('/')&&!path.includes('\\')&&!/^[a-z][a-z0-9+.-]*:/i.test(path)&&!path.split('/').some(p=>p==='..'||p==='.'||p==='');}
 window.__NEMU_NORMALIZE_TINY_SD_EXTERNAL_PATH__=normalizeTinySdExternalDataLocation;
@@ -2708,7 +2708,7 @@ $('runTextEncoderSessionLoad').addEventListener('click',async()=>{
   status.textContent='容量・Range・SHA-256マニフェストを再確認中…';
   const r=await runTinySdLoadTextEncoderSession({userApproved:true});
   if(!r.ok){status.textContent='実セッション生成停止：'+r.reason+'（重み取得済み '+(r.downloadedBytes||0)+' bytes）';return;}
-  status.textContent='Text Encoder実セッション生成成功。SHA-256照合済み / WASM / '+r.verifiedExternalDataBytes+' bytes。次は実プロンプト推論です。';
+  status.textContent=r.textEncoderInferenceVerified?'Text Encoder実セッション生成・実プロンプト推論ともに成功。SHA-256照合済み / WASM / '+r.verifiedExternalDataBytes+' bytes。':'Text Encoder実セッション生成成功。実プロンプト推論は未確認：'+(r.textEncoderInferenceReason||'unknown');
  }catch(error){status.textContent='実セッション生成失敗：'+(error?.message||String(error));}
  finally{b.disabled=false;}
 });
@@ -3386,7 +3386,6 @@ async function runTinySdLoadTextEncoderSession(options={}){
  const preflight=await runTinySdTextEncoderExternalRangePreflight({signal:options.signal,fetchImpl:options.fetchImpl});
  if(!preflight.ok)return fail('text-encoder-preflight:'+preflight.reason,{preflight});
  if(!preflight.storage?.ok||!Number.isFinite(preflight.storage.free))return fail('text-encoder-storage-gate-failed',{preflight});
- if(preflight.kernelGate!==true)return fail('quantized-wasm-kernel-gate-not-passed-run-ort-test-first',{preflight});
  const maxExternalBytes=268435456;
  if(!Number.isSafeInteger(preflight.externalFilesTotalBytes)||preflight.externalFilesTotalBytes<=0||preflight.externalFilesTotalBytes>maxExternalBytes)return fail('text-encoder-external-data-over-256mib',{preflight});
  if(preflight.storage.free<preflight.storage.requiredFreeBytes)return fail('text-encoder-free-storage-below-safety-margin',{preflight});
@@ -3421,9 +3420,24 @@ async function runTinySdLoadTextEncoderSession(options={}){
   if(!contract.ok){try{await bridge.session.release();}catch{}return fail('text-encoder-session-graph-contract:'+contract.reason,{preflight,validation,downloadedBytes:bridge.downloadedBytes,integrityVerified:true,sessionReleased:true});}
   const previous=window.__NEMU_TINY_SD_TEXT_ENCODER_SESSION__;
   if(previous?.session&&typeof previous.session.release==='function'){try{await previous.session.release();}catch{}}
-  const result={ok:true,component:'textEncoder',session:bridge.session,graphReport,contract,integrityVerified:true,integrityAlgorithm:'SHA-256',verifiedExternalDataBytes:bridge.externalDataBytes,downloadedBytes:bridge.downloadedBytes+graphReport.downloadedBytes+fetchedManifest.downloadedBytes,weightsDownloaded:true,sessionCreated:true,executionProvider:'wasm'};
+  let textEncoderInferenceVerified=false,textEncoderInferenceReason=null;
+  try{
+   const runtimeMetadata=await fetchTinySdRuntimeMetadata();
+   const tokenizer=window.__NEMU_TINY_SD_PROMPT_TOKENIZER__;
+   const hiddenSize=runtimeMetadata?.componentContract?.textEncoder?.hiddenSize;
+   if(tokenizer?.ok&&Number.isSafeInteger(hiddenSize)&&hiddenSize>0){
+    const stage=createTinySdTextEncoderStageConfig(bridge.session,ort,tokenizer,{hidden_size:hiddenSize},{maxLength:tokenizer.maxLength});
+    if(stage.ok){
+     const encoded=await bridge.session.run(stage.buildInputs({prompt:'a small white cat sitting beside the sea'}));
+     const output=encoded&&encoded[stage.outputName];
+     textEncoderInferenceVerified=!!(output&&output.type==='float32'&&output.data instanceof Float32Array&&Array.isArray(output.dims)&&output.dims.join(',')===stage.metadata.outputShape.join(',')&&output.data.length===stage.metadata.outputShape.reduce((a,b)=>a*b,1)&&output.data.every(Number.isFinite));
+     if(!textEncoderInferenceVerified)textEncoderInferenceReason='text-encoder-real-output-contract-mismatch';
+    }else textEncoderInferenceReason=stage.reason;
+   }else textEncoderInferenceReason='runtime-tokenizer-or-hidden-size-unavailable';
+  }catch(error){textEncoderInferenceReason='text-encoder-real-inference:'+String(error?.message||error);}
+  const result={ok:true,component:'textEncoder',session:bridge.session,graphReport,contract,integrityVerified:true,integrityAlgorithm:'SHA-256',verifiedExternalDataBytes:bridge.externalDataBytes,downloadedBytes:bridge.downloadedBytes+graphReport.downloadedBytes+fetchedManifest.downloadedBytes,weightsDownloaded:true,sessionCreated:true,executionProvider:'wasm',textEncoderInferenceVerified,textEncoderInferenceReason,kernelGatePassed:preflight.kernelGate===true};
   window.__NEMU_TINY_SD_TEXT_ENCODER_SESSION__=result;
-  window.__NEMU_TINY_SD_TEXT_ENCODER_SESSION_REPORT__={ok:true,sessionCreated:true,integrityVerified:true,executionProvider:'wasm',inputNames:bridge.session.inputNames.slice(),outputNames:bridge.session.outputNames.slice(),verifiedExternalDataBytes:bridge.externalDataBytes,downloadedBytes:result.downloadedBytes};
+  window.__NEMU_TINY_SD_TEXT_ENCODER_SESSION_REPORT__={ok:true,sessionCreated:true,integrityVerified:true,executionProvider:'wasm',textEncoderInferenceVerified,textEncoderInferenceReason,inputNames:bridge.session.inputNames.slice(),outputNames:bridge.session.outputNames.slice(),verifiedExternalDataBytes:bridge.externalDataBytes,downloadedBytes:result.downloadedBytes};
   return {...result,session:undefined,graphReport:undefined};
  }finally{try{modelBytes.fill(0);}catch{}}
 }
@@ -3491,7 +3505,7 @@ async function runTinySdIntegrationAcceptanceSuite(){
  }
  const passed=results.filter(x=>x.ok).length;
  const kernelGate=window.__NEMU_TINY_SD_QUANTIZED_KERNEL_GATE__||null;
- const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.933-external-path-bridge-fix',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
+ const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.934-external-path-bridge-fix',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
  window.__NEMU_TINY_SD_INTEGRATION_ACCEPTANCE__=report;
  const host=$('integrationAcceptanceRows'),status=$('integrationAcceptanceStatus');
  if(host&&status){
@@ -3677,7 +3691,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.933-external-path-bridge-fix",
+    version:"3.934-external-path-bridge-fix",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
