@@ -518,7 +518,7 @@ footer{
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.884 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.885 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -556,7 +556,7 @@ footer{
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · IMAGE STUDIO 3.884 · ANIME FINISH</footer>
+<footer>NEMU TEST · IMAGE STUDIO 3.885 · ANIME FINISH</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1119,7 +1119,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.884";
+const VERSION="3.885";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -6928,7 +6928,10 @@ function init(){
   $("searchStatus").textContent="前回の応答は途中で中断された可能性があります。会話履歴は保存済みです。必要なら入力欄から再送してください。";
  }
 
- setupMascot();
+ /* 起動時のアニメーションタイマーを停止。操作可能性を優先し、必要時のみ再開する。 */
+ const mascotEl=$("mascot");
+ if(mascotEl){mascotSetPosition(Math.max(8,(window.innerWidth-145)/2),Math.max(95,window.innerHeight*.22),false);}
+
  /* 起動時の隠し画像エンジン検証とLLM先読みを停止。
     iPhone SafariでGPU/ORT/LLMが同時に初期化されるとUI停止の原因になるため、
     必要な機能は利用時に個別起動する。 */
@@ -7306,14 +7309,18 @@ function init(){
 
  /* 初期画面 */
  /* 最初の画面を先に操作可能にし、端末内データの描画を分割してSafariの長時間ブロックを避ける。 */
- renderHistory();
+ /* 履歴の大量DOM生成は初回操作を塞がないよう後回しにする。 */
  Core.label();
- if(!history.length){
-  addMessage("おかえり！今日も一緒にお話ししようね。");
- }
+ if(!history.length)addMessage("おかえり！今日も一緒にお話ししようね。");
+ const renderHistoryDeferred=()=>{
+  try{renderHistory();}catch(error){console.error("NEMU history render:",error);}
+ };
+ if("requestIdleCallback" in window)requestIdleCallback(renderHistoryDeferred,{timeout:2200});
+ else setTimeout(renderHistoryDeferred,900);
  const startupRender=()=>{
   try{renderTasks();}catch(e){console.error("NEMU startup tasks render:",e);}
-  try{renderLearningCenter();}catch(e){console.error("NEMU startup learning render:",e);}
+  /* 自律学習キューは起動時に生成・保存しない。 */
+  try{renderLearningStatus();}catch(e){console.error("NEMU startup learning status:",e);}
   try{updateStorageStatus();}catch(e){console.error("NEMU startup storage status:",e);}
  };
  if("requestIdleCallback" in window){
@@ -7332,16 +7339,12 @@ function init(){
  /* 自律学習の初期準備：今回のユーザー指示を反映して初回のみ自動開始。
     以後ユーザーがOFFにした設定は次回起動でも尊重する。 */
  resetDailyLearningCount();
- const AUTO_LEARNING_MIGRATION_KEY="nemu_autonomous_learning_v1";
- if(!safeRead(AUTO_LEARNING_MIGRATION_KEY,false)){
-  selfLearning.enabled=true;
-  seedEngineeringLearningCurriculum();
-  safeWrite(AUTO_LEARNING_MIGRATION_KEY,true);
-  persistSelfLearning();
- }
+ /* 自律学習の自動起動・大量キュー登録を停止。設定は保持し、起動時は実行しない。 */
+ clearTimeout(selfLearningTimer);
+ selfLearningPaused=true;
  if(selfLearning.enabled){
-  seedLearningQueue();
-  scheduleSelfLearning();
+  selfLearning.enabled=false;
+  persistSelfLearning();
  }
 
  if(previousModelCrash){
