@@ -32,17 +32,14 @@ jobs:
           from pathlib import Path
           import re
 
-          total = 0
-          for source in ("test346.html", "test346-image-engine.html"):
+          for source, output_name in (("test346.html", "nemu-test346.js"), ("test346-image-engine.html", "test346-image-engine.js")):
               html = Path(source).read_text(encoding="utf-8")
-              scripts = re.findall(r"<script\\b[^>]*>(.*?)</script\\s*>", html, flags=re.I | re.S)
+              scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, flags=re.I | re.S)
               if not scripts:
                   raise SystemExit(f"No inline JavaScript found in {source}")
-              output = Path("/tmp") / (Path(source).stem + ".js")
-              output.write_text("\\n".join(scripts), encoding="utf-8")
-              total += len(scripts)
+              output = Path("/tmp") / output_name
+              output.write_text("\n".join(scripts), encoding="utf-8")
               print(f"{source}: extracted {len(scripts)} inline script block(s)")
-          print(f"Extracted {total} inline script block(s) total")
       - name: Check JavaScript syntax
         run: node --check /tmp/nemu-test346.js
 
