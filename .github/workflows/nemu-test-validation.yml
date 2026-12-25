@@ -138,6 +138,10 @@ jobs:
           grep -Fq 'class NEMUBridgeHandler: NSObject, WKScriptMessageHandler' native-companion/NEMUBridgeHandler.swift
           grep -Fq 'allowedStates' native-companion/NEMUBridgeHandler.swift
           grep -Fq 'reloadTimelines(ofKind: "NEMUHomeCompanion")' native-companion/NEMUBridgeHandler.swift
+          grep -Fq 'final class NEMUCompanionHost' native-companion/NEMUCompanionHost.swift
+          grep -Fq 'func handle(url: URL)' native-companion/NEMUCompanionHost.swift
+          grep -Fq 'func handleAppBecameActive()' native-companion/NEMUCompanionHost.swift
+          grep -Fq 'pendingNEMUAction' native-companion/NEMUCompanionHost.swift
           grep -Fq 'Swift compilation has not been run' native-companion/README.md
           echo "Native companion starter contract verified (source checks only; not an iOS build)."
 
