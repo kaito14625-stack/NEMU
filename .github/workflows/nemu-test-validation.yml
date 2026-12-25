@@ -139,10 +139,28 @@ jobs:
           grep -Fq 'allowedStates' native-companion/NEMUBridgeHandler.swift
           grep -Fq 'reloadTimelines(ofKind: "NEMUHomeCompanion")' native-companion/NEMUBridgeHandler.swift
           grep -Fq 'final class NEMUCompanionHost' native-companion/NEMUCompanionHost.swift
+          grep -Fq '@main' native-companion/NEMUApp.swift
+          grep -Fq 'struct NEMUCompanionRootView' native-companion/NEMUCompanionRootView.swift
+          grep -Fq 'xcodegen generate --spec project.yml' .github/workflows/nemu-native-ios-build.yml
+          grep -Fq 'NEMUWidgetExtension' native-companion/project.yml
+          grep -Fq 'com.example.nemu' native-companion/project.yml
+          grep -Fq 'group.com.example.nemu' native-companion/NEMUApp.entitlements
+          grep -Fq 'group.com.example.nemu' native-companion/NEMUWidget.entitlements
+          grep -Fq 'com.apple.security.application-groups' native-companion/NEMUApp.entitlements
+          grep -Fq 'com.apple.security.application-groups' native-companion/NEMUWidget.entitlements
           grep -Fq 'func handle(url: URL)' native-companion/NEMUCompanionHost.swift
           grep -Fq 'func handleAppBecameActive()' native-companion/NEMUCompanionHost.swift
           grep -Fq 'pendingNEMUAction' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'Swift compilation has not been run' native-companion/README.md
+          grep -Fq 'hosted macOS workflow' native-companion/README.md
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+          for name in ('NEMUApp-Info.plist', 'NEMUWidget-Info.plist', 'NEMUApp.entitlements', 'NEMUWidget.entitlements'):
+              with Path('native-companion', name).open('rb') as source:
+                  plistlib.load(source)
+              print(f'{name}: valid plist')
+          PY
+          ruby -e 'require "yaml"; YAML.load_file("native-companion/project.yml"); puts "project.yml: valid YAML"'
           echo "Native companion starter contract verified (source checks only; not an iOS build)."
 
       - name: Verify image engine bridge contract
