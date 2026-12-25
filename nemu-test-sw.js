@@ -3,7 +3,7 @@
  * Caches the TEST app shell and icon; does not cache model weights or user data.
  */
 "use strict";
-const CACHE_NAME="nemu-test-shell-v15";
+const CACHE_NAME="nemu-test-shell-v16";
 const PAGE_URL=new URL("./test346.html",self.location.href).href;
 const ASSETS=[
  PAGE_URL,
@@ -12,7 +12,8 @@ const ASSETS=[
  new URL("./nemu-core-diagnostics.js",self.location.href).href,
  new URL("./nemu-companion-shell.js",self.location.href).href,
  new URL("./nemu-watch-bridge.js",self.location.href).href,
- new URL("./nemu-home-presence.js",self.location.href).href
+ new URL("./nemu-home-presence.js",self.location.href).href,
+ new URL("./nemu-native-companion-bridge.js",self.location.href).href
 ];
 self.addEventListener("install",event=>{
  event.waitUntil((async()=>{
