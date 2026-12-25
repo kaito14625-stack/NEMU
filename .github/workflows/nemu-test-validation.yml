@@ -12,6 +12,7 @@ on:
       - "nemu-companion-shell.js"
       - "nemu-watch-bridge.js"
       - "nemu-home-presence.js"
+      - "nemu-native-companion-bridge.js"
       - "nemu-test-sw.js"
       - "test346.webmanifest"
       - ".github/workflows/nemu-test-validation.yml"
@@ -69,6 +70,9 @@ jobs:
       - name: Check NEMU home presence syntax
         run: node --check nemu-home-presence.js
 
+      - name: Check NEMU native companion bridge syntax
+        run: node --check nemu-native-companion-bridge.js
+
       - name: Check NEMU TEST service worker syntax
         run: node --check nemu-test-sw.js
 
@@ -83,7 +87,7 @@ jobs:
           grep -Fq 'scope:"./test346.html"' nemu-companion-shell.js
           grep -Fq 'const CACHE_NAME="nemu-test-shell-v15"' nemu-test-sw.js
           grep -Fq 'top:68%!important' nemu-companion-shell.js
-          grep -Fq 'version:"2.1.0"' nemu-companion-shell.js
+          grep -Fq 'version:"2.2.0"' nemu-companion-shell.js
           grep -Fq 'speechStarted' nemu-companion-shell.js
           grep -Fq 'speechFinished' nemu-companion-shell.js
           grep -Fq '音声再生中は吹き出しを保持' nemu-companion-shell.js
@@ -99,6 +103,10 @@ jobs:
           grep -Fq 'nemu-home-presence.js?v=20261225-3' test346.html
           grep -Fq 'nemu-test-shell-v15' nemu-test-sw.js
           grep -Fq 'NEMU_HOME_PRESENCE_030' nemu-home-presence.js
+          grep -Fq 'nemu-native-companion-bridge.js?v=20261226-1' test346.html
+          grep -Fq 'NEMU_NATIVE_COMPANION_BRIDGE' nemu-native-companion-bridge.js
+          grep -Fq 'schema:"nemu.native-companion"' nemu-native-companion-bridge.js
+          grep -Fq 'nemu:presence' nemu-companion-shell.js
           grep -Fq '画面復帰・離脱イベント' nemu-home-presence.js
           grep -Fq 'speechFinished?.()' test346.html
           grep -Fq 'setPresenceState' nemu-companion-shell.js
