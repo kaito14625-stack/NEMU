@@ -2,7 +2,7 @@
   "name": "NEMU TEST",
   "short_name": "NEMU TEST",
   "start_url": "./test346.html?source=homescreen",
-  "scope": "./",
+  "scope": "./test346.html",
   "display": "standalone",
   "background_color": "#111b43",
   "theme_color": "#111b43",
