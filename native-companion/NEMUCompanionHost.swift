@@ -12,6 +12,7 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate 
     @Published private(set) var loadError: String?
     private var pendingAction: String?
     private var hasStartedInitialLoad = false
+    private var pageReady = false
 
     func makeWebView() -> WKWebView {
         let controller = WKUserContentController()
@@ -35,6 +36,7 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate 
         guard let webView else { return }
         guard force || !hasStartedInitialLoad else { return }
         hasStartedInitialLoad = true
+        pageReady = false
         loadError = nil
         webView.load(URLRequest(url: Self.testURL,
                                 cachePolicy: .reloadIgnoringLocalCacheData,
@@ -69,7 +71,13 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate 
         }
     }
 
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        pageReady = false
+        loadError = nil
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        pageReady = true
         loadError = nil
         deliverPendingActionIfReady()
     }
@@ -86,6 +94,7 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate 
         let nsError = error as NSError
         // Ignore expected cancellations caused by a newer navigation.
         guard nsError.code != NSURLErrorCancelled else { return }
+        pageReady = false
         loadError = "NEMU TESTを読み込めませんでした。通信状態を確認して再試行してください。"
         NSLog("NEMU TEST web load failed (%@): %@", nsError.domain, nsError.localizedDescription)
     }
@@ -99,14 +108,31 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate 
     }
 
     private func deliverPendingActionIfReady() {
-        guard let action = pendingAction, let webView else { return }
+        guard pageReady, let action = pendingAction, let webView else { return }
         pendingAction = nil
         // The action is selected from a fixed allowlist; no user-provided script is interpolated.
-        let script = "window.NEMU_NATIVE_COMPANION_BRIDGE?.receive({action:'\(action)'})"
-        webView.evaluateJavaScript(script) { _, error in
+        let script = """
+        (() => {
+            const bridge = window.NEMU_NATIVE_COMPANION_BRIDGE;
+            if (!bridge || typeof bridge.receive !== 'function') {
+                return JSON.stringify({ok:false,error:'bridge-unavailable'});
+            }
+            return JSON.stringify(bridge.receive({action:'\\(action)'}));
+        })()
+        """
+        webView.evaluateJavaScript(script) { result, error in
             if let error {
                 NSLog("NEMU TEST native action delivery failed: %@", error.localizedDescription)
+                return
             }
+            guard let json = result as? String,
+                  let data = json.data(using: .utf8),
+                  let response = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  response["ok"] as? Bool == true else {
+                NSLog("NEMU TEST native action was not accepted by the web bridge: %@", String(describing: result))
+                return
+            }
+            NSLog("NEMU TEST native action delivered: %@", action)
         }
     }
 }
