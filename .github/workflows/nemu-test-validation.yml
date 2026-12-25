@@ -85,7 +85,7 @@ jobs:
           fetch_body = engine[fetch_start:fetch_end]
           if not (script_start >= 0 and script_start < export_pos < parser_pos < fetch_start):
               raise SystemExit("ONNX inspector is not published at IIFE startup")
-          if "const graphInspector=typeof window.__NEMU_ONNX_GRAPH_INSPECTOR__" not in fetch_body:
+          if "const graphInspector=window.__NEMU_ONNX_GRAPH_INSPECTOR__" not in fetch_body:
               raise SystemExit("Image fetch path does not resolve the published graph inspector")
           if "const graph=graphInspector(bytes," not in fetch_body:
               raise SystemExit("Image fetch path does not call the graph inspector")
