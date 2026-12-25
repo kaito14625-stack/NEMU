@@ -711,8 +711,8 @@ footer{
    <details id="nemuAiImageEngineTest">
     <summary style="cursor:pointer;font-weight:700;padding:8px 0">🧪 AIAI画像生成エンジン・端末内モデル管理</summary>
     <p class="panel-text">端末内で動作する小型モデルの実行環境を段階検証します。モデルは明示的な確認後に端末内へ取得します。保存に成功したモデルは次回以降の再取得を避け、保存データの整合性を確認して再利用します。保存領域が不足する場合は一時利用となることがあります。</p>
-    <iframe title="NEMU TEST 画像生成エンジン検証" src="./test346-image-engine.html?v=20261225-975a" loading="eager" referrerpolicy="no-referrer" style="display:block;width:100%;height:min(78svh,760px);border:1px solid #8bbfff66;border-radius:14px;background:#101b3b"></iframe>
-    <p class="panel-text"><a href="./test346-image-engine.html?v=20261225-975a" target="_blank" rel="noopener" style="color:#b9ddff">GPU計算・反復テンソルテストを直接開く</a></p>
+    <iframe title="NEMU TEST 画像生成エンジン検証" src="./test346-image-engine.html?v=20261225-976a" loading="eager" referrerpolicy="no-referrer" style="display:block;width:100%;height:min(78svh,760px);border:1px solid #8bbfff66;border-radius:14px;background:#101b3b"></iframe>
+    <p class="panel-text"><a href="./test346-image-engine.html?v=20261225-976a" target="_blank" rel="noopener" style="color:#b9ddff">GPU計算・反復テンソルテストを直接開く</a></p>
    </details>
   </div>
  </div>
@@ -3171,12 +3171,12 @@ async function createChatImage(prompt){
  if(!details||!frame)throw Error("AI画像エンジン画面が見つかりません");
  details.open=true;
  if(!frame.contentWindow)throw Error("画像エンジンiframeを起動できません");
- const expectedEngineVersion="3.972";
+ const expectedEngineVersion="3.973";
  const engineIsCurrent=()=>{try{const w=frame.contentWindow;return !!(w&&w.__NEMU_IMAGE_ENGINE_VERSION__===expectedEngineVersion&&typeof w.__NEMU_RUN_REAL_TINY_SD_IMAGE_GENERATION__==="function");}catch{return false;}};
  if(!engineIsCurrent()){
   frame.loading="eager";
   frame.dataset.nemuBridgeReady="";
-  frame.src="./test346-image-engine.html?v=20261225-975a&boot="+Date.now();
+  frame.src="./test346-image-engine.html?v=20261225-976a&boot="+Date.now();
  }
  if(!frame.dataset.nemuBridgeReady||!engineIsCurrent()){
   /* iOS Safariの古いiframe実体を使い回さず、版番号を照合してから推論要求を送る。 */
@@ -3219,10 +3219,15 @@ async function createChatImage(prompt){
  }
  const requestId="nemu-img-"+Date.now()+"-"+Math.random().toString(36).slice(2);
  return await new Promise((resolve,reject)=>{
-  const timer=setTimeout(()=>{cleanup();reject(Error("学習済みモデルの推論がタイムアウトしました"));},600000);
-  const cleanup=()=>{clearTimeout(timer);window.removeEventListener("message",onMessage);};
+  let inactivityTimer=null,hardTimer=null,lastProgress='推論開始直後',lastProgressAt=Date.now(),settled=false;
+  const cleanup=()=>{settled=true;clearTimeout(inactivityTimer);clearTimeout(hardTimer);window.removeEventListener('message',onMessage);};
+  const failTimeout=()=>{if(settled)return;const idleSeconds=Math.round((Date.now()-lastProgressAt)/1000);cleanup();reject(Error('推論応答が停止しました。最終段階：'+lastProgress+'／無応答：'+idleSeconds+'秒。端末の処理停止またはメモリ不足の可能性があります。'));};
+  const armInactivity=()=>{clearTimeout(inactivityTimer);inactivityTimer=setTimeout(failTimeout,900000);};
+  hardTimer=setTimeout(failTimeout,2700000);armInactivity();
   const onMessage=event=>{
-   if(event.origin!==location.origin||event.source!==frame.contentWindow||event.data?.type!=="NEMU_TINY_SD_RESULT"||event.data?.requestId!==requestId)return;
+   if(event.origin!==location.origin||event.source!==frame.contentWindow||event.data?.requestId!==requestId)return;
+   if(event.data?.type==='NEMU_TINY_SD_PROGRESS'){const p=event.data.progress||{};lastProgress=(p.label||p.phase||'推論中')+(Number.isFinite(p.completedSteps)?' '+p.completedSteps+'/'+p.totalSteps+' steps':'');lastProgressAt=Date.now();armInactivity();return;}
+   if(event.data?.type!=='NEMU_TINY_SD_RESULT')return;
    cleanup();
    if(!event.data.ok){const reason=event.data.detail||event.data.reason||"unknown";reject(Error(reason==="models-not-loaded"?"実モデル未読込です。創作画面内のAI画像エンジンでText Encoder・U-Net・VAE Decoderを個別に読み込んでください。":String(reason)));return;}
    const url=event.data.imageDataUrl;
@@ -7490,7 +7495,7 @@ function startImageEngineBackgroundValidation(){
  if(window.__NEMU_IMAGE_ENGINE_BG__)return;
  const frame=document.createElement("iframe");
  frame.title="NEMU TEST 画像生成エンジン自動検証";
- frame.src="./test346-image-engine.html?v=20261225-975a";
+ frame.src="./test346-image-engine.html?v=20261225-976a";
  frame.setAttribute("aria-hidden","true");
  frame.tabIndex=-1;
  frame.style.cssText="position:fixed;left:-20px;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none;border:0;z-index:-1";
