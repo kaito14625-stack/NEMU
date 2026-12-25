@@ -33,7 +33,7 @@
     body.nemu-companion-mode .character-stage{height:0}
     /* Keep NEMU as a stable, larger on-screen companion instead of a roaming avatar. */
     body.nemu-companion-mode #mascot{
-     position:fixed!important;left:50%!important;top:45%!important;right:auto!important;bottom:auto!important;
+     position:fixed!important;left:50%!important;top:53%!important;right:auto!important;bottom:auto!important;
      width:145px!important;height:155px!important;transform:translate(-50%,-50%) scale(.92)!important;
      transform-origin:center center!important;animation:none!important;z-index:15!important;
     }
@@ -147,6 +147,7 @@
   checks.push({name:"吹き出しDOM",ok:!!$(BUBBLE_ID)});
   checks.push({name:"既存チャット入力を維持",ok:!!$("input")&&!!$("micButton")&&!!$("sendButton")});
   checks.push({name:"既存キャラクターを維持",ok:!!$("mascot")});
+  checks.push({name:"キャラクター固定・下寄せ",ok:!!$("mascot")&&getComputedStyle($("mascot")).position==="fixed"&&getComputedStyle($("mascot")).top!=="auto"});
   return checks;
  }
  function boot(){
@@ -163,5 +164,5 @@
   }else if(status)status.textContent="NEMU · この環境ではオフライン保存非対応";
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
- window.NEMU_COMPANION_SHELL_4100={version:"1.1.0",showBubble,selfTest,boot};
+ window.NEMU_COMPANION_SHELL_4100={version:"1.2.0",showBubble,selfTest,boot};
 })();
