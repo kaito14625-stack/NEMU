@@ -150,6 +150,11 @@ jobs:
           grep -Fq 'com.apple.security.application-groups' native-companion/NEMUWidget.entitlements
           grep -Fq 'func handle(url: URL)' native-companion/NEMUCompanionHost.swift
           grep -Fq 'func handleAppBecameActive()' native-companion/NEMUCompanionHost.swift
+          grep -Fq 'WKUIDelegate' native-companion/NEMUCompanionHost.swift
+          grep -Fq 'requestMediaCapturePermissionFor' native-companion/NEMUCompanionHost.swift
+          grep -Fq 'origin.host == Self.testURL.host' native-companion/NEMUCompanionHost.swift
+          grep -Fq 'decisionHandler(.prompt)' native-companion/NEMUCompanionHost.swift
+          grep -Fq 'type == .microphone' native-companion/NEMUCompanionHost.swift
           grep -Fq 'pendingNEMUAction' native-companion/NEMUCompanionHost.swift
           grep -Fq 'hosted macOS simulator-build workflow' native-companion/README.md
           python3 - <<'PY'
