@@ -33,7 +33,7 @@
     body.nemu-companion-mode .character-stage{height:0}
     /* Keep NEMU as a stable, larger on-screen companion instead of a roaming avatar. */
     body.nemu-companion-mode #mascot{
-     position:fixed!important;left:50%!important;top:53%!important;right:auto!important;bottom:auto!important;
+     position:fixed!important;left:50%!important;top:57%!important;right:auto!important;bottom:auto!important;
      width:145px!important;height:155px!important;transform:translate(-50%,-50%) scale(.92)!important;
      transform-origin:center center!important;animation:none!important;z-index:15!important;
     }
@@ -171,5 +171,5 @@
   }else if(status)status.textContent="NEMU · この環境ではオフライン保存非対応";
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
- window.NEMU_COMPANION_SHELL_4100={version:"1.3.0",showBubble,speechStarted,speechFinished,selfTest,boot};
+ window.NEMU_COMPANION_SHELL_4100={version:"1.4.0",showBubble,speechStarted,speechFinished,selfTest,boot};
 })();
