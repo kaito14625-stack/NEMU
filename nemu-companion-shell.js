@@ -1,4 +1,4 @@
-/* NEMU Companion Shell 1.7.0
+/* NEMU Companion Shell 1.8.0
  * Character-first iPhone interface for TEST only.
  * Keeps the existing conversation, memory, voice and model engines.
  */
@@ -33,7 +33,7 @@
     body.nemu-companion-mode .character-stage{height:0}
     /* Keep NEMU as a stable, larger on-screen companion instead of a roaming avatar. */
     body.nemu-companion-mode #mascot{
-     position:fixed!important;left:50%!important;top:57%!important;right:auto!important;bottom:auto!important;
+     position:fixed!important;left:50%!important;top:68%!important;right:auto!important;bottom:auto!important;
      width:145px!important;height:155px!important;transform:translate(-50%,-50%) scale(.92)!important;
      transform-origin:center center!important;animation:none!important;z-index:15!important;
     }
@@ -81,8 +81,11 @@
      body.nemu-companion-mode .panel-actions{grid-template-columns:minmax(0,1fr)}
      body.nemu-companion-mode .tool-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
     }
+    @media(display-mode:standalone){
+     body.nemu-companion-mode #mascot{top:70%!important}
+    }
     @media(max-height:620px){
-     body.nemu-companion-mode #mascot{top:53%!important;transform:translate(-50%,-50%) scale(.78)!important}
+     body.nemu-companion-mode #mascot{top:65%!important;transform:translate(-50%,-50%) scale(.78)!important}
      body.nemu-companion-mode .menu-drawer{max-height:40svh}
      body.nemu-companion-mode .tools{max-height:calc(40svh - 44px)}
     }
@@ -203,7 +206,7 @@
   checks.push({name:"会話状態の表示連動",ok:!!$("characterCaption")&&!!$("nemuCompanionShellStatus4100")&&typeof setPresenceState==="function"});
   checks.push({name:"既存チャット入力を維持",ok:!!$("input")&&!!$("micButton")&&!!$("sendButton")});
   checks.push({name:"既存キャラクターを維持",ok:!!$("mascot")});
-  checks.push({name:"キャラクター固定・下寄せ",ok:!!$("mascot")&&getComputedStyle($("mascot")).position==="fixed"&&getComputedStyle($("mascot")).top!=="auto"});
+  checks.push({name:"キャラクター固定・下寄せ",ok:!!$("mascot")&&getComputedStyle($("mascot")).position==="fixed"&&getComputedStyle($("mascot")).top!=="auto"&&/top:68%!important/.test(document.getElementById(STYLE_ID)?.textContent||"")});
   return checks;
  }
  function boot(){
@@ -221,5 +224,5 @@
   }else if(status)status.textContent="NEMU · この環境ではオフライン保存非対応";
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
- window.NEMU_COMPANION_SHELL_4100={version:"1.7.0",showBubble,speechStarted,speechFinished,setPresenceState,selfTest,boot};
+ window.NEMU_COMPANION_SHELL_4100={version:"1.8.0",showBubble,speechStarted,speechFinished,setPresenceState,selfTest,boot};
 })();
