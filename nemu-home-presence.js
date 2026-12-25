@@ -60,6 +60,19 @@
   },470);
  }
  function install(){
+  if(!$("nemuHomePresenceStyle010")){
+   const style=document.createElement("style");style.id="nemuHomePresenceStyle010";
+   style.textContent=`
+    #nemuHomePresenceStatus010{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 68px);transform:translateX(-50%);z-index:12;max-width:78vw;padding:5px 10px;border:1px solid #bcecff55;border-radius:14px;background:#10244d88;color:#d9efff;font-size:9px;letter-spacing:.02em;white-space:nowrap;pointer-events:none;backdrop-filter:blur(8px)}
+    #nemuHomePresenceStatus010[data-mode="standalone"]{border-color:#9de7ff99;background:#123c5caa}
+    body.nemu-home-presence #mascot .halo{animation:nemuHaloBreath010 3.8s ease-in-out infinite}
+    body.nemu-home-presence #mascot.nemu-touched .body{filter:brightness(1.06);box-shadow:0 0 30px #b4ecff,0 0 58px #69c7ff99,inset -8px -8px 18px #65a8f766}
+    body.nemu-home-presence #mascot.nemu-touched .halo{animation:nemuHaloPop010 .7s ease-out}
+    @keyframes nemuHaloBreath010{0%,100%{opacity:.8;filter:brightness(1)}50%{opacity:1;filter:brightness(1.22)}}
+    @keyframes nemuHaloPop010{0%{transform:scale(.85)}45%{transform:scale(1.2)}100%{transform:scale(1)}}
+    @media(prefers-reduced-motion:reduce){body.nemu-home-presence #mascot .halo,body.nemu-home-presence #mascot.nemu-touched .halo{animation:none!important}}
+   `;document.head.append(style);
+  }
   if(!$("nemuHomePresenceStatus010")){
    const status=document.createElement("div");
    status.id="nemuHomePresenceStatus010";
