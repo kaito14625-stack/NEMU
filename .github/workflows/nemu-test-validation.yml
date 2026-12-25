@@ -78,20 +78,21 @@ jobs:
           if re.search("__NEMU_ONNX_GRAPH_INSPECTOR__[ ]*[(]", engine):
               raise SystemExit("Legacy global inspector call remains")
           script_start = engine.find("<script>")
+          safe_path_pos = engine.find("window.safeModelPath=", script_start)
           parser_decl = "function inspectOnnxModelGraph("
-          parser_pos = engine.find(parser_decl, script_start)
+          parser_pos = engine.find(parser_decl, safe_path_pos)
           export_stmt = "window.__NEMU_ONNX_GRAPH_INSPECTOR__=inspectOnnxModelGraph"
           export_pos = engine.find(export_stmt, parser_pos)
           fetch_start = engine.find("async function fetchAndInspectTinySdOnnxComponent")
           fetch_end = engine.find("window.__NEMU_FETCH_INSPECT_TINY_SD_ONNX_COMPONENT__=", fetch_start)
           fetch_body = engine[fetch_start:fetch_end]
-          if not (script_start >= 0 and script_start < parser_pos < export_pos < fetch_start):
-              raise SystemExit("ONNX inspector is not exported after its declaration and before the fetch path")
+          if not (script_start >= 0 and script_start < safe_path_pos < parser_pos < export_pos < fetch_start):
+              raise SystemExit("ONNX inspector is not registered early, after safe-path setup and before model fetch")
           if "const graphInspector=window.__NEMU_ONNX_GRAPH_INSPECTOR__" not in fetch_body:
               raise SystemExit("Image fetch path does not resolve the published graph inspector")
           if "const graph=graphInspector(bytes," not in fetch_body:
               raise SystemExit("Image fetch path does not call the graph inspector")
           if "if(typeof graphInspector!=='function')" not in fetch_body:
               raise SystemExit("Image fetch path lacks explicit inspector failure reporting")
-          print("Image engine bridge version, bootstrap audit, and ONNX inspector contract verified.")
+          print("Image engine bridge version, bootstrap audit, and early ONNX inspector registration verified.")
           PY
