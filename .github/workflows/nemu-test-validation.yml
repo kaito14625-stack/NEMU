@@ -34,12 +34,14 @@ jobs:
 
           for source, output_name in (("test346.html", "nemu-test346.js"), ("test346-image-engine.html", "test346-image-engine.js")):
               html = Path(source).read_text(encoding="utf-8")
-              scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, flags=re.I | re.S)
+              scripts = re.findall(r"<script\\b[^>]*>(.*?)</script\\s*>", html, flags=re.I | re.S)
               if not scripts:
                   raise SystemExit(f"No inline JavaScript found in {source}")
               output = Path("/tmp") / output_name
-              output.write_text("\n".join(scripts), encoding="utf-8")
+              output.write_text("\\n".join(scripts), encoding="utf-8")
               print(f"{source}: extracted {len(scripts)} inline script block(s)")
+          PY
+
       - name: Check JavaScript syntax
         run: node --check /tmp/nemu-test346.js
 
@@ -56,6 +58,7 @@ jobs:
           grep -Fq 'requestAdapter' test346.html
           grep -Fq 'repeated_character_noise' test346.html
           echo "Required NEMU safeguards are present."
+
       - name: Verify image engine bridge contract
         run: |
           python3 - <<'PY'
@@ -74,16 +77,17 @@ jobs:
               raise SystemExit("Main page does not validate the real image generation entrypoint")
           if re.search("__NEMU_ONNX_GRAPH_INSPECTOR__[ ]*[(]", engine):
               raise SystemExit("Legacy global inspector call remains")
+          script_start = engine.find("<script>")
           parser_decl = "function inspectOnnxModelGraph("
-parser_pos = engine.find(parser_decl, script_start)
-export_stmt = "window.__NEMU_ONNX_GRAPH_INSPECTOR__=inspectOnnxModelGraph"
-export_pos = engine.find(export_stmt, parser_pos)
-fetch_start = engine.find("async function fetchAndInspectTinySdOnnxComponent")
-fetch_end = engine.find("window.__NEMU_FETCH_INSPECT_TINY_SD_ONNX_COMPONENT__=", fetch_start)
-fetch_body = engine[fetch_start:fetch_end]
-if not (script_start >= 0 and script_start < parser_pos < export_pos < fetch_start):
-    raise SystemExit("ONNX inspector is not exported after its declaration and before the fetch path")
-if "const graphInspector=window.__NEMU_ONNX_GRAPH_INSPECTOR__" not in fetch_body:
+          parser_pos = engine.find(parser_decl, script_start)
+          export_stmt = "window.__NEMU_ONNX_GRAPH_INSPECTOR__=inspectOnnxModelGraph"
+          export_pos = engine.find(export_stmt, parser_pos)
+          fetch_start = engine.find("async function fetchAndInspectTinySdOnnxComponent")
+          fetch_end = engine.find("window.__NEMU_FETCH_INSPECT_TINY_SD_ONNX_COMPONENT__=", fetch_start)
+          fetch_body = engine[fetch_start:fetch_end]
+          if not (script_start >= 0 and script_start < parser_pos < export_pos < fetch_start):
+              raise SystemExit("ONNX inspector is not exported after its declaration and before the fetch path")
+          if "const graphInspector=window.__NEMU_ONNX_GRAPH_INSPECTOR__" not in fetch_body:
               raise SystemExit("Image fetch path does not resolve the published graph inspector")
           if "const graph=graphInspector(bytes," not in fetch_body:
               raise SystemExit("Image fetch path does not call the graph inspector")
