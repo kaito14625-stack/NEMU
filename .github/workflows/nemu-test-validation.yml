@@ -94,5 +94,10 @@ jobs:
               raise SystemExit("Image fetch path does not call the graph inspector")
           if "if(typeof graphInspector!=='function')" not in fetch_body:
               raise SystemExit("Image fetch path lacks explicit inspector failure reporting")
-          print("Image engine bridge version, bootstrap audit, and early ONNX inspector registration verified.")
+          for token in ("NEMU_TINY_SD_PROGRESS", "text-encoder-running", "unet-denoising", "vae-decoder-running"):
+              if token not in engine:
+                  raise SystemExit(f"Image inference progress instrumentation missing: {token}")
+          if "NEMU_TINY_SD_PROGRESS" not in main or "lastProgress" not in main or "2700000" not in main:
+              raise SystemExit("Main page lacks stage-aware inference watchdog")
+          print("Image engine bridge, early ONNX inspector, and stage-aware inference diagnostics verified.")
           PY
