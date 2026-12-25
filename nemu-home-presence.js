@@ -1,25 +1,20 @@
-/* NEMU Home Presence 0.1.0
- * TEST-only in-app "living with you" layer for iPhone PWA.
- * It does not claim to render over the iOS SpringBoard.
+/* NEMU Home Presence 0.2.0
+ * TEST-only lifecycle-aware companion presence for the iPhone PWA.
+ * iOS suspends web apps in the background; this module never claims background execution
+ * or a persistent overlay on the SpringBoard.
  */
 (()=> {
  "use strict";
- if(window.NEMU_HOME_PRESENCE_010)return;
+ const API="NEMU_HOME_PRESENCE_020";
+ if(window[API])return;
  const $=id=>document.getElementById(id);
  const phrases={
   tap:["呼んでくれた？えへへ。","なでなで、うれしいな。","今日も一緒にいようね。"],
   double:["わっ、もう一回？うれしい！","かまってくれてありがとう！"],
-  morning:["おはよう！今日もゆっくりいこうね。"],
-  daytime:["おかえり！何かお手伝いしようか？"],
-  evening:["今日もおつかれさま。少し休もうね。"],
-  night:["夜遅くまでおつかれさま。無理しないでね。"]
+  return:["おかえり！また会えてうれしいな。","戻ってきてくれたね。ここで待ってたよ。","おかえり。続きから一緒にやろうね。"]
  };
- let lastTap=0,tapCount=0,tapTimer=0,captionTimer=0;
+ let lastTap=0,tapCount=0,tapTimer=0,captionTimer=0,awaySince=0,installed=false;
  const reduced=()=>window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches===true;
- function hourPhrase(){
-  const h=new Date().getHours();
-  return h>=5&&h<11?"morning":h>=11&&h<17?"daytime":h>=17&&h<22?"evening":"night";
- }
  function setCaption(text,restore=true){
   const el=$("characterCaption");if(!el)return;
   el.textContent=text;
@@ -33,13 +28,25 @@
  function isStandalone(){
   return window.matchMedia?.("(display-mode: standalone)")?.matches===true||navigator.standalone===true;
  }
+ function currentState(){
+  if(document.visibilityState!=="visible")return "away";
+  if(!navigator.onLine)return "offline";
+  return isStandalone()?"standalone":"browser";
+ }
  function updatePresence(){
-  const mascot=$("mascot"),status=$("nemuHomePresenceStatus010");
+  const mascot=$("mascot"),status=$("nemuHomePresenceStatus020");
   if(!mascot||!status)return;
-  document.body.classList.toggle("nemu-home-presence",true);
-  const standalone=isStandalone();
-  status.textContent=standalone?"NEMU · ホーム画面から起動中":"NEMU · アプリ内で待機中";
-  status.dataset.mode=standalone?"standalone":"browser";
+  document.body.classList.add("nemu-home-presence");
+  const state=currentState();
+  const labels={
+   standalone:"NEMU · ホーム画面から起動中",
+   browser:"NEMU · アプリ内で待機中",
+   offline:"NEMU · オフラインで待機中",
+   away:"NEMU · 画面の外でおやすみ中"
+  };
+  status.textContent=labels[state];
+  status.dataset.state=state;
+  mascot.classList.toggle("nemu-away",state==="away");
   mascot.setAttribute("aria-describedby","characterCaption");
   mascot.setAttribute("aria-label","NEMU。タップすると反応します");
  }
@@ -51,53 +58,77 @@
   tapTimer=setTimeout(()=>{
    const list=tapCount>1?phrases.double:phrases.tap;
    const message=list[Math.floor(Math.random()*list.length)];
-   setCaption(message);
-   show(message);
+   setCaption(message);show(message);
    const mascot=$("mascot");
    mascot?.classList.add("nemu-touched");
    setTimeout(()=>mascot?.classList.remove("nemu-touched"),720);
    tapCount=0;
   },470);
  }
+ function markAway(){
+  if(!awaySince)awaySince=Date.now();
+  updatePresence();
+ }
+ function returnToApp(){
+  const elapsed=awaySince?Date.now()-awaySince:0;
+  awaySince=0;updatePresence();
+  if(elapsed>=300000&&document.visibilityState==="visible"){
+   const list=phrases.return;
+   const message=list[Math.floor(Math.random()*list.length)];
+   setCaption(message);show(message);
+  }
+ }
  function install(){
-  if(!$("nemuHomePresenceStyle010")){
-   const style=document.createElement("style");style.id="nemuHomePresenceStyle010";
+  if(installed)return;installed=true;
+  if(!$("nemuHomePresenceStyle020")){
+   const style=document.createElement("style");style.id="nemuHomePresenceStyle020";
    style.textContent=`
-    #nemuHomePresenceStatus010{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 68px);transform:translateX(-50%);z-index:12;max-width:78vw;padding:5px 10px;border:1px solid #bcecff55;border-radius:14px;background:#10244d88;color:#d9efff;font-size:9px;letter-spacing:.02em;white-space:nowrap;pointer-events:none;backdrop-filter:blur(8px)}
-    #nemuHomePresenceStatus010[data-mode="standalone"]{border-color:#9de7ff99;background:#123c5caa}
-    body.nemu-home-presence #mascot .halo{animation:nemuHaloBreath010 3.8s ease-in-out infinite}
+    #nemuHomePresenceStatus020{position:fixed;left:50%;top:max(46px,calc(env(safe-area-inset-top) + 42px));transform:translateX(-50%);z-index:12;max-width:78vw;padding:5px 10px;border:1px solid #bcecff55;border-radius:14px;background:#10244d88;color:#d9efff;font-size:9px;letter-spacing:.02em;white-space:nowrap;pointer-events:none;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+    #nemuHomePresenceStatus020[data-state="standalone"]{border-color:#9de7ff99;background:#123c5caa}
+    #nemuHomePresenceStatus020[data-state="offline"]{border-color:#ffd58b99;color:#ffe8bd}
+    #nemuHomePresenceStatus020[data-state="away"]{opacity:.65}
+    body.nemu-home-presence #mascot .halo{animation:nemuHaloBreath020 3.8s ease-in-out infinite}
     body.nemu-home-presence #mascot.nemu-touched .body{filter:brightness(1.06);box-shadow:0 0 30px #b4ecff,0 0 58px #69c7ff99,inset -8px -8px 18px #65a8f766}
-    body.nemu-home-presence #mascot.nemu-touched .halo{animation:nemuHaloPop010 .7s ease-out}
-    @keyframes nemuHaloBreath010{0%,100%{opacity:.8;filter:brightness(1)}50%{opacity:1;filter:brightness(1.22)}}
-    @keyframes nemuHaloPop010{0%{transform:scale(.85)}45%{transform:scale(1.2)}100%{transform:scale(1)}}
+    body.nemu-home-presence #mascot.nemu-touched .halo{animation:nemuHaloPop020 .7s ease-out}
+    body.nemu-home-presence #mascot.nemu-away .halo{animation:none!important;opacity:.7}
+    @keyframes nemuHaloBreath020{0%,100%{opacity:.8;filter:brightness(1)}50%{opacity:1;filter:brightness(1.22)}}
+    @keyframes nemuHaloPop020{0%{transform:scale(.85)}45%{transform:scale(1.2)}100%{transform:scale(1)}}
     @media(prefers-reduced-motion:reduce){body.nemu-home-presence #mascot .halo,body.nemu-home-presence #mascot.nemu-touched .halo{animation:none!important}}
    `;document.head.append(style);
   }
-  if(!$("nemuHomePresenceStatus010")){
+  if(!$("nemuHomePresenceStatus020")){
    const status=document.createElement("div");
-   status.id="nemuHomePresenceStatus010";
+   status.id="nemuHomePresenceStatus020";
    status.setAttribute("role","status");
    status.setAttribute("aria-live","polite");
    document.body.append(status);
   }
   const mascot=$("mascot");
-  if(mascot&&!mascot.dataset.nemuHomePresence010){
-   mascot.dataset.nemuHomePresence010="1";
+  if(mascot&&!mascot.dataset.nemuHomePresence020){
+   mascot.dataset.nemuHomePresence020="1";
    mascot.addEventListener("click",onTap);
   }
   updatePresence();
-  window.addEventListener("pageshow",updatePresence,{passive:true});
+  document.addEventListener("visibilitychange",()=>{
+   if(document.visibilityState==="hidden")markAway();else returnToApp();
+  });
+  window.addEventListener("pagehide",markAway,{passive:true});
+  window.addEventListener("pageshow",returnToApp,{passive:true});
+  window.addEventListener("online",updatePresence,{passive:true});
+  window.addEventListener("offline",updatePresence,{passive:true});
   window.matchMedia?.("(display-mode: standalone)")?.addEventListener?.("change",updatePresence);
  }
  function selfTest(){
-  const mascot=$("mascot"),status=$("nemuHomePresenceStatus010");
+  const mascot=$("mascot"),status=$("nemuHomePresenceStatus020");
   return [
-   {name:"キャラクター常時表示領域",ok:!!mascot&&getComputedStyle(mascot).position==="fixed"},
-   {name:"タッチ反応",ok:!!mascot&&mascot.dataset.nemuHomePresence010==="1"},
-   {name:"ホーム画面起動判定",ok:!!status&&/ホーム画面から起動中|アプリ内で待機中/.test(status.textContent)},
-   {name:"OSの動きを減らす設定に配慮",ok:typeof reduced==="function"}
+   {name:"キャラクター固定表示",ok:!!mascot&&getComputedStyle(mascot).position==="fixed"},
+   {name:"タッチ反応",ok:!!mascot&&mascot.dataset.nemuHomePresence020==="1"},
+   {name:"ホーム画面起動判定",ok:!!status&&/ホーム画面から起動中|アプリ内で待機中|オフラインで待機中/.test(status.textContent)},
+   {name:"画面復帰・離脱イベント",ok:typeof returnToApp==="function"&&typeof markAway==="function"},
+   {name:"通信状態の変化を監視",ok:typeof navigator.onLine==="boolean"},
+   {name:"動きを減らす設定に配慮",ok:typeof reduced==="function"}
   ];
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",install,{once:true});else install();
- window.NEMU_HOME_PRESENCE_010=Object.freeze({version:"0.1.0",install,selfTest,isStandalone,updatePresence});
+ window[API]=Object.freeze({version:"0.2.0",install,selfTest,isStandalone,updatePresence,currentState});
 })();
