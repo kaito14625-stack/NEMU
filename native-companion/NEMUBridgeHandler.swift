@@ -5,7 +5,7 @@ import WidgetKit
 /// Receives the privacy-limited presence envelope from nemu-native-companion-bridge.js.
 /// Add this handler to WKUserContentController using the exact name "nemu".
 final class NEMUBridgeHandler: NSObject, WKScriptMessageHandler {
-    private let appGroupID = "group.REPLACE_WITH_YOUR_NEMU_APP_GROUP"
+    private let appGroupID = "group.com.example.nemu"
     private let allowedStates: Set<String> = ["idle", "user", "thinking", "reply", "speaking"]
 
     func userContentController(_ userContentController: WKUserContentController,
