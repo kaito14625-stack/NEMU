@@ -74,16 +74,22 @@ jobs:
               raise SystemExit("Main page does not validate the real image generation entrypoint")
           if re.search("__NEMU_ONNX_GRAPH_INSPECTOR__[ ]*[(]", engine):
               raise SystemExit("Legacy global inspector call remains")
-          if "window.__NEMU_ONNX_GRAPH_INSPECTOR__=inspectOnnxModelGraph" not in engine:
-              raise SystemExit("ONNX graph inspector export missing")
+          early_export = "window.__NEMU_ONNX_GRAPH_INSPECTOR__=inspectOnnxModelGraph"
+          if early_export not in engine:
+              raise SystemExit("Early ONNX graph inspector export missing")
+          script_start = engine.find("<script>")
+          export_pos = engine.find(early_export, script_start)
+          parser_pos = engine.find("function inspectOnnxModelGraph(", script_start)
           fetch_start = engine.find("async function fetchAndInspectTinySdOnnxComponent")
           fetch_end = engine.find("window.__NEMU_FETCH_INSPECT_TINY_SD_ONNX_COMPONENT__=", fetch_start)
           fetch_body = engine[fetch_start:fetch_end]
-          if "const graphInspector=window.__NEMU_ONNX_GRAPH_INSPECTOR__" not in fetch_body:
-              raise SystemExit("Image fetch path does not bind the exported graph inspector")
+          if not (script_start >= 0 and script_start < export_pos < parser_pos < fetch_start):
+              raise SystemExit("ONNX inspector is not published at IIFE startup")
+          if "const graphInspector=typeof window.__NEMU_ONNX_GRAPH_INSPECTOR__" not in fetch_body:
+              raise SystemExit("Image fetch path does not resolve the published graph inspector")
           if "const graph=graphInspector(bytes," not in fetch_body:
-              raise SystemExit("Image fetch path does not call the exported graph inspector")
-          if "typeof inspectOnnxModelGraph" in fetch_body or "inspectOnnxModelGraph(bytes" in fetch_body:
-              raise SystemExit("Image fetch path still depends on lexical graph inspector scope")
+              raise SystemExit("Image fetch path does not call the graph inspector")
+          if "if(typeof graphInspector!=='function')" not in fetch_body:
+              raise SystemExit("Image fetch path lacks explicit inspector failure reporting")
           print("Image engine bridge version, bootstrap audit, and ONNX inspector contract verified.")
           PY
