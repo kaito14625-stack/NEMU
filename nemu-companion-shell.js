@@ -1,4 +1,4 @@
-/* NEMU Companion Shell 1.8.0
+/* NEMU Companion Shell 1.9.0
  * Character-first iPhone interface for TEST only.
  * Keeps the existing conversation, memory, voice and model engines.
  */
@@ -46,6 +46,14 @@
     #${BUBBLE_ID}[data-kind="thinking"]{background:linear-gradient(145deg,#f5f2ff,#dfe8ff)}
     #nemuCompanionTools4100{position:fixed;top:max(8px,env(safe-area-inset-top));right:9px;z-index:45;display:flex;gap:6px}
     #nemuCompanionTools4100 button{padding:7px 10px;border:1px solid #d2edff66;border-radius:18px;background:#10244dcc;color:#f4fbff;font-size:12px;box-shadow:0 3px 14px #07132f55}
+    #nemuHomeGuide4100{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;padding:max(18px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));box-sizing:border-box;background:#06132be8;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+    #nemuHomeGuide4100.visible{display:flex}
+    #nemuHomeGuide4100 .guide-card{width:min(100%,430px);max-height:82svh;overflow:auto;padding:20px;border:1px solid #a9ddff88;border-radius:22px;background:linear-gradient(155deg,#1b3b6c,#101d3b);color:#edf8ff;box-shadow:0 18px 60px #0008;box-sizing:border-box}
+    #nemuHomeGuide4100 h2{margin:0 0 9px;font-size:18px;color:#d7f1ff}
+    #nemuHomeGuide4100 p,#nemuHomeGuide4100 li{font-size:13px;line-height:1.7;color:#d4e5fa}
+    #nemuHomeGuide4100 ol{padding-left:22px}
+    #nemuHomeGuide4100 .guide-note{padding:10px 12px;border-radius:12px;background:#9ddcff18;border:1px solid #a9ddff33}
+    #nemuHomeGuide4100 button{width:100%;min-height:42px;margin-top:8px;border:1px solid #a9ddff88;border-radius:13px;background:#2b6794;color:white;font-size:14px}
     #nemuCompanionShellStatus4100{position:fixed;left:9px;top:max(10px,env(safe-area-inset-top));z-index:44;max-width:48vw;padding:5px 8px;border-radius:12px;background:#10244d99;color:#d8edff;font-size:9px;pointer-events:none}
 
     /* NEMU TEST layout pass: prevent clipped text and make controls consistently tappable. */
@@ -104,10 +112,31 @@
    document.body.append(tools);
    $("nemuCompanionVoice4100").addEventListener("click",()=>{$("voiceButton")?.click();syncVoiceButton();});
    $("nemuCompanionVoiceSettings4100").addEventListener("click",()=>{const d=document.querySelector(".voice-settings");if(d){d.open=!d.open;}});
+   const guideButton=document.createElement("button");guideButton.type="button";guideButton.id="nemuHomeGuideOpen4100";guideButton.textContent="⌂";guideButton.setAttribute("aria-label","iPhoneホーム画面への追加方法");
+   guideButton.addEventListener("click",openHomeGuide);tools.append(guideButton);
+  }
+  if(!$("nemuHomeGuide4100")){
+   const guide=document.createElement("div");guide.id="nemuHomeGuide4100";guide.setAttribute("role","dialog");guide.setAttribute("aria-modal","true");guide.setAttribute("aria-labelledby","nemuHomeGuideTitle4100");
+   guide.innerHTML='<div class="guide-card"><h2 id="nemuHomeGuideTitle4100">NEMUをホーム画面に</h2><p id="nemuHomeGuideState4100"></p><ol><li>このページを<strong>Safari</strong>で開く</li><li>画面下の<strong>共有</strong>ボタンをタップ</li><li>メニューから<strong>ホーム画面に追加</strong>を選ぶ</li><li>名前を「NEMU TEST」にして<strong>追加</strong></li><li>ホーム画面のNEMU TESTアイコンから起動</li></ol><p class="guide-note">ホーム画面から起動すると、Safariのアドレスバーがない専用画面で開きます。iOSの仕様上、アプリを閉じている間にキャラクターを常時動かすことはできません。</p><button type="button" id="nemuHomeGuideClose4100">閉じる</button></div>';
+   document.body.append(guide);
+   guide.addEventListener("click",event=>{if(event.target===guide)closeHomeGuide();});
+   $("nemuHomeGuideClose4100").addEventListener("click",closeHomeGuide);
+   guide.addEventListener("keydown",event=>{if(event.key==="Escape")closeHomeGuide();});
   }
   if(!$("nemuCompanionShellStatus4100")){
    const status=document.createElement("div");status.id="nemuCompanionShellStatus4100";status.textContent="NEMU · 起動準備";document.body.append(status);
   }
+ }
+ function openHomeGuide(){
+  const guide=$("nemuHomeGuide4100");if(!guide)return;
+  const standalone=window.matchMedia?.("(display-mode: standalone)")?.matches===true||navigator.standalone===true;
+  const state=$("nemuHomeGuideState4100");
+  if(state)state.textContent=standalone?"ホーム画面から起動できています。NEMU TESTの専用画面として動作中です。":"iPhoneではSafariの共有メニューから追加できます。Safari以外のブラウザでは追加項目が表示されない場合があります。";
+  guide.classList.add("visible");$("nemuHomeGuideClose4100")?.focus();
+ }
+ function closeHomeGuide(){
+  $("nemuHomeGuide4100")?.classList.remove("visible");
+  $("nemuHomeGuideOpen4100")?.focus();
  }
  function setPresenceState(state,duration){
   currentState=state;clearTimeout(stateTimer);
@@ -207,6 +236,8 @@
   checks.push({name:"既存チャット入力を維持",ok:!!$("input")&&!!$("micButton")&&!!$("sendButton")});
   checks.push({name:"既存キャラクターを維持",ok:!!$("mascot")});
   checks.push({name:"キャラクター固定・下寄せ",ok:!!$("mascot")&&getComputedStyle($("mascot")).position==="fixed"&&getComputedStyle($("mascot")).top!=="auto"&&/top:68%!important/.test(document.getElementById(STYLE_ID)?.textContent||"")});
+  checks.push({name:"ホーム画面追加ガイド",ok:!!$("nemuHomeGuideOpen4100")&&!!$("nemuHomeGuide4100")&&!!$("nemuHomeGuideClose4100")});
+  checks.push({name:"ホーム画面起動状態の案内",ok:typeof openHomeGuide==="function"&&typeof closeHomeGuide==="function"&&/ホーム画面に/.test($("nemuHomeGuideTitle4100")?.textContent||"")});
   return checks;
  }
  function boot(){
@@ -224,5 +255,5 @@
   }else if(status)status.textContent="NEMU · この環境ではオフライン保存非対応";
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
- window.NEMU_COMPANION_SHELL_4100={version:"1.8.0",showBubble,speechStarted,speechFinished,setPresenceState,selfTest,boot};
+ window.NEMU_COMPANION_SHELL_4100={version:"1.9.0",showBubble,speechStarted,speechFinished,setPresenceState,selfTest,boot};
 })();
