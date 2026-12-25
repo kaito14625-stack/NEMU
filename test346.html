@@ -8548,7 +8548,7 @@ function runTests(){
  };
  const test=(name,fn)=>{try{results.push({suite:"FINAL backup",name,ok:!!fn()});}catch(e){results.push({suite:"FINAL backup",name,ok:false,error:String(e&&e.message||e)});}};
  test("現行NEMU TESTバックアップを受理",()=>validateBackupData({app:"NEMU TEST",history:[],memory:{likes:[],hobbies:[],facts:[],goals:[]}})===true);
-  test("iPhoneホーム常駐体験モジュール",()=>window.NEMU_HOME_PRESENCE_010?.selfTest?.().every(x=>x.ok)===true);
+  test("iPhoneホーム常駐体験モジュール",()=>window.NEMU_HOME_PRESENCE_020?.selfTest?.().every(x=>x.ok)===true);
   test("Apple Watch連携は未接続状態を正しく報告",()=>window.NEMU_WATCH_BRIDGE_010?.selfTest?.().every(x=>x.ok)===true);
  test("旧NEMUバックアップを受理",()=>validateBackupData({app:"NEMU",history:[]})===true);
  test("別アプリのバックアップを拒否",()=>{try{validateBackupData({app:"OTHER"});return false;}catch(e){return true;}});
@@ -8600,6 +8600,6 @@ window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.6 (3.771)",runTests};
 <script src="./nemu-core-diagnostics.js?v=20261225-1"></script>
 <script src="./nemu-companion-shell.js?v=20261225-7"></script>
 <script src="./nemu-watch-bridge.js?v=20261225-1"></script>
-<script src="./nemu-home-presence.js?v=20261225-1"></script>
+<script src="./nemu-home-presence.js?v=20261225-2"></script>
 </body>
 </html>
