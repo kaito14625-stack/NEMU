@@ -3316,7 +3316,7 @@ window.__NEMU_PLAN_SEQUENTIAL_MODEL_ACQUISITION__=planSequentialModelAcquisition
 
 async function fetchAndInspectTinySdOnnxComponent(component,options={}){
  /* 3.970: use the exported iframe-global parser exclusively; do not depend on lexical scope. */
- const graphInspector=typeof inspectOnnxModelGraph==='function'?inspectOnnxModelGraph:window.__NEMU_ONNX_GRAPH_INSPECTOR__;
+ const graphInspector=window.__NEMU_ONNX_GRAPH_INSPECTOR__||(typeof inspectOnnxModelGraph==='function'?inspectOnnxModelGraph:null);
  if(typeof graphInspector!=='function')return {ok:false,component,reason:'onnx-graph-inspector-definition-missing',downloadedBytes:0,graph:null};
  const fail=reason=>({ok:false,component,reason,downloadedBytes:0,graph:null});
  if(!component||typeof component.id!=='string'||!window.safeModelPath(component.path))return fail('onnx-component-request-invalid');
