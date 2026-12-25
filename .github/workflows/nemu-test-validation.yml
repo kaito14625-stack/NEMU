@@ -9,6 +9,9 @@ on:
       - "test346-image-engine.html"
       - "engineering.js"
       - "nemu-core-diagnostics.js"
+      - "nemu-companion-shell.js"
+      - "nemu-test-sw.js"
+      - "test346.webmanifest"
       - ".github/workflows/nemu-test-validation.yml"
   workflow_dispatch:
 
@@ -55,6 +58,12 @@ jobs:
       - name: Check NEMU core diagnostics syntax
         run: node --check nemu-core-diagnostics.js
 
+      - name: Check NEMU companion shell syntax
+        run: node --check nemu-companion-shell.js
+
+      - name: Check NEMU TEST service worker syntax
+        run: node --check nemu-test-sw.js
+
       - name: Verify required model and recovery safeguards
         run: |
           grep -Fq 'const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC"' test346.html
@@ -62,6 +71,9 @@ jobs:
           grep -Fq 'requestAdapter' test346.html
           grep -Fq 'repeated_character_noise' test346.html
           grep -Fq 'nemu-core-diagnostics.js?v=20261225-1' test346.html
+          grep -Fq 'nemu-companion-shell.js?v=20261225-1' test346.html
+          grep -Fq 'scope: "./test346.html"' nemu-companion-shell.js
+          grep -Fq 'const CACHE_NAME="nemu-test-shell-v1"' nemu-test-sw.js
           echo "Required NEMU safeguards are present."
 
       - name: Verify image engine bridge contract
