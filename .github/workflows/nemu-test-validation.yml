@@ -79,6 +79,7 @@ jobs:
           grep -Fq 'speechStarted' nemu-companion-shell.js
           grep -Fq 'speechFinished' nemu-companion-shell.js
           grep -Fq 'speechFinished?.()' test346.html
+          grep -Fq 'window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();' test346.html
           echo "Required NEMU safeguards are present."
 
       - name: Verify image engine bridge contract
