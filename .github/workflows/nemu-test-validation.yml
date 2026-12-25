@@ -13,6 +13,7 @@ on:
       - "nemu-watch-bridge.js"
       - "nemu-home-presence.js"
       - "nemu-native-companion-bridge.js"
+      - "native-companion/**"
       - "nemu-test-sw.js"
       - "test346.webmanifest"
       - ".github/workflows/nemu-test-validation.yml"
@@ -128,6 +129,17 @@ jobs:
           grep -Fq '会話状態の表示連動' nemu-companion-shell.js
           grep -Fq 'window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();' test346.html
           echo "Required NEMU safeguards are present."
+
+      - name: Verify native companion starter contract
+        run: |
+          grep -Fq 'struct NEMUHomeCompanionWidget: Widget' native-companion/NEMUWidget.swift
+          grep -Fq 'struct NEMUStartVoiceIntent: AppIntent' native-companion/NEMUWidget.swift
+          grep -Fq 'openAppWhenRun: Bool = true' native-companion/NEMUWidget.swift
+          grep -Fq 'class NEMUBridgeHandler: NSObject, WKScriptMessageHandler' native-companion/NEMUBridgeHandler.swift
+          grep -Fq 'allowedStates' native-companion/NEMUBridgeHandler.swift
+          grep -Fq 'reloadTimelines(ofKind: "NEMUHomeCompanion")' native-companion/NEMUBridgeHandler.swift
+          grep -Fq 'Swift compilation has not been run' native-companion/README.md
+          echo "Native companion starter contract verified (source checks only; not an iOS build)."
 
       - name: Verify image engine bridge contract
         run: |
