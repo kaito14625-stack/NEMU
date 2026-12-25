@@ -8548,6 +8548,8 @@ function runTests(){
  };
  const test=(name,fn)=>{try{results.push({suite:"FINAL backup",name,ok:!!fn()});}catch(e){results.push({suite:"FINAL backup",name,ok:false,error:String(e&&e.message||e)});}};
  test("現行NEMU TESTバックアップを受理",()=>validateBackupData({app:"NEMU TEST",history:[],memory:{likes:[],hobbies:[],facts:[],goals:[]}})===true);
+  test("iPhoneホーム常駐体験モジュール",()=>window.NEMU_HOME_PRESENCE_010?.selfTest?.().every(x=>x.ok)===true);
+  test("Apple Watch連携は未接続状態を正しく報告",()=>window.NEMU_WATCH_BRIDGE_010?.selfTest?.().every(x=>x.ok)===true);
  test("旧NEMUバックアップを受理",()=>validateBackupData({app:"NEMU",history:[]})===true);
  test("別アプリのバックアップを拒否",()=>{try{validateBackupData({app:"OTHER"});return false;}catch(e){return true;}});
  test("配列破損バックアップを拒否",()=>{try{validateBackupData({app:"NEMU TEST",history:{}});return false;}catch(e){return true;}});
