@@ -4022,6 +4022,7 @@ function speak(text){
  if(!voiceOn||!window.speechSynthesis||!String(text||"").trim())return;
  const generation=++nemuVoiceGeneration;
  speechSynthesis.cancel();speaking=true;setMood("speaking");
+ window.NEMU_COMPANION_SHELL_4100?.speechStarted?.(String(text));
  const selected=voices.find(v=>v.voiceURI===voice.voiceURI);
  const japanese=voices.find(v=>/^ja/i.test(v.lang));
  const selectedVoice=selected||japanese;
@@ -4029,7 +4030,9 @@ function speak(text){
  let index=0,finished=false;
  const finish=()=>{
   if(finished||generation!==nemuVoiceGeneration)return;
-  finished=true;speaking=false;finishMood();mascotStartRoam();
+  finished=true;speaking=false;finishMood();
+  window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();
+  mascotStartRoam();
  };
  function next(){
   if(generation!==nemuVoiceGeneration)return;
@@ -8592,6 +8595,6 @@ window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.6 (3.771)",runTests};
 </script>
 
 <script src="./nemu-core-diagnostics.js?v=20261225-1"></script>
-<script src="./nemu-companion-shell.js?v=20261225-3"></script>
+<script src="./nemu-companion-shell.js?v=20261225-4"></script>
 </body>
 </html>
