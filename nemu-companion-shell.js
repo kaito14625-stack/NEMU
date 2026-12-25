@@ -1,4 +1,4 @@
-/* NEMU Companion Shell 2.0.0
+/* NEMU Companion Shell 2.1.0
  * Character-first iPhone interface for TEST only.
  * Keeps the existing conversation, memory, voice and model engines.
  */
@@ -180,13 +180,14 @@
   const tick=()=>{placeBubble();if(Date.now()<positionUntil&&document.visibilityState==="visible")positionFrame=requestAnimationFrame(tick);else positionFrame=0;};
   positionFrame=requestAnimationFrame(tick);
  }
+ function shouldAutoHideBubble(duration,active=speechActive){return duration!==0&&!active;}
  function showBubble(value,kind="bot",duration){
   ensureUI();const bubble=$(BUBBLE_ID);if(!bubble)return;
   const text=String(value||"").trim();if(!text)return;
   bubble.textContent=text.slice(0,1200);bubble.dataset.kind=kind;bubble.classList.add("visible");
   clearTimeout(hideTimer);
   followMascot(1400);
-  if(duration!==0){const ms=duration||Math.max(6500,Math.min(18000,text.length*95));hideTimer=setTimeout(()=>bubble.classList.remove("visible"),ms);}
+  if(shouldAutoHideBubble(duration)){const ms=duration||Math.max(6500,Math.min(18000,text.length*95));hideTimer=setTimeout(()=>{if(!speechActive)bubble.classList.remove("visible");},ms);}
  }
  function wrapGlobal(name,wrapper){
   const original=window[name];if(typeof original!=="function"||original.__nemuCompanionWrapped)return;
@@ -247,6 +248,8 @@
   checks.push({name:"キャラクター中心モード",ok:document.body.classList.contains("nemu-companion-mode")});
   checks.push({name:"吹き出しDOM",ok:!!$(BUBBLE_ID)});
   checks.push({name:"音声終了連動フック",ok:typeof speechStarted==="function"&&typeof speechFinished==="function"});
+  checks.push({name:"音声再生中は吹き出しを保持",ok:shouldAutoHideBubble(7000,true)===false&&shouldAutoHideBubble(0,true)===false});
+  checks.push({name:"音声終了後は通常タイマーへ復帰",ok:shouldAutoHideBubble(7000,false)===true&&shouldAutoHideBubble(0,false)===false});
   checks.push({name:"会話状態の表示連動",ok:!!$("characterCaption")&&!!$("nemuCompanionShellStatus4100")&&typeof setPresenceState==="function"});
   checks.push({name:"既存チャット入力を維持",ok:!!$("input")&&!!$("micButton")&&!!$("sendButton")});
   checks.push({name:"既存キャラクターを維持",ok:!!$("mascot")});
@@ -274,5 +277,5 @@
   }else if(status)status.textContent="NEMU · この環境ではオフライン保存非対応";
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
- window.NEMU_COMPANION_SHELL_4100={version:"2.0.0",showBubble,speechStarted,speechFinished,setPresenceState,selfTest,boot};
+ window.NEMU_COMPANION_SHELL_4100={version:"2.1.0",showBubble,speechStarted,speechFinished,setPresenceState,selfTest,boot};
 })();
