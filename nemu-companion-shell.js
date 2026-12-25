@@ -31,6 +31,13 @@
     body.nemu-companion-mode .menu-drawer>summary{padding:7px 12px;font-size:10px;}
     body.nemu-companion-mode .menu-drawer>summary span{display:none}
     body.nemu-companion-mode .character-stage{height:0}
+    /* Keep NEMU as a stable, larger on-screen companion instead of a roaming avatar. */
+    body.nemu-companion-mode #mascot{
+     position:fixed!important;left:50%!important;top:45%!important;right:auto!important;bottom:auto!important;
+     width:145px!important;height:155px!important;transform:translate(-50%,-50%) scale(.92)!important;
+     transform-origin:center center!important;animation:none!important;z-index:15!important;
+    }
+    body.nemu-companion-mode #mascot.roaming{animation:none!important}
     body.nemu-companion-mode #characterCaption{font-size:10px!important;color:#e3f3ff!important;text-shadow:0 1px 9px #07132f;margin-top:2px!important}
     #${BUBBLE_ID}{position:fixed;z-index:14;display:none;box-sizing:border-box;width:min(88vw,420px);max-height:30svh;overflow:auto;padding:12px 16px;border:1px solid #d9f2ffb8;border-radius:19px;background:linear-gradient(145deg,rgba(247,252,255,.97),rgba(208,237,255,.96));color:#17345c;box-shadow:0 9px 32px #07132f66,0 0 22px #9cddff66;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none;transform:translateX(-50%);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
     #${BUBBLE_ID}.visible{display:block;animation:nemuBubbleIn4100 .22s ease-out}
@@ -156,5 +163,5 @@
   }else if(status)status.textContent="NEMU · この環境ではオフライン保存非対応";
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
- window.NEMU_COMPANION_SHELL_4100={version:"1.0.0",showBubble,selfTest,boot};
+ window.NEMU_COMPANION_SHELL_4100={version:"1.1.0",showBubble,selfTest,boot};
 })();
