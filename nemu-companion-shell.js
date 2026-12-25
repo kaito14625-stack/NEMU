@@ -1,4 +1,4 @@
-/* NEMU Companion Shell 2.1.0
+/* NEMU Companion Shell 2.2.0
  * Character-first iPhone interface for TEST only.
  * Keeps the existing conversation, memory, voice and model engines.
  */
@@ -158,6 +158,7 @@
   const caption=$("characterCaption");if(caption)caption.textContent="NEMU · "+label;
   const status=$("nemuCompanionShellStatus4100");
   if(status){status.dataset.state=state;status.textContent="NEMU · "+label;}
+  window.dispatchEvent(new CustomEvent("nemu:presence",{detail:{state,label,updatedAt:Date.now()}}));
   if(duration>0)stateTimer=setTimeout(()=>{if(currentState===state)setPresenceState("idle");},duration);
  }
  function syncVoiceButton(){
@@ -277,5 +278,5 @@
   }else if(status)status.textContent="NEMU · この環境ではオフライン保存非対応";
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
- window.NEMU_COMPANION_SHELL_4100={version:"2.1.0",showBubble,speechStarted,speechFinished,setPresenceState,selfTest,boot};
+ window.NEMU_COMPANION_SHELL_4100={version:"2.2.0",showBubble,speechStarted,speechFinished,setPresenceState,selfTest,boot};
 })();
