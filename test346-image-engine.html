@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#101b3b;color:#f4f7ff}*{box-sizing:border-box}body{margin:0;padding:20px 15px calc(30px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}h1{font-size:21px;margin:8px 0}p{color:#bdcbea;line-height:1.65}.card{background:#1a2a52;border:1px solid #526b9c;border-radius:15px;padding:15px;margin:13px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #40557d}.row:last-child{border:0}.value{text-align:right;max-width:65%;overflow-wrap:anywhere;color:#d6e5ff}.good{color:#77e0b0}.bad{color:#ff9d9d}.warn{color:#ffd479}button{border:0;border-radius:12px;background:#79aaff;color:#07152f;font-weight:700;padding:13px 16px;font-size:15px;width:100%;margin:5px 0}button:disabled{opacity:.4}#log{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#0b1530;padding:12px;border-radius:10px;min-height:90px;color:#d4e3ff}small{color:#9fb1d4}a{color:#9fc5ff}
 </style></head><body>
-<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.971</h1>
+<h1>NEMU · IMAGE ENGINE COMPATIBILITY LAB · 3.972</h1>
 <p>画像生成モデルを無駄にダウンロードする前に、iPhone SafariのGPU・メモリ・保存領域と、実行ランタイムの対応状況を個別に検査します。この検査ではモデル重みを取得しません。</p><div class="card"><strong>今回のテストはこちら</strong><p>下のボタンを押すと、GPU基礎演算・反復テンソル・画像畳み込み・潜在ノイズ除去（20段）を順番に実行します。モデルのダウンロードはありません。</p><button id="runTop">GPU計算・潜在表現テストを開始</button><p id="topStatus" role="status">まだ実行していません。</p></div>
 <div class="card"><strong>検証対象モデル</strong><div class="row"><span>Tiny-SD Q4F16</span><span class="value">約707 MB</span></div><div class="row"><span>必要な構成</span><span class="value">Text Encoder / UNet / VAE Decoder / Tokenizer / Scheduler</span></div><div class="row"><span>現状の注意点</span><span class="value warn">Text Encoder単体も未ロード確認</span></div><p><small>モデル配布元：<a href="https://huggingface.co/cursedhelm/aderpy-deepdreamer-onnx/tree/main/tiny-sd-web-q4f16" target="_blank" rel="noopener">Hugging Face</a> · ランタイム：<a href="https://onnxruntime.ai/docs/get-started/with-javascript/web.html" target="_blank" rel="noopener">ONNX Runtime Web 対応表</a></small></p></div>
 <div class="card"><strong>端末・ブラウザ診断</strong><div id="rows"><div class="row"><span>診断</span><span class="value">未実行</span></div></div><button id="run">WebGPU計算・潜在ノイズ処理テストを開始（モデルのダウンロードなし）</button><p id="status" role="status">ページを開くと自動診断します。ボタンでGPU計算テストを再実行できます。</p><p><strong>今回の確認ポイント：</strong>「WebGPU計算シェーダー」「反復テンソル演算（12段）」「画像テンソル演算（3×3畳み込み）」「潜在ノイズ除去スケジューラ（20段）」「潜在表現の正規化（tanh近似）」の5項目を確認してください。表示されない場合は、下の検査ログを送ってください。</p></div>
@@ -12,9 +12,92 @@
 <div class="card"><strong>モデル導入前プリフライト（ダウンロードなし）</strong><p>モデル構成・概算メモリ・ブラウザ保存領域を確認します。モデルファイルは取得しません。</p><div id="preflightRows"></div><p id="preflightStatus" role="status">自動検査待ち</p></div><div class="card"><strong>潜在スケジューラ統合テスト</strong><p>20段の反復更新、潜在テンソル形状、有限値と再現性を検証します。合成ノイズによる数値試験です。</p><div id="schedulerRows"></div><p id="schedulerStatus" role="status">自動検査待ち</p></div><div class="card"><strong>合成エンドツーエンド・データフロー</strong><p>Text条件付けから20段の潜在更新、デコーダー形状までを同一データ系列で接続します。合成計算であり、学習済みモデルによる画像生成ではありません。</p><div id="pipelineRows"></div><p id="pipelineStatus" role="status">自動検査待ち</p></div><div class="card"><strong>タイルデコード・メモリ計画</strong><p>512×512出力を分割する際の境界被覆、重複幅、段階デコード時のメモリ概算を検証します。数値は仮定構成であり、実モデルの実測ではありません。</p><div id="tilingRows"></div><p id="tilingStatus" role="status">自動検査待ち</p></div><div class="card"><strong>モデルパッケージ・重み検査</strong><p>実モデル導入前の安全検査です。ファイル取得やモデル重みのダウンロードは行わず、マニフェスト・テンソル範囲・分割配置・ハッシュ形式のみを検査します。</p><div id="packageRows"></div><p id="packageStatus" role="status">自動検査待ち</p></div><div class="card"><strong>実モデル接続チェック（Tiny-SD Q4F16）</strong><p>公開済みの学習済みONNXモデルの配布マニフェストと実ファイル応答を確認します。モデル本体はダウンロードしません。容量・Safari実行方式の条件を確認するまで取得を開始しません。</p><div id="realModelRows"></div><p id="realModelStatus" role="status">実モデル確認待ち</p><button id="runRealModelAudit">実モデルの配布情報を再確認</button><button id="runRealOnnxGraphAudit">実モデルファイル・構成を検査（重み取得なし）</button><button id="runTextEncoderRangePreflight">Text Encoderモデルファイルの容量・Range事前検査（重み取得なし）</button><button id="runTextEncoderSessionLoad">Text Encoder実セッション生成（モデル取得あり・最大96MiB）</button><button id="cancelTextEncoderSessionLoad" type="button" disabled>取得・生成を中止</button><button id="runUnetSessionLoad">U-Net実セッション生成（明示承認・最大512MiB）</button><button id="runVaeSessionLoad">VAE Decoder実セッション生成（明示承認・最大160MiB）</button><button id="cancelComponentSessionLoad" type="button" disabled>U-Net / VAE取得を中止</button><p id="componentSessionStatus" role="status">U-Net・VAE重みは未取得。各ボタンで個別に容量検査後、明示承認が必要です。</p>
 <div class="row" style="display:block;margin-top:12px"><label for="tinySdPrompt">実モデル画像生成プロンプト</label><textarea id="tinySdPrompt" rows="3" style="width:100%;box-sizing:border-box">a small white cat sitting beside the sea under a full moon, watercolor, detailed moonlit waves, dreamy mist</textarea><label for="tinySdSteps">推論ステップ数（初回は1〜4推奨）</label><input id="tinySdSteps" type="number" min="1" max="20" value="2" style="width:100%;box-sizing:border-box"><button id="runRealTinySdPipeline">学習済みモデルで画像生成を実行</button><button id="cancelRealTinySdPipeline" type="button" disabled>画像生成を中止</button><button id="releaseTinySdSessions" type="button">読込済みモデルを解放してメモリを空ける</button><p id="realTinySdPipelineStatus" role="status">Text Encoder・U-Net・VAE Decoderの実セッションが揃うと実行できます。</p><canvas id="realTinySdOutput" style="display:none;max-width:100%;height:auto;border-radius:12px"></canvas></div><p id="textEncoderSessionStatus" role="status">実モデル重みは未取得。容量検査・SHA-256照合を行い、明示確認後に取得します。</p><div id="realOnnxGraphRows"></div><p id="realOnnxGraphStatus" role="status">実ONNXグラフ検査待ち</p></div><div class="card"><strong>統合受入テスト（全14領域）</strong><p>Tokenizer・Scheduler・Text Encoder・U-Net・VAE・ONNX解析・セッション契約を一括実行します。通信やモデル重み取得は行わず、各モジュールの合成テストと接続契約を横断確認します。</p><div id="integrationAcceptanceRows"></div><p id="integrationAcceptanceStatus" role="status">統合テスト待機中</p><button id="runIntegrationAcceptance">全領域の統合受入テストを実行</button></div><div class="card"><strong>検査ログ</strong><div id="log">初期化完了。モデル重みは取得していません。</div></div>
 <script>
-(()=>{'use strict';window.__NEMU_IMAGE_ENGINE_VERSION__='3.971';
+(()=>{'use strict';window.__NEMU_IMAGE_ENGINE_VERSION__='3.972';
 /* The parser is exported immediately after its declaration below. */
 window.safeModelPath=(path)=>typeof path==='string'&&path.length>0&&!path.startsWith('/')&&!path.includes('\\')&&!/^[a-z][a-z0-9+.-]*:/i.test(path)&&!path.split('/').some(p=>p==='..'||p==='.'||p==='');
+
+/* Register the ONNX graph inspector before any other engine initialization can fail. */
+function inspectOnnxModelGraph(modelBytes,options={}){
+ const fail=reason=>({ok:false,reason,nodeCount:0,operators:[],opsets:[],inputs:0,outputs:0,initializers:0,initializerInfos:[],externalInitializers:[]});
+ const bytes=modelBytes instanceof Uint8Array?modelBytes:ArrayBuffer.isView(modelBytes)?new Uint8Array(modelBytes.buffer,modelBytes.byteOffset,modelBytes.byteLength):modelBytes instanceof ArrayBuffer?new Uint8Array(modelBytes):null;
+ const maxBytes=Number.isSafeInteger(options.maxModelBytes)?options.maxModelBytes:67108864;
+ const maxNodes=Number.isSafeInteger(options.maxNodes)?options.maxNodes:100000;
+ const maxInitializers=Number.isSafeInteger(options.maxInitializers)?options.maxInitializers:100000;
+ if(!bytes||bytes.byteLength===0)return fail('onnx-model-buffer-invalid');
+ if(bytes.byteLength>maxBytes)return fail('onnx-model-size-limit');
+ const readVarint=(b,state,end)=>{let value=0,mul=1;for(let i=0;i<10;i++){if(state.i>=end)throw Error('onnx-protobuf-truncated-varint');const x=b[state.i++];value+=(x&127)*mul;if(!Number.isSafeInteger(value))throw Error('onnx-protobuf-varint-overflow');if(!(x&128))return value;mul*=128;}throw Error('onnx-protobuf-varint-too-long');};
+ const fields=(b,start=0,end=b.length,visit)=>{const state={i:start};while(state.i<end){const tag=readVarint(b,state,end),field=Math.floor(tag/8),wire=tag&7;if(field<=0)throw Error('onnx-protobuf-invalid-tag');let value;if(wire===0)value=readVarint(b,state,end);else if(wire===1){if(state.i+8>end)throw Error('onnx-protobuf-truncated-fixed64');value=b.subarray(state.i,state.i+8);state.i+=8;}else if(wire===2){const n=readVarint(b,state,end);if(n>end-state.i)throw Error('onnx-protobuf-truncated-bytes');value=b.subarray(state.i,state.i+n);state.i+=n;}else if(wire===5){if(state.i+4>end)throw Error('onnx-protobuf-truncated-fixed32');value=b.subarray(state.i,state.i+4);state.i+=4;}else throw Error('onnx-protobuf-unsupported-wire-type');visit(field,wire,value);}if(state.i!==end)throw Error('onnx-protobuf-range-mismatch');};
+ const decodeString=b=>{try{return new TextDecoder('utf-8',{fatal:true}).decode(b);}catch(e){throw Error('onnx-protobuf-invalid-utf8');}};
+ const parseNode=b=>{let op='',domain='',name='',inputs=[],outputs=[];fields(b,0,b.length,(f,w,v)=>{if(w===2&&f===1)inputs.push(decodeString(v));else if(w===2&&f===2)outputs.push(decodeString(v));else if(w===2&&f===3)name=decodeString(v);else if(w===2&&f===4)op=decodeString(v);else if(w===2&&f===7)domain=decodeString(v);});if(!op)throw Error('onnx-node-op-type-missing');if(!outputs.length||outputs.some(x=>!x))throw Error('onnx-node-output-missing');return {op,domain:domain||'ai.onnx',name,inputs,outputs};};
+ const parseOpset=b=>{let domain='',version=0;fields(b,0,b.length,(f,w,v)=>{if(w===2&&f===1)domain=decodeString(v);else if(w===0&&f===2)version=v;});if(!version)throw Error('onnx-opset-version-missing');return {domain:domain||'ai.onnx',version};};
+ const safeExternalPath=x=>typeof x==='string'&&x.length>0&&x.length<=4096&&!x.startsWith('/')&&!x.includes('\\')&&!/^[a-z][a-z0-9+.-]*:/i.test(x)&&!x.replace(/^\.\//,'').split('/').some(p=>p==='..'||p==='.'||p==='');
+ const parseTensor=b=>{
+  const dimensions=[],externalData={};let dataType=null,name='',dataLocation=0,rawDataBytes=0;
+  const addDim=n=>{if(!Number.isSafeInteger(n)||n<0)throw Error('onnx-initializer-dimension-invalid');dimensions.push(n);};
+  fields(b,0,b.length,(f,w,v)=>{
+   if(f===1&&w===2){const st={i:0};while(st.i<v.length)addDim(readVarint(v,st,v.length));}
+   else if(f===1&&w===0)addDim(v);
+   else if(f===2&&w===0)dataType=v;
+   else if(f===8&&w===2)name=decodeString(v);
+   else if(f===9&&w===2)rawDataBytes=v.length;
+   else if(f===13&&w===2){let key='',value='';fields(v,0,v.length,(ef,ew,ev)=>{if(ef===1&&ew===2)key=decodeString(ev);else if(ef===2&&ew===2)value=decodeString(ev);});if(!key||Object.prototype.hasOwnProperty.call(externalData,key))throw Error('onnx-external-data-key-invalid');externalData[key]=value;}
+   else if(f===14&&w===0)dataLocation=v;
+  });
+  if(!name)throw Error('onnx-initializer-name-missing');
+  const hasExternalFields=Object.keys(externalData).length>0;
+  if(dataLocation!==0&&dataLocation!==1)throw Error('onnx-initializer-data-location-invalid');
+  if(hasExternalFields&&dataLocation!==1)throw Error('onnx-external-data-location-flag-missing');
+  const isExternal=dataLocation===1;
+  const rawLocation=externalData.location||'';
+  const location=rawLocation.startsWith('./')?rawLocation.slice(2):rawLocation;
+  const offset=externalData.offset===undefined?0:(externalData.offset.trim()===''?NaN:Number(externalData.offset));
+  const length=externalData.length===undefined?null:(externalData.length.trim()===''?NaN:Number(externalData.length));
+  const checksum=externalData.checksum===undefined?null:externalData.checksum;
+  if(isExternal&&(!safeExternalPath(location)||!Number.isSafeInteger(offset)||offset<0||(length!==null&&(!Number.isSafeInteger(length)||length<=0))||!Number.isSafeInteger(offset+(length||0))||(checksum!==null&&!/^[a-f0-9]{40}$/i.test(checksum))))throw Error('onnx-external-data-reference-invalid');
+  if(!isExternal&&hasExternalFields)throw Error('onnx-external-data-reference-without-external-location');
+  return {name,dataType,dimensions,rank:dimensions.length,external:isExternal,location:isExternal?location:null,offset:isExternal?offset:null,length:isExternal?length:null,checksum,rawDataBytes};
+ };
+ let graph=null,irVersion=0,opsets=[];
+ try{
+  fields(bytes,0,bytes.length,(f,w,v)=>{if(f===1&&w===0)irVersion=v;else if(f===7&&w===2){if(graph)throw Error('onnx-multiple-graphs');graph=v;}else if(f===8&&w===2)opsets.push(parseOpset(v));});
+  if(!graph)throw Error('onnx-graph-missing');
+  const parseValueInfo=b=>{
+   let name='',typeBytes=null;
+   fields(b,0,b.length,(f,w,v)=>{if(f===1&&w===2)name=decodeString(v);else if(f===2&&w===2)typeBytes=v;});
+   if(!name)throw Error('onnx-value-info-name-missing');
+   let tensorBytes=null;
+   if(typeBytes)fields(typeBytes,0,typeBytes.length,(f,w,v)=>{if(f===1&&w===2)tensorBytes=v;});
+   let elemType=null,dims=[];
+   if(tensorBytes)fields(tensorBytes,0,tensorBytes.length,(f,w,v)=>{
+    if(f===1&&w===0)elemType=v;
+    else if(f===2&&w===2)fields(v,0,v.length,(df,dw,dv)=>{
+     if(df!==1||dw!==2)return;
+     let dimValue=null,dimParam=null;
+     fields(dv,0,dv.length,(xf,xw,xv)=>{if(xf===1&&xw===0)dimValue=xv;else if(xf===2&&xw===2)dimParam=decodeString(xv);});
+     dims.push(dimValue!==null?dimValue:dimParam!==null?dimParam:null);
+    });
+   });
+   return {name,elemType,dimensions:dims,rank:dims.length,shapeKnown:dims.length>0&&dims.every(x=>typeof x==='number'),shapeComplete:dims.length>0&&dims.every(x=>x!==null)};
+  };
+  const nodes=[],operatorCounts=new Map(),inputInfos=[],outputInfos=[],valueInfos=[],initializerInfos=[];let inputs=0,outputs=0,initializers=0,valueInfoCount=0,graphName='';
+  const maxValueInfos=Number.isSafeInteger(options.maxValueInfos)?Math.max(0,Math.min(100000,options.maxValueInfos)):100000;
+  fields(graph,0,graph.length,(f,w,v)=>{
+   if(f===1&&w===2){if(nodes.length>=maxNodes)throw Error('onnx-node-count-limit');const node=parseNode(v);nodes.push(node);operatorCounts.set(node.domain+':'+node.op,(operatorCounts.get(node.domain+':'+node.op)||0)+1);}
+   else if(f===2&&w===2)graphName=decodeString(v);
+   else if(f===5&&w===2){initializers++;if(initializers>maxInitializers)throw Error('onnx-initializer-count-limit');initializerInfos.push(parseTensor(v));}
+   else if(f===11&&w===2){inputs++;if(inputInfos.length<512)inputInfos.push(parseValueInfo(v));}
+   else if(f===12&&w===2){outputs++;if(outputInfos.length<512)outputInfos.push(parseValueInfo(v));}
+   else if(f===13&&w===2){valueInfoCount++;if(valueInfoCount>maxValueInfos)throw Error('onnx-value-info-count-limit');if(valueInfos.length<maxValueInfos)valueInfos.push(parseValueInfo(v));}
+  });
+  const customDomains=Array.from(new Set(nodes.map(n=>n.domain).filter(d=>d!=='ai.onnx'&&d!=='')));
+  const externalInitializers=initializerInfos.filter(x=>x.external);
+  const topology=analyzeOnnxGraphTopology({nodes,inputInfos,outputInfos,initializerInfos});
+  const valueMetadata=analyzeOnnxValueMetadata({nodes,inputInfos,outputInfos,valueInfos,initializerInfos});
+  return {ok:true,irVersion,graphName,nodeCount:nodes.length,inputs,outputs,initializers,inputInfos,outputInfos,valueInfos,valueInfoCount,initializerInfos,externalInitializers,externalDataCount:externalInitializers.length,ioMetadataComplete:inputInfos.length===inputs&&outputInfos.length===outputs,valueInfoMetadataComplete:valueInfos.length===valueInfoCount,initializerMetadataComplete:initializerInfos.length===initializers,topology,valueMetadata,opsets,operators:Array.from(operatorCounts,([name,count])=>({name,count})),customDomains,requiresCustomOperator:customDomains.length>0,modelBytes:bytes.byteLength,staticInspection:true,executionSupportVerified:false};
+ }catch(e){return fail(String(e&&e.message||e));}
+}
+
+window.__NEMU_ONNX_GRAPH_INSPECTOR__=inspectOnnxModelGraph;
 const $=id=>document.getElementById(id);const log=s=>$('log').textContent+='\\n'+s;const row=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);$('rows').append(d)};
 async function run(){const btn=$('run');btn.disabled=true;$('rows').replaceChildren();$('log').textContent='診断開始（モデル通信なし）';$('status').textContent='検査中…';let gpu=false,gpuDevice=false,webgl=false,wasm=false,sab=false,compute=false,fp16=false,quota=null;
 try{wasm=typeof WebAssembly==='object'&&WebAssembly.validate(Uint8Array.from([0,97,115,109,1,0,0,0]));}catch{}
@@ -942,87 +1025,7 @@ function runOnnxValueMetadataSelfTest(){
  return {ok:valid.ok&&valid.annotatedValueCount===2&&valid.totalNodeOutputs===2&&valid.unannotatedValueCount===0&&!conflict.ok&&conflict.conflicts.length===1&&missing.ok&&missing.unannotatedValueCount===1,valid:valid.ok,intermediateShapeResolved:valid.nodeOutputMetadata[0]?.metadata?.dimensions?.join(',')==='1,4',initializerShapeResolved:valid.nodeOutputMetadata[1]?.metadata?.dimensions?.join(',')==='1,4',conflictRejected:!conflict.ok,missingMetadataReported:missing.unannotatedValueCount===1,coverage:valid.coverage};
 }
 window.__NEMU_ONNX_VALUE_METADATA_SELF_TEST__=runOnnxValueMetadataSelfTest;
-function inspectOnnxModelGraph(modelBytes,options={}){
- const fail=reason=>({ok:false,reason,nodeCount:0,operators:[],opsets:[],inputs:0,outputs:0,initializers:0,initializerInfos:[],externalInitializers:[]});
- const bytes=modelBytes instanceof Uint8Array?modelBytes:ArrayBuffer.isView(modelBytes)?new Uint8Array(modelBytes.buffer,modelBytes.byteOffset,modelBytes.byteLength):modelBytes instanceof ArrayBuffer?new Uint8Array(modelBytes):null;
- const maxBytes=Number.isSafeInteger(options.maxModelBytes)?options.maxModelBytes:67108864;
- const maxNodes=Number.isSafeInteger(options.maxNodes)?options.maxNodes:100000;
- const maxInitializers=Number.isSafeInteger(options.maxInitializers)?options.maxInitializers:100000;
- if(!bytes||bytes.byteLength===0)return fail('onnx-model-buffer-invalid');
- if(bytes.byteLength>maxBytes)return fail('onnx-model-size-limit');
- const readVarint=(b,state,end)=>{let value=0,mul=1;for(let i=0;i<10;i++){if(state.i>=end)throw Error('onnx-protobuf-truncated-varint');const x=b[state.i++];value+=(x&127)*mul;if(!Number.isSafeInteger(value))throw Error('onnx-protobuf-varint-overflow');if(!(x&128))return value;mul*=128;}throw Error('onnx-protobuf-varint-too-long');};
- const fields=(b,start=0,end=b.length,visit)=>{const state={i:start};while(state.i<end){const tag=readVarint(b,state,end),field=Math.floor(tag/8),wire=tag&7;if(field<=0)throw Error('onnx-protobuf-invalid-tag');let value;if(wire===0)value=readVarint(b,state,end);else if(wire===1){if(state.i+8>end)throw Error('onnx-protobuf-truncated-fixed64');value=b.subarray(state.i,state.i+8);state.i+=8;}else if(wire===2){const n=readVarint(b,state,end);if(n>end-state.i)throw Error('onnx-protobuf-truncated-bytes');value=b.subarray(state.i,state.i+n);state.i+=n;}else if(wire===5){if(state.i+4>end)throw Error('onnx-protobuf-truncated-fixed32');value=b.subarray(state.i,state.i+4);state.i+=4;}else throw Error('onnx-protobuf-unsupported-wire-type');visit(field,wire,value);}if(state.i!==end)throw Error('onnx-protobuf-range-mismatch');};
- const decodeString=b=>{try{return new TextDecoder('utf-8',{fatal:true}).decode(b);}catch(e){throw Error('onnx-protobuf-invalid-utf8');}};
- const parseNode=b=>{let op='',domain='',name='',inputs=[],outputs=[];fields(b,0,b.length,(f,w,v)=>{if(w===2&&f===1)inputs.push(decodeString(v));else if(w===2&&f===2)outputs.push(decodeString(v));else if(w===2&&f===3)name=decodeString(v);else if(w===2&&f===4)op=decodeString(v);else if(w===2&&f===7)domain=decodeString(v);});if(!op)throw Error('onnx-node-op-type-missing');if(!outputs.length||outputs.some(x=>!x))throw Error('onnx-node-output-missing');return {op,domain:domain||'ai.onnx',name,inputs,outputs};};
- const parseOpset=b=>{let domain='',version=0;fields(b,0,b.length,(f,w,v)=>{if(w===2&&f===1)domain=decodeString(v);else if(w===0&&f===2)version=v;});if(!version)throw Error('onnx-opset-version-missing');return {domain:domain||'ai.onnx',version};};
- const safeExternalPath=x=>typeof x==='string'&&x.length>0&&x.length<=4096&&!x.startsWith('/')&&!x.includes('\\')&&!/^[a-z][a-z0-9+.-]*:/i.test(x)&&!x.replace(/^\.\//,'').split('/').some(p=>p==='..'||p==='.'||p==='');
- const parseTensor=b=>{
-  const dimensions=[],externalData={};let dataType=null,name='',dataLocation=0,rawDataBytes=0;
-  const addDim=n=>{if(!Number.isSafeInteger(n)||n<0)throw Error('onnx-initializer-dimension-invalid');dimensions.push(n);};
-  fields(b,0,b.length,(f,w,v)=>{
-   if(f===1&&w===2){const st={i:0};while(st.i<v.length)addDim(readVarint(v,st,v.length));}
-   else if(f===1&&w===0)addDim(v);
-   else if(f===2&&w===0)dataType=v;
-   else if(f===8&&w===2)name=decodeString(v);
-   else if(f===9&&w===2)rawDataBytes=v.length;
-   else if(f===13&&w===2){let key='',value='';fields(v,0,v.length,(ef,ew,ev)=>{if(ef===1&&ew===2)key=decodeString(ev);else if(ef===2&&ew===2)value=decodeString(ev);});if(!key||Object.prototype.hasOwnProperty.call(externalData,key))throw Error('onnx-external-data-key-invalid');externalData[key]=value;}
-   else if(f===14&&w===0)dataLocation=v;
-  });
-  if(!name)throw Error('onnx-initializer-name-missing');
-  const hasExternalFields=Object.keys(externalData).length>0;
-  if(dataLocation!==0&&dataLocation!==1)throw Error('onnx-initializer-data-location-invalid');
-  if(hasExternalFields&&dataLocation!==1)throw Error('onnx-external-data-location-flag-missing');
-  const isExternal=dataLocation===1;
-  const rawLocation=externalData.location||'';
-  const location=rawLocation.startsWith('./')?rawLocation.slice(2):rawLocation;
-  const offset=externalData.offset===undefined?0:(externalData.offset.trim()===''?NaN:Number(externalData.offset));
-  const length=externalData.length===undefined?null:(externalData.length.trim()===''?NaN:Number(externalData.length));
-  const checksum=externalData.checksum===undefined?null:externalData.checksum;
-  if(isExternal&&(!safeExternalPath(location)||!Number.isSafeInteger(offset)||offset<0||(length!==null&&(!Number.isSafeInteger(length)||length<=0))||!Number.isSafeInteger(offset+(length||0))||(checksum!==null&&!/^[a-f0-9]{40}$/i.test(checksum))))throw Error('onnx-external-data-reference-invalid');
-  if(!isExternal&&hasExternalFields)throw Error('onnx-external-data-reference-without-external-location');
-  return {name,dataType,dimensions,rank:dimensions.length,external:isExternal,location:isExternal?location:null,offset:isExternal?offset:null,length:isExternal?length:null,checksum,rawDataBytes};
- };
- let graph=null,irVersion=0,opsets=[];
- try{
-  fields(bytes,0,bytes.length,(f,w,v)=>{if(f===1&&w===0)irVersion=v;else if(f===7&&w===2){if(graph)throw Error('onnx-multiple-graphs');graph=v;}else if(f===8&&w===2)opsets.push(parseOpset(v));});
-  if(!graph)throw Error('onnx-graph-missing');
-  const parseValueInfo=b=>{
-   let name='',typeBytes=null;
-   fields(b,0,b.length,(f,w,v)=>{if(f===1&&w===2)name=decodeString(v);else if(f===2&&w===2)typeBytes=v;});
-   if(!name)throw Error('onnx-value-info-name-missing');
-   let tensorBytes=null;
-   if(typeBytes)fields(typeBytes,0,typeBytes.length,(f,w,v)=>{if(f===1&&w===2)tensorBytes=v;});
-   let elemType=null,dims=[];
-   if(tensorBytes)fields(tensorBytes,0,tensorBytes.length,(f,w,v)=>{
-    if(f===1&&w===0)elemType=v;
-    else if(f===2&&w===2)fields(v,0,v.length,(df,dw,dv)=>{
-     if(df!==1||dw!==2)return;
-     let dimValue=null,dimParam=null;
-     fields(dv,0,dv.length,(xf,xw,xv)=>{if(xf===1&&xw===0)dimValue=xv;else if(xf===2&&xw===2)dimParam=decodeString(xv);});
-     dims.push(dimValue!==null?dimValue:dimParam!==null?dimParam:null);
-    });
-   });
-   return {name,elemType,dimensions:dims,rank:dims.length,shapeKnown:dims.length>0&&dims.every(x=>typeof x==='number'),shapeComplete:dims.length>0&&dims.every(x=>x!==null)};
-  };
-  const nodes=[],operatorCounts=new Map(),inputInfos=[],outputInfos=[],valueInfos=[],initializerInfos=[];let inputs=0,outputs=0,initializers=0,valueInfoCount=0,graphName='';
-  const maxValueInfos=Number.isSafeInteger(options.maxValueInfos)?Math.max(0,Math.min(100000,options.maxValueInfos)):100000;
-  fields(graph,0,graph.length,(f,w,v)=>{
-   if(f===1&&w===2){if(nodes.length>=maxNodes)throw Error('onnx-node-count-limit');const node=parseNode(v);nodes.push(node);operatorCounts.set(node.domain+':'+node.op,(operatorCounts.get(node.domain+':'+node.op)||0)+1);}
-   else if(f===2&&w===2)graphName=decodeString(v);
-   else if(f===5&&w===2){initializers++;if(initializers>maxInitializers)throw Error('onnx-initializer-count-limit');initializerInfos.push(parseTensor(v));}
-   else if(f===11&&w===2){inputs++;if(inputInfos.length<512)inputInfos.push(parseValueInfo(v));}
-   else if(f===12&&w===2){outputs++;if(outputInfos.length<512)outputInfos.push(parseValueInfo(v));}
-   else if(f===13&&w===2){valueInfoCount++;if(valueInfoCount>maxValueInfos)throw Error('onnx-value-info-count-limit');if(valueInfos.length<maxValueInfos)valueInfos.push(parseValueInfo(v));}
-  });
-  const customDomains=Array.from(new Set(nodes.map(n=>n.domain).filter(d=>d!=='ai.onnx'&&d!=='')));
-  const externalInitializers=initializerInfos.filter(x=>x.external);
-  const topology=analyzeOnnxGraphTopology({nodes,inputInfos,outputInfos,initializerInfos});
-  const valueMetadata=analyzeOnnxValueMetadata({nodes,inputInfos,outputInfos,valueInfos,initializerInfos});
-  return {ok:true,irVersion,graphName,nodeCount:nodes.length,inputs,outputs,initializers,inputInfos,outputInfos,valueInfos,valueInfoCount,initializerInfos,externalInitializers,externalDataCount:externalInitializers.length,ioMetadataComplete:inputInfos.length===inputs&&outputInfos.length===outputs,valueInfoMetadataComplete:valueInfos.length===valueInfoCount,initializerMetadataComplete:initializerInfos.length===initializers,topology,valueMetadata,opsets,operators:Array.from(operatorCounts,([name,count])=>({name,count})),customDomains,requiresCustomOperator:customDomains.length>0,modelBytes:bytes.byteLength,staticInspection:true,executionSupportVerified:false};
- }catch(e){return fail(String(e&&e.message||e));}
-}
 
-window.__NEMU_ONNX_GRAPH_INSPECTOR__=inspectOnnxModelGraph;
 
 function runOnnxGraphIoParserSelfTest(){
  const enc=new TextEncoder();
@@ -2791,7 +2794,7 @@ async function ensureTinySdImageModelsReady(){
  }
 }
 
-/* 3.971: local-only bridge with one-step model preparation. */
+/* 3.972: local-only bridge with one-step model preparation. */
 window.addEventListener('message',async event=>{
  const data=event.data;
  if(event.origin!==location.origin||event.source!==window.parent||!data||data.type!=='NEMU_TINY_SD_GENERATE')return;
@@ -3314,7 +3317,7 @@ function planSequentialModelAcquisition(stages,storageFreeBytes,options={}){
 window.__NEMU_PLAN_SEQUENTIAL_MODEL_ACQUISITION__=planSequentialModelAcquisition;
 
 async function fetchAndInspectTinySdOnnxComponent(component,options={}){
- /* 3.971: use the exported iframe-global parser exclusively; do not depend on lexical scope. */
+ /* 3.972: use the exported iframe-global parser exclusively; do not depend on lexical scope. */
  const graphInspector=window.__NEMU_ONNX_GRAPH_INSPECTOR__||(typeof inspectOnnxModelGraph==='function'?inspectOnnxModelGraph:null);
  if(typeof graphInspector!=='function')return {ok:false,component,reason:'onnx-graph-inspector-definition-missing',downloadedBytes:0,graph:null};
  const fail=reason=>({ok:false,component,reason,downloadedBytes:0,graph:null});
@@ -3348,17 +3351,17 @@ async function fetchAndInspectTinySdOnnxComponent(component,options={}){
  return {ok:true,component:component.id,path:component.path,downloadedBytes:size,modelBytes:retainedModelBytes,graph:{irVersion:graph.irVersion,opsets:graph.opsets,nodeCount:graph.nodeCount,inputs:graph.inputInfos,outputs:graph.outputInfos,initializerCount:graph.initializers,externalInitializerCount:graph.externalDataCount,externalInitializers:graph.externalInitializers.map(x=>({name:x.name,location:x.location,offset:x.offset,length:x.length,checksum:x.checksum||null,checksumPresent:!!x.checksum})),externalDataBytesDeclared:externalBytes,operators:graph.operators,customDomains:graph.customDomains},compatibility:{status:compatibility.status,knownOperators:compatibility.knownOperators,unknownOperators:compatibility.unknownOperators,issues:compatibility.issues},quantizedOperators,executionSupportVerified:false,weightsDownloaded:false};
 }
 window.__NEMU_FETCH_INSPECT_TINY_SD_ONNX_COMPONENT__=fetchAndInspectTinySdOnnxComponent;
- /* 3.971: fail-closed bootstrap contract; a loaded iframe is not ready unless all bridge-critical symbols exist. */
+ /* 3.972: fail-closed bootstrap contract; a loaded iframe is not ready unless all bridge-critical symbols exist. */
  window.__NEMU_IMAGE_ENGINE_BOOTSTRAP_AUDIT__=(()=>{
   const checks=[
-   {name:'engine-version',ok:window.__NEMU_IMAGE_ENGINE_VERSION__==='3.971'},
+   {name:'engine-version',ok:window.__NEMU_IMAGE_ENGINE_VERSION__==='3.972'},
    {name:'onnx-graph-inspector',ok:typeof window.__NEMU_ONNX_GRAPH_INSPECTOR__==='function'},
    {name:'onnx-graph-parser',ok:typeof inspectOnnxModelGraph==='function'},
    {name:'safe-model-path',ok:typeof window.safeModelPath==='function'},
    {name:'model-fetch-inspector',ok:typeof window.__NEMU_FETCH_INSPECT_TINY_SD_ONNX_COMPONENT__==='function'},
    {name:'image-generation-entrypoint',ok:typeof window.__NEMU_RUN_REAL_TINY_SD_IMAGE_GENERATION__==='function'}
   ];
-  return {version:'3.971',ok:checks.every(x=>x.ok),checks,checkedAt:new Date().toISOString()};
+  return {version:'3.972',ok:checks.every(x=>x.ok),checks,checkedAt:new Date().toISOString()};
  })();
  window.__NEMU_IMAGE_ENGINE_BOOTSTRAP_AUDIT__.checks.forEach(x=>{if(!x.ok)log('BOOTSTRAP ERROR '+x.name);});
 
@@ -4139,7 +4142,7 @@ async function runTinySdIntegrationAcceptanceSuite(){
  }
  const passed=results.filter(x=>x.ok).length;
  const kernelGate=window.__NEMU_TINY_SD_QUANTIZED_KERNEL_GATE__||null;
- const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.971-embedded-q4f16-model-audit',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
+ const report={suite:'NEMU Tiny-SD Integration Acceptance Suite',version:'3.972-embedded-q4f16-model-audit',ok:passed===tests.length,passed,total:tests.length,failed:tests.length-passed,results,quantizedKernelGate:kernelGate,actualWeightsDownloaded:false,actualModelSessionCreated:false,actualInferenceVerified:false,learnedImageGenerationVerified:false,scope:'offline synthetic fixtures and local contracts only'};
  window.__NEMU_TINY_SD_INTEGRATION_ACCEPTANCE__=report;
  const host=$('integrationAcceptanceRows'),status=$('integrationAcceptanceStatus');
  if(host&&status){
@@ -4325,7 +4328,7 @@ async function runRealModelManifestAudit(){
   window.parent.postMessage({
    type:"NEMU_IMAGE_ENGINE_REPORT",
    report:{
-    version:"3.971-q4f16-block32-probe",
+    version:"3.972-q4f16-block32-probe",
     status:result.ok?"実モデル配布情報の確認完了":"実モデル配布情報の確認に一部失敗",
     failed:!result.ok,
     realModelAudit:{
