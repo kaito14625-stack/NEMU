@@ -10,6 +10,7 @@ on:
       - "engineering.js"
       - "nemu-core-diagnostics.js"
       - "nemu-companion-shell.js"
+      - "nemu-watch-bridge.js"
       - "nemu-test-sw.js"
       - "test346.webmanifest"
       - ".github/workflows/nemu-test-validation.yml"
@@ -61,6 +62,9 @@ jobs:
       - name: Check NEMU companion shell syntax
         run: node --check nemu-companion-shell.js
 
+      - name: Check NEMU Watch bridge syntax
+        run: node --check nemu-watch-bridge.js
+
       - name: Check NEMU TEST service worker syntax
         run: node --check nemu-test-sw.js
 
@@ -81,6 +85,10 @@ jobs:
           grep -Fq 'NEMU TEST layout pass' nemu-companion-shell.js
           grep -Fq 'overflow-wrap:anywhere' nemu-companion-shell.js
           grep -Fq 'min-height:40px' nemu-companion-shell.js
+          grep -Fq 'nemu-watch-bridge.js?v=20261225-1' test346.html
+          grep -Fq 'nemu-test-shell-v7' nemu-test-sw.js
+          grep -Fq 'schema:"nemu.watch.snapshot"' nemu-watch-bridge.js
+          grep -Fq 'WatchConnectivity未接続を明示' nemu-watch-bridge.js
           grep -Fq 'speechFinished?.()' test346.html
           grep -Fq 'window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();' test346.html
           echo "Required NEMU safeguards are present."
