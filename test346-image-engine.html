@@ -13,8 +13,7 @@
 <div class="row" style="display:block;margin-top:12px"><label for="tinySdPrompt">実モデル画像生成プロンプト</label><textarea id="tinySdPrompt" rows="3" style="width:100%;box-sizing:border-box">a small white cat sitting beside the sea under a full moon, watercolor, detailed moonlit waves, dreamy mist</textarea><label for="tinySdSteps">推論ステップ数（初回は1〜4推奨）</label><input id="tinySdSteps" type="number" min="1" max="20" value="2" style="width:100%;box-sizing:border-box"><button id="runRealTinySdPipeline">学習済みモデルで画像生成を実行</button><button id="cancelRealTinySdPipeline" type="button" disabled>画像生成を中止</button><button id="releaseTinySdSessions" type="button">読込済みモデルを解放してメモリを空ける</button><p id="realTinySdPipelineStatus" role="status">Text Encoder・U-Net・VAE Decoderの実セッションが揃うと実行できます。</p><canvas id="realTinySdOutput" style="display:none;max-width:100%;height:auto;border-radius:12px"></canvas></div><p id="textEncoderSessionStatus" role="status">実モデル重みは未取得。容量検査・SHA-256照合を行い、明示確認後に取得します。</p><div id="realOnnxGraphRows"></div><p id="realOnnxGraphStatus" role="status">実ONNXグラフ検査待ち</p></div><div class="card"><strong>統合受入テスト（全14領域）</strong><p>Tokenizer・Scheduler・Text Encoder・U-Net・VAE・ONNX解析・セッション契約を一括実行します。通信やモデル重み取得は行わず、各モジュールの合成テストと接続契約を横断確認します。</p><div id="integrationAcceptanceRows"></div><p id="integrationAcceptanceStatus" role="status">統合テスト待機中</p><button id="runIntegrationAcceptance">全領域の統合受入テストを実行</button></div><div class="card"><strong>検査ログ</strong><div id="log">初期化完了。モデル重みは取得していません。</div></div>
 <script>
 (()=>{'use strict';window.__NEMU_IMAGE_ENGINE_VERSION__='3.971';
-/* Publish the hoisted parser before diagnostic/bootstrap code can abort this IIFE. */
-window.__NEMU_ONNX_GRAPH_INSPECTOR__=inspectOnnxModelGraph;
+/* The parser is exported immediately after its declaration below. */
 window.safeModelPath=(path)=>typeof path==='string'&&path.length>0&&!path.startsWith('/')&&!path.includes('\\')&&!/^[a-z][a-z0-9+.-]*:/i.test(path)&&!path.split('/').some(p=>p==='..'||p==='.'||p==='');
 const $=id=>document.getElementById(id);const log=s=>$('log').textContent+='\\n'+s;const row=(k,v,c='')=>{const d=document.createElement('div');d.className='row';const a=document.createElement('span'),b=document.createElement('span');a.textContent=k;b.className='value '+c;b.textContent=v;d.append(a,b);$('rows').append(d)};
 async function run(){const btn=$('run');btn.disabled=true;$('rows').replaceChildren();$('log').textContent='診断開始（モデル通信なし）';$('status').textContent='検査中…';let gpu=false,gpuDevice=false,webgl=false,wasm=false,sab=false,compute=false,fp16=false,quota=null;
@@ -3349,17 +3348,17 @@ async function fetchAndInspectTinySdOnnxComponent(component,options={}){
  return {ok:true,component:component.id,path:component.path,downloadedBytes:size,modelBytes:retainedModelBytes,graph:{irVersion:graph.irVersion,opsets:graph.opsets,nodeCount:graph.nodeCount,inputs:graph.inputInfos,outputs:graph.outputInfos,initializerCount:graph.initializers,externalInitializerCount:graph.externalDataCount,externalInitializers:graph.externalInitializers.map(x=>({name:x.name,location:x.location,offset:x.offset,length:x.length,checksum:x.checksum||null,checksumPresent:!!x.checksum})),externalDataBytesDeclared:externalBytes,operators:graph.operators,customDomains:graph.customDomains},compatibility:{status:compatibility.status,knownOperators:compatibility.knownOperators,unknownOperators:compatibility.unknownOperators,issues:compatibility.issues},quantizedOperators,executionSupportVerified:false,weightsDownloaded:false};
 }
 window.__NEMU_FETCH_INSPECT_TINY_SD_ONNX_COMPONENT__=fetchAndInspectTinySdOnnxComponent;
- /* 3.970: fail-closed bootstrap contract; a loaded iframe is not ready unless all bridge-critical symbols exist. */
+ /* 3.971: fail-closed bootstrap contract; a loaded iframe is not ready unless all bridge-critical symbols exist. */
  window.__NEMU_IMAGE_ENGINE_BOOTSTRAP_AUDIT__=(()=>{
   const checks=[
-   {name:'engine-version',ok:window.__NEMU_IMAGE_ENGINE_VERSION__==='3.970'},
+   {name:'engine-version',ok:window.__NEMU_IMAGE_ENGINE_VERSION__==='3.971'},
    {name:'onnx-graph-inspector',ok:typeof window.__NEMU_ONNX_GRAPH_INSPECTOR__==='function'},
    {name:'onnx-graph-parser',ok:typeof inspectOnnxModelGraph==='function'},
    {name:'safe-model-path',ok:typeof window.safeModelPath==='function'},
    {name:'model-fetch-inspector',ok:typeof window.__NEMU_FETCH_INSPECT_TINY_SD_ONNX_COMPONENT__==='function'},
    {name:'image-generation-entrypoint',ok:typeof window.__NEMU_RUN_REAL_TINY_SD_IMAGE_GENERATION__==='function'}
   ];
-  return {version:'3.970',ok:checks.every(x=>x.ok),checks,checkedAt:new Date().toISOString()};
+  return {version:'3.971',ok:checks.every(x=>x.ok),checks,checkedAt:new Date().toISOString()};
  })();
  window.__NEMU_IMAGE_ENGINE_BOOTSTRAP_AUDIT__.checks.forEach(x=>{if(!x.ok)log('BOOTSTRAP ERROR '+x.name);});
 
