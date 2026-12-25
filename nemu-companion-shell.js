@@ -47,6 +47,45 @@
     #nemuCompanionTools4100{position:fixed;top:max(8px,env(safe-area-inset-top));right:9px;z-index:45;display:flex;gap:6px}
     #nemuCompanionTools4100 button{padding:7px 10px;border:1px solid #d2edff66;border-radius:18px;background:#10244dcc;color:#f4fbff;font-size:12px;box-shadow:0 3px 14px #07132f55}
     #nemuCompanionShellStatus4100{position:fixed;left:9px;top:max(10px,env(safe-area-inset-top));z-index:44;max-width:48vw;padding:5px 8px;border-radius:12px;background:#10244d99;color:#d8edff;font-size:9px;pointer-events:none}
+
+    /* NEMU TEST layout pass: prevent clipped text and make controls consistently tappable. */
+    body.nemu-companion-mode,body.nemu-companion-mode *{min-width:0}
+    body.nemu-companion-mode .chat,body.nemu-companion-mode .menu-drawer,body.nemu-companion-mode .tools,body.nemu-companion-mode .panel,body.nemu-companion-mode .panel-card{box-sizing:border-box;max-width:100%}
+    body.nemu-companion-mode .chat{width:100%;overflow:visible}
+    body.nemu-companion-mode .input-area{width:100%;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+    body.nemu-companion-mode #input{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+    body.nemu-companion-mode button,body.nemu-companion-mode [role="button"]{min-height:38px;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.25}
+    body.nemu-companion-mode button:focus-visible,body.nemu-companion-mode summary:focus-visible,body.nemu-companion-mode input:focus-visible,body.nemu-companion-mode textarea:focus-visible,body.nemu-companion-mode select:focus-visible{outline:2px solid #bcecff;outline-offset:2px}
+    body.nemu-companion-mode .menu-drawer{max-height:46svh;display:flex;flex-direction:column}
+    body.nemu-companion-mode .menu-drawer>summary{min-height:42px;flex:0 0 auto}
+    body.nemu-companion-mode .tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:2px 8px 9px;max-height:calc(46svh - 44px);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+    body.nemu-companion-mode .tools>.tool-category{grid-column:auto;min-width:0;padding:8px}
+    body.nemu-companion-mode .tool-category h3{font-size:10px;line-height:1.35;overflow-wrap:anywhere}
+    body.nemu-companion-mode .tool-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+    body.nemu-companion-mode .tools button{min-height:40px;padding:7px 5px;font-size:10px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+    body.nemu-companion-mode .tools>button{grid-column:1/-1;min-height:42px}
+    body.nemu-companion-mode .panel{padding:max(12px,env(safe-area-inset-top)) 10px max(14px,env(safe-area-inset-bottom));overflow-x:hidden}
+    body.nemu-companion-mode .panel-card{width:100%;max-width:570px;padding:14px;overflow-wrap:anywhere}
+    body.nemu-companion-mode .panel-card *{max-width:100%;overflow-wrap:anywhere}
+    body.nemu-companion-mode .panel-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+    body.nemu-companion-mode .panel-actions button{min-width:0;min-height:40px;padding:8px 6px;font-size:11px}
+    body.nemu-companion-mode .card-item,body.nemu-companion-mode .test-result,body.nemu-companion-mode .panel-text{overflow-wrap:anywhere;word-break:break-word}
+    body.nemu-companion-mode pre,body.nemu-companion-mode code,body.nemu-companion-mode .dc-table-wrap,body.nemu-companion-mode .art-reference-grid{max-width:100%;overflow-x:auto}
+    body.nemu-companion-mode table{max-width:100%;display:block;overflow-x:auto}
+    body.nemu-companion-mode img,body.nemu-companion-mode canvas,body.nemu-companion-mode video{max-width:100%;height:auto}
+    body.nemu-companion-mode input,body.nemu-companion-mode textarea,body.nemu-companion-mode select{max-width:100%;min-width:0}
+    #nemuCompanionBubble4100{overflow-wrap:anywhere;word-break:break-word;overscroll-behavior:contain}
+    @media(max-width:370px){
+     body.nemu-companion-mode .tools{grid-template-columns:minmax(0,1fr)}
+     body.nemu-companion-mode .tools>.tool-category{grid-column:1}
+     body.nemu-companion-mode .panel-actions{grid-template-columns:minmax(0,1fr)}
+     body.nemu-companion-mode .tool-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+    @media(max-height:620px){
+     body.nemu-companion-mode #mascot{top:53%!important;transform:translate(-50%,-50%) scale(.78)!important}
+     body.nemu-companion-mode .menu-drawer{max-height:40svh}
+     body.nemu-companion-mode .tools{max-height:calc(40svh - 44px)}
+    }
     @keyframes nemuBubbleIn4100{from{opacity:0;transform:translate(-50%,6px) scale(.97)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
     @media(prefers-reduced-motion:reduce){#${BUBBLE_ID}.visible{animation:none}}
    `;
@@ -171,5 +210,5 @@
   }else if(status)status.textContent="NEMU · この環境ではオフライン保存非対応";
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
- window.NEMU_COMPANION_SHELL_4100={version:"1.4.0",showBubble,speechStarted,speechFinished,selfTest,boot};
+ window.NEMU_COMPANION_SHELL_4100={version:"1.5.0",showBubble,speechStarted,speechFinished,selfTest,boot};
 })();
