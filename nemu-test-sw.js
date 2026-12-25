@@ -3,7 +3,7 @@
  * Caches the TEST app shell and icon; does not cache model weights or user data.
  */
 "use strict";
-const CACHE_NAME="nemu-test-shell-v2";
+const CACHE_NAME="nemu-test-shell-v3";
 const PAGE_URL=new URL("./test346.html",self.location.href).href;
 const ASSETS=[
  PAGE_URL,
