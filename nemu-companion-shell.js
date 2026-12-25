@@ -21,6 +21,7 @@
     body.nemu-companion-mode #messages,
     body.nemu-companion-mode .voice-controls,
     body.nemu-companion-mode .voice-settings {display:none!important}
+    body.nemu-companion-mode .voice-settings[open]{display:block!important;position:fixed;left:3vw;right:3vw;bottom:82px;width:auto;z-index:48;background:#142b55f5}
     body.nemu-companion-mode .chat{flex:1;min-height:0;padding:0 12px max(8px,env(safe-area-inset-bottom));}
     body.nemu-companion-mode .input-area{padding:8px 0 7px;gap:8px;align-items:center;}
     body.nemu-companion-mode #input{height:44px;min-height:44px;border-radius:22px;background:#101e43d9;border-color:#a9dcff88;}
@@ -53,14 +54,14 @@
    tools.innerHTML='<button type="button" id="nemuCompanionVoice4100" aria-label="NEMUの音声切替">🔊</button><button type="button" id="nemuCompanionVoiceSettings4100" aria-label="声の設定">声</button>';
    document.body.append(tools);
    $("nemuCompanionVoice4100").addEventListener("click",()=>{$("voiceButton")?.click();syncVoiceButton();});
-   $("nemuCompanionVoiceSettings4100").addEventListener("click",()=>{const d=document.querySelector(".voice-settings");if(d){d.style.display="block";d.open=!d.open;}});
+   $("nemuCompanionVoiceSettings4100").addEventListener("click",()=>{const d=document.querySelector(".voice-settings");if(d){d.open=!d.open;}});
   }
   if(!$("nemuCompanionShellStatus4100")){
    const status=document.createElement("div");status.id="nemuCompanionShellStatus4100";status.textContent="NEMU · 起動準備";document.body.append(status);
   }
  }
  function syncVoiceButton(){
-  const enabled=!!window.NEMU_COMPANION_VOICE_ON;
+  const enabled=String($("voiceButton")?.textContent||"").includes("音声 ON");
   const button=$("nemuCompanionVoice4100");if(button)button.textContent=enabled?"🔊":"🔇";
  }
  function placeBubble(){
