@@ -71,11 +71,14 @@ jobs:
           grep -Fq 'requestAdapter' test346.html
           grep -Fq 'repeated_character_noise' test346.html
           grep -Fq 'nemu-core-diagnostics.js?v=20261225-1' test346.html
-          grep -Fq 'nemu-companion-shell.js?v=20261225-3' test346.html
+          grep -Fq 'nemu-companion-shell.js?v=20261225-4' test346.html
           grep -Fq 'scope:"./test346.html"' nemu-companion-shell.js
-          grep -Fq 'const CACHE_NAME="nemu-test-shell-v3"' nemu-test-sw.js
+          grep -Fq 'const CACHE_NAME="nemu-test-shell-v4"' nemu-test-sw.js
           grep -Fq 'top:53%!important' nemu-companion-shell.js
-          grep -Fq 'version:"1.2.0"' nemu-companion-shell.js
+          grep -Fq 'version:"1.3.0"' nemu-companion-shell.js
+          grep -Fq 'speechStarted' nemu-companion-shell.js
+          grep -Fq 'speechFinished' nemu-companion-shell.js
+          grep -Fq 'speechFinished?.()' test346.html
           echo "Required NEMU safeguards are present."
 
       - name: Verify image engine bridge contract
