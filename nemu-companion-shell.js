@@ -1,4 +1,4 @@
-/* NEMU Companion Shell 1.6.0
+/* NEMU Companion Shell 1.7.0
  * Character-first iPhone interface for TEST only.
  * Keeps the existing conversation, memory, voice and model engines.
  */
@@ -7,7 +7,7 @@
  if(window.NEMU_COMPANION_SHELL_4100)return;
  const STYLE_ID="nemuCompanionShellStyle4100";
  const BUBBLE_ID="nemuCompanionBubble4100";
- let hideTimer=0, positionFrame=0, positionUntil=0, speechActive=false;
+ let hideTimer=0, positionFrame=0, positionUntil=0, speechActive=false, currentState="idle", stateTimer=0;
  const $=id=>document.getElementById(id);
  function ensureUI(){
   if(!document.getElementById(STYLE_ID)){
@@ -106,6 +106,15 @@
    const status=document.createElement("div");status.id="nemuCompanionShellStatus4100";status.textContent="NEMU · 起動準備";document.body.append(status);
   }
  }
+ function setPresenceState(state,duration){
+  currentState=state;clearTimeout(stateTimer);
+  const labels={idle:"そばで待機中",user:"お話を聞いているよ",thinking:"考え中…",reply:"お返事を考えたよ",speaking:"声を届けているよ"};
+  const label=labels[state]||labels.idle;
+  const caption=$("characterCaption");if(caption)caption.textContent="NEMU · "+label;
+  const status=$("nemuCompanionShellStatus4100");
+  if(status){status.dataset.state=state;status.textContent="NEMU · "+label;}
+  if(duration>0)stateTimer=setTimeout(()=>{if(currentState===state)setPresenceState("idle");},duration);
+ }
  function syncVoiceButton(){
   const enabled=String($("voiceButton")?.textContent||"").includes("音声 ON");
   const button=$("nemuCompanionVoice4100");if(button)button.textContent=enabled?"🔊":"🔇";
@@ -141,16 +150,16 @@
  function installHooks(){
   wrapGlobal("addMessage",original=>function(text,role="bot",sources=[],target=null){
    const result=original.apply(this,arguments);
-   if(role==="user")showBubble("「"+String(text||"").slice(0,170)+"」", "user",4200);
-   else showBubble(text,"bot");
+   if(role==="user"){setPresenceState("user",4200);showBubble("「"+String(text||"").slice(0,170)+"」", "user",4200);}
+   else{setPresenceState("reply",3200);showBubble(text,"bot");}
    return result;
   });
   wrapGlobal("speak",original=>function(text){
    return original.apply(this,arguments);
   });
   wrapGlobal("setThinking",original=>function(on){
-   if(on)showBubble("うーん…ちょっと考えているね。","thinking",0);
-   else if($(BUBBLE_ID)?.dataset.kind==="thinking")showBubble("できたよ。","bot",2800);
+   if(on){setPresenceState("thinking");showBubble("うーん…ちょっと考えているね。","thinking",0);}
+   else{if(currentState==="thinking")setPresenceState("reply",2800);if($(BUBBLE_ID)?.dataset.kind==="thinking")showBubble("できたよ。","bot",2800);}
    return original.apply(this,arguments);
   });
   const mascot=$("mascot");
@@ -180,10 +189,10 @@
   syncVoiceButton();
  }
  function speechStarted(text){
-  speechActive=true;clearTimeout(hideTimer);showBubble(text,"bot",0);
+  speechActive=true;setPresenceState("speaking");clearTimeout(hideTimer);showBubble(text,"bot",0);
  }
  function speechFinished(){
-  speechActive=false;clearTimeout(hideTimer);
+  speechActive=false;setPresenceState("idle");clearTimeout(hideTimer);
   hideTimer=setTimeout(()=>{const bubble=$(BUBBLE_ID);if(bubble?.dataset.kind==="bot")bubble.classList.remove("visible");},1200);
  }
  function selfTest(){
@@ -191,6 +200,7 @@
   checks.push({name:"キャラクター中心モード",ok:document.body.classList.contains("nemu-companion-mode")});
   checks.push({name:"吹き出しDOM",ok:!!$(BUBBLE_ID)});
   checks.push({name:"音声終了連動フック",ok:typeof speechStarted==="function"&&typeof speechFinished==="function"});
+  checks.push({name:"会話状態の表示連動",ok:!!$("characterCaption")&&!!$("nemuCompanionShellStatus4100")&&typeof setPresenceState==="function"});
   checks.push({name:"既存チャット入力を維持",ok:!!$("input")&&!!$("micButton")&&!!$("sendButton")});
   checks.push({name:"既存キャラクターを維持",ok:!!$("mascot")});
   checks.push({name:"キャラクター固定・下寄せ",ok:!!$("mascot")&&getComputedStyle($("mascot")).position==="fixed"&&getComputedStyle($("mascot")).top!=="auto"});
@@ -200,6 +210,7 @@
   ensureUI();installHooks();
   const status=$("nemuCompanionShellStatus4100");
   if(status)status.textContent="NEMU · キャラクター待機中";
+  setPresenceState("idle");
   setTimeout(()=>{if(!$(BUBBLE_ID)?.classList.contains("visible"))showBubble("おかえり！今日は何をお話ししよう？","bot",7000);},900);
   if("serviceWorker" in navigator){
    navigator.serviceWorker.register("./nemu-test-sw.js",{scope:"./test346.html",updateViaCache:"none"}).then(reg=>{
@@ -210,5 +221,5 @@
   }else if(status)status.textContent="NEMU · この環境ではオフライン保存非対応";
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
- window.NEMU_COMPANION_SHELL_4100={version:"1.6.0",showBubble,speechStarted,speechFinished,selfTest,boot};
+ window.NEMU_COMPANION_SHELL_4100={version:"1.7.0",showBubble,speechStarted,speechFinished,setPresenceState,selfTest,boot};
 })();
