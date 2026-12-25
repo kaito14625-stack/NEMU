@@ -4,7 +4,7 @@ import WidgetKit
 
 // Replace this identifier with the App Group enabled for BOTH the iOS app and widget targets.
 enum NEMUWidgetConfiguration {
-    static let appGroupID = "group.REPLACE_WITH_YOUR_NEMU_APP_GROUP"
+    static let appGroupID = "group.com.example.nemu"
     static let widgetKind = "NEMUHomeCompanion"
     static let mascotAssetName = "NEMUHomeIcon"
 }
@@ -56,10 +56,8 @@ struct NEMUHomeCompanionWidgetView: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
-                Image(NEMUWidgetConfiguration.mascotAssetName)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 64, height: 64)
+                NEMUMascotGlyph()
+                    .frame(width: 68, height: 68)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("NEMU")
                         .font(.headline)
@@ -141,5 +139,45 @@ struct NEMUHomeCompanionWidget: Widget {
 struct NEMUWidgetBundle: WidgetBundle {
     var body: some Widget {
         NEMUHomeCompanionWidget()
+    }
+}
+/// Lightweight vector placeholder so the widget target builds without a missing image asset.
+/// Replace the artwork with the final NEMU mascot asset once the approved artwork is added.
+private struct NEMUMascotGlyph: View {
+    var body: some View {
+        ZStack {
+            Capsule()
+                .stroke(Color.white.opacity(0.82), lineWidth: 3)
+                .frame(width: 48, height: 10)
+                .rotationEffect(.degrees(-18))
+                .offset(y: -23)
+            Ellipse()
+                .fill(LinearGradient(
+                    colors: [Color(red: 0.78, green: 0.94, blue: 1.0), Color(red: 0.22, green: 0.62, blue: 0.94)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ))
+                .frame(width: 48, height: 53)
+                .overlay(alignment: .bottom) {
+                    Ellipse()
+                        .fill(Color.white.opacity(0.88))
+                        .frame(width: 29, height: 22)
+                        .offset(y: -5)
+                }
+                .overlay {
+                    HStack(spacing: 11) {
+                        Circle().fill(Color(red: 0.08, green: 0.20, blue: 0.40)).frame(width: 4, height: 6)
+                        Circle().fill(Color(red: 0.08, green: 0.20, blue: 0.40)).frame(width: 4, height: 6)
+                    }
+                    .offset(y: -5)
+                }
+                .overlay(alignment: .bottom) {
+                    Capsule().fill(Color(red: 0.08, green: 0.20, blue: 0.40))
+                        .frame(width: 7, height: 2)
+                        .offset(y: -14)
+                }
+                .shadow(color: Color.cyan.opacity(0.55), radius: 9)
+        }
+        .frame(width: 68, height: 68)
+        .accessibilityLabel("NEMU")
     }
 }
