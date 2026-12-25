@@ -4,7 +4,7 @@ import WebKit
 
 /// Native host for the NEMU TEST web experience.
 @MainActor
-final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate {
+final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     static let appGroupID = "group.com.example.nemu"
     static let testURL = URL(string: "https://kaito14625-stack.github.io/NEMU/test346.html")!
 
@@ -26,6 +26,7 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate 
 
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = self
+        view.uiDelegate = self
         view.scrollView.contentInsetAdjustmentBehavior = .never
         webView = view
         return view
@@ -69,6 +70,23 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate 
                 deliverPendingActionIfReady()
             }
         }
+    }
+
+    /// Ask iOS to show its native permission prompt for microphone capture.
+    /// Camera access is deliberately denied because NEMU voice chat needs audio only.
+    @available(iOS 15.0, *)
+    func webView(_ webView: WKWebView,
+                 requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo,
+                 type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        guard origin.host == Self.testURL.host,
+              origin.protocol == "https",
+              type == .microphone else {
+            decisionHandler(.deny)
+            return
+        }
+        decisionHandler(.prompt)
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
