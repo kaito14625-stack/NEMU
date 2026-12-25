@@ -12,15 +12,26 @@ on:
 permissions:
   contents: read
 
+# Keep the simulator build queued instead of cancelling it when TEST receives another commit.
+concurrency:
+  group: nemu-native-ios-build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-ios-simulator:
     runs-on: macos-latest
+    timeout-minutes: 35
     steps:
       - name: Checkout TEST source
         uses: actions/checkout@v4
 
       - name: Install XcodeGen
         run: brew install xcodegen
+
+      - name: Record Apple build toolchain
+        run: |
+          xcodebuild -version
+          xcodegen version
 
       - name: Generate Xcode project
         working-directory: native-companion
@@ -35,4 +46,4 @@ jobs:
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            build 2>&1 | tee /tmp/nemu-ios-build.log
