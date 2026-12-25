@@ -85,7 +85,7 @@ jobs:
           grep -Fq 'nemu-core-diagnostics.js?v=20261225-1' test346.html
           grep -Fq 'nemu-companion-shell.js?v=20261225-12' test346.html
           grep -Fq 'scope:"./test346.html"' nemu-companion-shell.js
-          grep -Fq 'const CACHE_NAME="nemu-test-shell-v15"' nemu-test-sw.js
+          grep -Fq 'const CACHE_NAME="nemu-test-shell-v16"' nemu-test-sw.js
           grep -Fq 'top:68%!important' nemu-companion-shell.js
           grep -Fq 'version:"2.2.0"' nemu-companion-shell.js
           grep -Fq 'speechStarted' nemu-companion-shell.js
@@ -97,11 +97,11 @@ jobs:
           grep -Fq 'overflow-wrap:anywhere' nemu-companion-shell.js
           grep -Fq 'min-height:40px' nemu-companion-shell.js
           grep -Fq 'nemu-watch-bridge.js?v=20261225-1' test346.html
-          grep -Fq 'nemu-test-shell-v15' nemu-test-sw.js
+          grep -Fq 'nemu-test-shell-v16' nemu-test-sw.js
           grep -Fq 'schema:"nemu.watch.snapshot"' nemu-watch-bridge.js
           grep -Fq 'WatchConnectivity未接続を明示' nemu-watch-bridge.js
           grep -Fq 'nemu-home-presence.js?v=20261225-3' test346.html
-          grep -Fq 'nemu-test-shell-v15' nemu-test-sw.js
+          grep -Fq 'nemu-test-shell-v16' nemu-test-sw.js
           grep -Fq 'NEMU_HOME_PRESENCE_030' nemu-home-presence.js
           grep -Fq 'nemu-native-companion-bridge.js?v=20261226-1' test346.html
           grep -Fq 'NEMU_NATIVE_COMPANION_BRIDGE' nemu-native-companion-bridge.js
