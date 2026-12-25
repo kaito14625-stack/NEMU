@@ -1,0 +1,38 @@
+name: NEMU native iOS build (TEST scaffold)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "native-companion/**"
+      - ".github/workflows/nemu-native-ios-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios-simulator:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout TEST source
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: native-companion
+        run: xcodegen generate --spec project.yml
+
+      - name: Build app and WidgetKit extension for iOS Simulator
+        working-directory: native-companion
+        run: |
+          xcodebuild \
+            -project NEMU.xcodeproj \
+            -scheme NEMU \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
