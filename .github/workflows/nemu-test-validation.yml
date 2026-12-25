@@ -151,7 +151,7 @@ jobs:
           grep -Fq 'func handle(url: URL)' native-companion/NEMUCompanionHost.swift
           grep -Fq 'func handleAppBecameActive()' native-companion/NEMUCompanionHost.swift
           grep -Fq 'pendingNEMUAction' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'hosted macOS workflow' native-companion/README.md
+          grep -Fq 'hosted macOS simulator-build workflow' native-companion/README.md
           python3 - <<'PY'
           import plistlib
           from pathlib import Path
