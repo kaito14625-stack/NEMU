@@ -1,0 +1,59 @@
+name: NEMU
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  NEMU:
+    type: application
+    platform: iOS
+    sources:
+      - path: NEMUApp.swift
+      - path: NEMUCompanionRootView.swift
+      - path: NEMUCompanionHost.swift
+      - path: NEMUBridgeHandler.swift
+    info:
+      path: NEMUApp-Info.plist
+    entitlements:
+      path: NEMUApp.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.nemu
+        PRODUCT_NAME: NEMU TEST
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        CODE_SIGN_ENTITLEMENTS: NEMUApp.entitlements
+    dependencies:
+      - target: NEMUWidgetExtension
+        embed: true
+  NEMUWidgetExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: NEMUWidget.swift
+    info:
+      path: NEMUWidget-Info.plist
+    entitlements:
+      path: NEMUWidget.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.nemu.widget
+        PRODUCT_NAME: NEMU Widget
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGN_ENTITLEMENTS: NEMUWidget.entitlements
+schemes:
+  NEMU:
+    build:
+      targets:
+        NEMU: all
+        NEMUWidgetExtension: all
+    run:
+      config: Debug
+    archive:
+      config: Release
