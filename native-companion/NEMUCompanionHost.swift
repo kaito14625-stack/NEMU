@@ -2,16 +2,16 @@ import Foundation
 import SwiftUI
 import WebKit
 
-/// Minimal native host for the TEST web companion.
-/// Add this file to the iOS app target, not the Widget Extension target.
+/// Native host for the NEMU TEST web experience.
 @MainActor
 final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate {
     static let appGroupID = "group.com.example.nemu"
     static let testURL = URL(string: "https://kaito14625-stack.github.io/NEMU/test346.html")!
-    static let conversationURL = URL(string: "nemu://conversation")!
 
     @Published private(set) var webView: WKWebView?
+    @Published private(set) var loadError: String?
     private var pendingAction: String?
+    private var hasStartedInitialLoad = false
 
     func makeWebView() -> WKWebView {
         let controller = WKUserContentController()
@@ -30,35 +30,64 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate 
         return view
     }
 
-    func loadTestExperience() {
+    /// Starts the TEST page once. SwiftUI can call view lifecycle methods more than once.
+    func loadTestExperience(force: Bool = false) {
         guard let webView else { return }
-        webView.load(URLRequest(url: Self.testURL, cachePolicy: .reloadIgnoringLocalCacheData,
+        guard force || !hasStartedInitialLoad else { return }
+        hasStartedInitialLoad = true
+        loadError = nil
+        webView.load(URLRequest(url: Self.testURL,
+                                cachePolicy: .reloadIgnoringLocalCacheData,
                                 timeoutInterval: 30))
+    }
+
+    func retryTestExperience() {
+        hasStartedInitialLoad = false
+        loadTestExperience(force: true)
     }
 
     /// Call from the app's onOpenURL handler for nemu://conversation.
     func handle(url: URL) {
         guard url.scheme == "nemu", url.host == "conversation" else { return }
         pendingAction = consumePendingAction() ?? "open-chat"
-        if webView?.url == nil {
+        if webView?.url == nil && !hasStartedInitialLoad {
             loadTestExperience()
         } else {
             deliverPendingActionIfReady()
         }
     }
 
-    /// Also call once when the app becomes active, in case the App Intent opened it
-    /// without delivering the custom URL on a particular iOS version.
+    /// Also consume actions when an App Intent activates the app.
     func handleAppBecameActive() {
         if let action = consumePendingAction() {
             pendingAction = action
-            if webView?.url == nil { loadTestExperience() }
-            else { deliverPendingActionIfReady() }
+            if webView?.url == nil && !hasStartedInitialLoad {
+                loadTestExperience()
+            } else {
+                deliverPendingActionIfReady()
+            }
         }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        loadError = nil
         deliverPendingActionIfReady()
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        reportLoadFailure(error)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        reportLoadFailure(error)
+    }
+
+    private func reportLoadFailure(_ error: Error) {
+        let nsError = error as NSError
+        // Ignore expected cancellations caused by a newer navigation.
+        guard nsError.code != NSURLErrorCancelled else { return }
+        loadError = "NEMU TESTを読み込めませんでした。通信状態を確認して再試行してください。"
+        NSLog("NEMU TEST web load failed (%@): %@", nsError.domain, nsError.localizedDescription)
     }
 
     private func consumePendingAction() -> String? {
@@ -73,7 +102,7 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate 
         guard let action = pendingAction, let webView else { return }
         pendingAction = nil
         // The action is selected from a fixed allowlist; no user-provided script is interpolated.
-        let script = "window.NEMU_NATIVE_COMPANION_BRIDGE?.receive({action:'\(action)'})"
+        let script = "window.NEMU_NATIVE_COMPANION_BRIDGE?.receive({action:'\\(action)'})"
         webView.evaluateJavaScript(script) { _, error in
             if let error {
                 NSLog("NEMU TEST native action delivery failed: %@", error.localizedDescription)
