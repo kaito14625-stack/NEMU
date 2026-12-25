@@ -25,8 +25,6 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.nemu
         PRODUCT_NAME: NEMU TEST
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
         CODE_SIGN_ENTITLEMENTS: NEMUApp.entitlements
     dependencies:
       - target: NEMUWidgetExtension
