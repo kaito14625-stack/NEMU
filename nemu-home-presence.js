@@ -1,11 +1,11 @@
-/* NEMU Home Presence 0.2.0
+/* NEMU Home Presence 0.3.0
  * TEST-only lifecycle-aware companion presence for the iPhone PWA.
  * iOS suspends web apps in the background; this module never claims background execution
  * or a persistent overlay on the SpringBoard.
  */
 (()=> {
  "use strict";
- const API="NEMU_HOME_PRESENCE_020";
+ const API="NEMU_HOME_PRESENCE_030";
  if(window[API])return;
  const $=id=>document.getElementById(id);
  const phrases={
@@ -15,6 +15,7 @@
  };
  let lastTap=0,tapCount=0,tapTimer=0,captionTimer=0,awaySince=0,installed=false;
  const reduced=()=>window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches===true;
+ function currentDaypart(){const h=new Date().getHours();return h>=5&&h<10?"morning":h>=10&&h<17?"day":h>=17&&h<21?"evening":"night";}
  function setCaption(text,restore=true){
   const el=$("characterCaption");if(!el)return;
   el.textContent=text;
@@ -38,14 +39,17 @@
   if(!mascot||!status)return;
   document.body.classList.add("nemu-home-presence");
   const state=currentState();
+  const daypart=currentDaypart();
+  const dayLabels={morning:"朝",day:"昼",evening:"夕方",night:"夜"};
   const labels={
-   standalone:"NEMU · ホーム画面から起動中",
-   browser:"NEMU · アプリ内で待機中",
-   offline:"NEMU · オフラインで待機中",
-   away:"NEMU · 画面の外でおやすみ中"
+   standalone:"ホーム画面から起動中",
+   browser:"アプリ内で待機中",
+   offline:"オフラインで待機中",
+   away:"画面の外でおやすみ中"
   };
-  status.textContent=labels[state];
+  status.textContent="NEMU · "+dayLabels[daypart]+"の時間 · "+labels[state];
   status.dataset.state=state;
+  status.dataset.daypart=daypart;
   mascot.classList.toggle("nemu-away",state==="away");
   mascot.setAttribute("aria-describedby","characterCaption");
   mascot.setAttribute("aria-label","NEMU。タップすると反応します");
@@ -126,9 +130,10 @@
    {name:"ホーム画面起動判定",ok:!!status&&/ホーム画面から起動中|アプリ内で待機中|オフラインで待機中/.test(status.textContent)},
    {name:"画面復帰・離脱イベント",ok:typeof returnToApp==="function"&&typeof markAway==="function"},
    {name:"通信状態の変化を監視",ok:typeof navigator.onLine==="boolean"},
+   {name:"時間帯の判定",ok:["morning","day","evening","night"].includes(currentDaypart())&&!!status?.dataset.daypart},
    {name:"動きを減らす設定に配慮",ok:typeof reduced==="function"}
   ];
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",install,{once:true});else install();
- window[API]=Object.freeze({version:"0.2.0",install,selfTest,isStandalone,updatePresence,currentState});
+ window[API]=Object.freeze({version:"0.3.0",install,selfTest,isStandalone,updatePresence,currentState,currentDaypart});
 })();
