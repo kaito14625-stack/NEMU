@@ -79,11 +79,11 @@ jobs:
           grep -Fq 'requestAdapter' test346.html
           grep -Fq 'repeated_character_noise' test346.html
           grep -Fq 'nemu-core-diagnostics.js?v=20261225-1' test346.html
-          grep -Fq 'nemu-companion-shell.js?v=20261225-9' test346.html
+          grep -Fq 'nemu-companion-shell.js?v=20261225-10' test346.html
           grep -Fq 'scope:"./test346.html"' nemu-companion-shell.js
-          grep -Fq 'const CACHE_NAME="nemu-test-shell-v12"' nemu-test-sw.js
+          grep -Fq 'const CACHE_NAME="nemu-test-shell-v13"' nemu-test-sw.js
           grep -Fq 'top:68%!important' nemu-companion-shell.js
-          grep -Fq 'version:"1.8.0"' nemu-companion-shell.js
+          grep -Fq 'version:"1.9.0"' nemu-companion-shell.js
           grep -Fq 'speechStarted' nemu-companion-shell.js
           grep -Fq 'speechFinished' nemu-companion-shell.js
           grep -Fq 'NEMU TEST layout pass' nemu-companion-shell.js
@@ -102,6 +102,10 @@ jobs:
           grep -Fq 'top:70%!important' nemu-companion-shell.js
           grep -Fq 'top:65%!important' nemu-companion-shell.js
           grep -Fq 'キャラクター固定・下寄せ' nemu-companion-shell.js
+          grep -Fq 'ホーム画面追加ガイド' nemu-companion-shell.js
+          grep -Fq 'ホーム画面起動状態の案内' nemu-companion-shell.js
+          grep -Fq 'ホーム画面に追加' nemu-companion-shell.js
+          grep -Fq 'display-mode: standalone' nemu-companion-shell.js
           grep -Fq '会話状態の表示連動' nemu-companion-shell.js
           grep -Fq 'window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();' test346.html
           echo "Required NEMU safeguards are present."
