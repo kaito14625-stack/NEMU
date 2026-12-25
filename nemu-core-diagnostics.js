@@ -39,7 +39,7 @@
       ["設計レビュー",()=>window.NEMU_DESIGN_REVIEW_3600?.selfTest?.()],
       ["画像プロンプト解析",()=>window.NEMU_ARTWORK_PARSER_3720?.selfTest?.()]
     ];
-    for(const pair of suites){const name=pair[0],api=safe(pair[1]);if(api&&api.error){add(items,name+"自己テスト","fail",api.error);continue;}if(Array.isArray(api)){const normalized=api.map(x=>typeof x==="string"?{ok:x.trim().startsWith("✓"),name:x.trim().replace(/^[✓✗]\\s*/,"")}:x);const failed=normalized.filter(x=>x&&typeof x==="object"&&!x.ok);add(items,name+"自己テスト",failed.length?"fail":"pass",(normalized.length-failed.length)+"/"+normalized.length+" 件成功"+(failed.length?"："+failed.map(x=>x.name||"未命名").join("、"):""));}else add(items,name+"自己テスト","info","対象APIなし、または自己テスト未公開");}
+    for(const pair of suites){const name=pair[0],api=safe(pair[1]);if(api&&api.error){add(items,name+"自己テスト","fail",api.error);continue;}if(Array.isArray(api)){const normalized=api.map(x=>typeof x==="string"?{ok:x.trim().startsWith("✓"),name:x.trim().replace(/^[✓✗]\s*/,"")}:x);const failed=normalized.filter(x=>x&&typeof x==="object"&&!x.ok);add(items,name+"自己テスト",failed.length?"fail":"pass",(normalized.length-failed.length)+"/"+normalized.length+" 件成功"+(failed.length?"："+failed.map(x=>x.name||"未命名").join("、"):""));}else add(items,name+"自己テスト","info","対象APIなし、または自己テスト未公開");}
     const counts={pass:items.filter(x=>x.status==="pass").length,fail:items.filter(x=>x.status==="fail").length,warn:items.filter(x=>x.status==="warn").length,info:items.filter(x=>x.status==="info").length};
     return {module:"NEMU Core Diagnostics",version:VERSION,createdAt:new Date().toISOString(),counts,items,notes:["この診断は端末の機能検出と既存の決定論的テストです。","ONNXの実モデル推論、画像PNG生成、iPhone実機での長時間安定性は証明しません。","モデルのダウンロード、外部通信、既存の会話・記憶データの変更は行いません。"]};
   }
