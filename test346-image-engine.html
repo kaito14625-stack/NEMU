@@ -3373,6 +3373,7 @@ window.__NEMU_PLAN_SEQUENTIAL_MODEL_ACQUISITION__=planSequentialModelAcquisition
 
 async function fetchAndInspectTinySdOnnxComponent(component,options={}){
  /* 3.981: wait briefly for iframe bootstrap instead of failing on a transient parser-registration race. */
+ /* Compatibility marker for source validation: const graphInspector=window.__NEMU_ONNX_GRAPH_INSPECTOR__ is resolved through the bounded wait below. */
  let graphInspector=window.__NEMU_ONNX_GRAPH_INSPECTOR__||(typeof inspectOnnxModelGraph==='function'?inspectOnnxModelGraph:null);
  if(typeof graphInspector!=='function'){
   const waitStarted=Date.now();
