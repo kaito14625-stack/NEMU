@@ -15,6 +15,10 @@ This folder is the native iOS implementation scaffold for the requested Home Scr
 - `NEMUWidget.swift`: WidgetKit timeline provider, character/state display, and two App Intents.
 - `NEMUBridgeHandler.swift`: WKWebView message handler. Accepts only the five-state presence enum and timestamp, then asks WidgetKit to refresh.
 - `NEMUCompanionHost.swift`: TEST app-side WKWebView host, URL routing, and one-shot App Group action delivery.
+- `NEMUApp.swift` / `NEMUCompanionRootView.swift`: native SwiftUI app entry point and WKWebView container.
+- `project.yml`: XcodeGen project definition for the app and WidgetKit extension.
+- `NEMUApp-Info.plist` / `NEMUWidget-Info.plist`: URL scheme, privacy usage strings, and WidgetKit extension metadata.
+- `NEMUApp.entitlements` / `NEMUWidget.entitlements`: matching App Group capability declarations.
 - `../nemu-native-companion-bridge.js`: TEST web-side bridge.
 - The app must consume the App Group key `pendingNEMUAction` after the widget opens it, route to the conversation screen, and click the existing voice-start control only after the user explicitly requested it.
 
@@ -34,13 +38,16 @@ Only presence metadata is sent. Chat text, memory contents, microphone transcrip
 
 ## Required Xcode project configuration
 
-1. Create an iOS app target and a Widget Extension target.
-2. Add `NEMUWidget.swift` to the Widget Extension target.
-3. Add `NEMUBridgeHandler.swift` and `NEMUCompanionHost.swift` to the iOS app target. The bridge handler is retained by the WKWebView user-content controller.
-4. Enable the same App Group capability on both targets, then replace `group.REPLACE_WITH_YOUR_NEMU_APP_GROUP` in all Swift files with the actual identifier.
-5. Add the current NEMU home icon image to the widget extension asset catalog as `NEMUHomeIcon`.
-6. Embed `NEMUCompanionHost` in the app UI, call `makeWebView()` and `loadTestExperience()`, and forward `.onOpenURL` to `handle(url:)` plus app activation to `handleAppBecameActive()`.
-7. Sign, install, and validate on a physical iPhone. Microphone permission and foreground activation remain user-mediated.
+The XcodeGen template currently uses placeholder identifiers `com.example.nemu`, `com.example.nemu.widget`, and `group.com.example.nemu`. Replace these with identifiers registered to the eventual Apple Developer team before device signing. Both entitlement files and all three Swift App Group constants must use the exact same registered App Group ID.
+
+### Build the native TEST project on a Mac
+
+1. Install Xcode and XcodeGen (`brew install xcodegen`).
+2. In this folder run `xcodegen generate --spec project.yml`.
+3. Open `NEMU.xcodeproj`, select the NEMU scheme, choose an iPhone simulator, and build.
+4. For a physical iPhone, select the correct Apple Development team, register the App Group for both targets, and configure signing/provisioning before installing.
+
+GitHub Actions also runs an unsigned iOS Simulator build on a hosted macOS runner whenever `native-companion/**` changes. This can catch Swift/Xcode project compile errors, but it does not sign, install, or test on the user's physical iPhone. The current app embeds the TEST Pages URL; it does not yet bundle the web app offline.
 
 ## Platform boundaries
 
@@ -52,4 +59,4 @@ Only presence metadata is sent. Chat text, memory contents, microphone transcrip
 
 ## Validation status
 
-The JavaScript bridge and existing TEST web source pass GitHub Actions validation. The three Swift files are integration scaffolds only: no Xcode project, App Group entitlement, asset catalog, signing profile, physical-device build, or installable widget exists yet. Swift compilation has not been run in this environment. The host source does not prove that App Intents, WKWebView microphone permissions, or widget refresh work on a device.
+The JavaScript bridge and existing TEST web source pass GitHub Actions validation. An XcodeGen project definition, SwiftUI app host, WidgetKit extension, App Group entitlement files, URL route, and hosted macOS simulator-build workflow are now present. The bundle IDs and App Group are placeholders. Until the hosted macOS workflow succeeds, compilation remains unverified; even a successful simulator build will not prove physical-device signing, microphone permission, App Intent launch, or real widget refresh.
