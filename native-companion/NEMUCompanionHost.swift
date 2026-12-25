@@ -6,7 +6,7 @@ import WebKit
 /// Add this file to the iOS app target, not the Widget Extension target.
 @MainActor
 final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate {
-    static let appGroupID = "group.REPLACE_WITH_YOUR_NEMU_APP_GROUP"
+    static let appGroupID = "group.com.example.nemu"
     static let testURL = URL(string: "https://kaito14625-stack.github.io/NEMU/test346.html")!
     static let conversationURL = URL(string: "nemu://conversation")!
 
