@@ -5,12 +5,29 @@ struct NEMUCompanionRootView: View {
     @ObservedObject var host: NEMUCompanionHost
 
     var body: some View {
-        NEMUWebView(host: host)
-            .ignoresSafeArea()
-            .background(Color(red: 0.035, green: 0.055, blue: 0.12))
-            .onAppear {
-                host.loadTestExperience()
+        ZStack {
+            NEMUWebView(host: host)
+                .ignoresSafeArea()
+            if let message = host.loadError {
+                VStack(spacing: 14) {
+                    Text("NEMU TEST")
+                        .font(.title2.weight(.bold))
+                    Text(message)
+                        .font(.body)
+                        .multilineTextAlignment(.center)
+                    Button("再読み込み") {
+                        host.retryTestExperience()
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                .padding(24)
+                .frame(maxWidth: 320)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
+                .padding()
+                .accessibilityElement(children: .contain)
             }
+        }
+        .background(Color(red: 0.035, green: 0.055, blue: 0.12))
     }
 }
 
