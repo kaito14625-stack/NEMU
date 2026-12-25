@@ -4017,6 +4017,7 @@ function stopNemuSpeech(){
  nemuVoiceGeneration++;
  if(window.speechSynthesis)window.speechSynthesis.cancel();
  speaking=false;finishMood();
+ window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();
 }
 function speak(text){
  if(!voiceOn||!window.speechSynthesis||!String(text||"").trim())return;
