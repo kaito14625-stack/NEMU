@@ -102,7 +102,7 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate 
         guard let action = pendingAction, let webView else { return }
         pendingAction = nil
         // The action is selected from a fixed allowlist; no user-provided script is interpolated.
-        let script = "window.NEMU_NATIVE_COMPANION_BRIDGE?.receive({action:'\\(action)'})"
+        let script = "window.NEMU_NATIVE_COMPANION_BRIDGE?.receive({action:'\(action)'})"
         webView.evaluateJavaScript(script) { _, error in
             if let error {
                 NSLog("NEMU TEST native action delivery failed: %@", error.localizedDescription)
