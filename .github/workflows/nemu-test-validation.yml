@@ -8,6 +8,7 @@ on:
       - "test346.html"
       - "test346-image-engine.html"
       - "engineering.js"
+      - "nemu-core-diagnostics.js"
       - ".github/workflows/nemu-test-validation.yml"
   workflow_dispatch:
 
@@ -51,12 +52,16 @@ jobs:
       - name: Check engineering module syntax
         run: node --check engineering.js
 
+      - name: Check NEMU core diagnostics syntax
+        run: node --check nemu-core-diagnostics.js
+
       - name: Verify required model and recovery safeguards
         run: |
           grep -Fq 'const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC"' test346.html
           grep -Fq 'function directEmpathyReply(text)' test346.html
           grep -Fq 'requestAdapter' test346.html
           grep -Fq 'repeated_character_noise' test346.html
+          grep -Fq 'nemu-core-diagnostics.js?v=20261225-1' test346.html
           echo "Required NEMU safeguards are present."
 
       - name: Verify image engine bridge contract
