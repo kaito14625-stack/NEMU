@@ -74,18 +74,16 @@ jobs:
               raise SystemExit("Main page does not validate the real image generation entrypoint")
           if re.search("__NEMU_ONNX_GRAPH_INSPECTOR__[ ]*[(]", engine):
               raise SystemExit("Legacy global inspector call remains")
-          early_export = "window.__NEMU_ONNX_GRAPH_INSPECTOR__=inspectOnnxModelGraph"
-          if early_export not in engine:
-              raise SystemExit("Early ONNX graph inspector export missing")
-          script_start = engine.find("<script>")
-          export_pos = engine.find(early_export, script_start)
-          parser_pos = engine.find("function inspectOnnxModelGraph(", script_start)
-          fetch_start = engine.find("async function fetchAndInspectTinySdOnnxComponent")
-          fetch_end = engine.find("window.__NEMU_FETCH_INSPECT_TINY_SD_ONNX_COMPONENT__=", fetch_start)
-          fetch_body = engine[fetch_start:fetch_end]
-          if not (script_start >= 0 and script_start < export_pos < parser_pos < fetch_start):
-              raise SystemExit("ONNX inspector is not published at IIFE startup")
-          if "const graphInspector=window.__NEMU_ONNX_GRAPH_INSPECTOR__" not in fetch_body:
+          parser_decl = "function inspectOnnxModelGraph("
+parser_pos = engine.find(parser_decl, script_start)
+export_stmt = "window.__NEMU_ONNX_GRAPH_INSPECTOR__=inspectOnnxModelGraph"
+export_pos = engine.find(export_stmt, parser_pos)
+fetch_start = engine.find("async function fetchAndInspectTinySdOnnxComponent")
+fetch_end = engine.find("window.__NEMU_FETCH_INSPECT_TINY_SD_ONNX_COMPONENT__=", fetch_start)
+fetch_body = engine[fetch_start:fetch_end]
+if not (script_start >= 0 and script_start < parser_pos < export_pos < fetch_start):
+    raise SystemExit("ONNX inspector is not exported after its declaration and before the fetch path")
+if "const graphInspector=window.__NEMU_ONNX_GRAPH_INSPECTOR__" not in fetch_body:
               raise SystemExit("Image fetch path does not resolve the published graph inspector")
           if "const graph=graphInspector(bytes," not in fetch_body:
               raise SystemExit("Image fetch path does not call the graph inspector")
