@@ -18,7 +18,9 @@ private struct NEMUWebView: UIViewRepresentable {
     let host: NEMUCompanionHost
 
     func makeUIView(context: Context) -> WKWebView {
-        host.makeWebView()
+        let webView = host.makeWebView()
+        host.loadTestExperience()
+        return webView
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
