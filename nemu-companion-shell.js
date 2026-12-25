@@ -1,4 +1,4 @@
-/* NEMU Companion Shell 1.9.0
+/* NEMU Companion Shell 2.0.0
  * Character-first iPhone interface for TEST only.
  * Keeps the existing conversation, memory, voice and model engines.
  */
@@ -55,6 +55,17 @@
     #nemuHomeGuide4100 .guide-note{padding:10px 12px;border-radius:12px;background:#9ddcff18;border:1px solid #a9ddff33}
     #nemuHomeGuide4100 button{width:100%;min-height:42px;margin-top:8px;border:1px solid #a9ddff88;border-radius:13px;background:#2b6794;color:white;font-size:14px}
     #nemuCompanionShellStatus4100{position:fixed;left:9px;top:max(10px,env(safe-area-inset-top));z-index:44;max-width:48vw;padding:5px 8px;border-radius:12px;background:#10244d99;color:#d8edff;font-size:9px;pointer-events:none}
+    /* State-aware micro reactions: animate inner parts only, never move the fixed mascot. */
+    body.nemu-companion-mode:not(.nemu-page-hidden) #mascot.nemu-state-idle .body{animation:nemuIdleBreathe200 5.2s ease-in-out infinite;transform-origin:50% 58%}
+    body.nemu-companion-mode:not(.nemu-page-hidden) #mascot.nemu-state-thinking .halo{animation:nemuThinkPulse200 1.35s ease-in-out infinite}
+    body.nemu-companion-mode:not(.nemu-page-hidden) #mascot.nemu-state-user .body{filter:brightness(1.035) drop-shadow(0 0 5px #9de7ff66)}
+    body.nemu-companion-mode:not(.nemu-page-hidden) #mascot.nemu-state-reply .halo{animation:nemuReplyGlow200 1.1s ease-out 1}
+    body.nemu-companion-mode:not(.nemu-page-hidden) #mascot.nemu-state-speaking .halo{animation:nemuThinkPulse200 1.8s ease-in-out infinite}
+    body.nemu-companion-mode.nemu-page-hidden #mascot .body,body.nemu-companion-mode.nemu-page-hidden #mascot .halo{animation:none!important}
+    @keyframes nemuIdleBreathe200{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-1.8px) scale(1.012)}}
+    @keyframes nemuThinkPulse200{0%,100%{filter:brightness(1);opacity:.82}50%{filter:brightness(1.3);opacity:1}}
+    @keyframes nemuReplyGlow200{0%{filter:brightness(1);opacity:.8}45%{filter:brightness(1.5);opacity:1}100%{filter:brightness(1);opacity:.9}}
+    @media(prefers-reduced-motion:reduce){body.nemu-companion-mode #mascot .body,body.nemu-companion-mode #mascot .halo{animation:none!important;filter:none!important}}
 
     /* NEMU TEST layout pass: prevent clipped text and make controls consistently tappable. */
     body.nemu-companion-mode,body.nemu-companion-mode *{min-width:0}
@@ -142,6 +153,8 @@
   currentState=state;clearTimeout(stateTimer);
   const labels={idle:"そばで待機中",user:"お話を聞いているよ",thinking:"考え中…",reply:"お返事を考えたよ",speaking:"声を届けているよ"};
   const label=labels[state]||labels.idle;
+  const mascot=$("mascot");
+  if(mascot){["idle","user","thinking","reply","speaking"].forEach(name=>mascot.classList.toggle("nemu-state-"+name,name===state));}
   const caption=$("characterCaption");if(caption)caption.textContent="NEMU · "+label;
   const status=$("nemuCompanionShellStatus4100");
   if(status){status.dataset.state=state;status.textContent="NEMU · "+label;}
@@ -203,7 +216,9 @@
    mascot.addEventListener("pointerup",()=>followMascot(1200),{passive:true});
   }
   window.addEventListener("resize",()=>followMascot(500),{passive:true});
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")followMascot(500);else{clearTimeout(hideTimer);if(positionFrame)cancelAnimationFrame(positionFrame);positionFrame=0;}});
+  const syncPageVisibility=()=>document.body.classList.toggle("nemu-page-hidden",document.visibilityState!=="visible");
+  syncPageVisibility();
+  document.addEventListener("visibilitychange",()=>{syncPageVisibility();if(document.visibilityState==="visible")followMascot(500);else{clearTimeout(hideTimer);if(positionFrame)cancelAnimationFrame(positionFrame);positionFrame=0;}});
   const input=$("input");
   if(input)input.placeholder="NEMUに話しかけてみて…";
   const send=$("sendButton");if(send)send.textContent="➤";
@@ -238,6 +253,10 @@
   checks.push({name:"キャラクター固定・下寄せ",ok:!!$("mascot")&&getComputedStyle($("mascot")).position==="fixed"&&getComputedStyle($("mascot")).top!=="auto"&&/top:68%!important/.test(document.getElementById(STYLE_ID)?.textContent||"")});
   checks.push({name:"ホーム画面追加ガイド",ok:!!$("nemuHomeGuideOpen4100")&&!!$("nemuHomeGuide4100")&&!!$("nemuHomeGuideClose4100")});
   checks.push({name:"ホーム画面起動状態の案内",ok:typeof openHomeGuide==="function"&&typeof closeHomeGuide==="function"&&/ホーム画面に/.test($("nemuHomeGuideTitle4100")?.textContent||"")});
+  checks.push({name:"会話状態別キャラクター反応",ok:!!$("mascot")&&$("mascot").classList.contains("nemu-state-"+currentState)&&/nemu-state-thinking/.test(document.getElementById(STYLE_ID)?.textContent||"")});
+  checks.push({name:"待機中の微細な呼吸アニメーション",ok:/nemuIdleBreathe200/.test(document.getElementById(STYLE_ID)?.textContent||"")});
+  checks.push({name:"バックグラウンドで動きを停止",ok:/nemu-page-hidden/.test(document.getElementById(STYLE_ID)?.textContent||"")&&typeof syncPageVisibility==="function"});
+  checks.push({name:"動きを減らす設定に対応",ok:/prefers-reduced-motion:reduce/.test(document.getElementById(STYLE_ID)?.textContent||"")});
   return checks;
  }
  function boot(){
@@ -255,5 +274,5 @@
   }else if(status)status.textContent="NEMU · この環境ではオフライン保存非対応";
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
- window.NEMU_COMPANION_SHELL_4100={version:"1.9.0",showBubble,speechStarted,speechFinished,setPresenceState,selfTest,boot};
+ window.NEMU_COMPANION_SHELL_4100={version:"2.0.0",showBubble,speechStarted,speechFinished,setPresenceState,selfTest,boot};
 })();
