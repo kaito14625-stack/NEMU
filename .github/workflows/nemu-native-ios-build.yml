@@ -12,10 +12,11 @@ on:
 permissions:
   contents: read
 
-# Only the newest source revision needs a native build; stale queued builds are superseded.
+# Do not cancel an active Xcode compile on every follow-up source commit.
+# GitHub queues the newest native build until the current build has uploaded its logs/artifact.
 concurrency:
   group: nemu-native-ios-build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-ios-device:
