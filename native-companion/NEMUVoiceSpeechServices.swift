@@ -238,6 +238,7 @@ final class NEMUVoiceConversationPipeline {
         guard !normalized.isEmpty else { return }
         lastTranscript = normalized
         lastError = nil
+        await NEMUVoiceCaptureService.shared.publishConversationPhase("thinking")
         do {
             let reply = try await ai.generateReply(to: normalized)
             guard !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -246,6 +247,7 @@ final class NEMUVoiceConversationPipeline {
             let utterance = AVSpeechUtterance(string: reply)
             utterance.voice = AVSpeechSynthesisVoice(language: "ja-JP")
             utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+            await NEMUVoiceCaptureService.shared.publishConversationPhase("speaking")
             await speakAndWait(utterance)
         } catch {
             lastError = error.localizedDescription
