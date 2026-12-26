@@ -10,7 +10,12 @@ final class NEMUBridgeHandler: NSObject, WKScriptMessageHandler {
 
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
+        // Only the trusted top-level TEST Pages document may publish widget state.
+        let origin = message.frameInfo.securityOrigin
         guard message.name == "nemu",
+              message.frameInfo.isMainFrame,
+              origin.host == "kaito14625-stack.github.io",
+              origin.protocol == "https",
               let envelope = message.body as? [String: Any],
               envelope["schema"] as? String == "nemu.native-companion",
               envelope["type"] as? String == "presence",
