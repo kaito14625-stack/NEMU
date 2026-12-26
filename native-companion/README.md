@@ -145,3 +145,5 @@ The native project now contains an iOS 18+ AudioRecordingIntent and an ActivityK
 The small and medium voice buttons now invoke the AudioRecordingIntent path. The chat button remains an app-opening fallback.
 
 Implementation note: the iOS 18 widget voice actions now invoke the native AudioRecordingIntent; the Live Activity provides an explicit stop control. This remains an unverified TEST capture prototype until the device build and physical-device checks pass.
+
+Validation follow-up: the TEST source-validation contract now checks that widget voice buttons call NEMUStartVoiceRecordingIntent and that the capture/stop/Live Activity hooks remain present.
