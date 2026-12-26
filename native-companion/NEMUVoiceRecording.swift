@@ -63,13 +63,15 @@ final class NEMUVoiceCaptureService {
             speechService = speech
             let speechRequest = try speech.start(
                 onFinalTranscript: { transcript in
-                    Task { @MainActor in
-                        await NEMUVoiceConversationPipeline.shared.receive(transcript: transcript)
-                    }
+                    // Keep the Live Activity alive while the transcript is handed to the AI layer.
+                    await NEMUVoiceConversationPipeline.shared.receive(transcript: transcript)
                 },
                 onFinished: { [weak self] in
-                    // Release only after the recognizer has delivered its final/error callback.
+                    // Release only after recognition and the AI handoff have completed.
                     self?.speechService = nil
+                    Task { @MainActor [weak self] in
+                        await self?.finishActivity()
+                    }
                 },
                 onFailure: { message in
                     NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(message)
@@ -107,19 +109,27 @@ final class NEMUVoiceCaptureService {
             engine.stop()
             audioEngine = nil
         }
-        // Do not release speechService here: endAudio triggers an asynchronous final callback.
-        speechService?.finish()
-        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
-        if let activity {
-            let finalState = NEMUVoiceActivityAttributes.ContentState(
-                phase: "stopped", capturedBufferCount: capturedBufferCount, updatedAt: .now
-            )
-            await activity.end(
-                ActivityContent(state: finalState, staleDate: nil),
-                dismissalPolicy: .immediate
-            )
-            self.activity = nil
+        // Keep the Live Activity visible during final transcription and AI handoff.
+        if speechService != nil {
+            await publish(phase: "transcribing")
+            speechService?.finish()
+        } else {
+            await finishActivity()
         }
+        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+    }
+
+    private func finishActivity() async {
+        guard let activity else { return }
+        let phase = NEMUVoiceConversationPipeline.shared.lastError == nil ? "completed" : "error"
+        let finalState = NEMUVoiceActivityAttributes.ContentState(
+            phase: phase, capturedBufferCount: capturedBufferCount, updatedAt: .now
+        )
+        await activity.end(
+            ActivityContent(state: finalState, staleDate: nil),
+            dismissalPolicy: .immediate
+        )
+        self.activity = nil
     }
 
     private func installAudioSessionObservers(session: AVAudioSession) {
