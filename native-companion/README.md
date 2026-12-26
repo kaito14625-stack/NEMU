@@ -154,3 +154,5 @@ Source validation passed for the widget-first capture prototype on commit d55424
 ## Audio interruption recovery hardening (TEST, 2026-12-27)
 
 The native capture prototype now observes AVAudioSession interruption-began and media-services-reset notifications. Either event routes through the same stop/cleanup path: observers are removed, the input tap and engine are stopped, the audio session is deactivated, and the Live Activity is ended. The engine is retained before `start()` so a startup failure can remove an installed input tap rather than leaving cleanup to object destruction. This is defensive lifecycle code, not proof of successful background recording or recovery on a physical iPhone.
+
+Native lifecycle hardening is included in the current TEST revision; CI rebuild requested.
