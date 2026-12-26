@@ -19,7 +19,7 @@ final class NEMUJapaneseSpeechRecognizer {
     }
 
     func start(
-        onFinalTranscript: @escaping (String) -> Void,
+        onFinalTranscript: @escaping (String) async -> Void,
         onFinished: @escaping () -> Void,
         onFailure: @escaping (String) -> Void
     ) throws -> SFSpeechAudioBufferRecognitionRequest {
@@ -40,7 +40,7 @@ final class NEMUJapaneseSpeechRecognizer {
                 let transcript = result.bestTranscription.formattedString
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 Task { @MainActor [weak self] in
-                    if !transcript.isEmpty { onFinalTranscript(transcript) }
+                    if !transcript.isEmpty { await onFinalTranscript(transcript) }
                     self?.request = nil
                     self?.task = nil
                     onFinished()
