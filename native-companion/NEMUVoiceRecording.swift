@@ -138,7 +138,7 @@ final class NEMUVoiceCaptureService {
         if level >= 0.010 {
             speechDetected = true
             silentBufferCount = 0
-            if capturedBufferCount == 1 || capturedBufferCount.isMultiple(of: 25) {
+            if capturedBufferCount == 1 || capturedBufferCount.isMultiple(of: 100) {
                 await publish(phase: "listening")
             }
         } else if speechDetected {
@@ -268,6 +268,7 @@ enum NEMUVoiceCaptureError: LocalizedError {
 struct NEMUStartVoiceRecordingIntent: AudioRecordingIntent {
     static var title: LocalizedStringResource = "NEMU音声会話を開始"
     static var description = IntentDescription("NEMUの音声セッションを開始します。録音中はLive Activityを表示します。")
+    static var openAppWhenRun: Bool = false
     func perform() async throws -> some IntentResult {
         try await NEMUVoiceCaptureService.shared.start()
         return .result()

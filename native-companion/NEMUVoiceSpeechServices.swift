@@ -10,6 +10,11 @@ final class NEMUJapaneseSpeechRecognizer {
     private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "ja-JP"))
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
+    private var finishTimeoutTask: Task<Void, Never>?
+    private var onFinalTranscriptHandler: ((String) async -> Void)?
+    private var onFinishedHandler: (() -> Void)?
+    private var onFailureHandler: ((String) -> Void)?
+    private var didFinish = false
 
     func authorize() async throws {
         let status = await withCheckedContinuation { continuation in
@@ -34,43 +39,100 @@ final class NEMUJapaneseSpeechRecognizer {
             audioRequest.requiresOnDeviceRecognition = true
         }
         request = audioRequest
+        didFinish = false
+        onFinalTranscriptHandler = onFinalTranscript
+        onFinishedHandler = onFinished
+        onFailureHandler = onFailure
 
-        // Keep the task and this service alive until Apple's asynchronous final/error callback.
+        // Apple's final callback is asynchronous. A bounded timeout prevents a stuck
+        // recognizer from retaining the Live Activity and audio session indefinitely.
         task = recognizer.recognitionTask(with: audioRequest) { [weak self] result, error in
             if let result, result.isFinal {
                 let transcript = result.bestTranscription.formattedString
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 Task { @MainActor [weak self] in
-                    if !transcript.isEmpty { await onFinalTranscript(transcript) }
-                    self?.request = nil
-                    self?.task = nil
-                    onFinished()
+                    await self?.complete(transcript: transcript)
                 }
                 return
             }
-
             if let error {
                 Task { @MainActor [weak self] in
-                    self?.request = nil
-                    self?.task = nil
-                    onFailure(error.localizedDescription)
-                    onFinished()
+                    self?.complete(error: error.localizedDescription)
                 }
             }
         }
         return audioRequest
     }
 
-    /// Ends audio input but deliberately retains the recognition task until its callback arrives.
+    /// Ends audio input and waits briefly for Apple's final recognition callback.
+    /// The timeout is a cleanup path, not a fabricated transcript or successful result.
     func finish() {
         request?.endAudio()
         request = nil
+        finishTimeoutTask?.cancel()
+        finishTimeoutTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: .seconds(12))
+            } catch {
+                return
+            }
+            guard let self, !self.didFinish else { return }
+            self.task?.cancel()
+            self.task = nil
+            self.request = nil
+            self.didFinish = true
+            self.onFailureHandler?("音声認識の最終結果が12秒以内に返りませんでした。")
+            self.finishTimeoutTask = nil
+            let finished = self.onFinishedHandler
+            self.clearCallbacks()
+            finished?()
+        }
+    }
+
+    private func complete(transcript: String) async {
+        guard !didFinish else { return }
+        didFinish = true
+        finishTimeoutTask?.cancel()
+        finishTimeoutTask = nil
+        task = nil
+        request = nil
+        if transcript.isEmpty {
+            onFailureHandler?("音声を文字に変換できませんでした。")
+        } else {
+            await onFinalTranscriptHandler?(transcript)
+        }
+        let finished = onFinishedHandler
+        clearCallbacks()
+        finished?()
+    }
+
+    private func complete(error: String) {
+        guard !didFinish else { return }
+        didFinish = true
+        finishTimeoutTask?.cancel()
+        finishTimeoutTask = nil
+        task = nil
+        request = nil
+        onFailureHandler?(error)
+        let finished = onFinishedHandler
+        clearCallbacks()
+        finished?()
+    }
+
+    private func clearCallbacks() {
+        onFinalTranscriptHandler = nil
+        onFinishedHandler = nil
+        onFailureHandler = nil
     }
 
     func cancel() {
+        finishTimeoutTask?.cancel()
+        finishTimeoutTask = nil
         task?.cancel()
         task = nil
         request = nil
+        didFinish = true
+        clearCallbacks()
     }
 }
 

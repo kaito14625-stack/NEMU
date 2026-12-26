@@ -160,6 +160,12 @@ jobs:
           grep -Fq 'session!.respond(to: JapaneseTranscript)' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq 'NEMUVoiceAIServiceFactory.make()' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq 'NEMUVoiceSpeechServices.swift' native-companion/project.yml
+          grep -Fq 'finishTimeoutTask = Task' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'Task.sleep(for: .seconds(12))' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'private func complete(transcript: String) async' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'private func complete(error: String)' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'static var openAppWhenRun: Bool = false' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'capturedBufferCount.isMultiple(of: 100)' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'NEMUUnconfiguredVoiceAIService' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq 'AVSpeechSynthesizer' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq 'AVSpeechSynthesisVoice(language: "ja-JP")' native-companion/NEMUVoiceSpeechServices.swift
