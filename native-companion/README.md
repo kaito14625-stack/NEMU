@@ -13,7 +13,7 @@ This folder is the native iOS implementation scaffold for the requested Home Scr
 ## Files in this scaffold
 
 - `NEMUWidget.swift`: WidgetKit timeline provider, character/state display, and two App Intents.
-- `NEMUBridgeHandler.swift`: WKWebView message handler. Accepts only the five-state presence enum and timestamp, then asks WidgetKit to refresh.
+- `NEMUBridgeHandler.swift`: WKWebView message handler. Accepts only the five-state presence enum and timestamp from the main-frame `/NEMU/test346.html` document on the exact HTTPS TEST host, then asks WidgetKit to refresh. Chat content and other paths cannot publish widget state.
 - `NEMUCompanionHost.swift`: TEST app-side WKWebView host, URL routing, and one-shot App Group action delivery.
 - `NEMUPushToTalkController.swift`: deferred research scaffold only; excluded from the first installable app target so the initial widget + WKWebView route does not depend on Apple's Push to Talk entitlement.
 - `NEMUVoiceTransport.swift`: typed async transport contract for authenticated session setup, audio-frame upload, and turn completion. It has no configured backend implementation and must not be mistaken for working audio streaming.
@@ -57,7 +57,7 @@ GitHub Actions runs one unsigned generic `iphoneos` build on a hosted macOS runn
 
 - WidgetKit widgets are system-rendered snapshots with scheduled / system-controlled refresh. They cannot host a permanently running JavaScript view or arbitrary continuous animation.
 - A widget button can perform supported App Intent actions; it is not a general-purpose text input field.
-- Microphone and live conversation transition into the app. A widget cannot continuously listen in the background.
+- Microphone permission is requested only for the main frame on the exact trusted HTTPS TEST host, and only for microphone capture; camera capture is denied. Live conversation transitions into the app. A widget cannot continuously listen in the background.
 - A PWA icon is not a WidgetKit widget. This native target is separate from the existing Pages deployment.
 - No production page or production data is modified by this TEST scaffold.
 
