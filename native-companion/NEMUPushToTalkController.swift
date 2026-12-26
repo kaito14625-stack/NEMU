@@ -36,7 +36,7 @@ final class NEMUPushToTalkController: NSObject, ObservableObject,
             )
             status = "PTT準備完了・チャンネル未参加"
         } catch {
-            status = "PTT初期化失敗: \\(error.localizedDescription)"
+            status = "PTT初期化失敗: \(error.localizedDescription)"
         }
     }
 
@@ -44,13 +44,12 @@ final class NEMUPushToTalkController: NSObject, ObservableObject,
         guard !isJoined else { return }
         status = "音声チャンネルを準備中…"
         Task { @MainActor in
-            do {
-                await prepareChannelManager()
-                guard let manager = channelManager else { return }
-                manager.requestJoinChannel(channelUUID: Self.channelUUID, descriptor: descriptor)
-            } catch {
-                status = "PTT初期化失敗: \(error.localizedDescription)"
+            await prepareChannelManager()
+            guard let manager = channelManager else {
+                // prepareChannelManager already publishes the initialization error.
+                return
             }
+            manager.requestJoinChannel(channelUUID: Self.channelUUID, descriptor: descriptor)
         }
     }
 
