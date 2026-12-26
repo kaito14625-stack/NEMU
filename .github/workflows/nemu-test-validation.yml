@@ -230,7 +230,7 @@ jobs:
           ! grep -Fq 'generic/platform=iOS Simulator' .github/workflows/nemu-native-ios-build.yml
           grep -Fq 'nemu-iphoneos-build.log' .github/workflows/nemu-native-ios-build.yml
           grep -Fq 'nemu-iphoneos-unsigned-app' .github/workflows/nemu-native-ios-build.yml
-          grep -Fq '/tmp/nemu-device-derived/Build/Products/Debug-iphoneos/NEMU.app' .github/workflows/nemu-native-ios-build.yml
+          grep -Fq '/tmp/nemu-device-derived/Build/Products/Debug-iphoneos/NEMU TEST.app' .github/workflows/nemu-native-ios-build.yml
           grep -Fq 'NEMUWidgetExtension' native-companion/project.yml
           grep -Fq 'com.example.nemu' native-companion/project.yml
           grep -Fq 'group.com.example.nemu' native-companion/NEMUApp.entitlements
