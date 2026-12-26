@@ -43,6 +43,7 @@ final class NEMUVoiceCaptureService {
 
         let speech = NEMUJapaneseSpeechRecognizer()
         try await speech.authorize()
+        NEMUVoiceConversationPipeline.shared.beginSession()
         let attributes = NEMUVoiceActivityAttributes(sessionID: UUID().uuidString)
         let initialState = NEMUVoiceActivityAttributes.ContentState(
             phase: "starting", message: "音声セッションを準備しています", capturedBufferCount: 0, updatedAt: .now
@@ -102,15 +103,24 @@ final class NEMUVoiceCaptureService {
             try engine.start()
             await publish(phase: "listening")
         } catch {
-            await stop()
+            await stop(finalizeSpeech: false)
             throw error
         }
     }
 
-    func stop() async {
-        // The Live Activity stop button must also interrupt an in-progress spoken reply.
-        NEMUVoiceConversationPipeline.shared.stopSpeaking()
-        guard !isStopping else { return }
+    func stop(finalizeSpeech: Bool = true) async {
+        // An explicit stop/interruption cancels the whole turn; VAD turn-end still finalizes speech.
+        if !finalizeSpeech {
+            NEMUVoiceConversationPipeline.shared.cancelSession()
+        }
+        guard !isStopping else {
+            if !finalizeSpeech {
+                speechService?.cancel()
+                speechService = nil
+                await finishActivity()
+            }
+            return
+        }
         isStopping = true
         removeAudioSessionObservers()
         // Stop the producer before closing the Speech request. Otherwise an in-flight
@@ -121,10 +131,12 @@ final class NEMUVoiceCaptureService {
             audioEngine = nil
         }
         // Keep the Live Activity visible during final transcription and AI handoff.
-        if speechService != nil {
+        if speechService != nil && finalizeSpeech {
             await publish(phase: "transcribing")
             speechService?.finish()
         } else {
+            speechService?.cancel()
+            speechService = nil
             await finishActivity()
         }
     }
@@ -147,12 +159,12 @@ final class NEMUVoiceCaptureService {
 
         if speechDetected && silentBufferCount >= silenceBufferLimit {
             await publish(phase: "transcribing")
-            await stop()
+            await stop(finalizeSpeech: true)
         } else if !speechDetected && capturedBufferCount >= noSpeechBufferLimit {
             NEMUVoiceConversationPipeline.shared.recordRecognitionFailure("音声が検出されませんでした。もう一度マイクを開始してください。")
-            await stop()
+            await stop(finalizeSpeech: false)
         } else if capturedBufferCount >= maximumCaptureBufferCount {
-            await stop()
+            await stop(finalizeSpeech: true)
         }
     }
 
@@ -176,7 +188,8 @@ final class NEMUVoiceCaptureService {
         // Always release the audio session, even if the Live Activity was already dismissed.
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         guard let activity else { return }
-        let phase = NEMUVoiceConversationPipeline.shared.lastError == nil ? "completed" : "error"
+        let pipeline = NEMUVoiceConversationPipeline.shared
+        let phase = pipeline.isSessionCancelled ? "stopped" : (pipeline.lastError == nil ? "completed" : "error')
         let finalState = NEMUVoiceActivityAttributes.ContentState(
             phase: phase,
             message: NEMUVoiceConversationPipeline.shared.lastError ?? phaseMessage(for: phase),
@@ -200,7 +213,7 @@ final class NEMUVoiceCaptureService {
             guard let rawValue = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                   AVAudioSession.InterruptionType(rawValue: rawValue) == .began else { return }
             Task { @MainActor [weak self] in
-                await self?.stop()
+                await self?.stop(finalizeSpeech: false)
             }
         }
         mediaServicesResetObserver = NotificationCenter.default.addObserver(
@@ -233,6 +246,7 @@ final class NEMUVoiceCaptureService {
         case "speaking": return "NEMUが返答を話しています"
         case "completed": return "音声処理が完了しました"
         case "error": return "音声処理でエラーが発生しました"
+        case "stopped": return "音声会話を停止しました"
         default: return "NEMU音声セッション"
         }
     }
@@ -285,7 +299,7 @@ struct NEMUStopVoiceRecordingIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "NEMU音声会話を停止"
     static var description = IntentDescription("NEMUのマイク録音とLive Activityを停止します。")
     func perform() async throws -> some IntentResult {
-        await NEMUVoiceCaptureService.shared.stop()
+        await NEMUVoiceCaptureService.shared.stop(finalizeSpeech: false)
         return .result()
     }
 }
