@@ -20,6 +20,7 @@ This folder is the native iOS implementation scaffold for the requested Home Scr
 - `NEMUApp-Info.plist` / `NEMUWidget-Info.plist`: URL scheme, privacy usage strings, and WidgetKit extension metadata.
 - `NEMUApp.entitlements` / `NEMUWidget.entitlements`: matching App Group capability declarations.
 - `../nemu-native-companion-bridge.js`: TEST web-side bridge.
+- `../tests/nemu-native-companion-bridge.test.cjs`: Node-based behavior tests for the bridge command allowlist, control availability, and presence-only privacy.
 - The app must consume the App Group key `pendingNEMUAction` after the widget opens it, route to the conversation screen, and click the existing voice-start control only after the user explicitly requested it.
 
 ## Web-to-native bridge
@@ -59,4 +60,4 @@ GitHub Actions also runs an unsigned iOS Simulator build on a hosted macOS runne
 
 ## Validation status
 
-The JavaScript bridge and existing TEST web source pass GitHub Actions validation. An XcodeGen project definition, SwiftUI app host, WidgetKit extension, App Group entitlement files, URL route, and hosted macOS simulator-build workflow are now present. The bundle IDs and App Group are placeholders. Until the hosted macOS workflow succeeds, compilation remains unverified; even a successful simulator build will not prove physical-device signing, microphone permission, App Intent launch, or real widget refresh.
+The JavaScript bridge and existing TEST web source pass GitHub Actions source validation. A Node-based bridge behavior test is also wired into CI to exercise the allowed commands, missing/disabled controls, and presence-only payload privacy. An XcodeGen project definition, SwiftUI app host, WidgetKit extension, App Group entitlement files, URL route, and hosted macOS simulator-build workflow are now present. The bundle IDs and App Group are placeholders. Until the hosted macOS workflow succeeds, compilation remains unverified; even a successful simulator build will not prove physical-device signing, microphone permission, App Intent launch, or real widget refresh.
