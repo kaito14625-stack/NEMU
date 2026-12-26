@@ -89,3 +89,47 @@ Push-to-Talk is not part of the initial build target. The research source remain
 ### Voice session coordinator (TEST)
 
 `NEMUVoiceSessionCoordinator` is retained as a future transport contract and is not on the first installable voice path. It does not capture microphone audio, play AI audio, authenticate a backend, or provide a working PTT service.
+
+
+## 2026-12-27 direction change: widget-first, no app UI voice conversation
+
+The product target has changed. The previous widget -> open app -> WKWebView voice flow is no longer the target experience. It may remain as a fallback/debug path, but it must not be described as completion of the user's requirement.
+
+### Required end state
+
+From a Home Screen widget interaction, without presenting the NEMU app UI:
+
+1. Start microphone capture through a supported system-mediated App Intent.
+2. Keep the recording session alive under the system's required recording lifecycle.
+3. Transcribe Japanese speech and deliver it to the NEMU conversation engine.
+4. Generate a reply and play spoken Japanese audio.
+5. Continue listening/responding in a controlled conversational loop until the user explicitly stops it.
+6. Show clear listening/thinking/speaking/stopped states in a Live Activity and provide a stop action.
+
+The widget itself remains a system-rendered surface; do not attempt to run continuous JavaScript, a WebView, or an always-on microphone inside the widget extension.
+
+### New implementation direction
+
+- Make iOS 18+ the minimum native target for the first no-app-UI recording experiment, because Apple's AudioRecordingIntent is available from iOS 18.
+- Replace the old openAppWhenRun = true voice-start assumption with a system App Intent conforming to AudioRecordingIntent and a corresponding ActivityKit Live Activity lifecycle. Do not claim the feature works until real recording is proven.
+- Keep recording, speech recognition, AI turn orchestration, and speech playback in native app-process services; do not depend on a WKWebView being visible or loaded.
+- Keep the existing web app as the conversation engine/reference implementation only until a native transport is implemented. A background WKWebView is not an acceptable foundation for the final feature.
+- Use an explicit state machine: idle -> requestingPermission -> starting -> listening -> transcribing -> thinking -> speaking -> listening; stop/error/interruption transitions must always close the audio session and end/update the Live Activity safely.
+- Add a real backend/transport only after the on-device audio capture and lifecycle are validated. Do not send microphone audio or transcripts to an external service without explicit user-facing disclosure and an authenticated transport.
+- Treat app termination, permission denial, phone call/audio interruption, network loss, thermal/battery pressure, and Live Activity dismissal as first-class failure cases.
+
+### Hard platform gate — do not overpromise
+
+Apple documents that AudioRecordingIntent starts/modifies recording and that on iOS the app must start a Live Activity when recording begins and keep it active while recording, otherwise recording stops. Apple also documents that LiveActivityIntent can launch the app process without opening the app UI. These APIs establish a supported route to test background/no-UI recording; they do NOT by themselves guarantee an unlimited always-listening assistant, continuous background networking, or uninterrupted two-way AI conversation. Validate each stage on a physical iPhone before increasing the completion percentage.
+
+### Verification gates
+
+A. Compile the iOS 18+ native target and Live Activity/widget extension.
+B. From a Home Screen widget tap, execute the recording intent while keeping the app UI unpresented.
+C. Verify the system microphone indicator and actual captured audio; reject any success result without non-empty captured audio.
+D. Keep the Live Activity alive for the recording session and verify stop/interruption cleanup.
+E. Perform Japanese speech recognition without opening the app UI.
+F. Produce and play one AI response without opening the app UI.
+G. Complete multiple listen -> reply -> speak cycles, with a user-controlled stop, on a physical iPhone.
+
+Only gate G counts as the requested experience being achieved. Until then, report the exact highest passed gate and keep overall progress unchanged. The existing app-open voice flow does not count toward these gates.
