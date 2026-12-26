@@ -229,14 +229,25 @@ final class NEMUVoiceConversationPipeline {
     private var generationTask: Task<String, Error>?
     private(set) var lastTranscript: String?
     private(set) var lastError: String?
+    private(set) var isSessionCancelled = false
 
     private init() {
         synthesizer.delegate = self
     }
 
+    func beginSession() {
+        isSessionCancelled = false
+        lastError = nil
+    }
+
+    func cancelSession() {
+        isSessionCancelled = true
+        stopSpeaking()
+    }
+
     func receive(transcript: String) async {
         let normalized = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalized.isEmpty else { return }
+        guard !normalized.isEmpty, !isSessionCancelled else { return }
         lastTranscript = normalized
         lastError = nil
         await NEMUVoiceCaptureService.shared.publishConversationPhase("thinking")
@@ -247,11 +258,12 @@ final class NEMUVoiceConversationPipeline {
             let generation = Task { try await ai.generateReply(to: normalized) }
             generationTask = generation
             let reply = try await generation.value
-            guard !generation.isCancelled else { return }
+            guard !generation.isCancelled, !isSessionCancelled else { return }
             generationTask = nil
             guard !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw NEMUVoicePipelineError.emptyReply
             }
+            guard !isSessionCancelled else { return }
             let utterance = AVSpeechUtterance(string: reply)
             utterance.voice = AVSpeechSynthesisVoice(language: "ja-JP")
             utterance.rate = AVSpeechUtteranceDefaultSpeechRate
