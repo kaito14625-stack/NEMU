@@ -238,6 +238,27 @@ jobs:
               print(f'{name}: valid plist and required PTT declarations')
           PY
           ruby -e 'require "yaml"; YAML.load_file("native-companion/project.yml"); puts "project.yml: valid YAML"'
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          files = {
+              'project': Path('native-companion/project.yml').read_text(),
+              'widget': Path('native-companion/NEMUWidget.swift').read_text(),
+              'host': Path('native-companion/NEMUCompanionHost.swift').read_text(),
+              'bridge': Path('native-companion/NEMUBridgeHandler.swift').read_text(),
+              'app_entitlements': Path('native-companion/NEMUApp.entitlements').read_text(),
+              'widget_entitlements': Path('native-companion/NEMUWidget.entitlements').read_text(),
+          }
+          expected_group = 'group.com.example.nemu'
+          for name in ('widget', 'host', 'bridge', 'app_entitlements', 'widget_entitlements'):
+              if expected_group not in files[name]:
+                  raise SystemExit(f'{name}: App Group identifier mismatch')
+          if 'PRODUCT_BUNDLE_IDENTIFIER: com.example.nemu' not in files['project']:
+              raise SystemExit('App bundle identifier is missing or changed unexpectedly')
+          if 'PRODUCT_BUNDLE_IDENTIFIER: com.example.nemu.widget' not in files['project']:
+              raise SystemExit('Widget bundle identifier is missing or changed unexpectedly')
+          print('Native app/widget identifiers and shared App Group are internally consistent (placeholders; signing not ready).')
+          PY
           echo "Native companion starter contract verified (source checks only; not an iOS build)."
 
       - name: Verify image engine bridge contract
