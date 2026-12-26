@@ -197,6 +197,13 @@ jobs:
           grep -Fq 'audioEngine = engine' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'NEMUVoiceLiveActivityWidget()' native-companion/NEMUWidget.swift
           grep -Fq 'NEMUStartVoiceRecordingIntent()' native-companion/NEMUWidget.swift
+          grep -Fq 'func stop(finalizeSpeech: Bool = true)' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'NEMUVoiceConversationPipeline.shared.cancelSession()' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'speechService?.cancel()' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'func beginSession()' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'func cancelSession()' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'guard !generation.isCancelled, !isSessionCancelled else { return }' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'case "stopped": return "音声会話を停止しました"' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'iOS: "18.0"' native-companion/project.yml
           grep -Fq 'NSSupportsLiveActivities' native-companion/NEMUApp-Info.plist
           grep -Fq 'openAppWhenRun: Bool = true' native-companion/NEMUWidget.swift
