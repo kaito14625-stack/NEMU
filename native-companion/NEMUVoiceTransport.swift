@@ -19,6 +19,8 @@ enum NEMUVoiceTransportError: Error, LocalizedError {
     case invalidAudioFrame
     case authenticationRejected
     case serverUnavailable
+    case invalidPushToken
+    case invalidState(String)
 
     var errorDescription: String? {
         switch self {
@@ -32,6 +34,10 @@ enum NEMUVoiceTransportError: Error, LocalizedError {
             return "音声サーバーの認証に失敗しました。"
         case .serverUnavailable:
             return "NEMU音声サーバーに接続できません。"
+        case .invalidPushToken:
+            return "一時的なPTT認証トークンがありません。"
+        case .invalidState(let message):
+            return message
         }
     }
 }
