@@ -166,3 +166,5 @@ Native lifecycle hardening is included in the current TEST revision; CI rebuild 
 - The default AI service deliberately fails closed because no authenticated NEMU backend endpoint or credentials are configured in this repository. No transcript is sent to an arbitrary external service.
 - Added native Japanese `AVSpeechSynthesizer` output for replies returned by a future configured AI service.
 - This is the first native pipeline integration, not yet a working end-to-end voice conversation. Recognition finalization, widget/Live Activity lifetime, backend authentication, AI response delivery, playback, and repeated turn-taking require iPhone testing and a real backend. The current recognizer finalizes when the recording stream is ended; automatic silence-based turn detection and hands-free continuous looping are not implemented yet.
+
+The Japanese speech integration is now included in the native TEST target; source and iPhone-device builds are being rerun for this revision.
