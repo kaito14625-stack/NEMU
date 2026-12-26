@@ -148,6 +148,14 @@ jobs:
           grep -Fq 'engine.start()' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'engine.inputNode.removeTap(onBus: 0)' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'AVAudioSession.interruptionNotification' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'SFSpeechRecognizer(locale: Locale(identifier: "ja-JP"))' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'requiresOnDeviceRecognition = true' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'speechRequest.append(buffer)' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'SFSpeechRecognizer.requestAuthorization' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'protocol NEMUVoiceAIService: Sendable' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'NEMUUnconfiguredVoiceAIService' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'AVSpeechSynthesizer' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'AVSpeechSynthesisVoice(language: "ja-JP")' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq 'AVAudioSession.mediaServicesWereResetNotification' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'removeAudioSessionObservers()' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'audioEngine = engine' native-companion/NEMUVoiceRecording.swift

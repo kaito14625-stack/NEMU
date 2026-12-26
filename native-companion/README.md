@@ -156,3 +156,13 @@ Source validation passed for the widget-first capture prototype on commit d55424
 The native capture prototype now observes AVAudioSession interruption-began and media-services-reset notifications. Either event routes through the same stop/cleanup path: observers are removed, the input tap and engine are stopped, the audio session is deactivated, and the Live Activity is ended. The engine is retained before `start()` so a startup failure can remove an installed input tap rather than leaving cleanup to object destruction. This is defensive lifecycle code, not proof of successful background recording or recovery on a physical iPhone.
 
 Native lifecycle hardening is included in the current TEST revision; CI rebuild requested.
+
+
+## Japanese speech / AI handoff / speech output integration (TEST, 2026-12-27)
+
+- Added a native Speech-framework recognizer configured for `ja-JP`, with a separate speech-recognition permission request.
+- Live microphone PCM buffers are appended directly to `SFSpeechAudioBufferRecognitionRequest`; no audio file is written. On-device recognition is requested whenever the selected recognizer reports that it supports it.
+- Final Japanese transcripts are passed to a native AI-service protocol boundary.
+- The default AI service deliberately fails closed because no authenticated NEMU backend endpoint or credentials are configured in this repository. No transcript is sent to an arbitrary external service.
+- Added native Japanese `AVSpeechSynthesizer` output for replies returned by a future configured AI service.
+- This is the first native pipeline integration, not yet a working end-to-end voice conversation. Recognition finalization, widget/Live Activity lifetime, backend authentication, AI response delivery, playback, and repeated turn-taking require iPhone testing and a real backend. The current recognizer finalizes when the recording stream is ended; automatic silence-based turn detection and hands-free continuous looping are not implemented yet.

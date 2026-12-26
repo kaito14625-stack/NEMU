@@ -18,6 +18,7 @@ targets:
       - path: NEMUCompanionHost.swift
       - path: NEMUBridgeHandler.swift
       - path: NEMUVoiceRecording.swift
+      - path: NEMUVoiceSpeechServices.swift
     info:
       path: NEMUApp-Info.plist
     entitlements:

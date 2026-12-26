@@ -2,6 +2,7 @@ import ActivityKit
 import AppIntents
 import AVFoundation
 import Foundation
+import Speech
 
 struct NEMUVoiceActivityAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
@@ -22,6 +23,7 @@ final class NEMUVoiceCaptureService {
     private var capturedBufferCount = 0
     private var interruptionObserver: NSObjectProtocol?
     private var mediaServicesResetObserver: NSObjectProtocol?
+    private var speechService: NEMUJapaneseSpeechRecognizer?
     private init() {}
 
     func start() async throws {
@@ -33,6 +35,8 @@ final class NEMUVoiceCaptureService {
             throw NEMUVoiceCaptureError.microphonePermissionDenied
         }
 
+        let speech = NEMUJapaneseSpeechRecognizer()
+        try await speech.authorize()
         let attributes = NEMUVoiceActivityAttributes(sessionID: UUID().uuidString)
         let initialState = NEMUVoiceActivityAttributes.ContentState(
             phase: "starting", capturedBufferCount: 0, updatedAt: .now
@@ -57,9 +61,16 @@ final class NEMUVoiceCaptureService {
                 throw NEMUVoiceCaptureError.noMicrophoneInput
             }
             capturedBufferCount = 0
+            let speechRequest = try speech.start { transcript in
+                Task { @MainActor in
+                    await NEMUVoiceConversationPipeline.shared.receive(transcript: transcript)
+                }
+            }
+            speechService = speech
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
                 guard buffer.frameLength > 0 else { return }
-                // Buffer contents are deliberately not read, retained, encoded, saved, or sent.
+                // The live PCM buffer is appended to Apple's Speech request; it is not written to disk.
+                speechRequest.append(buffer)
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     self.capturedBufferCount += 1
@@ -81,6 +92,8 @@ final class NEMUVoiceCaptureService {
 
     func stop() async {
         removeAudioSessionObservers()
+        speechService?.finish()
+        speechService = nil
         if let engine = audioEngine {
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()
