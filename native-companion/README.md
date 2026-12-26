@@ -16,6 +16,7 @@ This folder is the native iOS implementation scaffold for the requested Home Scr
 - `NEMUBridgeHandler.swift`: WKWebView message handler. Accepts only the five-state presence enum and timestamp, then asks WidgetKit to refresh.
 - `NEMUCompanionHost.swift`: TEST app-side WKWebView host, URL routing, and one-shot App Group action delivery.
 - `NEMUPushToTalkController.swift`: TEST-only PushToTalk channel bootstrap, explicit foreground channel join/leave, full-duplex mode request, lifecycle callbacks, and ephemeral-token handling. It is a framework integration scaffold, not a working voice backend.
+- `NEMUVoiceTransport.swift`: typed async transport contract for authenticated session setup, audio-frame upload, and turn completion. It has no configured backend implementation and must not be mistaken for working audio streaming.
 - `NEMUApp.swift` / `NEMUCompanionRootView.swift`: native SwiftUI app entry point and WKWebView container.
 - `project.yml`: XcodeGen project definition for the app and WidgetKit extension.
 - `NEMUApp-Info.plist` / `NEMUWidget-Info.plist`: URL scheme, privacy usage strings, Push to Talk background mode, and WidgetKit extension metadata.
@@ -74,5 +75,6 @@ Important boundaries:
 - Incoming AI audio requires an authenticated backend and APNs Push-to-Talk notifications using the ephemeral token. The token must not be treated as a permanent device token or stored as a durable credential.
 - The TEST app now declares `UIBackgroundModes` = `push-to-talk` and `com.apple.developer.push-to-talk` in its entitlement file. The Apple Developer team must still enable/authorize the capability and provision it for the actual app identifier; the Push Notifications entitlement and APNs provider credentials are also required for remote AI audio.
 - The current small-widget voice action still opens the app. It is not evidence that a home-screen widget can directly record audio.
+- The PTT service status intentionally remains `connecting` until a real authenticated backend is attached. The transport protocol defines the future integration boundary only; no audio frames are currently captured, uploaded, or played back.
 
 The immediate next engineering gate is a successful hosted Xcode simulator build of the new controller and validation of the PTT declarations. Simulator compilation cannot prove that Apple has authorized the capability for a physical-device provisioning profile. A simulator build cannot validate the required Apple signing capabilities or physical-device background audio behavior.
