@@ -147,7 +147,7 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
             if (!bridge || typeof bridge.receive !== 'function') {
                 return JSON.stringify({ok:false,error:'bridge-unavailable'});
             }
-            return JSON.stringify(bridge.receive({action:'\\(action)'}));
+            return JSON.stringify(bridge.receive({action:'\(action)'}));
         })()
         """
         webView.evaluateJavaScript(script) { [weak self] result, error in
