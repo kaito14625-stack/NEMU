@@ -160,12 +160,11 @@ jobs:
           grep -Fq 'group.com.example.nemu' native-companion/NEMUWidget.entitlements
           grep -Fq 'com.apple.security.application-groups' native-companion/NEMUApp.entitlements
           grep -Fq 'com.apple.security.application-groups' native-companion/NEMUWidget.entitlements
-          grep -Fq 'com.apple.developer.push-to-talk' native-companion/NEMUApp.entitlements
-          grep -Fq 'PTChannelManager.channelManager' native-companion/NEMUPushToTalkController.swift
+          ! grep -Fq 'NEMUPushToTalkController.swift' native-companion/project.yml
+          ! grep -Fq 'com.apple.developer.push-to-talk' native-companion/NEMUApp.entitlements
+          ! grep -Fq 'push-to-talk' native-companion/NEMUApp-Info.plist
+          grep -Fq 'requestMediaCapturePermissionFor' native-companion/NEMUCompanionHost.swift
           grep -Fq 'status = "PTT初期化失敗: \(error.localizedDescription)"' native-companion/NEMUPushToTalkController.swift
-          grep -Fq 'guard let manager = channelManager' native-companion/NEMUPushToTalkController.swift
-          grep -Fq 'setTransmissionMode(.fullDuplex' native-companion/NEMUPushToTalkController.swift
-          grep -Fq 'setServiceStatus(.connecting' native-companion/NEMUPushToTalkController.swift
           grep -Fq 'protocol NEMUVoiceTransport: Sendable' native-companion/NEMUVoiceTransport.swift
           grep -Fq 'func openSession(channelID: UUID, ephemeralPushToken: Data) async throws' native-companion/NEMUVoiceTransport.swift
           grep -Fq 'func sendAudioFrame(_ frame: Data, sequence: UInt64) async throws' native-companion/NEMUVoiceTransport.swift
@@ -186,10 +185,6 @@ jobs:
           grep -Fq 'case oversizedFrame' native-companion/NEMUVoiceFrameValidator.swift
           grep -Fq 'case misalignedPCM' native-companion/NEMUVoiceFrameValidator.swift
           grep -Fq 'no audio frames are currently captured' native-companion/README.md
-          grep -Fq 'Keep PTT visibly connecting until an authenticated backend is attached' native-companion/NEMUPushToTalkController.swift
-          grep -Fq 'receivedEphemeralPushToken' native-companion/NEMUPushToTalkController.swift
-          grep -Fq 'A caller-controlled "activeSpeaker" string is not authentication.' native-companion/NEMUPushToTalkController.swift
-          grep -Fq 'return .leaveChannel' native-companion/NEMUPushToTalkController.swift
           grep -Fq 'didActivate audioSession' native-companion/NEMUPushToTalkController.swift
           grep -Fq '@Published private(set) var isAudioSessionActive = false' native-companion/NEMUPushToTalkController.swift
           grep -Fq '@Published private(set) var isTransmitting = false' native-companion/NEMUPushToTalkController.swift
