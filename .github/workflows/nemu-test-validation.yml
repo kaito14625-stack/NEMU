@@ -166,6 +166,13 @@ jobs:
           grep -Fq 'func sendAudioFrame(_ frame: Data, sequence: UInt64) async throws' native-companion/NEMUVoiceTransport.swift
           grep -Fq 'case backendNotConfigured' native-companion/NEMUVoiceTransport.swift
           grep -Fq 'NEMUVoiceTransport.swift' native-companion/project.yml
+          grep -Fq 'NEMUVoiceFrameValidator.swift' native-companion/project.yml
+          grep -Fq 'struct NEMUVoiceFrameValidator: Sendable' native-companion/NEMUVoiceFrameValidator.swift
+          grep -Fq '[16_000, 24_000, 48_000]' native-companion/NEMUVoiceFrameValidator.swift
+          grep -Fq 'maximumFrameDurationMilliseconds = 100' native-companion/NEMUVoiceFrameValidator.swift
+          grep -Fq 'case unexpectedSequence(expected: UInt64, received: UInt64)' native-companion/NEMUVoiceFrameValidator.swift
+          grep -Fq 'case oversizedFrame' native-companion/NEMUVoiceFrameValidator.swift
+          grep -Fq 'case misalignedPCM' native-companion/NEMUVoiceFrameValidator.swift
           grep -Fq 'no audio frames are currently captured' native-companion/README.md
           grep -Fq 'Keep PTT visibly connecting until an authenticated backend is attached' native-companion/NEMUPushToTalkController.swift
           grep -Fq 'receivedEphemeralPushToken' native-companion/NEMUPushToTalkController.swift
