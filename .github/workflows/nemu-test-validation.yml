@@ -257,6 +257,8 @@ jobs:
           grep -Fq 'case unexpectedSequence(expected: UInt64, received: UInt64)' native-companion/NEMUVoiceFrameValidator.swift
           grep -Fq 'case oversizedFrame' native-companion/NEMUVoiceFrameValidator.swift
           grep -Fq 'case misalignedPCM' native-companion/NEMUVoiceFrameValidator.swift
+          grep -Fq 'bytesPerSampleFrame = format.channelCount * MemoryLayout<Int16>.size' native-companion/NEMUVoiceFrameValidator.swift
+          grep -Fq 'frame.count.isMultiple(of: bytesPerSampleFrame)' native-companion/NEMUVoiceFrameValidator.swift
           grep -Fq 'no audio frames are currently captured' native-companion/README.md
           grep -Fq 'func handle(url: URL)' native-companion/NEMUCompanionHost.swift
           grep -Fq 'func handleAppBecameActive()' native-companion/NEMUCompanionHost.swift
