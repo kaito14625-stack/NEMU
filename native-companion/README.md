@@ -18,8 +18,8 @@ This folder is the native iOS implementation scaffold for the requested Home Scr
 - `NEMUPushToTalkController.swift`: TEST-only PushToTalk channel bootstrap, explicit foreground channel join/leave, full-duplex mode request, lifecycle callbacks, and ephemeral-token handling. It is a framework integration scaffold, not a working voice backend.
 - `NEMUApp.swift` / `NEMUCompanionRootView.swift`: native SwiftUI app entry point and WKWebView container.
 - `project.yml`: XcodeGen project definition for the app and WidgetKit extension.
-- `NEMUApp-Info.plist` / `NEMUWidget-Info.plist`: URL scheme, privacy usage strings, and WidgetKit extension metadata.
-- `NEMUApp.entitlements` / `NEMUWidget.entitlements`: matching App Group capability declarations.
+- `NEMUApp-Info.plist` / `NEMUWidget-Info.plist`: URL scheme, privacy usage strings, Push to Talk background mode, and WidgetKit extension metadata.
+- `NEMUApp.entitlements` / `NEMUWidget.entitlements`: matching App Group declarations; the app target also declares the Push to Talk entitlement.
 - `../nemu-native-companion-bridge.js`: TEST web-side bridge.
 - `../tests/nemu-native-companion-bridge.test.cjs`: Node-based behavior tests for the bridge command allowlist, control availability, and presence-only privacy.
 - The app must consume the App Group key `pendingNEMUAction` after the widget opens it, route to the conversation screen, and click the existing voice-start control only after the user explicitly requested it.
@@ -72,7 +72,7 @@ Important boundaries:
 - The system activates the audio session; NEMU must wait for the delegate activation callback before capturing audio.
 - The app must provide its own audio encoding/streaming and backend service.
 - Incoming AI audio requires an authenticated backend and APNs Push-to-Talk notifications using the ephemeral token. The token must not be treated as a permanent device token or stored as a durable credential.
-- The current scaffold does not yet capture/encode microphone audio, call an AI model, stream response audio, send APNs notifications, or configure the Apple PushToTalk capability / provisioning profile.
+- The TEST app now declares `UIBackgroundModes` = `push-to-talk` and `com.apple.developer.push-to-talk` in its entitlement file. The Apple Developer team must still enable/authorize the capability and provision it for the actual app identifier; the Push Notifications entitlement and APNs provider credentials are also required for remote AI audio.
 - The current small-widget voice action still opens the app. It is not evidence that a home-screen widget can directly record audio.
 
-The immediate next engineering gate is a successful hosted Xcode simulator build of the new controller. A simulator build cannot validate the required Apple signing capabilities or physical-device background audio behavior.
+The immediate next engineering gate is a successful hosted Xcode simulator build of the new controller and validation of the PTT declarations. Simulator compilation cannot prove that Apple has authorized the capability for a physical-device provisioning profile. A simulator build cannot validate the required Apple signing capabilities or physical-device background audio behavior.
