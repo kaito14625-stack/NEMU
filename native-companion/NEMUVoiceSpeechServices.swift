@@ -226,6 +226,7 @@ final class NEMUVoiceConversationPipeline {
     private let synthesizer = AVSpeechSynthesizer()
     private var speechContinuation: CheckedContinuation<Void, Never>?
     private var speechTimeoutTask: Task<Void, Never>?
+    private var generationTask: Task<String, Error>?
     private(set) var lastTranscript: String?
     private(set) var lastError: String?
 
@@ -240,7 +241,14 @@ final class NEMUVoiceConversationPipeline {
         lastError = nil
         await NEMUVoiceCaptureService.shared.publishConversationPhase("thinking")
         do {
-            let reply = try await ai.generateReply(to: normalized)
+            // Keep a cancellable handle while the on-device model is generating.
+            // A Live Activity stop or audio interruption must not allow a late reply
+            // to start speaking after the user has ended the session.
+            let generation = Task { try await ai.generateReply(to: normalized) }
+            generationTask = generation
+            let reply = try await generation.value
+            guard !generation.isCancelled else { return }
+            if generationTask === generation { generationTask = nil }
             guard !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw NEMUVoicePipelineError.emptyReply
             }
@@ -249,7 +257,11 @@ final class NEMUVoiceConversationPipeline {
             utterance.rate = AVSpeechUtteranceDefaultSpeechRate
             await NEMUVoiceCaptureService.shared.publishConversationPhase("speaking")
             await speakAndWait(utterance)
+        } catch is CancellationError {
+            // A user stop is an intentional end, not an AI failure.
+            lastError = nil
         } catch {
+            generationTask = nil
             lastError = error.localizedDescription
         }
     }
@@ -279,8 +291,17 @@ final class NEMUVoiceConversationPipeline {
     }
 
     func stopSpeaking() {
-        guard synthesizer.isSpeaking else { return }
-        synthesizer.stopSpeaking(at: .immediate)
+        // Cancel both phases of the turn: model generation and speech playback.
+        generationTask?.cancel()
+        generationTask = nil
+        if synthesizer.isSpeaking {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
+        // The delegate is not guaranteed to fire when playback has already been
+        // interrupted; release any waiter explicitly and idempotently.
+        if speechContinuation != nil {
+            completeSpeech()
+        }
     }
 
     fileprivate func completeSpeech() {
