@@ -225,6 +225,7 @@ final class NEMUVoiceConversationPipeline {
     private let ai: any NEMUVoiceAIService = NEMUVoiceAIServiceFactory.make()
     private let synthesizer = AVSpeechSynthesizer()
     private var speechContinuation: CheckedContinuation<Void, Never>?
+    private var speechTimeoutTask: Task<Void, Never>?
     private(set) var lastTranscript: String?
     private(set) var lastError: String?
 
@@ -258,6 +259,19 @@ final class NEMUVoiceConversationPipeline {
     private func speakAndWait(_ utterance: AVSpeechUtterance) async {
         await withCheckedContinuation { continuation in
             speechContinuation = continuation
+            // AVSpeechSynthesizer normally calls its delegate, but interruptions or
+            // media-service resets must not leave the Live Activity suspended forever.
+            speechTimeoutTask?.cancel()
+            speechTimeoutTask = Task { @MainActor [weak self] in
+                do {
+                    try await Task.sleep(for: .seconds(45))
+                } catch {
+                    return
+                }
+                guard let self, self.speechContinuation != nil else { return }
+                self.synthesizer.stopSpeaking(at: .immediate)
+                self.completeSpeech()
+            }
             synthesizer.speak(utterance)
         }
     }
@@ -268,6 +282,8 @@ final class NEMUVoiceConversationPipeline {
     }
 
     fileprivate func completeSpeech() {
+        speechTimeoutTask?.cancel()
+        speechTimeoutTask = nil
         speechContinuation?.resume()
         speechContinuation = nil
     }
