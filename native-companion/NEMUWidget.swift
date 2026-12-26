@@ -93,7 +93,7 @@ struct NEMUHomeCompanionWidgetView: View {
                 Spacer(minLength: 0)
             }
             if family == .systemSmall {
-                Button(intent: NEMUStartVoiceIntent()) {
+                Button(intent: NEMUStartVoiceRecordingIntent()) {
                     Label("声で話す", systemImage: "mic.fill")
                         .font(.caption.weight(.semibold))
                         .frame(maxWidth: .infinity)
@@ -110,7 +110,7 @@ struct NEMUHomeCompanionWidgetView: View {
                     .tint(.white.opacity(0.2))
                     .accessibilityLabel("NEMUとの会話を開く")
 
-                    Button(intent: NEMUStartVoiceIntent()) {
+                    Button(intent: NEMUStartVoiceRecordingIntent()) {
                         Label("声で話す", systemImage: "mic.fill")
                             .frame(maxWidth: .infinity)
                     }
@@ -177,8 +177,60 @@ struct NEMUHomeCompanionWidget: Widget {
 struct NEMUWidgetBundle: WidgetBundle {
     var body: some Widget {
         NEMUHomeCompanionWidget()
+        NEMUVoiceLiveActivityWidget()
     }
 }
+
+struct NEMUVoiceLiveActivityWidget: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: NEMUVoiceActivityAttributes.self) { context in
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: "mic.fill").foregroundStyle(.cyan)
+                    Text("NEMU 音声セッション").font(.headline)
+                    Spacer()
+                    Text(context.state.phase == "listening" ? "聞き取り中" : context.state.phase)
+                        .font(.caption)
+                }
+                Text("録音データは端末内で破棄され、外部送信されません。")
+                    .font(.caption2).foregroundStyle(.secondary)
+                Button(intent: NEMUStopVoiceRecordingIntent()) {
+                    Label("会話を停止", systemImage: "stop.fill")
+                        .frame(maxWidth: .infinity)
+                }.tint(.red)
+            }
+            .padding()
+            .activityBackgroundTint(Color(red: 0.05, green: 0.10, blue: 0.20))
+            .activitySystemActionForegroundColor(.white)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Image(systemName: "mic.fill").foregroundStyle(.cyan)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    Text(context.state.phase == "listening" ? "NEMU 聞き取り中" : "NEMU 音声セッション")
+                        .font(.caption)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text("\(context.state.capturedBufferCount)")
+                        .font(.caption.monospacedDigit())
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    Button(intent: NEMUStopVoiceRecordingIntent()) {
+                        Label("停止", systemImage: "stop.fill")
+                    }.tint(.red)
+                }
+            } compactLeading: {
+                Image(systemName: "mic.fill")
+            } compactTrailing: {
+                Image(systemName: "waveform")
+            } minimal: {
+                Image(systemName: "mic.fill")
+            }
+        }
+    }
+}
+
 /// Lightweight vector placeholder so the widget target builds without a missing image asset.
 /// Replace the artwork with the final NEMU mascot asset once the approved artwork is added.
 private struct NEMUMascotGlyph: View {

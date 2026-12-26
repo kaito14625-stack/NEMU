@@ -66,3 +66,10 @@ The existing NEMUStartVoiceIntent sets openAppWhenRun = true and merely queues s
 - Preserve the current TEST URL: https://kaito14625-stack.github.io/NEMU/test346.html
 - Do not claim the feature is complete until Gate G passes on a real iPhone.
 - If iOS background execution or recording policy prevents the requested continuous loop, report that boundary honestly and identify the closest supported alternative rather than disguising an app launch as widget-only operation.
+
+
+## Implemented first native capture milestone (2026-12-27)
+
+The TEST code now adds a shared iOS 18+ AudioRecordingIntent and LiveActivityIntent. The start intent requests microphone permission, starts ActivityKit before AVAudioEngine capture, and updates a count of received audio buffers. Audio buffers are immediately discarded and never stored or transmitted. The Live Activity and Dynamic Island expose an explicit stop action. Stop removes the input tap, stops AVAudioEngine, deactivates AVAudioSession, and ends the activity.
+
+This is an implementation attempt only. It does not yet prove widget-triggered background execution, real microphone capture on a physical iPhone, Japanese transcription, AI response, speech playback, or continuous turn-taking. No progress percentage increase until physical-device gates pass.

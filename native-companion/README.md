@@ -136,3 +136,10 @@ Only gate G counts as the requested experience being achieved. Until then, repor
 
 
 Architecture note: this document is the active TEST development direction as of 2026-12-27; no production files were changed.
+
+
+## First native recording milestone (TEST, 2026-12-27)
+
+The native project now contains an iOS 18+ AudioRecordingIntent and an ActivityKit Live Activity stop control. The intent requests microphone permission, creates the Live Activity before activating capture, starts AVAudioEngine input, and updates a capture-buffer counter. Audio buffers are immediately discarded: this milestone performs no transcription, file storage, network upload, or AI response. The stop intent releases the audio engine, deactivates AVAudioSession, and ends the Live Activity. The app and widget targets both compile the shared intent/activity source so the widget can invoke the app-process intent. This is source implementation only until the hosted Xcode build and physical-iPhone tests pass.
+
+The small and medium voice buttons now invoke the AudioRecordingIntent path. The chat button remains an app-opening fallback.
