@@ -40,6 +40,7 @@ jobs:
       - name: Build app and WidgetKit extension for iOS Simulator
         working-directory: native-companion
         run: |
+          set -o pipefail
           xcodebuild \
             -project NEMU.xcodeproj \
             -scheme NEMU \
@@ -47,3 +48,12 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO \
             build 2>&1 | tee /tmp/nemu-ios-build.log
+
+      - name: Upload native build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nemu-native-ios-build-log
+          path: /tmp/nemu-ios-build.log
+          if-no-files-found: ignore
+          retention-days: 7
