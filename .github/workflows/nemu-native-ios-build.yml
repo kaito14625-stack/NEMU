@@ -53,13 +53,13 @@ jobs:
         working-directory: native-companion
         run: |
           set -o pipefail
-          xcodebuild \\
-            -project NEMU.xcodeproj \\
-            -scheme NEMU \\
-            -sdk iphoneos \\
-            -destination 'generic/platform=iOS' \\
-            -derivedDataPath /tmp/nemu-device-derived \\
-            CODE_SIGNING_ALLOWED=NO \\
+          xcodebuild \
+            -project NEMU.xcodeproj \
+            -scheme NEMU \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath /tmp/nemu-device-derived \
+            CODE_SIGNING_ALLOWED=NO \
             build 2>&1 | tee /tmp/nemu-iphoneos-build.log
 
       - name: Upload native build logs
