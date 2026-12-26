@@ -109,10 +109,13 @@ final class NEMUVoiceConversationPipeline {
     static let shared = NEMUVoiceConversationPipeline()
     private let ai: any NEMUVoiceAIService = NEMUUnconfiguredVoiceAIService()
     private let synthesizer = AVSpeechSynthesizer()
+    private var speechContinuation: CheckedContinuation<Void, Never>?
     private(set) var lastTranscript: String?
     private(set) var lastError: String?
 
-    private init() {}
+    private init() {
+        synthesizer.delegate = self
+    }
 
     func receive(transcript: String) async {
         let normalized = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -127,7 +130,7 @@ final class NEMUVoiceConversationPipeline {
             let utterance = AVSpeechUtterance(string: reply)
             utterance.voice = AVSpeechSynthesisVoice(language: "ja-JP")
             utterance.rate = AVSpeechUtteranceDefaultSpeechRate
-            synthesizer.speak(utterance)
+            await speakAndWait(utterance)
         } catch {
             lastError = error.localizedDescription
         }
@@ -137,8 +140,31 @@ final class NEMUVoiceConversationPipeline {
         lastError = "音声認識に失敗しました: " + message
     }
 
+    private func speakAndWait(_ utterance: AVSpeechUtterance) async {
+        await withCheckedContinuation { continuation in
+            speechContinuation = continuation
+            synthesizer.speak(utterance)
+        }
+    }
+
     func stopSpeaking() {
+        guard synthesizer.isSpeaking else { return }
         synthesizer.stopSpeaking(at: .immediate)
+    }
+
+    fileprivate func completeSpeech() {
+        speechContinuation?.resume()
+        speechContinuation = nil
+    }
+}
+
+extension NEMUVoiceConversationPipeline: AVSpeechSynthesizerDelegate {
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        completeSpeech()
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        completeSpeech()
     }
 }
 
