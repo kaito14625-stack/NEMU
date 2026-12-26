@@ -226,11 +226,11 @@ jobs:
           for name in ('NEMUApp-Info.plist', 'NEMUWidget-Info.plist', 'NEMUApp.entitlements', 'NEMUWidget.entitlements'):
               with Path('native-companion', name).open('rb') as source:
                       data = plistlib.load(source)
-              if name == 'NEMUApp-Info.plist' and 'push-to-talk' not in data.get('UIBackgroundModes', []):
-                  raise SystemExit('NEMUApp-Info.plist: Push to Talk background mode missing')
-              if name == 'NEMUApp.entitlements' and data.get('com.apple.developer.push-to-talk') is not True:
-                  raise SystemExit('NEMUApp.entitlements: Push to Talk entitlement missing')
-              print(f'{name}: valid plist and required PTT declarations')
+              if name == 'NEMUApp-Info.plist' and 'push-to-talk' in data.get('UIBackgroundModes', []):
+                  raise SystemExit('NEMUApp-Info.plist: unnecessary Push to Talk background mode remains')
+              if name == 'NEMUApp.entitlements' and 'com.apple.developer.push-to-talk' in data:
+                  raise SystemExit('NEMUApp.entitlements: unnecessary Push to Talk entitlement remains')
+              print(f'{name}: valid plist; minimal first-install configuration')
           PY
           ruby -e 'require "yaml"; YAML.load_file("native-companion/project.yml"); puts "project.yml: valid YAML"'
           python3 - <<'PY'
