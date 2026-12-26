@@ -155,6 +155,9 @@ jobs:
           grep -Fq 'origin.host == Self.testURL.host' native-companion/NEMUCompanionHost.swift
           grep -Fq 'decisionHandler(.prompt)' native-companion/NEMUCompanionHost.swift
           grep -Fq 'type == .microphone' native-companion/NEMUCompanionHost.swift
+          grep -Fq 'age <= 5 * 60' native-companion/NEMUWidget.swift
+          grep -Fq 'Invalid future timestamps' native-companion/NEMUWidget.swift
+          grep -Fq 'let state = allowed.contains(rawState) && timestampIsValid ? rawState : "idle"' native-companion/NEMUWidget.swift
           grep -Fq 'pendingNEMUAction' native-companion/NEMUCompanionHost.swift
           grep -Fq 'hosted macOS simulator-build workflow' native-companion/README.md
           python3 - <<'PY'
