@@ -149,11 +149,10 @@ final class NEMUPushToTalkController: NSObject, ObservableObject,
     func incomingPushResult(channelManager: PTChannelManager,
                             channelUUID: UUID,
                             pushPayload: [String: Any]) -> PTPushResult {
-        // TODO(TEST): Verify a signed backend payload and prepare an authenticated audio stream.
-        guard pushPayload["activeSpeaker"] as? String == "NEMU" else {
-            return .leaveChannel
-        }
-        return .activeRemoteParticipant(PTParticipant(name: "NEMU", image: UIImage(systemName: "waveform")))
+        // Fail closed until a real backend signature and channel binding are verified.
+        // A caller-controlled "activeSpeaker" string is not authentication.
+        _ = pushPayload
+        return .leaveChannel
     }
 
     func channelManager(_ channelManager: PTChannelManager,
