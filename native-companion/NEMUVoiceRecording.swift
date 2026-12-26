@@ -7,6 +7,7 @@ import Speech
 struct NEMUVoiceActivityAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         var phase: String
+        var message: String
         var capturedBufferCount: Int
         var updatedAt: Date
     }
@@ -44,7 +45,7 @@ final class NEMUVoiceCaptureService {
         try await speech.authorize()
         let attributes = NEMUVoiceActivityAttributes(sessionID: UUID().uuidString)
         let initialState = NEMUVoiceActivityAttributes.ContentState(
-            phase: "starting", capturedBufferCount: 0, updatedAt: .now
+            phase: "starting", message: "音声セッションを準備しています", capturedBufferCount: 0, updatedAt: .now
         )
         let newActivity = try Activity.request(
             attributes: attributes,
@@ -174,7 +175,10 @@ final class NEMUVoiceCaptureService {
         guard let activity else { return }
         let phase = NEMUVoiceConversationPipeline.shared.lastError == nil ? "completed" : "error"
         let finalState = NEMUVoiceActivityAttributes.ContentState(
-            phase: phase, capturedBufferCount: capturedBufferCount, updatedAt: .now
+            phase: phase,
+            message: NEMUVoiceConversationPipeline.shared.lastError ?? phaseMessage(for: phase),
+            capturedBufferCount: capturedBufferCount,
+            updatedAt: .now
         )
         await activity.end(
             ActivityContent(state: finalState, staleDate: nil),
@@ -218,10 +222,23 @@ final class NEMUVoiceCaptureService {
         }
     }
 
+    private func phaseMessage(for phase: String) -> String {
+        switch phase {
+        case "listening": return "聞き取り中 · 話し終えると自動で認識します"
+        case "transcribing": return "日本語音声を文字に変換しています"
+        case "completed": return "音声処理が完了しました"
+        case "error": return "音声処理でエラーが発生しました"
+        default: return "NEMU音声セッション"
+        }
+    }
+
     private func publish(phase: String) async {
         guard let activity else { return }
         let state = NEMUVoiceActivityAttributes.ContentState(
-            phase: phase, capturedBufferCount: capturedBufferCount, updatedAt: .now
+            phase: phase,
+            message: NEMUVoiceConversationPipeline.shared.lastError ?? phaseMessage(for: phase),
+            capturedBufferCount: capturedBufferCount,
+            updatedAt: .now
         )
         await activity.update(
             ActivityContent(state: state, staleDate: Date.now.addingTimeInterval(60))
