@@ -167,6 +167,13 @@ jobs:
           grep -Fq 'case backendNotConfigured' native-companion/NEMUVoiceTransport.swift
           grep -Fq 'NEMUVoiceTransport.swift' native-companion/project.yml
           grep -Fq 'NEMUVoiceFrameValidator.swift' native-companion/project.yml
+          grep -Fq 'NEMUVoiceSessionCoordinator.swift' native-companion/project.yml
+          grep -Fq 'actor NEMUVoiceSessionCoordinator' native-companion/NEMUVoiceSessionCoordinator.swift
+          grep -Fq 'state = .sendingFrame' native-companion/NEMUVoiceSessionCoordinator.swift
+          grep -Fq 'validator = candidate' native-companion/NEMUVoiceSessionCoordinator.swift
+          grep -Fq 'guard !ephemeralPushToken.isEmpty' native-companion/NEMUVoiceSessionCoordinator.swift
+          grep -Fq 'case invalidPushToken' native-companion/NEMUVoiceTransport.swift
+          grep -Fq 'case invalidState(String)' native-companion/NEMUVoiceTransport.swift
           grep -Fq 'struct NEMUVoiceFrameValidator: Sendable' native-companion/NEMUVoiceFrameValidator.swift
           grep -Fq '[16_000, 24_000, 48_000]' native-companion/NEMUVoiceFrameValidator.swift
           grep -Fq 'maximumFrameDurationMilliseconds = 100' native-companion/NEMUVoiceFrameValidator.swift
