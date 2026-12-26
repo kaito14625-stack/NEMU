@@ -229,10 +229,16 @@ final class NEMUVoiceCaptureService {
         switch phase {
         case "listening": return "聞き取り中 · 話し終えると自動で認識します"
         case "transcribing": return "日本語音声を文字に変換しています"
+        case "thinking": return "NEMUが返答を考えています"
+        case "speaking": return "NEMUが返答を話しています"
         case "completed": return "音声処理が完了しました"
         case "error": return "音声処理でエラーが発生しました"
         default: return "NEMU音声セッション"
         }
+    }
+
+    func publishConversationPhase(_ phase: String) async {
+        await publish(phase: phase)
     }
 
     private func publish(phase: String) async {
