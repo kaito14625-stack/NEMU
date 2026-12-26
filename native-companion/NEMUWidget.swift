@@ -128,6 +128,7 @@ struct NEMUOpenConversationIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         let defaults = UserDefaults(suiteName: NEMUWidgetConfiguration.appGroupID)
         defaults?.set("open-chat", forKey: "pendingNEMUAction")
+        defaults?.set(Date.now, forKey: "pendingNEMUActionAt")
         return .result()
     }
 }
@@ -140,6 +141,7 @@ struct NEMUStartVoiceIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         let defaults = UserDefaults(suiteName: NEMUWidgetConfiguration.appGroupID)
         defaults?.set("start-voice", forKey: "pendingNEMUAction")
+        defaults?.set(Date.now, forKey: "pendingNEMUActionAt")
         return .result()
     }
 }
