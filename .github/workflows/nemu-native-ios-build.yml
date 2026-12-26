@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-ios-simulator:
+  build-ios-device:
     runs-on: macos-latest
     timeout-minutes: 35
     steps:
@@ -36,18 +36,6 @@ jobs:
       - name: Generate Xcode project
         working-directory: native-companion
         run: xcodegen generate --spec project.yml
-
-      - name: Build app and WidgetKit extension for iOS Simulator
-        working-directory: native-companion
-        run: |
-          set -o pipefail
-          xcodebuild \
-            -project NEMU.xcodeproj \
-            -scheme NEMU \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO \
-            build 2>&1 | tee /tmp/nemu-ios-build.log
 
       - name: Build unsigned app for physical iPhone architecture
         working-directory: native-companion
@@ -68,7 +56,6 @@ jobs:
         with:
           name: nemu-native-ios-build-logs
           path: |
-            /tmp/nemu-ios-build.log
             /tmp/nemu-iphoneos-build.log
           if-no-files-found: ignore
           retention-days: 7
