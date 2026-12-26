@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import WebKit
+import UIKit
 
 /// Native host for the NEMU TEST web experience.
 @MainActor
@@ -90,6 +91,25 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
             return
         }
         decisionHandler(.prompt)
+    }
+
+    func webView(_ webView: WKWebView,
+                 decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = navigationAction.request.url else {
+            decisionHandler(.cancel)
+            return
+        }
+        if url.scheme == "https", url.host == Self.testURL.host {
+            decisionHandler(.allow)
+        } else if navigationAction.navigationType == .linkActivated,
+                  ["https", "http", "mailto", "tel"].contains(url.scheme ?? "") {
+            // Keep the native message bridge confined to the trusted TEST origin.
+            UIApplication.shared.open(url)
+            decisionHandler(.cancel)
+        } else {
+            decisionHandler(.cancel)
+        }
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
