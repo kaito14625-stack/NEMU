@@ -133,3 +133,6 @@ F. Produce and play one AI response without opening the app UI.
 G. Complete multiple listen -> reply -> speak cycles, with a user-controlled stop, on a physical iPhone.
 
 Only gate G counts as the requested experience being achieved. Until then, report the exact highest passed gate and keep overall progress unchanged. The existing app-open voice flow does not count toward these gates.
+
+
+Architecture note: this document is the active TEST development direction as of 2026-12-27; no production files were changed.
