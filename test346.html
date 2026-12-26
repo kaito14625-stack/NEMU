@@ -2204,8 +2204,11 @@ const LLM={
   lastGenerationWasGpuFailure=false;
   const workMarker={startedAt:date(),model:activeModelId,kind:"generation"};
   safeWrite(KEY.modelCrash,workMarker);
+  const activeEngine=engine;
+  let generationTimer=0;
   try{
-   const result=await engine.chat.completions.create({
+   /* iPhone Safariで推論が停止したまま送信中表示が残らないよう、生成に上限時間を設ける */
+   const generation=activeEngine.chat.completions.create({
     messages,
     temperature:options.temperature??0.7,
     top_p:options.top_p??0.8,
@@ -2213,24 +2216,37 @@ const LLM={
     stream:false,
     extra_body:{enable_thinking:false}
    });
+   const timeout=new Promise((_,reject)=>{
+    generationTimer=setTimeout(()=>reject(new Error("NEMU_GENERATION_TIMEOUT: 会話モデルの生成が45秒以内に完了しませんでした。")),45000);
+   });
+   const result=await Promise.race([generation,timeout]);
    return result.choices?.[0]?.message?.content||null;
   }catch(e){
    const reason=String(e?.message||e||"");
-   if(/device.?lost|gpu.*lost|out of memory|allocation failed|device was destroyed|memory access out of bounds|cannot allocate/i.test(reason)){
-     lastGenerationWasGpuFailure=true;
-    console.error("WebGPU device was lost; engine marked unavailable",e);
-    engine=null;
-    llmReady=false;
-    activeModelId="";
+   const timedOut=reason.includes("NEMU_GENERATION_TIMEOUT");
+   const gpuLost=/device.?lost|gpu.*lost|out of memory|allocation failed|device was destroyed|memory access out of bounds|cannot allocate/i.test(reason);
+   if(timedOut||gpuLost){
+    lastGenerationWasGpuFailure=true;
+    console.error(timedOut?"WebLLM generation timed out; engine interrupted":"WebGPU device was lost; engine marked unavailable",e);
+    try{activeEngine?.interruptGenerate?.();}catch(interruptError){console.warn("LLM generation interrupt failed",interruptError);}
+    if(engine===activeEngine){
+     engine=null;
+     llmReady=false;
+     activeModelId="";
+    }
     lastLLMError=reason;
-    modelState.gpuLossCount=(modelState.gpuLossCount||0)+1;
+    if(timedOut)modelState.generationTimeoutCount=(modelState.generationTimeoutCount||0)+1;
+    else modelState.gpuLossCount=(modelState.gpuLossCount||0)+1;
     modelState.lastError=reason.slice(0,300);
     safeWrite(KEY.model,modelState);
-    $("llmStatusText").textContent="GPUが一時停止しました。会話と記憶は保存済みです。次の送信時に会話モデル1.7Bの再起動を試みます。";
-    $("brainStatus").textContent="GPU復旧待ち";
+    $("llmStatusText").textContent=timedOut
+     ?"応答生成が長時間停止したため中断しました。入力内容は保持し、次の送信時に再起動を試みます。"
+     :"GPUが一時停止しました。会話と記憶は保存済みです。次の送信時に会話モデル1.7Bの再起動を試みます。";
+    $("brainStatus").textContent=timedOut?"生成タイムアウト · 次回再起動":"GPU復旧待ち";
    }
    throw e;
   }finally{
+   if(generationTimer)clearTimeout(generationTimer);
    try{localStorage.removeItem(KEY.modelCrash)}catch(storageError){}
   }
  },
