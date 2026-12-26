@@ -93,14 +93,14 @@ struct NEMUHomeCompanionWidgetView: View {
                 Spacer(minLength: 0)
             }
             if family == .systemSmall {
-                Button(intent: NEMUOpenConversationIntent()) {
-                    Label("NEMUと話す", systemImage: "bubble.left.and.bubble.right.fill")
+                Button(intent: NEMUStartVoiceIntent()) {
+                    Label("声で話す", systemImage: "mic.fill")
                         .font(.caption.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5)
                 }
-                .tint(.white.opacity(0.22))
-                .accessibilityLabel("NEMUとの会話を開く")
+                .tint(.blue.opacity(0.55))
+                .accessibilityLabel("NEMUの音声会話を開始")
             } else {
                 HStack(spacing: 8) {
                     Button(intent: NEMUOpenConversationIntent()) {
