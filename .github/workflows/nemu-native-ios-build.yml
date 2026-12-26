@@ -25,17 +25,20 @@ jobs:
       - name: Checkout TEST source
         uses: actions/checkout@v4
 
-      - name: Ensure XcodeGen is available
-        timeout-minutes: 10
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
+      - name: Install pinned XcodeGen binary
+        timeout-minutes: 5
         run: |
-          if command -v xcodegen >/dev/null 2>&1; then
-            echo "XcodeGen is already installed: $(xcodegen version)"
-          else
-            brew install --quiet xcodegen
-          fi
-          command -v xcodegen
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin" /tmp/xcodegen-release
+          curl --fail --location --silent --show-error \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip \
+            --output /tmp/xcodegen.zip
+          unzip -q -o /tmp/xcodegen.zip -d /tmp/xcodegen-release
+          binary="$(find /tmp/xcodegen-release -type f -name xcodegen -perm -111 | head -n 1)"
+          test -n "$binary"
+          install "$binary" "$HOME/.local/bin/xcodegen"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/xcodegen" version
 
       - name: Record Apple build toolchain
         run: |
