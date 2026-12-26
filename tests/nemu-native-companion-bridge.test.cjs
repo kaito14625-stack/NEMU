@@ -15,6 +15,7 @@ const controls = {
 const window = {
   addEventListener(name, callback) { listeners.set(name, callback); },
   matchMedia() { return { matches: true }; },
+  webkitSpeechRecognition: function FakeSpeechRecognition() {},
   webkit: { messageHandlers: { nemu: { postMessage(message) { messages.push(message); } } } }
 };
 const document = { getElementById(id) { return controls[id] || null; } };
@@ -35,7 +36,11 @@ assert.equal(controls.input.focused, 1, "open-chat focuses the chat input");
 assert.equal(bridge.receive({ action: "focus-input" }).ok, true);
 assert.equal(controls.input.focused, 2, "focus-input focuses the chat input");
 assert.equal(bridge.receive({ action: "start-voice" }).ok, true);
-assert.equal(controls.micButton.clicks, 1, "start-voice clicks the microphone control");
+assert.equal(controls.micButton.clicks, 1, "start-voice clicks the microphone control when Web Speech exists");
+window.webkitSpeechRecognition = undefined;
+assert.equal(bridge.receive({ action: "start-voice" }).error, "speech-recognition-unavailable");
+assert.equal(controls.micButton.clicks, 1, "unavailable speech API never reports a successful start");
+window.webkitSpeechRecognition = function FakeSpeechRecognition() {};
 assert.equal(bridge.receive({ action: "toggle-voice" }).ok, true);
 assert.equal(controls.voiceButton.clicks, 1, "toggle-voice clicks the voice control");
 
@@ -56,6 +61,6 @@ assert.equal(JSON.stringify(messages).includes("must-not-leak"), false, "transcr
 assert.equal(JSON.stringify(messages).includes("chat text"), false, "chat text is never forwarded");
 
 const results = bridge.selfTest();
-assert.ok(results.length >= 7);
+assert.ok(results.length >= 8);
 assert.ok(results.every(result => result.ok), "bridge self-tests pass with a complete fake DOM");
 console.log("NEMU native bridge behavior tests passed: command allowlist, controls, disabled states, presence-only privacy.");
