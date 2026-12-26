@@ -55,7 +55,8 @@
    {name:"会話本文を送らないプライバシー設計",ok:!String(send).includes("textContent")&&!String(send).includes("transcript")},
    {name:"ホーム画面起動状態を取得",ok:typeof isStandalone()==="boolean"},
    {name:"ネイティブ操作を許可リストで制限",ok:receive({action:"__invalid__"}).error==="unsupported-command"},
-   {name:"音声開始操作の接続先",ok:typeof $("micButton")?.click==="function"},\n   {name:"音声認識APIの有無を検査",ok:typeof (window.SpeechRecognition||window.webkitSpeechRecognition)==="function"},
+   {name:"音声開始操作の接続先",ok:typeof $("micButton")?.click==="function"},
+   {name:"音声認識APIの有無を検査",ok:typeof (window.SpeechRecognition||window.webkitSpeechRecognition)==="function"},
    {name:"会話入力への接続先",ok:typeof $("input")?.focus==="function"}
   ];
  }
