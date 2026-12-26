@@ -164,6 +164,9 @@ jobs:
           grep -Fq 'pendingNEMUAction' native-companion/NEMUCompanionHost.swift
           grep -Fq 'pendingNEMUActionAt' native-companion/NEMUCompanionHost.swift
           grep -Fq 'age <= 60' native-companion/NEMUCompanionHost.swift
+          grep -Fq 'pendingActionAttempts < 4' native-companion/NEMUCompanionHost.swift
+          grep -Fq 'pendingAction == action' native-companion/NEMUCompanionHost.swift
+          grep -Fq 'native action delivery retry' native-companion/NEMUCompanionHost.swift
           grep -Fq 'pendingNEMUActionAt' native-companion/NEMUWidget.swift
           grep -Fq '@Environment(\.widgetFamily)' native-companion/NEMUWidget.swift
           grep -Fq 'family == .systemSmall' native-companion/NEMUWidget.swift

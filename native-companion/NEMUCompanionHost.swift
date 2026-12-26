@@ -13,6 +13,7 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
     private var pendingAction: String?
     private var hasStartedInitialLoad = false
     private var pageReady = false
+    private var pendingActionAttempts = 0
 
     func makeWebView() -> WKWebView {
         let controller = WKUserContentController()
@@ -52,7 +53,8 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
     /// Call from the app's onOpenURL handler for nemu://conversation.
     func handle(url: URL) {
         guard url.scheme == "nemu", url.host == "conversation" else { return }
-        pendingAction = consumePendingAction() ?? "open-chat"
+        pendingAction = consumePendingAction() ?? pendingAction ?? "open-chat"
+        pendingActionAttempts = 0
         if webView?.url == nil && !hasStartedInitialLoad {
             loadTestExperience()
         } else {
@@ -64,6 +66,7 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
     func handleAppBecameActive() {
         if let action = consumePendingAction() {
             pendingAction = action
+            pendingActionAttempts = 0
             if webView?.url == nil && !hasStartedInitialLoad {
                 loadTestExperience()
             } else {
@@ -135,7 +138,8 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
 
     private func deliverPendingActionIfReady() {
         guard pageReady, let action = pendingAction, let webView else { return }
-        pendingAction = nil
+        pendingActionAttempts += 1
+
         // The action is selected from a fixed allowlist; no user-provided script is interpolated.
         let script = """
         (() => {
@@ -143,22 +147,40 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
             if (!bridge || typeof bridge.receive !== 'function') {
                 return JSON.stringify({ok:false,error:'bridge-unavailable'});
             }
-            return JSON.stringify(bridge.receive({action:'\(action)'}));
+            return JSON.stringify(bridge.receive({action:'\\(action)'}));
         })()
         """
-        webView.evaluateJavaScript(script) { result, error in
-            if let error {
-                NSLog("NEMU TEST native action delivery failed: %@", error.localizedDescription)
-                return
+        webView.evaluateJavaScript(script) { [weak self] result, error in
+            Task { @MainActor [weak self] in
+                guard let self, self.pendingAction == action else { return }
+                let accepted: Bool
+                if error == nil,
+                   let json = result as? String,
+                   let data = json.data(using: .utf8),
+                   let response = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                    accepted = response["ok"] as? Bool == true
+                } else {
+                    accepted = false
+                }
+
+                if accepted {
+                    self.pendingAction = nil
+                    self.pendingActionAttempts = 0
+                    NSLog("NEMU TEST native action delivered: %@", action)
+                } else if self.pendingActionAttempts < 4 {
+                    NSLog("NEMU TEST native action delivery retry %d/3: %@",
+                          self.pendingActionAttempts, action)
+                    Task { @MainActor [weak self] in
+                        try? await Task.sleep(nanoseconds: 350_000_000)
+                        self?.deliverPendingActionIfReady()
+                    }
+                } else {
+                    self.pendingAction = nil
+                    self.pendingActionAttempts = 0
+                    NSLog("NEMU TEST native action abandoned after retries: %@ (error: %@, result: %@)",
+                          action, error?.localizedDescription ?? "bridge-rejected", String(describing: result))
+                }
             }
-            guard let json = result as? String,
-                  let data = json.data(using: .utf8),
-                  let response = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  response["ok"] as? Bool == true else {
-                NSLog("NEMU TEST native action was not accepted by the web bridge: %@", String(describing: result))
-                return
-            }
-            NSLog("NEMU TEST native action delivered: %@", action)
         }
     }
 }
