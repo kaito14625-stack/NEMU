@@ -20,6 +20,7 @@ targets:
       - path: NEMUPushToTalkController.swift
       - path: NEMUVoiceTransport.swift
       - path: NEMUVoiceFrameValidator.swift
+      - path: NEMUVoiceSessionCoordinator.swift
     info:
       path: NEMUApp-Info.plist
     entitlements:
