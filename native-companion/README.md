@@ -15,13 +15,13 @@ This folder is the native iOS implementation scaffold for the requested Home Scr
 - `NEMUWidget.swift`: WidgetKit timeline provider, character/state display, and two App Intents.
 - `NEMUBridgeHandler.swift`: WKWebView message handler. Accepts only the five-state presence enum and timestamp, then asks WidgetKit to refresh.
 - `NEMUCompanionHost.swift`: TEST app-side WKWebView host, URL routing, and one-shot App Group action delivery.
-- `NEMUPushToTalkController.swift`: TEST-only PushToTalk channel bootstrap, explicit foreground channel join/leave, full-duplex mode request, lifecycle callbacks, and ephemeral-token handling. It is a framework integration scaffold, not a working voice backend.
+- `NEMUPushToTalkController.swift`: deferred research scaffold only; excluded from the first installable app target so the initial widget + WKWebView route does not depend on Apple's Push to Talk entitlement.
 - `NEMUVoiceTransport.swift`: typed async transport contract for authenticated session setup, audio-frame upload, and turn completion. It has no configured backend implementation and must not be mistaken for working audio streaming.
 - `NEMUVoiceFrameValidator.swift`: bounded PCM S16LE frame validation (supported sample rates, payload-size ceiling, alignment, and monotonic sequence checks) before a future transport accepts audio. It validates supplied bytes only; it does not access the microphone or transmit audio.
 - `NEMUApp.swift` / `NEMUCompanionRootView.swift`: native SwiftUI app entry point and WKWebView container.
 - `project.yml`: XcodeGen project definition for the app and WidgetKit extension.
-- `NEMUApp-Info.plist` / `NEMUWidget-Info.plist`: URL scheme, privacy usage strings, Push to Talk background mode, and WidgetKit extension metadata.
-- `NEMUApp.entitlements` / `NEMUWidget.entitlements`: matching App Group declarations; the app target also declares the Push to Talk entitlement.
+- `NEMUApp-Info.plist` / `NEMUWidget-Info.plist`: URL scheme, microphone/speech privacy usage strings, and WidgetKit extension metadata.
+- `NEMUApp.entitlements` / `NEMUWidget.entitlements`: matching App Group declarations only. The first installable route deliberately avoids the extra Push to Talk entitlement.
 - `../nemu-native-companion-bridge.js`: TEST web-side bridge.
 - `../tests/nemu-native-companion-bridge.test.cjs`: Node-based behavior tests for the bridge command allowlist, control availability, and presence-only privacy.
 - The app must consume the App Group key `pendingNEMUAction` after the widget opens it, route to the conversation screen, and click the existing voice-start control only after the user explicitly requested it.
@@ -67,34 +67,25 @@ The JavaScript bridge and existing TEST web source pass GitHub Actions source va
 
 ## Push to Talk investigation — TEST scaffold
 
-Apple's PushToTalk framework is the strongest documented route for system-mediated audio controls outside the app UI. The TEST target now includes a channel-controller scaffold and an explicit in-app channel-join control.
+Apple's PushToTalk framework is the strongest documented route for system-mediated audio controls outside the app UI. The repository retains a PushToTalk research scaffold, but it is intentionally excluded from the first native app build. The initial delivery path is the simpler widget → app → existing WKWebView voice interface.
 
 Important boundaries:
 - A person must join a PTT channel while the app is in the foreground with explicit interaction.
 - The system activates the audio session; NEMU must wait for the delegate activation callback before capturing audio.
 - The app must provide its own audio encoding/streaming and backend service.
 - Incoming AI audio requires an authenticated backend and APNs Push-to-Talk notifications using the ephemeral token. The token must not be treated as a permanent device token or stored as a durable credential.
-- The TEST app now declares `UIBackgroundModes` = `push-to-talk` and `com.apple.developer.push-to-talk` in its entitlement file. The Apple Developer team must still enable/authorize the capability and provision it for the actual app identifier; the Push Notifications entitlement and APNs provider credentials are also required for remote AI audio.
+- The first native app target does not request Push to Talk background mode, Push to Talk entitlement, or APNs credentials. Those are deferred because the current goal is to get a basic widget + app + foreground microphone flow installed and tested first.
 - The current small-widget voice action still opens the app. It is not evidence that a home-screen widget can directly record audio.
 - The PTT service status intentionally remains `connecting` until a real authenticated backend is attached. The transport protocol defines the future integration boundary only; no audio frames are currently captured, uploaded, or played back.
 
-The immediate next engineering gate is a successful hosted Xcode simulator build of the new controller and validation of the PTT declarations. Simulator compilation cannot prove that Apple has authorized the capability for a physical-device provisioning profile. A simulator build cannot validate the required Apple signing capabilities or physical-device background audio behavior.
+The immediate engineering gate is a successful hosted Xcode simulator and generic iPhone build of the reduced app target. Push to Talk can be reconsidered only after the basic native app is installed and the foreground voice path is proven.
 
 
-### Incoming PTT push safety (TEST)
+### Deferred Push to Talk research (TEST)
 
-Incoming Push-to-Talk payloads are currently rejected with `.leaveChannel`. The
-previous `activeSpeaker == "NEMU"` check was only a string comparison and did
-not authenticate the sender. Remote participation must remain disabled until
-a backend signature and channel binding can be verified; do not treat push
-payload fields as proof of identity.
+Push-to-Talk is not part of the initial build target. The research source remains fail-closed: incoming remote participation must remain disabled until a backend signature and channel binding can be verified.
 
 
 ### Voice session coordinator (TEST)
 
-`NEMUVoiceSessionCoordinator` serializes transport operations and enforces
-open → begin turn → send validated frames → finish turn → close. It rejects
-empty ephemeral tokens, frames outside an active turn, and overlapping send
-operations. Sequence progress is committed only after the transport accepts
-the frame. This coordinator does not capture microphone audio, play AI audio,
-authenticate a backend by itself, or make PTT available on an installed device.
+`NEMUVoiceSessionCoordinator` is retained as a future transport contract and is not on the first installable voice path. It does not capture microphone audio, play AI audio, authenticate a backend, or provide a working PTT service.
