@@ -100,13 +100,15 @@ final class NEMUVoiceCaptureService {
 
     func stop() async {
         removeAudioSessionObservers()
-        // Do not release speechService here: endAudio triggers an asynchronous final callback.
-        speechService?.finish()
+        // Stop the producer before closing the Speech request. Otherwise an in-flight
+        // input tap can append another PCM buffer after endAudio().
         if let engine = audioEngine {
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()
             audioEngine = nil
         }
+        // Do not release speechService here: endAudio triggers an asynchronous final callback.
+        speechService?.finish()
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         if let activity {
             let finalState = NEMUVoiceActivityAttributes.ContentState(
