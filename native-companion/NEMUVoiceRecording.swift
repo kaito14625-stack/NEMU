@@ -125,7 +125,6 @@ final class NEMUVoiceCaptureService {
         } else {
             await finishActivity()
         }
-        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
     }
 
     /// Voice activity detection: end a spoken turn after sustained silence.
@@ -173,6 +172,8 @@ final class NEMUVoiceCaptureService {
 
     private func finishActivity() async {
         guard let activity else { return }
+        // Keep playback available until the AI reply has finished speaking.
+        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         let phase = NEMUVoiceConversationPipeline.shared.lastError == nil ? "completed" : "error"
         let finalState = NEMUVoiceActivityAttributes.ContentState(
             phase: phase,
