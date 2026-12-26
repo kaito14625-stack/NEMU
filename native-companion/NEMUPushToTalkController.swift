@@ -18,21 +18,35 @@ final class NEMUPushToTalkController: NSObject, ObservableObject,
     private var channelManager: PTChannelManager?
     private let descriptor = PTChannelDescriptor(name: "NEMU", image: UIImage(systemName: "waveform"))
 
+    override init() {
+        super.init()
+        // Apple recommends creating the manager as early as app launch so the
+        // system can restore an active channel and deliver PTT notifications.
+        Task { [weak self] in
+            await self?.prepareChannelManager()
+        }
+    }
+
+    private func prepareChannelManager() async {
+        guard channelManager == nil else { return }
+        do {
+            channelManager = try await PTChannelManager.channelManager(
+                delegate: self,
+                restorationDelegate: self
+            )
+            status = "PTT準備完了・チャンネル未参加"
+        } catch {
+            status = "PTT初期化失敗: \\(error.localizedDescription)"
+        }
+    }
+
     func joinNEMUChannel() {
         guard !isJoined else { return }
         status = "音声チャンネルを準備中…"
         Task { @MainActor in
             do {
-                let manager: PTChannelManager
-                if let existing = channelManager {
-                    manager = existing
-                } else {
-                    manager = try await PTChannelManager.channelManager(
-                        delegate: self,
-                        restorationDelegate: self
-                    )
-                    channelManager = manager
-                }
+                await prepareChannelManager()
+                guard let manager = channelManager else { return }
                 manager.requestJoinChannel(channelUUID: Self.channelUUID, descriptor: descriptor)
             } catch {
                 status = "PTT初期化失敗: \(error.localizedDescription)"
