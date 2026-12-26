@@ -17,6 +17,7 @@ targets:
       - path: NEMUCompanionRootView.swift
       - path: NEMUCompanionHost.swift
       - path: NEMUBridgeHandler.swift
+      - path: NEMUPushToTalkController.swift
     info:
       path: NEMUApp-Info.plist
     entitlements:
