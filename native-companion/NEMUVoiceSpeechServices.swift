@@ -18,8 +18,12 @@ final class NEMUJapaneseSpeechRecognizer {
         guard recognizer?.isAvailable == true else { throw NEMUSpeechError.recognizerUnavailable }
     }
 
-    func start(onFinalTranscript: @escaping (String) -> Void) throws -> SFSpeechAudioBufferRecognitionRequest {
-        guard request == nil else { throw NEMUSpeechError.alreadyRunning }
+    func start(
+        onFinalTranscript: @escaping (String) -> Void,
+        onFinished: @escaping () -> Void,
+        onFailure: @escaping (String) -> Void
+    ) throws -> SFSpeechAudioBufferRecognitionRequest {
+        guard request == nil, task == nil else { throw NEMUSpeechError.alreadyRunning }
         guard let recognizer, recognizer.isAvailable else { throw NEMUSpeechError.recognizerUnavailable }
 
         let audioRequest = SFSpeechAudioBufferRecognitionRequest()
@@ -29,22 +33,37 @@ final class NEMUJapaneseSpeechRecognizer {
             audioRequest.requiresOnDeviceRecognition = true
         }
         request = audioRequest
-        task = recognizer.recognitionTask(with: audioRequest) { result, error in
-            guard let result, result.isFinal else { return }
-            let transcript = result.bestTranscription.formattedString
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !transcript.isEmpty else { return }
-            Task { @MainActor in onFinalTranscript(transcript) }
-            _ = error
+
+        // Keep the task and this service alive until Apple's asynchronous final/error callback.
+        task = recognizer.recognitionTask(with: audioRequest) { [weak self] result, error in
+            if let result, result.isFinal {
+                let transcript = result.bestTranscription.formattedString
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                Task { @MainActor [weak self] in
+                    if !transcript.isEmpty { onFinalTranscript(transcript) }
+                    self?.request = nil
+                    self?.task = nil
+                    onFinished()
+                }
+                return
+            }
+
+            if let error {
+                Task { @MainActor [weak self] in
+                    self?.request = nil
+                    self?.task = nil
+                    onFailure(error.localizedDescription)
+                    onFinished()
+                }
+            }
         }
         return audioRequest
     }
 
-    /// Ends the current utterance stream. The recognizer emits a final transcript asynchronously.
+    /// Ends audio input but deliberately retains the recognition task until its callback arrives.
     func finish() {
         request?.endAudio()
         request = nil
-        task = nil
     }
 
     func cancel() {
@@ -112,6 +131,10 @@ final class NEMUVoiceConversationPipeline {
         } catch {
             lastError = error.localizedDescription
         }
+    }
+
+    func recordRecognitionFailure(_ message: String) {
+        lastError = "音声認識に失敗しました: " + message
     }
 
     func stopSpeaking() {
