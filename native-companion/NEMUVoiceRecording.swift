@@ -189,7 +189,7 @@ final class NEMUVoiceCaptureService {
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         guard let activity else { return }
         let pipeline = NEMUVoiceConversationPipeline.shared
-        let phase = pipeline.isSessionCancelled ? "stopped" : (pipeline.lastError == nil ? "completed" : "error")
+        let phase = pipeline.lastError != nil ? "error" : (pipeline.isSessionCancelled ? "stopped" : "completed")
         let finalState = NEMUVoiceActivityAttributes.ContentState(
             phase: phase,
             message: NEMUVoiceConversationPipeline.shared.lastError ?? phaseMessage(for: phase),
