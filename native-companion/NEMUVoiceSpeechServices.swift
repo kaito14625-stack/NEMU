@@ -248,7 +248,7 @@ final class NEMUVoiceConversationPipeline {
             generationTask = generation
             let reply = try await generation.value
             guard !generation.isCancelled else { return }
-            if generationTask === generation { generationTask = nil }
+            generationTask = nil
             guard !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw NEMUVoicePipelineError.emptyReply
             }
