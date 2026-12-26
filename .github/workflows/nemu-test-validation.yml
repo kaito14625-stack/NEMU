@@ -225,7 +225,7 @@ jobs:
           from pathlib import Path
           for name in ('NEMUApp-Info.plist', 'NEMUWidget-Info.plist', 'NEMUApp.entitlements', 'NEMUWidget.entitlements'):
               with Path('native-companion', name).open('rb') as source:
-                      data = plistlib.load(source)
+                  data = plistlib.load(source)
               if name == 'NEMUApp-Info.plist' and 'push-to-talk' in data.get('UIBackgroundModes', []):
                   raise SystemExit('NEMUApp-Info.plist: unnecessary Push to Talk background mode remains')
               if name == 'NEMUApp.entitlements' and 'com.apple.developer.push-to-talk' in data:
