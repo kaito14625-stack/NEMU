@@ -51,7 +51,7 @@ The XcodeGen template currently uses placeholder identifiers `com.example.nemu`,
 3. Open `NEMU.xcodeproj`, select the NEMU scheme, choose an iPhone simulator, and build.
 4. For a physical iPhone, select the correct Apple Development team, register the App Group for both targets, and configure signing/provisioning before installing.
 
-GitHub Actions runs two unsigned builds on a hosted macOS runner whenever `native-companion/**` changes: an iOS Simulator build and a generic `iphoneos` build for the physical-device architecture. The latter is intended to produce `NEMU.app` as a short-lived CI artifact for a later signing handoff. An unsigned `.app` cannot be installed on an iPhone. Neither build signs, installs, nor tests on the user's physical device. The current app embeds the TEST Pages URL; it does not yet bundle the web app offline.
+GitHub Actions runs one unsigned generic `iphoneos` build on a hosted macOS runner whenever `native-companion/**` changes. The simulator build was removed from the shortest install path so CI spends its build time on the physical-device architecture. The workflow is intended to produce `NEMU.app` as a short-lived CI artifact for a later signing handoff. An unsigned `.app` cannot be installed on an iPhone. Neither build signs, installs, nor tests on the user's physical device. The current app embeds the TEST Pages URL; it does not yet bundle the web app offline.
 
 ## Platform boundaries
 
@@ -63,7 +63,7 @@ GitHub Actions runs two unsigned builds on a hosted macOS runner whenever `nativ
 
 ## Validation status
 
-The JavaScript bridge and existing TEST web source pass GitHub Actions source validation. A Node-based bridge behavior test is also wired into CI to exercise the allowed commands, missing/disabled controls, and presence-only payload privacy. An XcodeGen project definition, SwiftUI app host, WidgetKit extension, App Group entitlement files, URL route, and hosted macOS simulator plus generic `iphoneos` build workflow are present. The bundle IDs and App Group are placeholders. Until both hosted macOS build steps succeed, compilation remains unverified; even a successful simulator build will not prove physical-device signing, microphone permission, App Intent launch, or real widget refresh.
+The JavaScript bridge and existing TEST web source pass GitHub Actions source validation. A Node-based bridge behavior test is also wired into CI to exercise the allowed commands, missing/disabled controls, and presence-only payload privacy. An XcodeGen project definition, SwiftUI app host, WidgetKit extension, App Group entitlement files, URL route, and hosted macOS simulator plus generic `iphoneos` build workflow are present. The bundle IDs and App Group are placeholders. Until the hosted macOS iPhone-device build succeeds, compilation remains unverified; even a successful simulator build will not prove physical-device signing, microphone permission, App Intent launch, or real widget refresh.
 
 ## Push to Talk investigation — TEST scaffold
 
