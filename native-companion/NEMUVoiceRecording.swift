@@ -23,6 +23,12 @@ final class NEMUVoiceCaptureService {
     private var interruptionObserver: NSObjectProtocol?
     private var mediaServicesResetObserver: NSObjectProtocol?
     private var speechService: NEMUJapaneseSpeechRecognizer?
+    private var speechDetected = false
+    private var silentBufferCount = 0
+    private var isStopping = false
+    private let silenceBufferLimit = 45
+    private let noSpeechBufferLimit = 350
+    private let maximumCaptureBufferCount = 1_300
     private init() {}
 
     func start() async throws {
@@ -60,6 +66,9 @@ final class NEMUVoiceCaptureService {
                 throw NEMUVoiceCaptureError.noMicrophoneInput
             }
             capturedBufferCount = 0
+            speechDetected = false
+            silentBufferCount = 0
+            isStopping = false
             speechService = speech
             let speechRequest = try speech.start(
                 onFinalTranscript: { transcript in
@@ -81,12 +90,9 @@ final class NEMUVoiceCaptureService {
                 guard buffer.frameLength > 0 else { return }
                 // Live PCM is appended to Apple's Speech request; it is not written to disk.
                 speechRequest.append(buffer)
+                let level = Self.rootMeanSquareLevel(buffer)
                 Task { @MainActor [weak self] in
-                    guard let self else { return }
-                    self.capturedBufferCount += 1
-                    if self.capturedBufferCount == 1 || self.capturedBufferCount.isMultiple(of: 25) {
-                        await self.publish(phase: "listening")
-                    }
+                    await self?.consumeAudioLevel(level)
                 }
             }
             engine.prepare()
@@ -101,6 +107,8 @@ final class NEMUVoiceCaptureService {
     }
 
     func stop() async {
+        guard !isStopping else { return }
+        isStopping = true
         removeAudioSessionObservers()
         // Stop the producer before closing the Speech request. Otherwise an in-flight
         // input tap can append another PCM buffer after endAudio().
@@ -117,6 +125,49 @@ final class NEMUVoiceCaptureService {
             await finishActivity()
         }
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+    }
+
+    /// Voice activity detection: end a spoken turn after sustained silence.
+    /// The initial grace period allows the user to start speaking after tapping the widget.
+    private func consumeAudioLevel(_ level: Float) async {
+        guard !isStopping, audioEngine != nil else { return }
+        capturedBufferCount += 1
+
+        if level >= 0.012 {
+            speechDetected = true
+            silentBufferCount = 0
+            if capturedBufferCount == 1 || capturedBufferCount.isMultiple(of: 25) {
+                await publish(phase: "listening")
+            }
+        } else if speechDetected {
+            silentBufferCount += 1
+        }
+
+        if speechDetected && silentBufferCount >= silenceBufferLimit {
+            await publish(phase: "transcribing")
+            await stop()
+        } else if !speechDetected && capturedBufferCount >= noSpeechBufferLimit {
+            NEMUVoiceConversationPipeline.shared.recordRecognitionFailure("音声が検出されませんでした。もう一度マイクを開始してください。")
+            await stop()
+        } else if capturedBufferCount >= maximumCaptureBufferCount {
+            await stop()
+        }
+    }
+
+    private nonisolated static func rootMeanSquareLevel(_ buffer: AVAudioPCMBuffer) -> Float {
+        guard let channels = buffer.floatChannelData else { return 0 }
+        let frames = Int(buffer.frameLength)
+        guard frames > 0, buffer.format.channelCount > 0 else { return 0 }
+        var sum: Float = 0
+        for channel in 0..<Int(buffer.format.channelCount) {
+            let samples = channels[channel]
+            for frame in 0..<frames {
+                let sample = samples[frame]
+                sum += sample * sample
+            }
+        }
+        let count = Float(frames * Int(buffer.format.channelCount))
+        return sqrt(sum / count)
     }
 
     private func finishActivity() async {
