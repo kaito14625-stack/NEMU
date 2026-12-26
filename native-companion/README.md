@@ -88,3 +88,13 @@ previous `activeSpeaker == "NEMU"` check was only a string comparison and did
 not authenticate the sender. Remote participation must remain disabled until
 a backend signature and channel binding can be verified; do not treat push
 payload fields as proof of identity.
+
+
+### Voice session coordinator (TEST)
+
+`NEMUVoiceSessionCoordinator` serializes transport operations and enforces
+open → begin turn → send validated frames → finish turn → close. It rejects
+empty ephemeral tokens, frames outside an active turn, and overlapping send
+operations. Sequence progress is committed only after the transport accepts
+the frame. This coordinator does not capture microphone audio, play AI audio,
+authenticate a backend by itself, or make PTT available on an installed device.
