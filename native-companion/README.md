@@ -51,7 +51,7 @@ The XcodeGen template currently uses placeholder identifiers `com.example.nemu`,
 3. Open `NEMU.xcodeproj`, select the NEMU scheme, choose an iPhone simulator, and build.
 4. For a physical iPhone, select the correct Apple Development team, register the App Group for both targets, and configure signing/provisioning before installing.
 
-GitHub Actions runs one unsigned generic `iphoneos` build on a hosted macOS runner whenever `native-companion/**` changes. The simulator build was removed from the shortest install path so CI spends its build time on the physical-device architecture. The workflow is intended to produce `NEMU.app` as a short-lived CI artifact for a later signing handoff. An unsigned `.app` cannot be installed on an iPhone. Neither build signs, installs, nor tests on the user's physical device. The current app embeds the TEST Pages URL; it does not yet bundle the web app offline.
+GitHub Actions runs one unsigned generic `iphoneos` build on a hosted macOS runner whenever `native-companion/**` changes. The simulator build was removed from the shortest install path so CI spends its build time on the physical-device architecture. The workflow is intended to produce `NEMU TEST.app` as a short-lived CI artifact for a later signing handoff. An unsigned `.app` cannot be installed on an iPhone. Neither build signs, installs, nor tests on the user's physical device. The current app embeds the TEST Pages URL; it does not yet bundle the web app offline.
 
 ## Platform boundaries
 
@@ -173,3 +173,10 @@ The Japanese speech integration is now included in the native TEST target; sourc
 ## Recognition finalization and widget execution hardening (TEST)
 
 The native recognizer now has a 12-second final-result deadline after audio input ends. A late or missing Speech callback is reported as an explicit failure, the recognition task is cancelled, and the completion callback releases the Live Activity/audio session path. Empty transcripts are rejected instead of being treated as successful turns. The widget's AudioRecordingIntent explicitly declares that it should not open the NEMU app UI. Live Activity presence updates are throttled to every 100 input buffers rather than every 25 to reduce update churn. These changes are source-level safeguards; the hosted iOS build and physical-device no-UI behavior remain unverified.
+
+
+### Native voice implementation status (TEST)
+
+The current foreground capture path uses Apple's Speech framework for Japanese transcription and, on supported iOS 26 devices, Apple's Foundation Models for a local reply followed by AVSpeechSynthesizer playback. It is a single-turn flow: VAD ends the user's turn, the reply is generated and spoken, and the capture session ends. It does not yet resume listening automatically, does not reuse the web TEST page's Qwen model or localStorage conversation history, and does not prove Home Screen-only continuous conversation. Foundation Models availability and Japanese locale support are checked at runtime; unsupported devices fail explicitly rather than silently sending transcripts to a remote service.
+
+The future network transport and frame validator are separate scaffolding. The validator now requires complete interleaved Int16 sample frames for the declared channel count; passing validation does not mean audio is captured or transmitted. A real authenticated backend, signed native app, matching registered App Group / bundle identifiers, and device testing are still required.
