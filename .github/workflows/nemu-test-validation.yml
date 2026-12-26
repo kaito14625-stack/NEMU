@@ -162,6 +162,9 @@ jobs:
           grep -Fq 'state: "idle", updatedAt: expiry' native-companion/NEMUWidget.swift
           grep -Fq 'entries.append(' native-companion/NEMUWidget.swift
           grep -Fq 'pendingNEMUAction' native-companion/NEMUCompanionHost.swift
+          grep -Fq 'pendingNEMUActionAt' native-companion/NEMUCompanionHost.swift
+          grep -Fq 'age <= 60' native-companion/NEMUCompanionHost.swift
+          grep -Fq 'pendingNEMUActionAt' native-companion/NEMUWidget.swift
           grep -Fq 'hosted macOS simulator-build workflow' native-companion/README.md
           python3 - <<'PY'
           import plistlib
