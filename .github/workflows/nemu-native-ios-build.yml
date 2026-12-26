@@ -49,11 +49,35 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build 2>&1 | tee /tmp/nemu-ios-build.log
 
-      - name: Upload native build log
+      - name: Build unsigned app for physical iPhone architecture
+        working-directory: native-companion
+        run: |
+          set -o pipefail
+          xcodebuild \\
+            -project NEMU.xcodeproj \\
+            -scheme NEMU \\
+            -sdk iphoneos \\
+            -destination 'generic/platform=iOS' \\
+            -derivedDataPath /tmp/nemu-device-derived \\
+            CODE_SIGNING_ALLOWED=NO \\
+            build 2>&1 | tee /tmp/nemu-iphoneos-build.log
+
+      - name: Upload native build logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nemu-native-ios-build-log
-          path: /tmp/nemu-ios-build.log
+          name: nemu-native-ios-build-logs
+          path: |
+            /tmp/nemu-ios-build.log
+            /tmp/nemu-iphoneos-build.log
           if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload unsigned iPhone app bundle for signing handoff
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nemu-iphoneos-unsigned-app
+          path: /tmp/nemu-device-derived/Build/Products/Debug-iphoneos/NEMU.app
+          if-no-files-found: error
           retention-days: 7
