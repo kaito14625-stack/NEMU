@@ -192,7 +192,9 @@ struct NEMUVoiceLiveActivityWidget: Widget {
                     Text(context.state.phase == "listening" ? "聞き取り中" : context.state.phase)
                         .font(.caption)
                 }
-                Text("録音データは端末内で破棄され、外部送信されません。")
+                Text(context.state.message)
+                    .font(.caption2).foregroundStyle(.secondary)
+                Text("NEMU独自サーバーへの音声送信は行いません。音声認識の処理方式はiOSの対応状況に依存します。")
                     .font(.caption2).foregroundStyle(.secondary)
                 Button(intent: NEMUStopVoiceRecordingIntent()) {
                     Label("会話を停止", systemImage: "stop.fill")
@@ -208,7 +210,7 @@ struct NEMUVoiceLiveActivityWidget: Widget {
                     Image(systemName: "mic.fill").foregroundStyle(.cyan)
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    Text(context.state.phase == "listening" ? "NEMU 聞き取り中" : "NEMU 音声セッション")
+                    Text(context.state.phase == "listening" ? "NEMU 聞き取り中" : context.state.message)
                         .font(.caption)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
