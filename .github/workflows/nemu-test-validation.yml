@@ -158,6 +158,9 @@ jobs:
           grep -Fq 'age <= 5 * 60' native-companion/NEMUWidget.swift
           grep -Fq 'Invalid future timestamps' native-companion/NEMUWidget.swift
           grep -Fq 'let state = allowed.contains(rawState) && timestampIsValid ? rawState : "idle"' native-companion/NEMUWidget.swift
+          grep -Fq 'let expiry = entry.updatedAt.addingTimeInterval(5 * 60)' native-companion/NEMUWidget.swift
+          grep -Fq 'state: "idle", updatedAt: expiry' native-companion/NEMUWidget.swift
+          grep -Fq 'entries.append(' native-companion/NEMUWidget.swift
           grep -Fq 'pendingNEMUAction' native-companion/NEMUCompanionHost.swift
           grep -Fq 'hosted macOS simulator-build workflow' native-companion/README.md
           python3 - <<'PY'
