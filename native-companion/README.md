@@ -79,3 +79,12 @@ Important boundaries:
 - The PTT service status intentionally remains `connecting` until a real authenticated backend is attached. The transport protocol defines the future integration boundary only; no audio frames are currently captured, uploaded, or played back.
 
 The immediate next engineering gate is a successful hosted Xcode simulator build of the new controller and validation of the PTT declarations. Simulator compilation cannot prove that Apple has authorized the capability for a physical-device provisioning profile. A simulator build cannot validate the required Apple signing capabilities or physical-device background audio behavior.
+
+
+### Incoming PTT push safety (TEST)
+
+Incoming Push-to-Talk payloads are currently rejected with `.leaveChannel`. The
+previous `activeSpeaker == "NEMU"` check was only a string comparison and did
+not authenticate the sender. Remote participation must remain disabled until
+a backend signature and channel binding can be verified; do not treat push
+payload fields as proof of identity.
