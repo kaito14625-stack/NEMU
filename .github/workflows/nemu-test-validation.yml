@@ -156,6 +156,13 @@ jobs:
           grep -Fq 'NEMUUnconfiguredVoiceAIService' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq 'AVSpeechSynthesizer' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq 'AVSpeechSynthesisVoice(language: "ja-JP")' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'onFinished: @escaping () -> Void' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'onFailure: @escaping (String) -> Void' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'self?.task = nil' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'request?.endAudio()' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'Do not release speechService here' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'self?.speechService = nil' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'recordRecognitionFailure(message)' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'AVAudioSession.mediaServicesWereResetNotification' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'removeAudioSessionObservers()' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'audioEngine = engine' native-companion/NEMUVoiceRecording.swift
