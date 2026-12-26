@@ -153,6 +153,13 @@ jobs:
           grep -Fq 'speechRequest.append(buffer)' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'SFSpeechRecognizer.requestAuthorization' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq 'protocol NEMUVoiceAIService: Sendable' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'import FoundationModels' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'NEMUAppleFoundationModelsVoiceAIService' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'SystemLanguageModel.default' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'LanguageModelSession(instructions:' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'session!.respond(to: JapaneseTranscript)' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'NEMUVoiceAIServiceFactory.make()' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'NEMUVoiceSpeechServices.swift' native-companion/project.yml
           grep -Fq 'NEMUUnconfiguredVoiceAIService' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq 'AVSpeechSynthesizer' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq 'AVSpeechSynthesisVoice(language: "ja-JP")' native-companion/NEMUVoiceSpeechServices.swift

@@ -173,9 +173,9 @@ final class NEMUVoiceCaptureService {
     }
 
     private func finishActivity() async {
-        guard let activity else { return }
-        // Keep playback available until the AI reply has finished speaking.
+        // Always release the audio session, even if the Live Activity was already dismissed.
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        guard let activity else { return }
         let phase = NEMUVoiceConversationPipeline.shared.lastError == nil ? "completed" : "error"
         let finalState = NEMUVoiceActivityAttributes.ContentState(
             phase: phase,
