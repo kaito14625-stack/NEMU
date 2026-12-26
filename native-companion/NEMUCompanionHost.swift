@@ -84,7 +84,8 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
                  initiatedByFrame frame: WKFrameInfo,
                  type: WKMediaCaptureType,
                  decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-        guard origin.host == Self.testURL.host,
+        guard frame.isMainFrame,
+              origin.host == Self.testURL.host,
               origin.protocol == "https",
               type == .microphone else {
             decisionHandler(.deny)
@@ -100,7 +101,8 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
             decisionHandler(.cancel)
             return
         }
-        if url.scheme == "https", url.host == Self.testURL.host {
+        if url.scheme == "https", url.host == Self.testURL.host,
+           url.path == Self.testURL.path {
             decisionHandler(.allow)
         } else if navigationAction.navigationType == .linkActivated,
                   ["https", "http", "mailto", "tel"].contains(url.scheme ?? "") {

@@ -146,6 +146,9 @@ jobs:
           grep -Fq 'allowedStates' native-companion/NEMUBridgeHandler.swift
           grep -Fq 'message.frameInfo.isMainFrame' native-companion/NEMUBridgeHandler.swift
           grep -Fq 'origin.host == "kaito14625-stack.github.io"' native-companion/NEMUBridgeHandler.swift
+          grep -Fq 'message.frameInfo.request.url?.path == "/NEMU/test346.html"' native-companion/NEMUBridgeHandler.swift
+          grep -Fq 'frame.isMainFrame' native-companion/NEMUCompanionHost.swift
+          grep -Fq 'url.path == Self.testURL.path' native-companion/NEMUCompanionHost.swift
           grep -Fq 'origin.protocol == "https"' native-companion/NEMUBridgeHandler.swift
           grep -Fq 'decidePolicyFor navigationAction' native-companion/NEMUCompanionHost.swift
           grep -Fq 'UIApplication.shared.open(url)' native-companion/NEMUCompanionHost.swift

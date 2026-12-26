@@ -14,6 +14,7 @@ final class NEMUBridgeHandler: NSObject, WKScriptMessageHandler {
         let origin = message.frameInfo.securityOrigin
         guard message.name == "nemu",
               message.frameInfo.isMainFrame,
+              message.frameInfo.request.url?.path == "/NEMU/test346.html",
               origin.host == "kaito14625-stack.github.io",
               origin.protocol == "https",
               let envelope = message.body as? [String: Any],
