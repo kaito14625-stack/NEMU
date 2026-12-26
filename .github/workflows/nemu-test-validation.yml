@@ -177,7 +177,9 @@ jobs:
           grep -Fq 'pendingNEMUActionAt' native-companion/NEMUWidget.swift
           grep -Fq '@Environment(\.widgetFamily)' native-companion/NEMUWidget.swift
           grep -Fq 'family == .systemSmall' native-companion/NEMUWidget.swift
-          grep -Fq 'NEMUとの会話を開く' native-companion/NEMUWidget.swift
+          grep -Fq 'Button(intent: NEMUStartVoiceIntent())' native-companion/NEMUWidget.swift
+          grep -Fq 'NEMUの音声会話を開始' native-companion/NEMUWidget.swift
+          grep -Fq 'Button(intent: NEMUOpenConversationIntent())' native-companion/NEMUWidget.swift
           grep -Fq 'hosted macOS simulator-build workflow' native-companion/README.md
           python3 - <<'PY'
           import plistlib
