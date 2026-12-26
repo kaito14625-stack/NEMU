@@ -22,9 +22,14 @@ struct NEMUVoiceFrameValidator: Sendable {
             throw ValidationError.unsupportedFormat
         }
         guard !frame.isEmpty else { throw ValidationError.emptyFrame }
-        guard frame.count.isMultiple(of: 2) else { throw ValidationError.misalignedPCM }
+        // A PCM frame must contain complete Int16 samples for every channel.
+        // Checking only even byte counts would still admit half a stereo sample frame.
+        let bytesPerSampleFrame = format.channelCount * MemoryLayout<Int16>.size
+        guard frame.count.isMultiple(of: bytesPerSampleFrame) else {
+            throw ValidationError.misalignedPCM
+        }
 
-        let bytesPerSecond = format.sampleRateHz * format.channelCount * MemoryLayout<Int16>.size
+        let bytesPerSecond = format.sampleRateHz * bytesPerSampleFrame
         let maximumBytes = bytesPerSecond * maximumFrameDurationMilliseconds / 1_000
         guard frame.count <= maximumBytes else { throw ValidationError.oversizedFrame }
 
