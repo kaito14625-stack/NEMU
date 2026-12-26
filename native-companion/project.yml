@@ -17,9 +17,6 @@ targets:
       - path: NEMUCompanionRootView.swift
       - path: NEMUCompanionHost.swift
       - path: NEMUBridgeHandler.swift
-      - path: NEMUVoiceTransport.swift
-      - path: NEMUVoiceFrameValidator.swift
-      - path: NEMUVoiceSessionCoordinator.swift
     info:
       path: NEMUApp-Info.plist
     entitlements:
