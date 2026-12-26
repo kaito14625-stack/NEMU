@@ -34,9 +34,16 @@ struct NEMUWidgetProvider: TimelineProvider {
         let defaults = UserDefaults(suiteName: NEMUWidgetConfiguration.appGroupID)
         let allowed = ["idle", "user", "thinking", "reply", "speaking"]
         let rawState = defaults?.string(forKey: "presenceState") ?? "idle"
-        let state = allowed.contains(rawState) ? rawState : "idle"
-        let updatedAt = defaults?.object(forKey: "presenceUpdatedAt") as? Date ?? .now
-        return NEMUWidgetEntry(date: .now, state: state, updatedAt: updatedAt)
+        let storedDate = defaults?.object(forKey: "presenceUpdatedAt") as? Date
+        let now = Date.now
+        let updatedAt = storedDate ?? now
+        let age = now.timeIntervalSince(updatedAt)
+
+        // Presence is ephemeral. Never leave a stale "speaking/thinking" state on the Home Screen.
+        // Invalid future timestamps and entries older than five minutes fall back to idle.
+        let timestampIsValid = age >= 0 && age <= 5 * 60
+        let state = allowed.contains(rawState) && timestampIsValid ? rawState : "idle"
+        return NEMUWidgetEntry(date: now, state: state, updatedAt: updatedAt)
     }
 }
 
