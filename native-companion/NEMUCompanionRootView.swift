@@ -3,11 +3,32 @@ import WebKit
 
 struct NEMUCompanionRootView: View {
     @ObservedObject var host: NEMUCompanionHost
+    @StateObject private var ptt = NEMUPushToTalkController()
 
     var body: some View {
         ZStack {
             NEMUWebView(host: host)
                 .ignoresSafeArea()
+            VStack(alignment: .trailing, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text(ptt.status)
+                        .font(.caption2)
+                        .lineLimit(1)
+                    if ptt.isJoined {
+                        Button("退出") { ptt.leaveNEMUChannel() }
+                            .font(.caption.weight(.semibold))
+                    } else {
+                        Button("音声チャンネルに参加") { ptt.joinNEMUChannel() }
+                            .font(.caption.weight(.semibold))
+                    }
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 8)
+                .background(.ultraThinMaterial, in: Capsule())
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            .padding(.top, 8)
+            .padding(.horizontal, 10)
             if let message = host.loadError {
                 VStack(spacing: 14) {
                     Text("NEMU TEST")
