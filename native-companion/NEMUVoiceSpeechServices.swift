@@ -220,7 +220,7 @@ enum NEMUVoiceAIServiceFactory {
 
 /// Native Japanese speech output and the explicit AI handoff boundary.
 @MainActor
-final class NEMUVoiceConversationPipeline {
+final class NEMUVoiceConversationPipeline: NSObject {
     static let shared = NEMUVoiceConversationPipeline()
     private let ai: any NEMUVoiceAIService = NEMUVoiceAIServiceFactory.make()
     private let synthesizer = AVSpeechSynthesizer()
@@ -231,7 +231,8 @@ final class NEMUVoiceConversationPipeline {
     private(set) var lastError: String?
     private(set) var isSessionCancelled = false
 
-    private init() {
+    private override init() {
+        super.init()
         synthesizer.delegate = self
     }
 
@@ -324,7 +325,7 @@ final class NEMUVoiceConversationPipeline {
     }
 }
 
-extension NEMUVoiceConversationPipeline: AVSpeechSynthesizerDelegate {
+extension NEMUVoiceConversationPipeline: @preconcurrency AVSpeechSynthesizerDelegate {
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
         completeSpeech()
     }
