@@ -64,7 +64,7 @@ struct NEMUWidgetProvider: TimelineProvider {
 
 struct NEMUHomeCompanionWidgetView: View {
     let entry: NEMUWidgetEntry
-    @Environment(\\.widgetFamily) private var family
+    @Environment(\.widgetFamily) private var family
 
     private var stateLabel: String {
         switch entry.state {
