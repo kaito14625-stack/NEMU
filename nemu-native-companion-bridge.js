@@ -24,7 +24,7 @@
  }
  function publishReady(){
   if(readySent)return;readySent=true;
-  send("ready",{bridgeVersion:VERSION,nativeHost:isNativeHost(),standalone:isStandalone(),capabilities:["presence","focus-input","start-voice","toggle-voice"],privacy:"presence-only"});
+  send("ready",{bridgeVersion:VERSION,nativeHost:isNativeHost(),standalone:isStandalone(),capabilities:["presence","focus-input","start-voice","toggle-voice"],voiceTransport:"web-speech-api-only",privacy:"presence-only"});
  }
  function receive(command){
   if(!command||typeof command!=="object"||Array.isArray(command))return {ok:false,error:"invalid-command"};
@@ -34,8 +34,13 @@
    input.focus({preventScroll:false});send("command-result",{action,ok:true});return {ok:true,action};
   }
   if(action==="start-voice"){
-   const mic=$("micButton");if(!mic||mic.disabled)return {ok:false,error:"microphone-unavailable"};
-   mic.click();send("command-result",{action,ok:true});return {ok:true,action};
+   const mic=$("micButton");
+   if(!mic||mic.disabled)return {ok:false,error:"microphone-unavailable"};
+   // A successful DOM click is not proof that speech capture can start.
+   // Match the Web Speech API capability check used by test346.html setupMic().
+   const SpeechAPI=window.SpeechRecognition||window.webkitSpeechRecognition;
+   if(typeof SpeechAPI!=="function")return {ok:false,error:"speech-recognition-unavailable"};
+   mic.click();send("command-result",{action,ok:true,transport:"web-speech-api"});return {ok:true,action,transport:"web-speech-api"};
   }
   if(action==="toggle-voice"){
    const voice=$("voiceButton");if(!voice||voice.disabled)return {ok:false,error:"voice-control-unavailable"};
@@ -50,7 +55,7 @@
    {name:"会話本文を送らないプライバシー設計",ok:!String(send).includes("textContent")&&!String(send).includes("transcript")},
    {name:"ホーム画面起動状態を取得",ok:typeof isStandalone()==="boolean"},
    {name:"ネイティブ操作を許可リストで制限",ok:receive({action:"__invalid__"}).error==="unsupported-command"},
-   {name:"音声開始操作の接続先",ok:typeof $("micButton")?.click==="function"},
+   {name:"音声開始操作の接続先",ok:typeof $("micButton")?.click==="function"},\n   {name:"音声認識APIの有無を検査",ok:typeof (window.SpeechRecognition||window.webkitSpeechRecognition)==="function"},
    {name:"会話入力への接続先",ok:typeof $("input")?.focus==="function"}
   ];
  }
