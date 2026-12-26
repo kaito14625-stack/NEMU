@@ -108,6 +108,8 @@ final class NEMUVoiceCaptureService {
     }
 
     func stop() async {
+        // The Live Activity stop button must also interrupt an in-progress spoken reply.
+        NEMUVoiceConversationPipeline.shared.stopSpeaking()
         guard !isStopping else { return }
         isStopping = true
         removeAudioSessionObservers()
@@ -133,7 +135,7 @@ final class NEMUVoiceCaptureService {
         guard !isStopping, audioEngine != nil else { return }
         capturedBufferCount += 1
 
-        if level >= 0.012 {
+        if level >= 0.010 {
             speechDetected = true
             silentBufferCount = 0
             if capturedBufferCount == 1 || capturedBufferCount.isMultiple(of: 25) {
