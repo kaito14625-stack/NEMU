@@ -167,7 +167,7 @@ jobs:
           grep -Fq 'case backendNotConfigured' native-companion/NEMUVoiceTransport.swift
           grep -Fq 'NEMUVoiceTransport.swift' native-companion/project.yml
           grep -Fq 'no audio frames are currently captured' native-companion/README.md
-          grep -Fq 'Never advertise a false-ready state' native-companion/NEMUPushToTalkController.swift
+          grep -Fq 'Keep PTT visibly connecting until an authenticated backend is attached' native-companion/NEMUPushToTalkController.swift
           grep -Fq 'receivedEphemeralPushToken' native-companion/NEMUPushToTalkController.swift
           grep -Fq 'didActivate audioSession' native-companion/NEMUPushToTalkController.swift
           grep -Fq '@Published private(set) var isAudioSessionActive = false' native-companion/NEMUPushToTalkController.swift
