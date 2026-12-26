@@ -12,11 +12,6 @@ on:
 permissions:
   contents: read
 
-# Keep the simulator build queued instead of cancelling it when TEST receives another commit.
-concurrency:
-  group: nemu-native-ios-build-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   build-ios-simulator:
     runs-on: macos-latest
