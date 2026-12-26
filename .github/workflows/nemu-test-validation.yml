@@ -144,6 +144,11 @@ jobs:
           grep -Fq 'openAppWhenRun: Bool = true' native-companion/NEMUWidget.swift
           grep -Fq 'class NEMUBridgeHandler: NSObject, WKScriptMessageHandler' native-companion/NEMUBridgeHandler.swift
           grep -Fq 'allowedStates' native-companion/NEMUBridgeHandler.swift
+          grep -Fq 'message.frameInfo.isMainFrame' native-companion/NEMUBridgeHandler.swift
+          grep -Fq 'origin.host == "kaito14625-stack.github.io"' native-companion/NEMUBridgeHandler.swift
+          grep -Fq 'origin.protocol == "https"' native-companion/NEMUBridgeHandler.swift
+          grep -Fq 'decidePolicyFor navigationAction' native-companion/NEMUCompanionHost.swift
+          grep -Fq 'UIApplication.shared.open(url)' native-companion/NEMUCompanionHost.swift
           grep -Fq 'reloadTimelines(ofKind: "NEMUHomeCompanion")' native-companion/NEMUBridgeHandler.swift
           grep -Fq 'final class NEMUCompanionHost' native-companion/NEMUCompanionHost.swift
           ! grep -Fq 'NEMUPushToTalkController' native-companion/NEMUCompanionRootView.swift
