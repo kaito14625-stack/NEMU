@@ -13,8 +13,7 @@ struct NEMUVoiceActivityAttributes: ActivityAttributes {
     var sessionID: String
 }
 
-/// Initial native proof: capture microphone buffers and discard them immediately.
-/// No audio file, transcript, or network request is created in this milestone.
+/// Captures microphone audio while a Live Activity is active and streams PCM to Speech.
 @MainActor
 final class NEMUVoiceCaptureService {
     static let shared = NEMUVoiceCaptureService()
@@ -61,15 +60,24 @@ final class NEMUVoiceCaptureService {
                 throw NEMUVoiceCaptureError.noMicrophoneInput
             }
             capturedBufferCount = 0
-            let speechRequest = try speech.start { transcript in
-                Task { @MainActor in
-                    await NEMUVoiceConversationPipeline.shared.receive(transcript: transcript)
-                }
-            }
             speechService = speech
-            input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+            let speechRequest = try speech.start(
+                onFinalTranscript: { transcript in
+                    Task { @MainActor in
+                        await NEMUVoiceConversationPipeline.shared.receive(transcript: transcript)
+                    }
+                },
+                onFinished: { [weak self] in
+                    // Release only after the recognizer has delivered its final/error callback.
+                    self?.speechService = nil
+                },
+                onFailure: { message in
+                    NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(message)
+                }
+            )
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
                 guard buffer.frameLength > 0 else { return }
-                // The live PCM buffer is appended to Apple's Speech request; it is not written to disk.
+                // Live PCM is appended to Apple's Speech request; it is not written to disk.
                 speechRequest.append(buffer)
                 Task { @MainActor [weak self] in
                     guard let self else { return }
@@ -92,8 +100,8 @@ final class NEMUVoiceCaptureService {
 
     func stop() async {
         removeAudioSessionObservers()
+        // Do not release speechService here: endAudio triggers an asynchronous final callback.
         speechService?.finish()
-        speechService = nil
         if let engine = audioEngine {
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()
@@ -122,7 +130,6 @@ final class NEMUVoiceCaptureService {
             guard let rawValue = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                   AVAudioSession.InterruptionType(rawValue: rawValue) == .began else { return }
             Task { @MainActor [weak self] in
-                // A phone call, Siri, or another system audio owner ends this session safely.
                 await self?.stop()
             }
         }
@@ -132,7 +139,6 @@ final class NEMUVoiceCaptureService {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
-                // The audio server may have invalidated every engine object; never claim to listen.
                 await self?.stop()
             }
         }
