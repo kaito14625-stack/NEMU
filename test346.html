@@ -1615,7 +1615,30 @@ function directEmpathyReply(text){
  return "かなりしんどいところまで来ているんだね。今は無理に前向きにならなくていいよ。話せる範囲で大丈夫だから、何があったのか聞かせて。";
 }
 
-function localCasualReply(text){return ""; }
+/* LLMが起動できない時も、日常会話をエラー文で返さないための端末内フォールバック */
+function localCasualReply(text){
+ const t=String(text||"").trim();
+ if(!t)return "うん、どうしたの？ゆっくり聞かせて。";
+ const intent=classifyIntent(t);
+ const previous=String([...history].reverse().find(x=>x.role==="bot")?.text||"");
+ const choose=items=>items.find(x=>x!==previous)||items[0];
+ if(intent.greeting){
+  if(/おはよう/.test(t))return choose(["おはよう！今日も会えてうれしいよ。今日はどんな一日にしたい？","おはよう。ちゃんと休めた？朝のこと、何でも話してね。"]);
+  if(/こんばんは/.test(t))return choose(["こんばんは！今日もお疲れさま。今はゆっくりできている？","こんばんは。来てくれてうれしいよ。今日はどんな日だった？"]);
+  return choose(["こんにちは！来てくれてうれしいよ。今日は何を話そうか？","やっほー！今日はどんな感じ？何でも聞かせてね。"]);
+ }
+ if(intent.farewell)return choose(["うん、またね。今日も話してくれてありがとう。ゆっくり休んでね。","おやすみ。また話したくなったらいつでも来てね。"]);
+ if(intent.gratitude)return choose(["どういたしまして！少しでも役に立てたならうれしいよ。","こちらこそ、話してくれてありがとう。いつでも頼ってね。"]);
+ if(intent.acknowledgement)return choose(["うんうん。続きがあれば、そのまま聞かせてね。","そうだね。ほかにも気になることがあったら一緒に考えよう。"]);
+ const empathy=directEmpathyReply(t);if(empathy)return empathy;
+ if(/疲れた|眠い|だるい/.test(t))return "そっか、今日は疲れているんだね。少し一息つこうか。何かあった？";
+ if(/お腹すいた|腹減った|空腹/.test(t))return "お腹すいたんだね。今はしっかり食べたい気分？それとも軽く何かつまみたい感じ？";
+ if(/暇だ|ひまだ/.test(t))return "そっか、少し時間があるんだね。雑談でも、何か一緒に考えるのでも付き合うよ。";
+ if(/嬉しい|うれしい|楽しかった|よかった/.test(t))return "それはよかったね！何があったのか、もう少し聞かせて。";
+ if(/悲しい|寂しい|さみしい|不安|心配/.test(t))return "そっか、そんな気持ちなんだね。無理にまとめなくていいから、話せるところから聞かせて。";
+ if(intent.question)return "うん、ちゃんと一緒に考えるよ。もう少しだけ状況や条件を教えてくれる？";
+ return choose(["そうなんだ。もう少し詳しく聞いてもいい？","うん、聞いているよ。そこからどうなったの？","なるほどね。もう少し話してくれたら、一緒に整理するよ。"]);
+}
 
 function localReply(text){
  return localCasualReply(text);
@@ -3425,7 +3448,7 @@ async function sendMessage(){
    if(taskRecovery){
     reply=taskRecovery;
    }else if(casualConversation){
-    reply="ごめんね、返答の生成に失敗したみたい。会話モデルの状態を確認して、もう一度送ってね。";
+    reply=localReply(text)||"うん、聞いているよ。もう少し話してくれる？";
    }else{
     reply=sources.length
      ?"関連する資料は見つかったけれど、正確な説明を組み立てられなかったよ。資料を直接確認してね。"
@@ -3468,9 +3491,9 @@ async function sendMessage(){
 
   /* 返信をすでに表示済みなら、エラー用の返信を追加しない */
   if(!assistantCommitted){
-   const fallback=directConversationReply(text)||recoverableTaskReply(text)||(casualConversation
-    ?"ごめんね、返答の生成に失敗したみたい。会話モデルの状態を確認して、もう一度送ってね。"
-    :"ごめんね。調査中に問題が起きて、根拠を確認できなかったよ。少し時間をおいてもう一度試してね。");
+   const fallback=directConversationReply(text)||directMemoryCommand(text)||directEmpathyReply(text)||recoverableTaskReply(text)||(casualConversation
+    ?(localReply(text)||"うん、聞いているよ。もう少し話してくれる？")
+    :"ごめんね。今は確認処理がうまく進まなかったよ。質問を少し区切って、一緒に確認していこう。");
    addMessage(fallback,"bot");
    history.push({role:"bot",text:fallback,date:date()});
    history=history.slice(-240);
@@ -8598,7 +8621,7 @@ window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.6 (3.771)",runTests};
 })();
 </script>
 
-<script src="./nemu-core-diagnostics.js?v=20261225-1"></script>
+<script src="./nemu-core-diagnostics.js?v=20261226-2"></script>
 <script src="./nemu-companion-shell.js?v=20261226-1"></script>
 <script src="./nemu-watch-bridge.js?v=20261225-1"></script>
 <script src="./nemu-home-presence.js?v=20261225-3"></script>
