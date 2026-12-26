@@ -97,9 +97,13 @@ final class NEMUPushToTalkController: NSObject, ObservableObject,
         status = "チャンネル参加済み・AI音声サーバー未接続"
         Task {
             do {
+                // Keep the system PTT service visibly connecting until an authenticated
+                // NEMU audio backend is actually attached. Never advertise a false-ready state.
+                try await channelManager.setServiceStatus(.connecting, channelUUID: channelUUID)
                 try await channelManager.setTransmissionMode(.fullDuplex, channelUUID: channelUUID)
+                status = "参加済み・音声サーバー接続待ち"
             } catch {
-                status = "全二重モード設定失敗: \(error.localizedDescription)"
+                status = "PTT設定失敗: \(error.localizedDescription)"
             }
         }
     }
