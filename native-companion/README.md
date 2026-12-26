@@ -147,3 +147,5 @@ The small and medium voice buttons now invoke the AudioRecordingIntent path. The
 Implementation note: the iOS 18 widget voice actions now invoke the native AudioRecordingIntent; the Live Activity provides an explicit stop control. This remains an unverified TEST capture prototype until the device build and physical-device checks pass.
 
 Validation follow-up: the TEST source-validation contract now checks that widget voice buttons call NEMUStartVoiceRecordingIntent and that the capture/stop/Live Activity hooks remain present.
+
+Source validation passed for the widget-first capture prototype on commit d554241a. Native iPhone compilation and physical-device execution remain pending; do not infer device support from source checks.
