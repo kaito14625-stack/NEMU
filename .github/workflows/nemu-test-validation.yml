@@ -165,6 +165,9 @@ jobs:
           grep -Fq 'pendingNEMUActionAt' native-companion/NEMUCompanionHost.swift
           grep -Fq 'age <= 60' native-companion/NEMUCompanionHost.swift
           grep -Fq 'pendingNEMUActionAt' native-companion/NEMUWidget.swift
+          grep -Fq '@Environment(\\.widgetFamily)' native-companion/NEMUWidget.swift
+          grep -Fq 'family == .systemSmall' native-companion/NEMUWidget.swift
+          grep -Fq 'NEMUとの会話を開く' native-companion/NEMUWidget.swift
           grep -Fq 'hosted macOS simulator-build workflow' native-companion/README.md
           python3 - <<'PY'
           import plistlib

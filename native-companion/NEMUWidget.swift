@@ -64,6 +64,7 @@ struct NEMUWidgetProvider: TimelineProvider {
 
 struct NEMUHomeCompanionWidgetView: View {
     let entry: NEMUWidgetEntry
+    @Environment(\\.widgetFamily) private var family
 
     private var stateLabel: String {
         switch entry.state {
@@ -91,20 +92,33 @@ struct NEMUHomeCompanionWidgetView: View {
                 }
                 Spacer(minLength: 0)
             }
-            HStack(spacing: 8) {
+            if family == .systemSmall {
                 Button(intent: NEMUOpenConversationIntent()) {
-                    Label("お話しする", systemImage: "bubble.left.and.bubble.right.fill")
+                    Label("NEMUと話す", systemImage: "bubble.left.and.bubble.right.fill")
+                        .font(.caption.weight(.semibold))
                         .frame(maxWidth: .infinity)
+                        .padding(.vertical, 5)
                 }
-                .tint(.white.opacity(0.2))
+                .tint(.white.opacity(0.22))
+                .accessibilityLabel("NEMUとの会話を開く")
+            } else {
+                HStack(spacing: 8) {
+                    Button(intent: NEMUOpenConversationIntent()) {
+                        Label("お話しする", systemImage: "bubble.left.and.bubble.right.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .tint(.white.opacity(0.2))
+                    .accessibilityLabel("NEMUとの会話を開く")
 
-                Button(intent: NEMUStartVoiceIntent()) {
-                    Label("声で話す", systemImage: "mic.fill")
-                        .frame(maxWidth: .infinity)
+                    Button(intent: NEMUStartVoiceIntent()) {
+                        Label("声で話す", systemImage: "mic.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .tint(.blue.opacity(0.45))
+                    .accessibilityLabel("NEMUの音声会話を開く")
                 }
-                .tint(.blue.opacity(0.45))
+                .font(.caption.weight(.semibold))
             }
-            .font(.caption.weight(.semibold))
         }
         .padding()
         .containerBackground(
