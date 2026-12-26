@@ -141,6 +141,16 @@ jobs:
         run: |
           grep -Fq 'struct NEMUHomeCompanionWidget: Widget' native-companion/NEMUWidget.swift
           grep -Fq 'struct NEMUStartVoiceIntent: AppIntent' native-companion/NEMUWidget.swift
+          grep -Fq 'struct NEMUStartVoiceRecordingIntent: AudioRecordingIntent' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'struct NEMUStopVoiceRecordingIntent: LiveActivityIntent' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'AVAudioApplication.requestRecordPermission()' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'Activity.request(' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'engine.start()' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'engine.inputNode.removeTap(onBus: 0)' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'NEMUVoiceLiveActivityWidget()' native-companion/NEMUWidget.swift
+          grep -Fq 'NEMUStartVoiceRecordingIntent()' native-companion/NEMUWidget.swift
+          grep -Fq 'iOS: "18.0"' native-companion/project.yml
+          grep -Fq 'NSSupportsLiveActivities' native-companion/NEMUApp-Info.plist
           grep -Fq 'openAppWhenRun: Bool = true' native-companion/NEMUWidget.swift
           grep -Fq 'class NEMUBridgeHandler: NSObject, WKScriptMessageHandler' native-companion/NEMUBridgeHandler.swift
           grep -Fq 'allowedStates' native-companion/NEMUBridgeHandler.swift
