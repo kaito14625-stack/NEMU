@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+# Only the newest source revision needs a native build; stale queued builds are superseded.
+concurrency:
+  group: nemu-native-ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-ios-simulator:
     runs-on: macos-latest
