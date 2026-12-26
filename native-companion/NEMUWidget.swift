@@ -26,8 +26,23 @@ struct NEMUWidgetProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<NEMUWidgetEntry>) -> Void) {
         let entry = loadEntry()
-        // WidgetKit controls actual refresh timing; this is a requested refresh, not a guarantee.
-        completion(Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(30 * 60))))
+        var entries = [entry]
+
+        // Schedule a quiet-state snapshot at the five-minute expiry boundary.
+        // WidgetKit still controls delivery timing; this is a requested timeline, not a guarantee.
+        if entry.state != "idle" {
+            let expiry = entry.updatedAt.addingTimeInterval(5 * 60)
+            if expiry > entry.date {
+                entries.append(
+                    NEMUWidgetEntry(date: expiry, state: "idle", updatedAt: expiry)
+                )
+            }
+        }
+
+        completion(Timeline(
+            entries: entries,
+            policy: .after(entry.date.addingTimeInterval(30 * 60))
+        ))
     }
 
     private func loadEntry() -> NEMUWidgetEntry {
