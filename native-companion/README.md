@@ -168,3 +168,8 @@ Native lifecycle hardening is included in the current TEST revision; CI rebuild 
 - This is the first native pipeline integration, not yet a working end-to-end voice conversation. Recognition finalization, widget/Live Activity lifetime, backend authentication, AI response delivery, playback, and repeated turn-taking require iPhone testing and a real backend. The current recognizer finalizes when the recording stream is ended; automatic silence-based turn detection and hands-free continuous looping are not implemented yet.
 
 The Japanese speech integration is now included in the native TEST target; source and iPhone-device builds are being rerun for this revision.
+
+
+## Recognition finalization and widget execution hardening (TEST)
+
+The native recognizer now has a 12-second final-result deadline after audio input ends. A late or missing Speech callback is reported as an explicit failure, the recognition task is cancelled, and the completion callback releases the Live Activity/audio session path. Empty transcripts are rejected instead of being treated as successful turns. The widget's AudioRecordingIntent explicitly declares that it should not open the NEMU app UI. Live Activity presence updates are throttled to every 100 input buffers rather than every 25 to reduce update churn. These changes are source-level safeguards; the hosted iOS build and physical-device no-UI behavior remain unverified.
