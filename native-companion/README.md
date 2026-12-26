@@ -15,6 +15,7 @@ This folder is the native iOS implementation scaffold for the requested Home Scr
 - `NEMUWidget.swift`: WidgetKit timeline provider, character/state display, and two App Intents.
 - `NEMUBridgeHandler.swift`: WKWebView message handler. Accepts only the five-state presence enum and timestamp, then asks WidgetKit to refresh.
 - `NEMUCompanionHost.swift`: TEST app-side WKWebView host, URL routing, and one-shot App Group action delivery.
+- `NEMUPushToTalkController.swift`: TEST-only PushToTalk channel bootstrap, explicit foreground channel join/leave, full-duplex mode request, lifecycle callbacks, and ephemeral-token handling. It is a framework integration scaffold, not a working voice backend.
 - `NEMUApp.swift` / `NEMUCompanionRootView.swift`: native SwiftUI app entry point and WKWebView container.
 - `project.yml`: XcodeGen project definition for the app and WidgetKit extension.
 - `NEMUApp-Info.plist` / `NEMUWidget-Info.plist`: URL scheme, privacy usage strings, and WidgetKit extension metadata.
@@ -61,3 +62,17 @@ GitHub Actions also runs an unsigned iOS Simulator build on a hosted macOS runne
 ## Validation status
 
 The JavaScript bridge and existing TEST web source pass GitHub Actions source validation. A Node-based bridge behavior test is also wired into CI to exercise the allowed commands, missing/disabled controls, and presence-only payload privacy. An XcodeGen project definition, SwiftUI app host, WidgetKit extension, App Group entitlement files, URL route, and hosted macOS simulator-build workflow are now present. The bundle IDs and App Group are placeholders. Until the hosted macOS workflow succeeds, compilation remains unverified; even a successful simulator build will not prove physical-device signing, microphone permission, App Intent launch, or real widget refresh.
+
+## Push to Talk investigation — TEST scaffold
+
+Apple's PushToTalk framework is the strongest documented route for system-mediated audio controls outside the app UI. The TEST target now includes a channel-controller scaffold and an explicit in-app channel-join control.
+
+Important boundaries:
+- A person must join a PTT channel while the app is in the foreground with explicit interaction.
+- The system activates the audio session; NEMU must wait for the delegate activation callback before capturing audio.
+- The app must provide its own audio encoding/streaming and backend service.
+- Incoming AI audio requires an authenticated backend and APNs Push-to-Talk notifications using the ephemeral token. The token must not be treated as a permanent device token or stored as a durable credential.
+- The current scaffold does not yet capture/encode microphone audio, call an AI model, stream response audio, send APNs notifications, or configure the Apple PushToTalk capability / provisioning profile.
+- The current small-widget voice action still opens the app. It is not evidence that a home-screen widget can directly record audio.
+
+The immediate next engineering gate is a successful hosted Xcode simulator build of the new controller. A simulator build cannot validate the required Apple signing capabilities or physical-device background audio behavior.
