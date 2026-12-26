@@ -74,6 +74,9 @@ jobs:
       - name: Check NEMU native companion bridge syntax
         run: node --check nemu-native-companion-bridge.js
 
+      - name: Test NEMU native companion bridge behavior
+        run: node tests/nemu-native-companion-bridge.test.cjs
+
       - name: Check NEMU TEST service worker syntax
         run: node --check nemu-test-sw.js
 
