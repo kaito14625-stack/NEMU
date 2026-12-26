@@ -17,6 +17,7 @@ This folder is the native iOS implementation scaffold for the requested Home Scr
 - `NEMUCompanionHost.swift`: TEST app-side WKWebView host, URL routing, and one-shot App Group action delivery.
 - `NEMUPushToTalkController.swift`: TEST-only PushToTalk channel bootstrap, explicit foreground channel join/leave, full-duplex mode request, lifecycle callbacks, and ephemeral-token handling. It is a framework integration scaffold, not a working voice backend.
 - `NEMUVoiceTransport.swift`: typed async transport contract for authenticated session setup, audio-frame upload, and turn completion. It has no configured backend implementation and must not be mistaken for working audio streaming.
+- `NEMUVoiceFrameValidator.swift`: bounded PCM S16LE frame validation (supported sample rates, payload-size ceiling, alignment, and monotonic sequence checks) before a future transport accepts audio. It validates supplied bytes only; it does not access the microphone or transmit audio.
 - `NEMUApp.swift` / `NEMUCompanionRootView.swift`: native SwiftUI app entry point and WKWebView container.
 - `project.yml`: XcodeGen project definition for the app and WidgetKit extension.
 - `NEMUApp-Info.plist` / `NEMUWidget-Info.plist`: URL scheme, privacy usage strings, Push to Talk background mode, and WidgetKit extension metadata.
