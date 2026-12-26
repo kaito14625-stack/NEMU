@@ -161,6 +161,12 @@ jobs:
           grep -Fq 'guard let manager = channelManager' native-companion/NEMUPushToTalkController.swift
           grep -Fq 'setTransmissionMode(.fullDuplex' native-companion/NEMUPushToTalkController.swift
           grep -Fq 'setServiceStatus(.connecting' native-companion/NEMUPushToTalkController.swift
+          grep -Fq 'protocol NEMUVoiceTransport: Sendable' native-companion/NEMUVoiceTransport.swift
+          grep -Fq 'func openSession(channelID: UUID, ephemeralPushToken: Data) async throws' native-companion/NEMUVoiceTransport.swift
+          grep -Fq 'func sendAudioFrame(_ frame: Data, sequence: UInt64) async throws' native-companion/NEMUVoiceTransport.swift
+          grep -Fq 'case backendNotConfigured' native-companion/NEMUVoiceTransport.swift
+          grep -Fq 'NEMUVoiceTransport.swift' native-companion/project.yml
+          grep -Fq 'no audio frames are currently captured' native-companion/README.md
           grep -Fq 'Never advertise a false-ready state' native-companion/NEMUPushToTalkController.swift
           grep -Fq 'receivedEphemeralPushToken' native-companion/NEMUPushToTalkController.swift
           grep -Fq 'didActivate audioSession' native-companion/NEMUPushToTalkController.swift
