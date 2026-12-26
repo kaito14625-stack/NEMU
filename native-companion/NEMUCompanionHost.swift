@@ -120,8 +120,16 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
     private func consumePendingAction() -> String? {
         let defaults = UserDefaults(suiteName: Self.appGroupID)
         let action = defaults?.string(forKey: "pendingNEMUAction")
+        let queuedAt = defaults?.object(forKey: "pendingNEMUActionAt") as? Date
         defaults?.removeObject(forKey: "pendingNEMUAction")
-        guard ["open-chat", "start-voice"].contains(action ?? "") else { return nil }
+        defaults?.removeObject(forKey: "pendingNEMUActionAt")
+
+        // Widget actions are short-lived commands, not durable tasks.
+        // Drop stale or future-dated actions so an old tap cannot fire on a later app launch.
+        guard ["open-chat", "start-voice"].contains(action ?? ""),
+              let queuedAt else { return nil }
+        let age = Date.now.timeIntervalSince(queuedAt)
+        guard age >= 0, age <= 60 else { return nil }
         return action
     }
 
