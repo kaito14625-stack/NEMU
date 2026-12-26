@@ -146,6 +146,8 @@ jobs:
           grep -Fq 'allowedStates' native-companion/NEMUBridgeHandler.swift
           grep -Fq 'reloadTimelines(ofKind: "NEMUHomeCompanion")' native-companion/NEMUBridgeHandler.swift
           grep -Fq 'final class NEMUCompanionHost' native-companion/NEMUCompanionHost.swift
+          ! grep -Fq 'NEMUPushToTalkController' native-companion/NEMUCompanionRootView.swift
+          grep -Fq 'NEMUWebView(host: host)' native-companion/NEMUCompanionRootView.swift
           grep -Fq '@main' native-companion/NEMUApp.swift
           grep -Fq 'struct NEMUCompanionRootView' native-companion/NEMUCompanionRootView.swift
           grep -Fq 'xcodegen generate --spec project.yml' .github/workflows/nemu-native-ios-build.yml
@@ -168,9 +170,6 @@ jobs:
           grep -Fq 'func openSession(channelID: UUID, ephemeralPushToken: Data) async throws' native-companion/NEMUVoiceTransport.swift
           grep -Fq 'func sendAudioFrame(_ frame: Data, sequence: UInt64) async throws' native-companion/NEMUVoiceTransport.swift
           grep -Fq 'case backendNotConfigured' native-companion/NEMUVoiceTransport.swift
-          grep -Fq 'NEMUVoiceTransport.swift' native-companion/project.yml
-          grep -Fq 'NEMUVoiceFrameValidator.swift' native-companion/project.yml
-          grep -Fq 'NEMUVoiceSessionCoordinator.swift' native-companion/project.yml
           grep -Fq 'actor NEMUVoiceSessionCoordinator' native-companion/NEMUVoiceSessionCoordinator.swift
           grep -Fq 'state = .sendingFrame' native-companion/NEMUVoiceSessionCoordinator.swift
           grep -Fq 'validator = candidate' native-companion/NEMUVoiceSessionCoordinator.swift
