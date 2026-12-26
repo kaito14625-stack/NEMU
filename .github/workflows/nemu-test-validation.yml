@@ -147,6 +147,10 @@ jobs:
           grep -Fq 'Activity.request(' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'engine.start()' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'engine.inputNode.removeTap(onBus: 0)' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'AVAudioSession.interruptionNotification' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'AVAudioSession.mediaServicesWereResetNotification' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'removeAudioSessionObservers()' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'audioEngine = engine' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'NEMUVoiceLiveActivityWidget()' native-companion/NEMUWidget.swift
           grep -Fq 'NEMUStartVoiceRecordingIntent()' native-companion/NEMUWidget.swift
           grep -Fq 'iOS: "18.0"' native-companion/project.yml

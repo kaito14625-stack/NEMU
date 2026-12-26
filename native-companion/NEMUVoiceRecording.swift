@@ -20,6 +20,8 @@ final class NEMUVoiceCaptureService {
     private var audioEngine: AVAudioEngine?
     private var activity: Activity<NEMUVoiceActivityAttributes>?
     private var capturedBufferCount = 0
+    private var interruptionObserver: NSObjectProtocol?
+    private var mediaServicesResetObserver: NSObjectProtocol?
     private init() {}
 
     func start() async throws {
@@ -46,6 +48,7 @@ final class NEMUVoiceCaptureService {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker])
             try session.setActive(true)
+            installAudioSessionObservers(session: session)
 
             let engine = AVAudioEngine()
             let input = engine.inputNode
@@ -66,8 +69,9 @@ final class NEMUVoiceCaptureService {
                 }
             }
             engine.prepare()
-            try engine.start()
+            // Retain before start so the catch/stop path can always remove the tap.
             audioEngine = engine
+            try engine.start()
             await publish(phase: "listening")
         } catch {
             await stop()
@@ -76,6 +80,7 @@ final class NEMUVoiceCaptureService {
     }
 
     func stop() async {
+        removeAudioSessionObservers()
         if let engine = audioEngine {
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()
@@ -91,6 +96,43 @@ final class NEMUVoiceCaptureService {
                 dismissalPolicy: .immediate
             )
             self.activity = nil
+        }
+    }
+
+    private func installAudioSessionObservers(session: AVAudioSession) {
+        removeAudioSessionObservers()
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: session,
+            queue: .main
+        ) { [weak self] notification in
+            guard let rawValue = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  AVAudioSession.InterruptionType(rawValue: rawValue) == .began else { return }
+            Task { @MainActor [weak self] in
+                // A phone call, Siri, or another system audio owner ends this session safely.
+                await self?.stop()
+            }
+        }
+        mediaServicesResetObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.mediaServicesWereResetNotification,
+            object: session,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                // The audio server may have invalidated every engine object; never claim to listen.
+                await self?.stop()
+            }
+        }
+    }
+
+    private func removeAudioSessionObservers() {
+        if let interruptionObserver {
+            NotificationCenter.default.removeObserver(interruptionObserver)
+            self.interruptionObserver = nil
+        }
+        if let mediaServicesResetObserver {
+            NotificationCenter.default.removeObserver(mediaServicesResetObserver)
+            self.mediaServicesResetObserver = nil
         }
     }
 
