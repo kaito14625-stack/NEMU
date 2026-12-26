@@ -6683,6 +6683,23 @@ function runTests(){
   assert(LLM.load.toString().includes("GPUプロセス終了・ピンク画面"));
   assert(!LLM.load.toString().includes("retry<=2"));
  });
+ test("LLMが停止していても通常の挨拶に自然なローカル応答を返す",()=>{
+  assert(/おはよう/.test(localCasualReply("おはよう")));
+  assert(/こんにちは|やっほー/.test(localCasualReply("こんにちは")));
+  assert(/どういたしまして|こちらこそ/.test(localCasualReply("ありがとう")));
+  assert(!localCasualReply("こんにちは").includes("生成に失敗"));
+ });
+ test("LLM失敗時の通常雑談をエラー文ではなく会話として復旧",()=>{
+  const replies=["今日は疲れた","お腹すいた","暇だ","今日は楽しかった"].map(localReply);
+  assert(replies.every(x=>typeof x==="string"&&x.length>0));
+  assert(replies.every(x=>!x.includes("生成に失敗")));
+ });
+ test("LLM例外時の会話フォールバックは会話・記憶・共感を優先",()=>{
+  const source=sendMessage.toString();
+  assert(source.includes("directEmpathyReply(text)||recoverableTaskReply(text)"));
+  assert(source.includes("localReply(text)||"));
+  assert(!source.includes("返答の生成に失敗したみたい"));
+ });
  test("共感応答が会話品質ゲートを通過する",()=>{
   const reply=directEmpathyReply("お仕事が辛いの");
   assert(assessResponseQuality("お仕事が辛いの",reply).ok,"共感応答を品質ゲートが誤拒否した");
