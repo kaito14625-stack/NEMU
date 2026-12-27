@@ -114,7 +114,7 @@ jobs:
               if Path(path).exists():
                   raise SystemExit(f'Obsolete App Group scaffold remains: {path}')
           print('Native identifiers and App Group-free ActivityKit state handoff verified.')
-          PY  PY
+          PY
           echo "Native companion starter contract verified (source checks only; not an iOS build)."
 
       - name: Verify image engine bridge contract
