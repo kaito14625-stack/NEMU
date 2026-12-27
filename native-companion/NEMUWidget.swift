@@ -190,7 +190,7 @@ struct NEMUVoiceLiveActivityWidget: Widget {
                 }
                 Text(context.state.message)
                     .font(.caption2).foregroundStyle(.secondary)
-                Text("NEMU独自サーバーへの音声送信は行いません。音声認識の処理方式はiOSの対応状況に依存します。")
+                Text("音声認識とAI応答は端末内処理のみ。非対応の場合は開始しません。")
                     .font(.caption2).foregroundStyle(.secondary)
                 Button(intent: NEMUStopVoiceRecordingIntent()) {
                     Label("会話を停止", systemImage: "stop.fill")
