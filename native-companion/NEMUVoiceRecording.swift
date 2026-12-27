@@ -26,10 +26,14 @@ final class NEMUVoiceCaptureService {
     private var speechService: NEMUJapaneseSpeechRecognizer?
     private var voiceActivityDetector = NEMUVoiceActivityDetector()
     private var isStopping = false
+    // Keep the voice session alive across successful AI/TTS turns. Explicit stop,
+    // interruption, silence timeout, and recognition errors disable this loop.
+    private var shouldAutoContinue = false
     private init() {}
 
     func start() async throws {
         guard audioEngine == nil else { throw NEMUVoiceCaptureError.alreadyRecording }
+        shouldAutoContinue = true
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
             throw NEMUVoiceCaptureError.liveActivitiesDisabled
         }
@@ -73,10 +77,26 @@ final class NEMUVoiceCaptureService {
                     await NEMUVoiceConversationPipeline.shared.receive(transcript: transcript)
                 },
                 onFinished: { [weak self] in
-                    // Release only after recognition and the AI handoff have completed.
-                    self?.speechService = nil
+                    // Recognition invokes this only after the transcript handoff returns.
+                    // That handoff includes AI generation and speech playback, so a clean
+                    // completion is the safe point to begin the next listening turn.
                     Task { @MainActor [weak self] in
-                        await self?.finishActivity()
+                        guard let self else { return }
+                        self.speechService = nil
+                        await self.finishActivity()
+                        guard self.shouldAutoContinue,
+                              NEMUVoiceConversationPipeline.shared.lastError == nil,
+                              !NEMUVoiceConversationPipeline.shared.isSessionCancelled else {
+                            return
+                        }
+                        do {
+                            try await self.start()
+                        } catch {
+                            self.shouldAutoContinue = false
+                            NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(
+                                "次の聞き取りを開始できませんでした: \(error.localizedDescription)"
+                            )
+                        }
                     }
                 },
                 onFailure: { message in
@@ -112,6 +132,7 @@ final class NEMUVoiceCaptureService {
     func stop(finalizeSpeech: Bool = true) async {
         // An explicit stop/interruption cancels the whole turn; VAD turn-end still finalizes speech.
         if !finalizeSpeech {
+            shouldAutoContinue = false
             NEMUVoiceConversationPipeline.shared.cancelSession()
         }
         guard !isStopping else {
