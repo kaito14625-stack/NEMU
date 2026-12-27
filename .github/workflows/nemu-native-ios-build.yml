@@ -60,6 +60,7 @@ jobs:
           xcodebuild \
             -project NEMU.xcodeproj \
             -scheme NEMU \
+            -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath /tmp/nemu-device-derived \
@@ -70,16 +71,19 @@ jobs:
         working-directory: native-companion
         run: |
           set -euo pipefail
-          app="/tmp/nemu-device-derived/Build/Products/Debug-iphoneos/NEMU TEST.app"
+          app="/tmp/nemu-device-derived/Build/Products/Release-iphoneos/NEMU TEST.app"
           widget="$app/PlugIns/NEMU Widget.appex"
           test -d "$app"
           test -x "$app/NEMU TEST"
+          lipo -verify_arch arm64 "$app/NEMU TEST"
           test -d "$widget"
           app_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
           widget_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")"
           test "$app_id" = "com.example.nemu"
           test "$widget_id" = "com.example.nemu.widget"
           plutil -lint "$app/Info.plist" "$widget/Info.plist"
+          minimum_ios="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")"
+          test "$minimum_ios" = "18.0"
           echo "Verified app bundle: $app_id"
           echo "Verified widget bundle: $widget_id"
 
