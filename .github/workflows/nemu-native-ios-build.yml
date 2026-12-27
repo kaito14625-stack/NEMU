@@ -44,9 +44,9 @@ jobs:
 
   build-ios-device:
     needs: cleanup-stale-native-builds
-    # Use the standard Apple Silicon pool after repeated Intel hosted-runner acquisition stalls.
-    # The iPhone device build still targets arm64, and this runner provides Xcode 26.
-    runs-on: macos-26
+    # Use the Intel macOS 26 pool already proven by the earlier successful Xcode 26.6 build.
+    # The output remains an arm64 iPhoneOS app; host architecture does not change the target.
+    runs-on: macos-26-intel
     timeout-minutes: 35
     steps:
       - name: Checkout TEST source
