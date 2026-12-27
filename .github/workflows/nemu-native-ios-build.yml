@@ -10,7 +10,6 @@ on:
   workflow_dispatch:
 
 permissions:
-  actions: write
   contents: read
 
 # Give each source revision its own queue key so a stale pending run cannot block a newer build.
@@ -22,6 +21,9 @@ concurrency:
 jobs:
   cleanup-stale-native-builds:
     name: Clear stale queued native build attempts
+    permissions:
+      actions: write
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
