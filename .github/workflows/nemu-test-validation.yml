@@ -306,6 +306,11 @@ jobs:
           grep -Fq 'shouldAutoContinue: self.shouldAutoContinue' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'hasError: NEMUVoiceConversationPipeline.shared.lastError != nil' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'isCancelled: NEMUVoiceConversationPipeline.shared.isSessionCancelled' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'await self.finishActivity(endingActivity: false)' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'if let existingActivity = activity' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'await existingActivity.update(' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'guard endingActivity else' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'await self.finishActivity()' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'shouldAutoContinue && !hasError && !isCancelled' native-companion/NEMUVoiceAutoContinuePolicy.swift
           grep -Fq 'NEMUVoiceAutoContinuePolicyChecks.swift' .github/workflows/nemu-native-ios-build.yml
           grep -Fq 'does not present the NEMU app UI' native-companion/README.md
