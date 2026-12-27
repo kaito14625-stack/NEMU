@@ -208,3 +208,8 @@ The small and medium Home Screen widget variants both switch between a voice-sta
 Successful voice turns now retain and update the existing Live Activity instead of ending it and immediately requesting a replacement. During the handoff, the App Group presence stays in a starting/active state so the Home Screen widget does not briefly revert to its idle/start control. Explicit stop, failed replies, cancellation, and next-turn startup failures still end the activity. This reduces a source-level UI gap; it does not establish that iOS will keep the recording intent alive indefinitely or that the flow works on a physical iPhone.
 
 The start path also carries a session-generation token across asynchronous permission and recognizer setup. An explicit stop or audio interruption invalidates that token, preventing a delayed permission callback from resurrecting a microphone session after the user has stopped it.
+
+
+### Privacy hardening: fail-closed local Japanese recognition (TEST, 2026-12-27)
+
+The native Speech path now requires SFSpeechRecognizer.supportsOnDeviceRecognition and always sets requiresOnDeviceRecognition = true. If the iPhone cannot perform Japanese recognition locally, NEMU reports a clear error and does not silently fall back to Apple's network speech recognition. This is a privacy safeguard; local model availability and recognition quality still need physical-device verification.
