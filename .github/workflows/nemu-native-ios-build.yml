@@ -96,11 +96,29 @@ jobs:
           widget_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")"
           test "$app_id" = "com.example.nemu"
           test "$widget_id" = "com.example.nemu.widget"
-          plutil -lint "$app/Info.plist" "$widget/Info.plist"
+          plutil -lint "$app/Info.plist" "$widget/Info.plist" NEMUApp.entitlements NEMUWidget.entitlements
           minimum_ios="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")"
           test "$minimum_ios" = "18.0"
+
+          # Fail the build if microphone, speech, Live Activity, or widget metadata
+          # silently disappears from the packaged app.
+          /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$app/Info.plist" >/dev/null
+          /usr/libexec/PlistBuddy -c 'Print :NSSpeechRecognitionUsageDescription' "$app/Info.plist" >/dev/null
+          live_activities="$(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$app/Info.plist")"
+          test "$live_activities" = "true"
+          extension_point="$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$widget/Info.plist")"
+          test "$extension_point" = "com.apple.widgetkit-extension"
+
+          # The app and extension must share exactly the same App Group container.
+          app_group="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' NEMUApp.entitlements)"
+          widget_group="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' NEMUWidget.entitlements)"
+          test -n "$app_group"
+          test "$app_group" = "$widget_group"
           echo "Verified app bundle: $app_id"
           echo "Verified widget bundle: $widget_id"
+          echo "Verified WidgetKit extension point: $extension_point"
+          echo "Verified shared App Group: $app_group"
+          echo "Verified microphone, Speech, and Live Activity usage declarations"
 
       - name: Create reproducible build handoff manifest
         if: success()
