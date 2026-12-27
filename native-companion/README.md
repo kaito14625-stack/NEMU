@@ -63,7 +63,13 @@ GitHub Actions runs an unsigned **Release** build for generic `iphoneos` on a ho
 
 ## Validation status
 
-The JavaScript bridge and existing TEST web source pass GitHub Actions source validation. A Node-based bridge behavior test is also wired into CI to exercise the allowed commands, missing/disabled controls, and presence-only payload privacy. An XcodeGen project definition, SwiftUI app host, WidgetKit extension, App Group entitlement files, URL route, and hosted macOS simulator plus generic `iphoneos` build workflow are present. The bundle IDs and App Group are placeholders. Until the hosted macOS iPhone-device build succeeds, compilation remains unverified; even a successful simulator build will not prove physical-device signing, microphone permission, App Intent launch, or real widget refresh.
+As of 2026-12-27, GitHub Actions has completed a **Release build for generic `iphoneos` successfully**, including the arm64 app executable and embedded WidgetKit extension. The source-validation workflow and TEST Pages deployment also pass on the current main branch. The build artifact is an **unsigned `.app`**, not an installable IPA; it proves compilation and packaging only.
+
+The bundle identifiers (`com.example.nemu`, `com.example.nemu.widget`) and App Group (`group.com.example.nemu`) remain placeholders. Physical-device signing, installation, widget-triggered execution, microphone permission, local Japanese transcription, Apple Intelligence availability, spoken response, and multi-turn continuation have not been verified on an iPhone. No source-level or hosted-build success is a substitute for those device tests.
+
+The current native voice path is an on-device experiment: WidgetKit AudioRecordingIntent -> Live Activity -> AVAudioEngine -> on-device Japanese Speech recognition (required; no online fallback) -> Apple Foundation Models (iOS 26+, Japanese locale/model availability required) -> AVSpeechSynthesizer -> next listening turn. It does not use the WKWebView or the unconfigured `NEMUVoiceTransport` protocol. No audio, transcript, or reply is sent to a NEMU server. If local recognition or Apple Intelligence is unavailable, the flow fails closed rather than silently switching to a remote provider.
+
+The source now also centralizes startup failure cleanup: permission, recognition authorization, Live Activity creation, audio-session setup, and engine-start errors stop auto-continuation, release native audio resources, and publish an error/idle presence even when no Live Activity was created. This is source/build-verified, not yet device-verified.
 
 ## Push to Talk investigation — TEST scaffold
 
