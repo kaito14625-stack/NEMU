@@ -167,11 +167,11 @@ Native lifecycle hardening is included in the current TEST revision; CI rebuild 
 ## Japanese speech / AI handoff / speech output integration (TEST, 2026-12-27)
 
 - Added a native Speech-framework recognizer configured for `ja-JP`, with a separate speech-recognition permission request.
-- Live microphone PCM buffers are appended directly to `SFSpeechAudioBufferRecognitionRequest`; no audio file is written. On-device recognition is requested whenever the selected recognizer reports that it supports it.
+- Live microphone PCM buffers are appended directly to `SFSpeechAudioBufferRecognitionRequest`; no audio file is written. Current policy requires on-device Japanese recognition (`supportsOnDeviceRecognition` and `requiresOnDeviceRecognition = true`); if unavailable, the turn fails closed with no online speech-recognition fallback.
 - Final Japanese transcripts are passed to a native AI-service protocol boundary.
-- The default AI service deliberately fails closed because no authenticated NEMU backend endpoint or credentials are configured in this repository. No transcript is sent to an arbitrary external service.
+- On supported iOS 26+ devices, the current voice path uses Apple Foundation Models locally after checking model availability and Japanese locale support. If unavailable, it fails explicitly. The separate NEMU network transport remains unconfigured and is not used by this local voice path.
 - Added native Japanese `AVSpeechSynthesizer` output for replies returned by a future configured AI service.
-- This is the first native pipeline integration, not yet a working end-to-end voice conversation. Recognition finalization, widget/Live Activity lifetime, backend authentication, AI response delivery, playback, and repeated turn-taking require iPhone testing and a real backend. The current recognizer finalizes when the recording stream is ended; automatic silence-based turn detection and hands-free continuous looping are not implemented yet.
+- The local native voice loop is now integrated in source: Japanese on-device transcription, Apple Foundation Models response, AVSpeechSynthesizer playback, and guarded next-turn listening. The generic iPhoneOS Release build compiles and packages the app plus WidgetKit extension. Real microphone permission, widget-triggered background behavior, Japanese model availability, playback, and repeated turns still require physical-iPhone verification.
 
 The Japanese speech integration is included in the native TEST target. VAD-based end-of-turn detection and the guarded next-turn restart were added later; only a successful non-cancelled reply may start another listening turn.
 
@@ -190,11 +190,11 @@ The future network transport and frame validator are separate scaffolding. The v
 
 ## Release build and signing handoff (TEST, 2026-12-27)
 
-The hosted CI workflow now builds the Release configuration for generic iPhoneOS (arm64), verifies the executable architecture, checks that the WidgetKit extension is embedded, validates app/widget bundle identifiers and Info.plist files, and checks the minimum iOS deployment target. The resulting artifact is still unsigned and cannot be installed directly.
+The hosted CI workflow successfully builds the Release configuration for generic iPhoneOS (arm64) using Xcode 26.6, verifies the executable architecture, checks that the WidgetKit extension is embedded, validates app/widget bundle identifiers and Info.plist files, and checks the minimum iOS deployment target. The unsigned app, build logs, and a commit/toolchain/SHA-256 handoff manifest are retained as 30-day artifacts. The resulting app is still unsigned and cannot be installed directly.
 
 ### What is needed to install on a physical iPhone
 
-The current identifiers are placeholders and must be replaced before signing:
+The current identifiers are placeholders and must be replaced before signing. Because the current setup has no registered Apple Developer App ID or App Group, a signed iPhone install is not yet possible:
 - App bundle ID: `com.example.nemu`
 - Widget bundle ID: `com.example.nemu.widget`
 - Shared App Group: `group.com.example.nemu`
