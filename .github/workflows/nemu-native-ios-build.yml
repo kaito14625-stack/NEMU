@@ -15,12 +15,14 @@ permissions:
 # Isolate this generation of the native build queue from the stale pending run.
 # Keep cancel-in-progress disabled so active Xcode compiles and artifact uploads finish.
 concurrency:
-  group: nemu-native-ios-build-v2-${{ github.ref }}
+  group: nemu-native-ios-build-v3-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build-ios-device:
-    runs-on: macos-26-intel
+    # Use the standard Apple Silicon pool after repeated Intel hosted-runner acquisition stalls.
+    # The iPhone device build still targets arm64, and this runner provides Xcode 26.
+    runs-on: macos-26
     timeout-minutes: 35
     steps:
       - name: Checkout TEST source
