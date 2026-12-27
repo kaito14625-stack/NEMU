@@ -3,7 +3,6 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-// Replace this identifier with the App Group enabled for BOTH the iOS app and widget targets.
 enum NEMUWidgetConfiguration {
     static let widgetKind = "NEMUHomeCompanion"
     static let mascotAssetName = "NEMUHomeIcon"
