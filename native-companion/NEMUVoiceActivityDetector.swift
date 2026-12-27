@@ -1,0 +1,65 @@
+import Foundation
+
+/// Pure, sample-rate-independent voice activity detector for PCM frame timing.
+struct NEMUVoiceActivityDetector {
+    enum Event: Equatable {
+        case speechStarted
+        case continueCapture
+        case endOfSpeech
+        case noSpeechTimeout
+        case maximumDuration
+    }
+
+    private let rmsThreshold: Float
+    private let silenceLimit: TimeInterval
+    private let noSpeechLimit: TimeInterval
+    private let maximumDuration: TimeInterval
+    private(set) var speechDetected = false
+    private(set) var silentDuration: TimeInterval = 0
+    private(set) var noSpeechDuration: TimeInterval = 0
+    private(set) var captureDuration: TimeInterval = 0
+
+    init(
+        rmsThreshold: Float = 0.010,
+        silenceLimit: TimeInterval = 0.9,
+        noSpeechLimit: TimeInterval = 7.5,
+        maximumDuration: TimeInterval = 30.0
+    ) {
+        self.rmsThreshold = rmsThreshold
+        self.silenceLimit = silenceLimit
+        self.noSpeechLimit = noSpeechLimit
+        self.maximumDuration = maximumDuration
+    }
+
+    mutating func consume(level: Float, frameCount: Int, sampleRate: Double) -> Event? {
+        guard level.isFinite, frameCount > 0, sampleRate.isFinite, sampleRate > 0 else {
+            return nil
+        }
+
+        let duration = Double(frameCount) / sampleRate
+        captureDuration += duration
+
+        if level >= rmsThreshold {
+            let isFirstSpeechFrame = !speechDetected
+            speechDetected = true
+            silentDuration = 0
+            noSpeechDuration = 0
+            if isFirstSpeechFrame { return .speechStarted }
+        } else if speechDetected {
+            silentDuration += duration
+        } else {
+            noSpeechDuration += duration
+        }
+
+        if speechDetected && silentDuration >= silenceLimit {
+            return .endOfSpeech
+        }
+        if !speechDetected && noSpeechDuration >= noSpeechLimit {
+            return .noSpeechTimeout
+        }
+        if captureDuration >= maximumDuration {
+            return .maximumDuration
+        }
+        return .continueCapture
+    }
+}
