@@ -47,7 +47,7 @@ struct NEMUWidgetProvider: TimelineProvider {
 
     private func loadEntry() -> NEMUWidgetEntry {
         let defaults = UserDefaults(suiteName: NEMUWidgetConfiguration.appGroupID)
-        let allowed = ["idle", "user", "thinking", "reply", "speaking"]
+        let allowed = ["idle", "user", "thinking", "reply", "speaking", "error", "stopped"]
         let rawState = defaults?.string(forKey: "presenceState") ?? "idle"
         let storedDate = defaults?.object(forKey: "presenceUpdatedAt") as? Date
         let now = Date.now
@@ -72,6 +72,8 @@ struct NEMUHomeCompanionWidgetView: View {
         case "thinking": return "考え中…"
         case "reply": return "お返事を考えたよ"
         case "speaking": return "声を届けているよ"
+        case "error": return "もう一度試してね"
+        case "stopped": return "お話を停止したよ"
         default: return "そばで待機中"
         }
     }
