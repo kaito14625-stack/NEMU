@@ -51,7 +51,7 @@ The XcodeGen template currently uses placeholder identifiers `com.example.nemu`,
 3. Open `NEMU.xcodeproj`, select the NEMU scheme, choose an iPhone simulator, and build.
 4. For a physical iPhone, select the correct Apple Development team, register the App Group for both targets, and configure signing/provisioning before installing.
 
-GitHub Actions runs an unsigned **Release** build for generic `iphoneos` on a hosted macOS runner whenever `native-companion/**` changes. The workflow verifies the arm64 executable, app and embedded widget bundle identifiers, minimum iOS version, and both Info.plist files, then uploads the `.app` and build logs as short-lived artifacts. This proves that the Release app and WidgetKit extension compile and package for the iPhone device architecture. It does not sign, install, or test the app on the user's physical iPhone. An unsigned `.app` cannot be installed on an iPhone. The current app embeds the TEST Pages URL; it does not yet bundle the web app offline.
+GitHub Actions runs an unsigned **Release** build for generic `iphoneos` on a hosted macOS runner whenever `native-companion/**` changes. The workflow verifies the arm64 executable, app and embedded widget bundle identifiers, minimum iOS version, and both Info.plist files, then uploads the unsigned `.app`, build logs, and a reproducibility manifest as 30-day artifacts. This proves that the Release app and WidgetKit extension compile and package for the iPhone device architecture. It does not sign, install, or test the app on the user's physical iPhone. An unsigned `.app` cannot be installed on an iPhone. The current app embeds the TEST Pages URL; it does not yet bundle the web app offline.
 
 ## Platform boundaries
 
@@ -63,7 +63,7 @@ GitHub Actions runs an unsigned **Release** build for generic `iphoneos` on a ho
 
 ## Validation status
 
-As of 2026-12-27, GitHub Actions has completed a **Release build for generic `iphoneos` successfully**, including the arm64 app executable and embedded WidgetKit extension. The source-validation workflow and TEST Pages deployment also pass on the current main branch. The build artifact is an **unsigned `.app`**, not an installable IPA; it proves compilation and packaging only. The hosted workflow performs a generic `iphoneos` build rather than a simulator-only build.
+As of 2026-12-27, the latest native build for commit `b40149a4c68f18929ef9f6c6981c2fc2af975e78` completed successfully in workflow run `52090741496` (attempt 2). All 12 build, validation, packaging, manifest, and artifact-upload steps passed. Attempt 1 encountered a runner-side DNS/checkout failure before compilation; retrying the failed job succeeded. The TEST source-validation run `52090741574` and Pages deployment run `52090740377` also passed. Three artifacts were uploaded and verified in the run: the unsigned `.app`, build logs, and the build handoff manifest; each is retained for 30 days. This passes verification gate A (generic iPhoneOS Release compilation/package validation). The artifact is an **unsigned `.app`**, not an installable IPA; it proves compilation and packaging only. The hosted workflow performs a generic `iphoneos` build rather than a simulator-only build.
 
 The bundle identifiers (`com.example.nemu`, `com.example.nemu.widget`) and App Group (`group.com.example.nemu`) remain placeholders. Physical-device signing, installation, widget-triggered execution, microphone permission, local Japanese transcription, Apple Intelligence availability, spoken response, and multi-turn continuation have not been verified on an iPhone. No source-level or hosted-build success is a substitute for those device tests.
 
@@ -84,7 +84,7 @@ Important boundaries:
 - The current small and medium widget voice actions invoke `NEMUStartVoiceRecordingIntent` (`AudioRecordingIntent`) with `openAppWhenRun = false`; this is still source-level implementation until physical-device behavior is proven.
 - The PTT service status intentionally remains `connecting` until a real authenticated backend is attached. The transport protocol defines the future integration boundary only; no audio frames are currently captured, uploaded, or played back.
 
-The immediate engineering gate is now a successful hosted Xcode Release build for generic iPhoneOS, including the embedded widget. The next external gate is Apple code signing and installation on a physical iPhone. Push to Talk can be reconsidered only after the basic native app is installed and the foreground voice path is proven.
+Verification gate A is now passed by hosted Xcode Release compilation for generic iPhoneOS, including the embedded widget. The next gate is B: invoke the recording intent from the Home Screen widget on a physical iPhone while confirming the app UI stays closed. This requires a signed installation and actual device execution; a hosted build cannot prove it. Push to Talk can be reconsidered only after the basic native app is installed and the foreground voice path is proven.
 
 
 ### Deferred Push to Talk research (TEST)
@@ -161,7 +161,7 @@ Source validation passed for the widget-first capture prototype on commit d55424
 
 The native capture prototype now observes AVAudioSession interruption-began and media-services-reset notifications. Either event routes through the same stop/cleanup path: observers are removed, the input tap and engine are stopped, the audio session is deactivated, and the Live Activity is ended. The engine is retained before `start()` so a startup failure can remove an installed input tap rather than leaving cleanup to object destruction. This is defensive lifecycle code, not proof of successful background recording or recovery on a physical iPhone.
 
-Native lifecycle hardening is included in the current TEST revision; CI rebuild requested.
+Native lifecycle hardening is included in the current TEST revision; the latest hosted Release build and pure Swift lifecycle checks passed.
 
 
 ## Japanese speech / AI handoff / speech output integration (TEST, 2026-12-27)
@@ -171,7 +171,7 @@ Native lifecycle hardening is included in the current TEST revision; CI rebuild 
 - Final Japanese transcripts are passed to a native AI-service protocol boundary.
 - On supported iOS 26+ devices, the current voice path uses Apple Foundation Models locally after checking model availability and Japanese locale support. If unavailable, it fails explicitly. The separate NEMU network transport remains unconfigured and is not used by this local voice path.
 - Added native Japanese `AVSpeechSynthesizer` output for replies returned by a future configured AI service.
-- The local native voice loop is now integrated in source: Japanese on-device transcription, Apple Foundation Models response, AVSpeechSynthesizer playback, and guarded next-turn listening. The generic iPhoneOS Release build compiles and packages the app plus WidgetKit extension. Real microphone permission, widget-triggered background behavior, Japanese model availability, playback, and repeated turns still require physical-iPhone verification.
+- The local native voice loop is integrated in source: Japanese on-device transcription, Apple Foundation Models response, AVSpeechSynthesizer playback, and guarded next-turn listening. The latest generic iPhoneOS Release build compiles and packages the app plus WidgetKit extension. Real microphone permission, widget-triggered background behavior, Japanese model availability, playback, and repeated turns still require physical-iPhone verification.
 
 The Japanese speech integration is included in the native TEST target. VAD-based end-of-turn detection and the guarded next-turn restart were added later; only a successful non-cancelled reply may start another listening turn.
 
