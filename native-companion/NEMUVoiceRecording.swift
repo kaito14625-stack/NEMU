@@ -264,11 +264,13 @@ final class NEMUVoiceCaptureService {
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         guard let activity else { return }
         let pipeline = NEMUVoiceConversationPipeline.shared
-        let phase = pipeline.lastError != nil ? "error" : (pipeline.isSessionCancelled ? "stopped" : "completed")
+        let phase = endingActivity
+            ? (pipeline.lastError != nil ? "error" : (pipeline.isSessionCancelled ? "stopped" : "completed"))
+            : "starting"
         publishHomeScreenPresence(phase: phase)
         let finalState = NEMUVoiceActivityAttributes.ContentState(
-            phase: phase,
-            message: NEMUVoiceConversationPipeline.shared.lastError ?? phaseMessage(for: phase),
+            phase: pipeline.lastError ?? phaseMessage(for: phase),
+            message: pipeline.lastError ?? phaseMessage(for: phase),
             capturedBufferCount: capturedBufferCount,
             updatedAt: .now
         )
