@@ -25,6 +25,7 @@ targets:
       - path: NEMUVoiceFrameValidator.swift
       - path: NEMUVoiceActivityDetector.swift
       - path: NEMUVoiceTurnState.swift
+      - path: NEMUVoiceAutoContinuePolicy.swift
     info:
       path: NEMUApp-Info.plist
     entitlements:
