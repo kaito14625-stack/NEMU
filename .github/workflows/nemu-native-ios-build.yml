@@ -10,6 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: read
 
 # Give each source revision its own queue key so a stale pending run cannot block a newer build.
@@ -19,7 +20,191 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  cleanup-stale-native-builds:
+    name: Clear stale queued native build attempts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Cancel only older queued or pending native build runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/workflows/468475913/runs?branch=main&per_page=100" \
+            --jq '.workflow_runs[] | [.id, .status] | @tsv' |
+          while IFS=    # Use the standard Apple Silicon pool after repeated Intel hosted-runner acquisition stalls.
+    # The iPhone device build still targets arm64, and this runner provides Xcode 26.
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - name: Checkout TEST source
+        uses: actions/checkout@v4
+
+      - name: Install pinned XcodeGen binary
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin" /tmp/xcodegen-release
+          curl --fail --location --silent --show-error \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip \
+            --output /tmp/xcodegen.zip
+          unzip -q -o /tmp/xcodegen.zip -d /tmp/xcodegen-release
+          binary="$(find /tmp/xcodegen-release -type f -name xcodegen -perm -111 | head -n 1)"
+          test -n "$binary"
+          install "$binary" "$HOME/.local/bin/xcodegen"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/xcodegen" version
+
+      - name: Record Apple build toolchain
+        run: |
+          echo "Runner architecture: $(uname -m)"
+          sw_vers
+          xcodebuild -version
+          xcode-select -p
+          xcodegen version
+
+      - name: Generate Xcode project
+        working-directory: native-companion
+        run: xcodegen generate --spec project.yml
+
+      - name: Run native voice frame validator checks
+        working-directory: native-companion
+        run: |
+          set -euo pipefail
+          swiftc NEMUVoiceTransport.swift NEMUVoiceFrameValidator.swift Tests/NEMUVoiceFrameValidatorChecks.swift -o /tmp/nemu-voice-validator-checks
+          /tmp/nemu-voice-validator-checks
+          swiftc NEMUVoiceActivityDetector.swift Tests/NEMUVoiceActivityDetectorChecks.swift -o /tmp/nemu-voice-activity-checks
+          /tmp/nemu-voice-activity-checks
+          swiftc NEMUVoiceTurnState.swift Tests/NEMUVoiceTurnStateChecks.swift -o /tmp/nemu-voice-turn-state-checks
+          /tmp/nemu-voice-turn-state-checks
+          swiftc NEMUWidgetPresenceState.swift Tests/NEMUWidgetPresenceStateChecks.swift -o /tmp/nemu-widget-presence-checks
+          /tmp/nemu-widget-presence-checks
+          swiftc NEMUVoiceAutoContinuePolicy.swift Tests/NEMUVoiceAutoContinuePolicyChecks.swift -o /tmp/nemu-auto-continue-checks
+          /tmp/nemu-auto-continue-checks
+          swiftc NEMUVoiceTransport.swift NEMUVoiceFrameValidator.swift NEMUVoiceSessionCoordinator.swift Tests/NEMUVoiceSessionCoordinatorChecks.swift -o /tmp/nemu-voice-session-checks
+          /tmp/nemu-voice-session-checks
+
+      - name: Build unsigned app for physical iPhone architecture
+        working-directory: native-companion
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project NEMU.xcodeproj \
+            -scheme NEMU \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath /tmp/nemu-device-derived \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee /tmp/nemu-iphoneos-build.log
+
+      - name: Verify iPhone app bundle and embedded widget
+        working-directory: native-companion
+        run: |
+          set -euo pipefail
+          app="/tmp/nemu-device-derived/Build/Products/Release-iphoneos/NEMU TEST.app"
+          widget="$app/PlugIns/NEMU Widget.appex"
+          test -d "$app"
+          test -x "$app/NEMU TEST"
+          lipo "$app/NEMU TEST" -verify_arch arm64
+          test -d "$widget"
+          app_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+          widget_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")"
+          test "$app_id" = "com.kaito14625stack.nemu"
+          test "$widget_id" = "com.kaito14625stack.nemu.widget"
+          case "$app_id:$widget_id" in
+            *com.example*) echo "Placeholder bundle identifier detected" >&2; exit 1 ;;
+          esac
+          plutil -lint "$app/Info.plist" "$widget/Info.plist"
+          minimum_ios="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")"
+          test "$minimum_ios" = "18.0"
+
+          # Fail the build if microphone, speech, Live Activity, or widget metadata
+          # silently disappears from the packaged app.
+          /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$app/Info.plist" >/dev/null
+          /usr/libexec/PlistBuddy -c 'Print :NSSpeechRecognitionUsageDescription' "$app/Info.plist" >/dev/null
+          live_activities="$(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$app/Info.plist")"
+          test "$live_activities" = "true"
+          extension_point="$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$widget/Info.plist")"
+          test "$extension_point" = "com.apple.widgetkit-extension"
+
+          echo "Verified app bundle: $app_id"
+          echo "Verified widget bundle: $widget_id"
+          echo "Verified WidgetKit extension point: $extension_point"
+          echo "Verified microphone, Speech, and Live Activity usage declarations"
+
+      - name: Create reproducible build handoff manifest
+        if: success()
+        working-directory: native-companion
+        run: |
+          set -euo pipefail
+          app="/tmp/nemu-device-derived/Build/Products/Release-iphoneos/NEMU TEST.app"
+          widget="$app/PlugIns/NEMU Widget.appex"
+          out="/tmp/nemu-build-handoff"
+          mkdir -p "$out"
+          {
+            echo "NEMU TEST native iOS build handoff"
+            echo "Commit: $GITHUB_SHA"
+            echo "Workflow run: $GITHUB_RUN_ID"
+            echo "Built at (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "Xcode: $(xcodebuild -version | tr '\n' ' ')"
+            echo "SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
+            echo "Configuration: Release"
+            echo "Destination: generic/platform=iOS"
+            echo "Architecture: $(lipo -archs "$app/NEMU TEST")"
+            echo "App bundle ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+            echo "Widget bundle ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")"
+            echo "Minimum iOS: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")"
+            echo "Signing: DISABLED — this artifact is not installable"
+            echo
+            echo "SHA-256:"
+            shasum -a 256 "$app/NEMU TEST" "$widget/NEMU Widget"
+          } > "$out/BUILD-MANIFEST.txt"
+          cat > "$out/INSTALLATION-STATUS.txt" <<'EOF'
+          This is an unsigned Xcode .app bundle for source/build verification and signing handoff.
+          It is NOT an IPA and cannot be installed directly on an iPhone.
+          A registered App ID, matching App Group, Apple signing certificate, and provisioning
+          profiles are still required for a signed device build.
+          EOF
+          cp /tmp/nemu-iphoneos-build.log "$out/" 2>/dev/null || true
+
+      - name: Upload native build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nemu-native-ios-build-logs
+          path: |
+            /tmp/nemu-iphoneos-build.log
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Upload unsigned iPhone app bundle for signing handoff
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nemu-iphoneos-unsigned-app
+          path: "/tmp/nemu-device-derived/Build/Products/Release-iphoneos/NEMU TEST.app"
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload build manifest and installation status
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nemu-iphoneos-build-manifest
+          path: /tmp/nemu-build-handoff/
+          if-no-files-found: error
+          retention-days: 30
+\t' read -r run_id status; do
+            if [[ "$run_id" != "$CURRENT_RUN_ID" && ( "$status" == "queued" || "$status" == "pending" ) ]]; then
+              echo "Canceling stale queued native build run $run_id ($status)"
+              gh api --method POST "/repos/${GITHUB_REPOSITORY}/actions/runs/$run_id/cancel" || true
+            fi
+          done
+
   build-ios-device:
+    needs: cleanup-stale-native-builds
     # Use the standard Apple Silicon pool after repeated Intel hosted-runner acquisition stalls.
     # The iPhone device build still targets arm64, and this runner provides Xcode 26.
     runs-on: macos-26
