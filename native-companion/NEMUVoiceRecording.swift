@@ -30,20 +30,34 @@ final class NEMUVoiceCaptureService {
     // Keep the voice session alive across successful AI/TTS turns. Explicit stop,
     // interruption, silence timeout, and recognition errors disable this loop.
     private var shouldAutoContinue = false
+    // Invalidates an in-flight permission/setup sequence when the user stops or
+    // the audio session is interrupted while start() is suspended at an await.
+    private var sessionGeneration = UUID()
     private init() {}
 
-    func start() async throws {
+    func start(isContinuation: Bool = false) async throws {
         guard audioEngine == nil else { throw NEMUVoiceCaptureError.alreadyRecording }
-        shouldAutoContinue = true
+        if !isContinuation {
+            sessionGeneration = UUID()
+            shouldAutoContinue = true
+        }
+        let expectedGeneration = sessionGeneration
+        guard shouldAutoContinue else { throw CancellationError() }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
             throw NEMUVoiceCaptureError.liveActivitiesDisabled
         }
         guard await AVAudioApplication.requestRecordPermission() else {
             throw NEMUVoiceCaptureError.microphonePermissionDenied
         }
+        guard sessionGeneration == expectedGeneration, shouldAutoContinue else {
+            throw CancellationError()
+        }
 
         let speech = NEMUJapaneseSpeechRecognizer()
         try await speech.authorize()
+        guard sessionGeneration == expectedGeneration, shouldAutoContinue else {
+            throw CancellationError()
+        }
         NEMUVoiceConversationPipeline.shared.beginSession()
         let initialState = NEMUVoiceActivityAttributes.ContentState(
             phase: "starting", message: "音声セッションを準備しています", capturedBufferCount: 0, updatedAt: .now
@@ -53,6 +67,9 @@ final class NEMUVoiceCaptureService {
             await existingActivity.update(
                 ActivityContent(state: initialState, staleDate: Date.now.addingTimeInterval(60))
             )
+            guard sessionGeneration == expectedGeneration, shouldAutoContinue else {
+                throw CancellationError()
+            }
         } else {
             let attributes = NEMUVoiceActivityAttributes(sessionID: UUID().uuidString)
             let newActivity = try Activity.request(
@@ -102,7 +119,7 @@ final class NEMUVoiceCaptureService {
                             return
                         }
                         do {
-                            try await self.start()
+                            try await self.start(isContinuation: true)
                         } catch {
                             self.shouldAutoContinue = false
                             NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(
@@ -146,6 +163,7 @@ final class NEMUVoiceCaptureService {
         // An explicit stop/interruption cancels the whole turn; VAD turn-end still finalizes speech.
         if !finalizeSpeech {
             shouldAutoContinue = false
+            sessionGeneration = UUID()
             NEMUVoiceConversationPipeline.shared.cancelSession()
         }
         guard !isStopping else {
