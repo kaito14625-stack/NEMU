@@ -346,10 +346,10 @@ final class NEMUVoiceCaptureService {
         case "stopped": presence = "stopped"
         default: presence = "idle"
         }
-        let defaults = UserDefaults(suiteName: NEMUWidgetConfiguration.appGroupID)
+        let defaults = UserDefaults(suiteName: "group.com.example.nemu")
         defaults?.set(presence, forKey: "presenceState")
         defaults?.set(Date.now, forKey: "presenceUpdatedAt")
-        WidgetCenter.shared.reloadTimelines(ofKind: NEMUWidgetConfiguration.widgetKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: "NEMUHomeCompanion")
     }
 }
 
