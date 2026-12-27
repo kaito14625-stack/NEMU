@@ -1,10 +1,10 @@
+import ActivityKit
 import AppIntents
 import SwiftUI
 import WidgetKit
 
 // Replace this identifier with the App Group enabled for BOTH the iOS app and widget targets.
 enum NEMUWidgetConfiguration {
-    static let appGroupID = "group.com.example.nemu"
     static let widgetKind = "NEMUHomeCompanion"
     static let mascotAssetName = "NEMUHomeIcon"
 }
@@ -46,19 +46,32 @@ struct NEMUWidgetProvider: TimelineProvider {
     }
 
     private func loadEntry() -> NEMUWidgetEntry {
-        let defaults = UserDefaults(suiteName: NEMUWidgetConfiguration.appGroupID)
-        let allowed = ["idle", "user", "thinking", "reply", "speaking", "error", "stopped"]
-        let rawState = defaults?.string(forKey: "presenceState") ?? "idle"
-        let storedDate = defaults?.object(forKey: "presenceUpdatedAt") as? Date
         let now = Date.now
-        let updatedAt = storedDate ?? now
-        let age = now.timeIntervalSince(updatedAt)
+        // Read the system-owned Live Activity state directly. This avoids an App Group
+        // entitlement and keeps the widget status aligned with the native recording session.
+        let currentActivity = Activity<NEMUVoiceActivityAttributes>.activities
+            .filter { $0.activityState == .active || $0.activityState == .stale }
+            .max { $0.content.state.updatedAt < $1.content.state.updatedAt }
 
-        // Presence is ephemeral. Never leave a stale "speaking/thinking" state on the Home Screen.
-        // Invalid future timestamps and entries older than five minutes fall back to idle.
-        let timestampIsValid = age >= 0 && age <= 5 * 60
-        let state = allowed.contains(rawState) && timestampIsValid ? rawState : "idle"
-        return NEMUWidgetEntry(date: now, state: state, updatedAt: updatedAt)
+        guard let currentActivity else {
+            return NEMUWidgetEntry(date: now, state: "idle", updatedAt: now)
+        }
+
+        let state = currentActivity.content.state
+        let age = now.timeIntervalSince(state.updatedAt)
+        guard age >= 0, age <= 5 * 60 else {
+            return NEMUWidgetEntry(date: now, state: "idle", updatedAt: now)
+        }
+
+        let widgetState: String
+        switch state.phase {
+        case "starting", "listening", "transcribing": widgetState = "user"
+        case "thinking": widgetState = "thinking"
+        case "speaking": widgetState = "speaking"
+        case "error": widgetState = "error"
+        default: widgetState = "idle"
+        }
+        return NEMUWidgetEntry(date: now, state: widgetState, updatedAt: state.updatedAt)
     }
 }
 
@@ -127,32 +140,6 @@ struct NEMUHomeCompanionWidgetView: View {
             for: .widget
         )
         .widgetURL(URL(string: "nemu://conversation"))
-    }
-}
-
-struct NEMUOpenConversationIntent: AppIntent {
-    static var title: LocalizedStringResource = "NEMUと話す"
-    static var description = IntentDescription("NEMUの会話画面を開きます。")
-    static var openAppWhenRun: Bool = true
-
-    func perform() async throws -> some IntentResult {
-        let defaults = UserDefaults(suiteName: NEMUWidgetConfiguration.appGroupID)
-        defaults?.set("open-chat", forKey: "pendingNEMUAction")
-        defaults?.set(Date.now, forKey: "pendingNEMUActionAt")
-        return .result()
-    }
-}
-
-struct NEMUStartVoiceIntent: AppIntent {
-    static var title: LocalizedStringResource = "NEMUに声で話す"
-    static var description = IntentDescription("NEMUを開いて音声会話を始めます。")
-    static var openAppWhenRun: Bool = true
-
-    func perform() async throws -> some IntentResult {
-        let defaults = UserDefaults(suiteName: NEMUWidgetConfiguration.appGroupID)
-        defaults?.set("start-voice", forKey: "pendingNEMUAction")
-        defaults?.set(Date.now, forKey: "pendingNEMUActionAt")
-        return .result()
     }
 }
 
