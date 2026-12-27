@@ -5,14 +5,14 @@ This folder is the native iOS implementation scaffold for the requested Home Scr
 ## Target experience
 
 - NEMU's character is visible as a Home Screen widget.
-- Tapping a widget action opens the NEMU iOS app at its conversation surface.
-- A widget button invokes a supported App Intent to open chat or begin a voice session.
+- The small and medium widget voice buttons invoke `AudioRecordingIntent` with `openAppWhenRun = false`; the intended path does not present the NEMU app UI.
+- A separate widget surface tap can still open the TEST app through its URL route, but that fallback is not the voice-start path.
 - The app embeds the existing TEST web experience in a WKWebView, allowing existing conversation, memory, and voice logic to be reused while native features are developed.
 - Widget visuals are refreshed by WidgetKit timelines / app-driven reloads. They are not continuously animated or a permanently running chat surface.
 
 ## Files in this scaffold
 
-- `NEMUWidget.swift`: WidgetKit timeline provider, character/state display, and two App Intents.
+- `NEMUWidget.swift`: WidgetKit timeline provider, character/state display, voice-start and voice-stop App Intents, and Live Activity UI.
 - `NEMUBridgeHandler.swift`: WKWebView message handler. Accepts only the five-state presence enum and timestamp from the main-frame `/NEMU/test346.html` document on the exact HTTPS TEST host, then asks WidgetKit to refresh. Chat content and other paths cannot publish widget state.
 - `NEMUCompanionHost.swift`: TEST app-side WKWebView host, URL routing, and one-shot App Group action delivery.
 - `NEMUPushToTalkController.swift`: deferred research scaffold only; excluded from the first installable app target so the initial widget + WKWebView route does not depend on Apple's Push to Talk entitlement.
@@ -24,7 +24,7 @@ This folder is the native iOS implementation scaffold for the requested Home Scr
 - `NEMUApp.entitlements` / `NEMUWidget.entitlements`: matching App Group declarations only. The first installable route deliberately avoids the extra Push to Talk entitlement.
 - `../nemu-native-companion-bridge.js`: TEST web-side bridge.
 - `../tests/nemu-native-companion-bridge.test.cjs`: Node-based behavior tests for the bridge command allowlist, control availability, and presence-only privacy.
-- The app must consume the App Group key `pendingNEMUAction` after the widget opens it, route to the conversation screen, and click the existing voice-start control only after the user explicitly requested it.
+- The optional app-open fallback can consume the App Group key `pendingNEMUAction`; direct widget voice start does not depend on this WebView bridge or on clicking a web-page control.
 
 ## Web-to-native bridge
 
@@ -67,7 +67,7 @@ The JavaScript bridge and existing TEST web source pass GitHub Actions source va
 
 ## Push to Talk investigation — TEST scaffold
 
-Apple's PushToTalk framework is the strongest documented route for system-mediated audio controls outside the app UI. The repository retains a PushToTalk research scaffold, but it is intentionally excluded from the first native app build. The initial delivery path is the simpler widget → app → existing WKWebView voice interface.
+Apple's PushToTalk framework is the strongest documented route for system-mediated audio controls outside the app UI. The repository retains a PushToTalk research scaffold, but it is intentionally excluded from the first native app build. The current TEST experiment is widget → system `AudioRecordingIntent` → native capture / speech / on-device AI / TTS; the older app → WKWebView route is only a fallback/debug path.
 
 Important boundaries:
 - A person must join a PTT channel while the app is in the foreground with explicit interaction.
@@ -75,7 +75,7 @@ Important boundaries:
 - The app must provide its own audio encoding/streaming and backend service.
 - Incoming AI audio requires an authenticated backend and APNs Push-to-Talk notifications using the ephemeral token. The token must not be treated as a permanent device token or stored as a durable credential.
 - The first native app target does not request Push to Talk background mode, Push to Talk entitlement, or APNs credentials. Those are deferred because the current goal is to get a basic widget + app + foreground microphone flow installed and tested first.
-- The current small-widget voice action still opens the app. It is not evidence that a home-screen widget can directly record audio.
+- The current small and medium widget voice actions invoke `NEMUStartVoiceRecordingIntent` (`AudioRecordingIntent`) with `openAppWhenRun = false`; this is still source-level implementation until physical-device behavior is proven.
 - The PTT service status intentionally remains `connecting` until a real authenticated backend is attached. The transport protocol defines the future integration boundary only; no audio frames are currently captured, uploaded, or played back.
 
 The immediate engineering gate is now a successful hosted Xcode Release build for generic iPhoneOS, including the embedded widget. The next external gate is Apple code signing and installation on a physical iPhone. Push to Talk can be reconsidered only after the basic native app is installed and the foreground voice path is proven.
@@ -112,7 +112,7 @@ The widget itself remains a system-rendered surface; do not attempt to run conti
 
 - Make iOS 18+ the minimum native target for the first no-app-UI recording experiment, because Apple's AudioRecordingIntent is available from iOS 18.
 - Replace the old openAppWhenRun = true voice-start assumption with a system App Intent conforming to AudioRecordingIntent and a corresponding ActivityKit Live Activity lifecycle. Do not claim the feature works until real recording is proven.
-- Keep recording, speech recognition, AI turn orchestration, and speech playback in native app-process services; do not depend on a WKWebView being visible or loaded.
+- Keep recording, speech recognition, AI turn orchestration, and speech playback in native services invoked by the system recording intent; do not depend on a WKWebView being visible or loaded.
 - Keep the existing web app as the conversation engine/reference implementation only until a native transport is implemented. A background WKWebView is not an acceptable foundation for the final feature.
 - Use an explicit state machine: idle -> requestingPermission -> starting -> listening -> transcribing -> thinking -> speaking -> listening; stop/error/interruption transitions must always close the audio session and end/update the Live Activity safely.
 - Add a real backend/transport only after the on-device audio capture and lifecycle are validated. Do not send microphone audio or transcripts to an external service without explicit user-facing disclosure and an authenticated transport.
@@ -140,9 +140,9 @@ Architecture note: this document is the active TEST development direction as of 
 
 ## First native recording milestone (TEST, 2026-12-27)
 
-The native project now contains an iOS 18+ AudioRecordingIntent and an ActivityKit Live Activity stop control. The intent requests microphone permission, creates the Live Activity before activating capture, starts AVAudioEngine input, and updates a capture-buffer counter. Audio buffers are immediately discarded: this milestone performs no transcription, file storage, network upload, or AI response. The stop intent releases the audio engine, deactivates AVAudioSession, and ends the Live Activity. The app and widget targets both compile the shared intent/activity source so the widget can invoke the app-process intent. This is source implementation only until the hosted Xcode build and physical-iPhone tests pass.
+The initial capture milestone originally discarded buffers. Subsequent TEST commits now append microphone PCM directly to Apple's Speech request, run Japanese transcription, pass the transcript to the native AI boundary, and speak successful replies with AVSpeechSynthesizer. The recording intent requests microphone permission and starts a Live Activity before capture. This remains source implementation until hosted iPhoneOS compilation and physical-iPhone tests pass.
 
-The small and medium voice buttons now invoke the AudioRecordingIntent path. The chat button remains an app-opening fallback.
+The small and medium voice buttons invoke the AudioRecordingIntent path. A separate widget URL tap may open the app as a fallback, but no chat button is presented as the voice-start action.
 
 Implementation note: the iOS 18 widget voice actions now invoke the native AudioRecordingIntent; the Live Activity provides an explicit stop control. This remains an unverified TEST capture prototype until the device build and physical-device checks pass.
 
@@ -167,7 +167,7 @@ Native lifecycle hardening is included in the current TEST revision; CI rebuild 
 - Added native Japanese `AVSpeechSynthesizer` output for replies returned by a future configured AI service.
 - This is the first native pipeline integration, not yet a working end-to-end voice conversation. Recognition finalization, widget/Live Activity lifetime, backend authentication, AI response delivery, playback, and repeated turn-taking require iPhone testing and a real backend. The current recognizer finalizes when the recording stream is ended; automatic silence-based turn detection and hands-free continuous looping are not implemented yet.
 
-The Japanese speech integration is now included in the native TEST target; source and iPhone-device builds are being rerun for this revision.
+The Japanese speech integration is included in the native TEST target. VAD-based end-of-turn detection and the guarded next-turn restart were added later; only a successful non-cancelled reply may start another listening turn.
 
 
 ## Recognition finalization and widget execution hardening (TEST)
@@ -177,7 +177,7 @@ The native recognizer now has a 12-second final-result deadline after audio inpu
 
 ### Native voice implementation status (TEST)
 
-The current foreground capture path uses Apple's Speech framework for Japanese transcription and, on supported iOS 26 devices, Apple's Foundation Models for a local reply followed by AVSpeechSynthesizer playback. It is a single-turn flow: VAD ends the user's turn, the reply is generated and spoken, and the capture session ends. It does not yet resume listening automatically, does not reuse the web TEST page's Qwen model or localStorage conversation history, and does not prove Home Screen-only continuous conversation. Foundation Models availability and Japanese locale support are checked at runtime; unsupported devices fail explicitly rather than silently sending transcripts to a remote service.
+The native TEST voice path uses Apple's Speech framework for Japanese transcription and, on supported iOS 26 devices, Apple's Foundation Models for a local reply followed by AVSpeechSynthesizer playback. VAD closes each spoken turn; after a successful reply and playback, the service attempts to start the next listening turn. Explicit stop, recognition failure, AI failure, and audio interruption prevent automatic restart. The native path does not reuse the web TEST page's Qwen model or localStorage conversation history, and it does not yet prove reliable Home Screen-only continuous conversation on a physical iPhone. Foundation Models availability and Japanese locale support are checked at runtime; unsupported devices fail explicitly rather than silently sending transcripts to a remote service.
 
 The future network transport and frame validator are separate scaffolding. The validator now requires complete interleaved Int16 sample frames for the declared channel count; passing validation does not mean audio is captured or transmitted. A real authenticated backend, signed native app, matching registered App Group / bundle identifiers, and device testing are still required.
 
@@ -194,3 +194,10 @@ The current identifiers are placeholders and must be replaced before signing:
 - Shared App Group: `group.com.example.nemu`
 
 For TestFlight or Ad Hoc distribution, an active Apple Developer Program membership is normally required. The Apple Developer account owner must register the App ID and App Group, create matching provisioning profiles for the app and widget extension, and provide an Apple Development/Distribution certificate. Signing secrets must be added to the repository's GitHub Actions secrets only after the identifiers and profiles are ready. Never commit certificates, private keys, provisioning profiles, or passwords to source control. A successful unsigned CI build is not a signed IPA and is not installable.
+
+
+## Hands-free turn loop hardening (TEST, 2026-12-27)
+
+The voice capture service now uses a guarded turn-completion callback: after a non-empty Japanese transcript is processed, an AI reply is generated, and speech playback finishes, the capture service may create the next listening turn. The restart gate rejects explicit stop, cancellation, recognition failure, and AI failure. A pure policy test covers successful continuation and the three rejection cases. The Live Activity is currently ended and recreated between turns, so a brief state refresh/flicker is possible; WidgetKit refresh timing remains system-controlled. This is a source-level flow, not proof of an uninterrupted always-on assistant.
+
+The small and medium Home Screen widget variants both switch between a voice-start action and a stop action based on the last published presence state. Presence older than five minutes or with an invalid future timestamp is treated as idle. WidgetKit may delay rendering, so the visible button can briefly lag the underlying recording state.
