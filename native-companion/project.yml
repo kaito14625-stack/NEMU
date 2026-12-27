@@ -43,6 +43,7 @@ targets:
       - path: NEMUWidget.swift
       - path: NEMUVoiceRecording.swift
       - path: NEMUVoiceSpeechServices.swift
+      - path: NEMUVoiceActivityDetector.swift
     info:
       path: NEMUWidget-Info.plist
     entitlements:
