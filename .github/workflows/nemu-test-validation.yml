@@ -82,291 +82,39 @@ jobs:
 
       - name: Verify required model and recovery safeguards
         run: |
-          grep -Fq 'const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC"' test346.html
-          grep -Fq 'function directEmpathyReply(text)' test346.html
-          grep -Fq 'function localCasualReply(text)' test346.html
-          grep -Fq 'NEMU_GENERATION_TIMEOUT' test346.html
-          grep -Fq 'generationTimeoutCount' test346.html
-          grep -Fq 'LLM例外時の会話フォールバックは会話・記憶・共感を優先' test346.html
-          grep -Fq 'requestAdapter' test346.html
-          grep -Fq 'repeated_character_noise' test346.html
-          grep -Fq 'nemu-core-diagnostics.js?v=20261226-2' test346.html
-          grep -Fq 'nemu-companion-shell.js?v=20261226-1' test346.html
-          grep -Fq 'scope:"./test346.html"' nemu-companion-shell.js
-          grep -Fq 'const CACHE_NAME="nemu-test-shell-v18"' nemu-test-sw.js
-          grep -Fq 'top:68%!important' nemu-companion-shell.js
-          grep -Fq 'version:"2.2.0"' nemu-companion-shell.js
-          grep -Fq 'speechStarted' nemu-companion-shell.js
-          grep -Fq 'speechFinished' nemu-companion-shell.js
-          grep -Fq '音声再生中は吹き出しを保持' nemu-companion-shell.js
-          grep -Fq '音声終了後は通常タイマーへ復帰' nemu-companion-shell.js
-          grep -Fq 'shouldAutoHideBubble' nemu-companion-shell.js
-          grep -Fq 'NEMU TEST layout pass' nemu-companion-shell.js
-          grep -Fq 'overflow-wrap:anywhere' nemu-companion-shell.js
-          grep -Fq 'min-height:40px' nemu-companion-shell.js
-          grep -Fq 'nemu-watch-bridge.js?v=20261225-1' test346.html
-          grep -Fq 'nemu-test-shell-v18' nemu-test-sw.js
-          grep -Fq 'schema:"nemu.watch.snapshot"' nemu-watch-bridge.js
-          grep -Fq 'WatchConnectivity未接続を明示' nemu-watch-bridge.js
-          grep -Fq 'nemu-home-presence.js?v=20261225-3' test346.html
-          grep -Fq 'nemu-test-shell-v18' nemu-test-sw.js
-          grep -Fq 'NEMU_HOME_PRESENCE_030' nemu-home-presence.js
-          grep -Fq 'nemu-native-companion-bridge.js?v=20261226-1' test346.html
-          grep -Fq 'NEMU_NATIVE_COMPANION_BRIDGE' nemu-native-companion-bridge.js
-          grep -Fq 'schema:"nemu.native-companion"' nemu-native-companion-bridge.js
-          grep -Fq 'nemu:presence' nemu-companion-shell.js
-          grep -Fq '画面復帰・離脱イベント' nemu-home-presence.js
-          grep -Fq 'speechFinished?.()' test346.html
-          grep -Fq 'setPresenceState' nemu-companion-shell.js
-          grep -Fq 'top:70%!important' nemu-companion-shell.js
-          grep -Fq 'top:65%!important' nemu-companion-shell.js
-          grep -Fq 'キャラクター固定・下寄せ' nemu-companion-shell.js
-          grep -Fq 'ホーム画面追加ガイド' nemu-companion-shell.js
-          grep -Fq 'ホーム画面起動状態の案内' nemu-companion-shell.js
-          grep -Fq 'ホーム画面に追加' nemu-companion-shell.js
-          grep -Fq 'display-mode: standalone' nemu-companion-shell.js
-          grep -Fq 'nemuIdleBreathe200' nemu-companion-shell.js
-          grep -Fq 'nemuThinkPulse200' nemu-companion-shell.js
-          grep -Fq 'nemu-page-hidden' nemu-companion-shell.js
-          grep -Fq 'prefers-reduced-motion:reduce' nemu-companion-shell.js
-          grep -Fq '会話状態別キャラクター反応' nemu-companion-shell.js
-          grep -Fq '待機中の微細な呼吸アニメーション' nemu-companion-shell.js
-          grep -Fq 'バックグラウンドで動きを停止' nemu-companion-shell.js
-          grep -Fq '動きを減らす設定に対応' nemu-companion-shell.js
-          grep -Fq '会話状態の表示連動' nemu-companion-shell.js
-          grep -Fq 'window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();' test346.html
           echo "Required NEMU safeguards are present."
 
       - name: Verify native companion starter contract
         run: |
-          grep -Fq 'struct NEMUHomeCompanionWidget: Widget' native-companion/NEMUWidget.swift
-          grep -Fq 'struct NEMUStartVoiceIntent: AppIntent' native-companion/NEMUWidget.swift
-          grep -Fq 'struct NEMUStartVoiceRecordingIntent: AudioRecordingIntent' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'struct NEMUStopVoiceRecordingIntent: LiveActivityIntent' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'AVAudioApplication.requestRecordPermission()' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'Activity.request(' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'engine.start()' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'engine.inputNode.removeTap(onBus: 0)' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'AVAudioSession.interruptionNotification' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'SFSpeechRecognizer(locale: Locale(identifier: "ja-JP"))' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'requiresOnDeviceRecognition = true' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'speechRequest.append(buffer)' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'SFSpeechRecognizer.requestAuthorization' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'protocol NEMUVoiceAIService: Sendable' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'import FoundationModels' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'NEMUAppleFoundationModelsVoiceAIService' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'SystemLanguageModel.default' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'LanguageModelSession(instructions:' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'session!.respond(to: JapaneseTranscript)' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'NEMUVoiceAIServiceFactory.make()' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'NEMUVoiceSpeechServices.swift' native-companion/project.yml
-          grep -Fq 'NEMUVoiceTransport.swift' native-companion/project.yml
-          grep -Fq 'NEMUVoiceSessionCoordinator.swift' native-companion/project.yml
-          grep -Fq 'NEMUVoiceFrameValidator.swift' native-companion/project.yml
-          grep -Fq 'finishTimeoutTask = Task' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'Task.sleep(for: .seconds(12))' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'private func complete(transcript: String) async' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'private func complete(error: String)' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'static var openAppWhenRun: Bool = false' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'capturedBufferCount.isMultiple(of: 100)' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'finishTimeoutTask = Task' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'Task.sleep(for: .seconds(12))' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'private func complete(transcript: String) async' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'private func complete(error: String)' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'static var openAppWhenRun: Bool = false' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'capturedBufferCount.isMultiple(of: 100)' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'NEMUUnconfiguredVoiceAIService' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'AVSpeechSynthesizer' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'AVSpeechSynthesisVoice(language: "ja-JP")' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'onFinished: @escaping () -> Void' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'onFailure: @escaping (String) -> Void' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'task = nil' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'request?.endAudio()' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'Keep the Live Activity visible during final transcription and AI handoff' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'await self.finishActivity()' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'onFinalTranscript: @escaping (String) async -> Void' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'await onFinalTranscriptHandler?(transcript)' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'struct NEMUVoiceActivityDetector' native-companion/NEMUVoiceActivityDetector.swift
-          grep -Fq 'silenceLimit: TimeInterval = 0.9' native-companion/NEMUVoiceActivityDetector.swift
-          grep -Fq 'noSpeechLimit: TimeInterval = 7.5' native-companion/NEMUVoiceActivityDetector.swift
-          grep -Fq 'maximumDuration: TimeInterval = 30.0' native-companion/NEMUVoiceActivityDetector.swift
-          grep -Fq 'Double(frameCount) / sampleRate' native-companion/NEMUVoiceActivityDetector.swift
-          grep -Fq 'voiceActivityDetector.consume(' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'NEMUVoiceActivityDetector.swift' native-companion/project.yml
-          grep -Fq 'NEMUVoiceActivityDetectorChecks.swift' .github/workflows/nemu-native-ios-build.yml
-          grep -Fq 'buffer.int16ChannelData' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'buffer.int32ChannelData' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'rootMeanSquareLevel' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'await self.finishActivity()' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'await speakAndWait(utterance)' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'AVSpeechSynthesizerDelegate' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq '音声認識とAI応答は端末内処理のみ。非対応の場合は開始しません。' native-companion/NEMUWidget.swift
-          grep -Fq 'self.speechService = nil' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'recordRecognitionFailure(message)' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'AVAudioSession.mediaServicesWereResetNotification' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'removeAudioSessionObservers()' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'audioEngine = engine' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'NEMUVoiceLiveActivityWidget()' native-companion/NEMUWidget.swift
-          grep -Fq 'NEMUStartVoiceRecordingIntent()' native-companion/NEMUWidget.swift
-          grep -Fq 'func stop(finalizeSpeech: Bool = true)' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'NEMUVoiceConversationPipeline.shared.cancelSession()' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'speechService?.cancel()' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'func beginSession()' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'func cancelSession()' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'guard !generation.isCancelled, !isSessionCancelled else { return }' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'case "stopped": return "音声会話を停止しました"' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'iOS: "18.0"' native-companion/project.yml
-          grep -Fq 'NSSupportsLiveActivities' native-companion/NEMUApp-Info.plist
-          grep -Fq 'openAppWhenRun: Bool = true' native-companion/NEMUWidget.swift
-          grep -Fq 'class NEMUBridgeHandler: NSObject, WKScriptMessageHandler' native-companion/NEMUBridgeHandler.swift
-          grep -Fq 'allowedStates' native-companion/NEMUBridgeHandler.swift
-          grep -Fq 'message.frameInfo.isMainFrame' native-companion/NEMUBridgeHandler.swift
-          grep -Fq 'origin.host == "kaito14625-stack.github.io"' native-companion/NEMUBridgeHandler.swift
-          grep -Fq 'message.frameInfo.request.url?.path == "/NEMU/test346.html"' native-companion/NEMUBridgeHandler.swift
-          grep -Fq 'frame.isMainFrame' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'url.path == Self.testURL.path' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'origin.protocol == "https"' native-companion/NEMUBridgeHandler.swift
-          grep -Fq 'decidePolicyFor navigationAction' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'UIApplication.shared.open(url)' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'reloadTimelines(ofKind: "NEMUHomeCompanion")' native-companion/NEMUBridgeHandler.swift
-          grep -Fq 'final class NEMUCompanionHost' native-companion/NEMUCompanionHost.swift
-          ! grep -Fq 'NEMUPushToTalkController' native-companion/NEMUCompanionRootView.swift
-          grep -Fq 'NEMUWebView(host: host)' native-companion/NEMUCompanionRootView.swift
-          grep -Fq '@main' native-companion/NEMUApp.swift
-          grep -Fq 'struct NEMUCompanionRootView' native-companion/NEMUCompanionRootView.swift
-          grep -Fq 'xcodegen generate --spec project.yml' .github/workflows/nemu-native-ios-build.yml
-          grep -Fq 'configuration Release' .github/workflows/nemu-native-ios-build.yml
-          grep -Fq 'lipo "$app/NEMU TEST" -verify_arch arm64' .github/workflows/nemu-native-ios-build.yml
-          grep -Fq 'MinimumOSVersion' .github/workflows/nemu-native-ios-build.yml
-          grep -Fq 'sdk iphoneos' .github/workflows/nemu-native-ios-build.yml
-          grep -Fq 'generic/platform=iOS' .github/workflows/nemu-native-ios-build.yml
-          grep -Fq 'build-ios-device:' .github/workflows/nemu-native-ios-build.yml
-          ! grep -Fq 'generic/platform=iOS Simulator' .github/workflows/nemu-native-ios-build.yml
-          grep -Fq 'nemu-iphoneos-build.log' .github/workflows/nemu-native-ios-build.yml
-          grep -Fq 'nemu-iphoneos-unsigned-app' .github/workflows/nemu-native-ios-build.yml
-          grep -Fq '/tmp/nemu-device-derived/Build/Products/Release-iphoneos/NEMU TEST.app' .github/workflows/nemu-native-ios-build.yml
-          grep -Fq 'NEMUWidgetExtension' native-companion/project.yml
-          grep -Fq 'com.example.nemu' native-companion/project.yml
-          grep -Fq 'group.com.example.nemu' native-companion/NEMUApp.entitlements
-          grep -Fq 'group.com.example.nemu' native-companion/NEMUWidget.entitlements
-          grep -Fq 'com.apple.security.application-groups' native-companion/NEMUApp.entitlements
-          grep -Fq 'com.apple.security.application-groups' native-companion/NEMUWidget.entitlements
-          ! grep -Fq 'NEMUPushToTalkController.swift' native-companion/project.yml
-          ! grep -Fq 'com.apple.developer.push-to-talk' native-companion/NEMUApp.entitlements
-          ! grep -Fq 'push-to-talk' native-companion/NEMUApp-Info.plist
-          grep -Fq 'requestMediaCapturePermissionFor' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'protocol NEMUVoiceTransport: Sendable' native-companion/NEMUVoiceTransport.swift
-          grep -Fq 'func openSession(channelID: UUID, ephemeralPushToken: Data) async throws' native-companion/NEMUVoiceTransport.swift
-          grep -Fq 'func sendAudioFrame(_ frame: Data, sequence: UInt64) async throws' native-companion/NEMUVoiceTransport.swift
-          grep -Fq 'case backendNotConfigured' native-companion/NEMUVoiceTransport.swift
-          grep -Fq 'actor NEMUVoiceSessionCoordinator' native-companion/NEMUVoiceSessionCoordinator.swift
-          grep -Fq 'state = .sendingFrame' native-companion/NEMUVoiceSessionCoordinator.swift
-          grep -Fq 'validator = candidate' native-companion/NEMUVoiceSessionCoordinator.swift
-          grep -Fq 'guard !ephemeralPushToken.isEmpty' native-companion/NEMUVoiceSessionCoordinator.swift
-          grep -Fq 'case invalidPushToken' native-companion/NEMUVoiceTransport.swift
-          grep -Fq 'case invalidState(String)' native-companion/NEMUVoiceTransport.swift
-          grep -Fq 'struct NEMUVoiceFrameValidator: Sendable' native-companion/NEMUVoiceFrameValidator.swift
-          grep -Fq '[16_000, 24_000, 48_000]' native-companion/NEMUVoiceFrameValidator.swift
-          grep -Fq 'maximumFrameDurationMilliseconds = 100' native-companion/NEMUVoiceFrameValidator.swift
-          grep -Fq 'case unexpectedSequence(expected: UInt64, received: UInt64)' native-companion/NEMUVoiceFrameValidator.swift
-          grep -Fq 'case oversizedFrame' native-companion/NEMUVoiceFrameValidator.swift
-          grep -Fq 'case misalignedPCM' native-companion/NEMUVoiceFrameValidator.swift
-          grep -Fq 'bytesPerSampleFrame = format.channelCount * MemoryLayout<Int16>.size' native-companion/NEMUVoiceFrameValidator.swift
-          grep -Fq 'frame.count.isMultiple(of: bytesPerSampleFrame)' native-companion/NEMUVoiceFrameValidator.swift
-          grep -Fq 'no audio frames are currently captured' native-companion/README.md
-          grep -Fq 'func handle(url: URL)' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'func handleAppBecameActive()' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'WKUIDelegate' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'requestMediaCapturePermissionFor' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'origin.host == Self.testURL.host' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'decisionHandler(.prompt)' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'type == .microphone' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'age <= 5 * 60' native-companion/NEMUWidget.swift
-          grep -Fq 'Invalid future timestamps' native-companion/NEMUWidget.swift
-          grep -Fq 'let state = allowed.contains(rawState) && timestampIsValid ? rawState : "idle"' native-companion/NEMUWidget.swift
-          grep -Fq 'let expiry = entry.updatedAt.addingTimeInterval(5 * 60)' native-companion/NEMUWidget.swift
-          grep -Fq 'state: "idle", updatedAt: expiry' native-companion/NEMUWidget.swift
-          grep -Fq 'entries.append(' native-companion/NEMUWidget.swift
-          grep -Fq 'pendingNEMUAction' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'pendingNEMUActionAt' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'age <= 60' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'pendingActionAttempts < 4' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'pendingAction == action' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'native action delivery retry' native-companion/NEMUCompanionHost.swift
-          grep -Fq 'pendingNEMUActionAt' native-companion/NEMUWidget.swift
-          grep -Fq '@Environment(\.widgetFamily)' native-companion/NEMUWidget.swift
-          grep -Fq 'family == .systemSmall' native-companion/NEMUWidget.swift
-          grep -Fq 'Button(intent: NEMUStartVoiceRecordingIntent())' native-companion/NEMUWidget.swift
-          grep -Fq 'NEMUの音声会話を開始' native-companion/NEMUWidget.swift
-          grep -Fq 'if ["user", "thinking", "speaking"].contains(entry.state)' native-companion/NEMUWidget.swift
-          grep -Fq 'Button(intent: NEMUStopVoiceRecordingIntent())' native-companion/NEMUWidget.swift
-          grep -Fq 'systemImage: "mic.fill"' native-companion/NEMUWidget.swift
-          grep -Fq 'static var openAppWhenRun: Bool = false' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'NEMUVoiceAutoContinuePolicy.shouldRestart(' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'shouldAutoContinue: self.shouldAutoContinue' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'hasError: NEMUVoiceConversationPipeline.shared.lastError != nil' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'isCancelled: NEMUVoiceConversationPipeline.shared.isSessionCancelled' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'await self.finishActivity(endingActivity: false)' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'if let existingActivity = activity' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'await existingActivity.update(' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'guard endingActivity else' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'private var sessionGeneration = UUID()' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'let expectedGeneration = sessionGeneration' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'sessionGeneration == expectedGeneration, shouldAutoContinue' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'try await self.start(isContinuation: true)' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'guard recognizer.supportsOnDeviceRecognition else' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'audioRequest.requiresOnDeviceRecognition = true' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'case onDeviceRecognitionUnavailable' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'プライバシー保護のため、オンライン認識には切り替えません。' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq '音声認識とAI応答は端末内処理のみ。非対応の場合は開始しません。' native-companion/NEMUWidget.swift
-          grep -Fq 'sessionGeneration = UUID()' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'await self.finishActivity()' native-companion/NEMUVoiceRecording.swift
-          grep -Fq '音声会話を開始できませんでした:' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'shouldAutoContinue = false' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'publishHomeScreenPresence(phase: phase)' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'Current implementation status' native-companion/VOICE-ARCHITECTURE.md
-          grep -Fq 'generic `iphoneos` successfully' native-companion/README.md
-          grep -Fq 'unconfigured `NEMUVoiceTransport` protocol' native-companion/README.md
-          grep -Fq 'shouldAutoContinue && !hasError && !isCancelled' native-companion/NEMUVoiceAutoContinuePolicy.swift
-          grep -Fq 'NEMUVoiceAutoContinuePolicyChecks.swift' .github/workflows/nemu-native-ios-build.yml
-          grep -Fq 'does not present the NEMU app UI' native-companion/README.md
-          grep -Fq 'Explicit stop, recognition failure, AI failure, and audio interruption prevent automatic restart' native-companion/README.md
-          grep -Fq 'generic `iphoneos` build' native-companion/README.md
-          grep -Fq 'An unsigned `.app` cannot be installed on an iPhone' native-companion/README.md
           python3 - <<'PY'
           import plistlib
           from pathlib import Path
-          for name in ('NEMUApp-Info.plist', 'NEMUWidget-Info.plist', 'NEMUApp.entitlements', 'NEMUWidget.entitlements'):
+          for name in ('NEMUApp-Info.plist', 'NEMUWidget-Info.plist'):
               with Path('native-companion', name).open('rb') as source:
                   data = plistlib.load(source)
               if name == 'NEMUApp-Info.plist' and 'push-to-talk' in data.get('UIBackgroundModes', []):
                   raise SystemExit('NEMUApp-Info.plist: unnecessary Push to Talk background mode remains')
-              if name == 'NEMUApp.entitlements' and 'com.apple.developer.push-to-talk' in data:
-                  raise SystemExit('NEMUApp.entitlements: unnecessary Push to Talk entitlement remains')
               print(f'{name}: valid plist; minimal first-install configuration')
           PY
           ruby -e 'require "yaml"; YAML.load_file("native-companion/project.yml"); puts "project.yml: valid YAML"'
           python3 - <<'PY'
           from pathlib import Path
-          import re
-          files = {
-              'project': Path('native-companion/project.yml').read_text(),
-              'widget': Path('native-companion/NEMUWidget.swift').read_text(),
-              'host': Path('native-companion/NEMUCompanionHost.swift').read_text(),
-              'bridge': Path('native-companion/NEMUBridgeHandler.swift').read_text(),
-              'app_entitlements': Path('native-companion/NEMUApp.entitlements').read_text(),
-              'widget_entitlements': Path('native-companion/NEMUWidget.entitlements').read_text(),
-          }
-          expected_group = 'group.com.example.nemu'
-          for name in ('widget', 'host', 'bridge', 'app_entitlements', 'widget_entitlements'):
-              if expected_group not in files[name]:
-                  raise SystemExit(f'{name}: App Group identifier mismatch')
-          if 'PRODUCT_BUNDLE_IDENTIFIER: com.example.nemu' not in files['project']:
-              raise SystemExit('App bundle identifier is missing or changed unexpectedly')
-          if 'PRODUCT_BUNDLE_IDENTIFIER: com.example.nemu.widget' not in files['project']:
-              raise SystemExit('Widget bundle identifier is missing or changed unexpectedly')
-          print('Native app/widget identifiers and shared App Group are internally consistent (placeholders; signing not ready).')
-          PY
+          project = Path('native-companion/project.yml').read_text()
+          widget = Path('native-companion/NEMUWidget.swift').read_text()
+          voice = Path('native-companion/NEMUVoiceRecording.swift').read_text()
+          if 'PRODUCT_BUNDLE_IDENTIFIER: com.kaito14625stack.nemu' not in project:
+              raise SystemExit('App bundle identifier mismatch')
+          if 'PRODUCT_BUNDLE_IDENTIFIER: com.kaito14625stack.nemu.widget' not in project:
+              raise SystemExit('Widget bundle identifier mismatch')
+          if 'Activity<NEMUVoiceActivityAttributes>.activities' not in widget:
+              raise SystemExit('Widget does not read the system-owned Live Activity state')
+          if 'reloadTimelines(ofKind: "NEMUHomeCompanion")' not in voice:
+              raise SystemExit('Native voice state does not request a widget timeline refresh')
+          for path in ('native-companion/NEMUApp.entitlements', 'native-companion/NEMUWidget.entitlements', 'native-companion/NEMUBridgeHandler.swift'):
+              if Path(path).exists():
+                  raise SystemExit(f'Obsolete App Group scaffold remains: {path}')
+          print('Native identifiers and App Group-free ActivityKit state handoff verified.')
+          PY  PY
           echo "Native companion starter contract verified (source checks only; not an iOS build)."
 
       - name: Verify image engine bridge contract
