@@ -66,6 +66,23 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build 2>&1 | tee /tmp/nemu-iphoneos-build.log
 
+      - name: Verify iPhone app bundle and embedded widget
+        working-directory: native-companion
+        run: |
+          set -euo pipefail
+          app="/tmp/nemu-device-derived/Build/Products/Debug-iphoneos/NEMU TEST.app"
+          widget="$app/PlugIns/NEMU Widget.appex"
+          test -d "$app"
+          test -x "$app/NEMU TEST"
+          test -d "$widget"
+          app_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+          widget_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")"
+          test "$app_id" = "com.example.nemu"
+          test "$widget_id" = "com.example.nemu.widget"
+          plutil -lint "$app/Info.plist" "$widget/Info.plist"
+          echo "Verified app bundle: $app_id"
+          echo "Verified widget bundle: $widget_id"
+
       - name: Upload native build logs
         if: always()
         uses: actions/upload-artifact@v4
