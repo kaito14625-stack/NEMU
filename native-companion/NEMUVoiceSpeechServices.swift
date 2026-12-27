@@ -230,6 +230,7 @@ final class NEMUVoiceConversationPipeline: NSObject {
     private(set) var lastTranscript: String?
     private(set) var lastError: String?
     private(set) var isSessionCancelled = false
+    private var turnState = NEMUVoiceTurnState()
 
     private override init() {
         super.init()
@@ -239,10 +240,17 @@ final class NEMUVoiceConversationPipeline: NSObject {
     func beginSession() {
         isSessionCancelled = false
         lastError = nil
+        turnState.reset()
+        _ = turnState.beginListening()
+    }
+
+    func beginTranscription() {
+        _ = turnState.beginTranscribing()
     }
 
     func cancelSession() {
         isSessionCancelled = true
+        turnState.stop()
         stopSpeaking()
     }
 
@@ -251,6 +259,7 @@ final class NEMUVoiceConversationPipeline: NSObject {
         guard !normalized.isEmpty, !isSessionCancelled else { return }
         lastTranscript = normalized
         lastError = nil
+        guard turnState.beginThinking() else { return }
         await NEMUVoiceCaptureService.shared.publishConversationPhase("thinking")
         do {
             // Keep a cancellable handle while the on-device model is generating.
@@ -268,6 +277,7 @@ final class NEMUVoiceConversationPipeline: NSObject {
             let utterance = AVSpeechUtterance(string: reply)
             utterance.voice = AVSpeechSynthesisVoice(language: "ja-JP")
             utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+            guard turnState.beginSpeaking() else { return }
             await NEMUVoiceCaptureService.shared.publishConversationPhase("speaking")
             await speakAndWait(utterance)
         } catch is CancellationError {
@@ -276,11 +286,17 @@ final class NEMUVoiceConversationPipeline: NSObject {
         } catch {
             generationTask = nil
             lastError = error.localizedDescription
+            turnState.fail()
+            await NEMUVoiceCaptureService.shared.publishConversationPhase("error")
         }
     }
 
     func recordRecognitionFailure(_ message: String) {
         lastError = "音声認識に失敗しました: " + message
+        turnState.fail()
+        Task { @MainActor in
+            await NEMUVoiceCaptureService.shared.publishConversationPhase("error")
+        }
     }
 
     private func speakAndWait(_ utterance: AVSpeechUtterance) async {
