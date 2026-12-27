@@ -41,6 +41,7 @@ final class NEMUVoiceCaptureService {
             sessionGeneration = UUID()
             shouldAutoContinue = true
         }
+        do {
         let expectedGeneration = sessionGeneration
         guard shouldAutoContinue else { throw CancellationError() }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
@@ -80,8 +81,7 @@ final class NEMUVoiceCaptureService {
             activity = newActivity
         }
 
-        do {
-            let session = AVAudioSession.sharedInstance()
+        let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker])
             try session.setActive(true)
             installAudioSessionObservers(session: session)
@@ -152,9 +152,18 @@ final class NEMUVoiceCaptureService {
             // Retain before start so the catch/stop path can always remove the tap.
             audioEngine = engine
             try engine.start()
-            await publish(phase: "listening")
+        await publish(phase: "listening")
         } catch {
-            await stop(finalizeSpeech: false)
+            if error is CancellationError {
+                await finishActivity()
+            } else {
+                shouldAutoContinue = false
+                sessionGeneration = UUID()
+                NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(
+                    "音声会話を開始できませんでした: \(error.localizedDescription)"
+                )
+                await finishActivity()
+            }
             throw error
         }
     }
@@ -280,12 +289,12 @@ final class NEMUVoiceCaptureService {
 
         // Always release the audio session, even if the Live Activity was already dismissed.
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
-        guard let activity else { return }
         let pipeline = NEMUVoiceConversationPipeline.shared
         let phase = endingActivity
             ? (pipeline.lastError != nil ? "error" : (pipeline.isSessionCancelled ? "stopped" : "completed"))
             : "starting"
         publishHomeScreenPresence(phase: phase)
+        guard let activity else { return }
         let finalState = NEMUVoiceActivityAttributes.ContentState(
             phase: phase,
             message: pipeline.lastError ?? phaseMessage(for: phase),
