@@ -228,7 +228,7 @@ jobs:
           grep -Fq 'struct NEMUCompanionRootView' native-companion/NEMUCompanionRootView.swift
           grep -Fq 'xcodegen generate --spec project.yml' .github/workflows/nemu-native-ios-build.yml
           grep -Fq 'configuration Release' .github/workflows/nemu-native-ios-build.yml
-          grep -Fq 'lipo -verify_arch arm64' .github/workflows/nemu-native-ios-build.yml
+          grep -Fq 'lipo "$app/NEMU TEST" -verify_arch arm64' .github/workflows/nemu-native-ios-build.yml
           grep -Fq 'MinimumOSVersion' .github/workflows/nemu-native-ios-build.yml
           grep -Fq 'sdk iphoneos' .github/workflows/nemu-native-ios-build.yml
           grep -Fq 'generic/platform=iOS' .github/workflows/nemu-native-ios-build.yml
