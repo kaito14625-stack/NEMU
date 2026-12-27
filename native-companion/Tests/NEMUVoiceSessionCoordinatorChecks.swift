@@ -7,7 +7,8 @@ enum NEMUVoiceSessionCoordinatorChecks {
         try await testEnforcesSessionAndTurnOrder()
         try await testRejectedFrameDoesNotConsumeSequence()
         try await testTransportFailureCanBeRetried()
-        print("NEMU voice session coordinator checks: 4 passed")
+        try await testFrameAndFinishFailuresPreserveRetryState()
+        print("NEMU voice session coordinator checks: 5 passed")
     }
 
     private static func testRejectsEmptyPushToken() async throws {
