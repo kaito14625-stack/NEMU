@@ -24,14 +24,8 @@ final class NEMUVoiceCaptureService {
     private var interruptionObserver: NSObjectProtocol?
     private var mediaServicesResetObserver: NSObjectProtocol?
     private var speechService: NEMUJapaneseSpeechRecognizer?
-    private var speechDetected = false
-    private var silentDuration: TimeInterval = 0
-    private var noSpeechDuration: TimeInterval = 0
-    private var captureDuration: TimeInterval = 0
+    private var voiceActivityDetector = NEMUVoiceActivityDetector()
     private var isStopping = false
-    private let silenceDurationLimit: TimeInterval = 0.9
-    private let noSpeechDurationLimit: TimeInterval = 7.5
-    private let maximumCaptureDuration: TimeInterval = 30.0
     private init() {}
 
     func start() async throws {
@@ -70,10 +64,7 @@ final class NEMUVoiceCaptureService {
                 throw NEMUVoiceCaptureError.noMicrophoneInput
             }
             capturedBufferCount = 0
-            speechDetected = false
-            silentDuration = 0
-            noSpeechDuration = 0
-            captureDuration = 0
+            voiceActivityDetector = NEMUVoiceActivityDetector()
             isStopping = false
             speechService = speech
             let speechRequest = try speech.start(
@@ -151,38 +142,36 @@ final class NEMUVoiceCaptureService {
         }
     }
 
-    /// Voice activity detection uses elapsed audio time rather than buffer counts,
-    /// so silence and no-speech limits remain stable across microphone sample rates.
+    /// Consume one microphone frame through the pure elapsed-time VAD.
     private func consumeAudioLevel(
         _ level: Float,
         frameCount: Int,
         sampleRate: Double
     ) async {
-        guard !isStopping, audioEngine != nil, frameCount > 0, sampleRate > 0 else { return }
+        guard !isStopping, audioEngine != nil else { return }
         capturedBufferCount += 1
-        let duration = Double(frameCount) / sampleRate
-        captureDuration += duration
+        guard let event = voiceActivityDetector.consume(
+            level: level,
+            frameCount: frameCount,
+            sampleRate: sampleRate
+        ) else { return }
 
-        if level >= 0.010 {
-            speechDetected = true
-            silentDuration = 0
-            noSpeechDuration = 0
-            if capturedBufferCount == 1 || capturedBufferCount.isMultiple(of: 100) {
+        switch event {
+        case .speechStarted:
+            await publish(phase: "listening")
+        case .continueCapture:
+            if capturedBufferCount.isMultiple(of: 100) {
                 await publish(phase: "listening")
             }
-        } else if speechDetected {
-            silentDuration += duration
-        } else {
-            noSpeechDuration += duration
-        }
-
-        if speechDetected && silentDuration >= silenceDurationLimit {
+        case .endOfSpeech:
             await publish(phase: "transcribing")
             await stop(finalizeSpeech: true)
-        } else if !speechDetected && noSpeechDuration >= noSpeechDurationLimit {
-            NEMUVoiceConversationPipeline.shared.recordRecognitionFailure("音声が検出されませんでした。もう一度マイクを開始してください。")
+        case .noSpeechTimeout:
+            NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(
+                "音声が検出されませんでした。もう一度マイクを開始してください。"
+            )
             await stop(finalizeSpeech: false)
-        } else if captureDuration >= maximumCaptureDuration {
+        case .maximumDuration:
             await stop(finalizeSpeech: true)
         }
     }
