@@ -227,13 +227,16 @@ jobs:
           grep -Fq '@main' native-companion/NEMUApp.swift
           grep -Fq 'struct NEMUCompanionRootView' native-companion/NEMUCompanionRootView.swift
           grep -Fq 'xcodegen generate --spec project.yml' .github/workflows/nemu-native-ios-build.yml
-          grep -Fq 'sdk iphoneos' .github/workflows/nemu-native-ios-build.yml
+          grep -Fq 'configuration Release' .github/workflows/nemu-native-ios-build.yml
+grep -Fq 'lipo -verify_arch arm64' .github/workflows/nemu-native-ios-build.yml
+grep -Fq 'MinimumOSVersion' .github/workflows/nemu-native-ios-build.yml
+grep -Fq 'sdk iphoneos' .github/workflows/nemu-native-ios-build.yml
           grep -Fq 'generic/platform=iOS' .github/workflows/nemu-native-ios-build.yml
           grep -Fq 'build-ios-device:' .github/workflows/nemu-native-ios-build.yml
           ! grep -Fq 'generic/platform=iOS Simulator' .github/workflows/nemu-native-ios-build.yml
           grep -Fq 'nemu-iphoneos-build.log' .github/workflows/nemu-native-ios-build.yml
           grep -Fq 'nemu-iphoneos-unsigned-app' .github/workflows/nemu-native-ios-build.yml
-          grep -Fq '/tmp/nemu-device-derived/Build/Products/Debug-iphoneos/NEMU TEST.app' .github/workflows/nemu-native-ios-build.yml
+          grep -Fq '/tmp/nemu-device-derived/Build/Products/Release-iphoneos/NEMU TEST.app' .github/workflows/nemu-native-ios-build.yml
           grep -Fq 'NEMUWidgetExtension' native-companion/project.yml
           grep -Fq 'com.example.nemu' native-companion/project.yml
           grep -Fq 'group.com.example.nemu' native-companion/NEMUApp.entitlements
