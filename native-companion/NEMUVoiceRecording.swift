@@ -84,9 +84,11 @@ final class NEMUVoiceCaptureService {
                         guard let self else { return }
                         self.speechService = nil
                         await self.finishActivity()
-                        guard self.shouldAutoContinue,
-                              NEMUVoiceConversationPipeline.shared.lastError == nil,
-                              !NEMUVoiceConversationPipeline.shared.isSessionCancelled else {
+                        guard NEMUVoiceAutoContinuePolicy.shouldRestart(
+                            shouldAutoContinue: self.shouldAutoContinue,
+                            hasError: NEMUVoiceConversationPipeline.shared.lastError != nil,
+                            isCancelled: NEMUVoiceConversationPipeline.shared.isSessionCancelled
+                        ) else {
                             return
                         }
                         do {
