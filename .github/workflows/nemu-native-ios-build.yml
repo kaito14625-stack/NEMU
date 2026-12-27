@@ -12,10 +12,10 @@ on:
 permissions:
   contents: read
 
-# Do not cancel an active Xcode compile on every follow-up source commit.
-# GitHub queues the newest native build until the current build has uploaded its logs/artifact.
+# Isolate this generation of the native build queue from the stale pending run.
+# Keep cancel-in-progress disabled so active Xcode compiles and artifact uploads finish.
 concurrency:
-  group: nemu-native-ios-build-${{ github.ref }}
+  group: nemu-native-ios-build-v2-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
