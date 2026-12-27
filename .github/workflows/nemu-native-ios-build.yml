@@ -75,7 +75,7 @@ jobs:
           widget="$app/PlugIns/NEMU Widget.appex"
           test -d "$app"
           test -x "$app/NEMU TEST"
-          lipo -verify_arch arm64 "$app/NEMU TEST"
+          lipo "$app/NEMU TEST" -verify_arch arm64
           test -d "$widget"
           app_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
           widget_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")"
