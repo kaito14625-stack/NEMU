@@ -7,8 +7,9 @@ enum NEMUVoiceTurnStateChecks {
         try testSecondTurnCanListenAfterSpeech()
         try testOutOfOrderTransitionsAreRejected()
         try testStopIsTerminalUntilReset()
-        try testFailureCanBeReset()
-        print("NEMU voice turn state checks: 5 passed")
+        try testFailureIsTerminalUntilReset()
+        try testFailureCannotOverrideStop()
+        print("NEMU voice turn state checks: 7 passed")
     }
 
     private static func expect(_ condition: @autoclosure () -> Bool, _ message: String) throws {
@@ -38,6 +39,7 @@ enum NEMUVoiceTurnStateChecks {
         var state = NEMUVoiceTurnState()
         try expect(!state.beginThinking(), "idle must not jump to thinking")
         try expect(!state.beginSpeaking(), "idle must not jump to speaking")
+        try expect(!state.beginTranscribing(), "idle must not jump to transcription")
         try expect(state.phase == .idle, "rejected transitions must preserve state")
     }
 
@@ -45,16 +47,31 @@ enum NEMUVoiceTurnStateChecks {
         var state = NEMUVoiceTurnState()
         state.stop()
         try expect(!state.beginListening(), "stopped state must not restart implicitly")
+        try expect(!state.beginTranscribing(), "stopped state must reject transcription")
+        try expect(!state.beginThinking(), "stopped state must reject thinking")
+        try expect(!state.beginSpeaking(), "stopped state must reject speech")
         state.reset()
         try expect(state.beginListening(), "explicit reset should allow a new session")
     }
 
-    private static func testFailureCanBeReset() throws {
+    private static func testFailureIsTerminalUntilReset() throws {
         var state = NEMUVoiceTurnState()
+        try expect(state.beginListening(), "test setup should listen")
         state.fail()
         try expect(state.phase == .failed, "failure state should be visible")
+        try expect(!state.beginListening(), "failed state must not restart implicitly")
+        try expect(!state.beginThinking(), "failed state must reject late AI callbacks")
+        try expect(!state.beginSpeaking(), "failed state must reject late speech callbacks")
         state.reset()
         try expect(state.phase == .idle, "reset should clear failure state")
+        try expect(state.beginListening(), "reset should allow a new session")
+    }
+
+    private static func testFailureCannotOverrideStop() throws {
+        var state = NEMUVoiceTurnState()
+        state.stop()
+        state.fail()
+        try expect(state.phase == .stopped, "late failure must not overwrite explicit stop")
     }
 
     enum CheckFailure: Error { case failed(String) }
