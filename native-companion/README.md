@@ -63,7 +63,7 @@ GitHub Actions runs an unsigned **Release** build for generic `iphoneos` on a ho
 
 ## Validation status
 
-As of 2026-12-27, GitHub Actions has completed a **Release build for generic `iphoneos` successfully**, including the arm64 app executable and embedded WidgetKit extension. The source-validation workflow and TEST Pages deployment also pass on the current main branch. The build artifact is an **unsigned `.app`**, not an installable IPA; it proves compilation and packaging only.
+As of 2026-12-27, GitHub Actions has completed a **Release build for generic `iphoneos` successfully**, including the arm64 app executable and embedded WidgetKit extension. The source-validation workflow and TEST Pages deployment also pass on the current main branch. The build artifact is an **unsigned `.app`**, not an installable IPA; it proves compilation and packaging only. The hosted workflow performs a generic `iphoneos` build rather than a simulator-only build.
 
 The bundle identifiers (`com.example.nemu`, `com.example.nemu.widget`) and App Group (`group.com.example.nemu`) remain placeholders. Physical-device signing, installation, widget-triggered execution, microphone permission, local Japanese transcription, Apple Intelligence availability, spoken response, and multi-turn continuation have not been verified on an iPhone. No source-level or hosted-build success is a substitute for those device tests.
 
