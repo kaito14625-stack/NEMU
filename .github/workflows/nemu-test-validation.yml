@@ -186,9 +186,14 @@ jobs:
           grep -Fq 'await self?.finishActivity()' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'onFinalTranscript: @escaping (String) async -> Void' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq 'await onFinalTranscriptHandler?(transcript)' native-companion/NEMUVoiceSpeechServices.swift
-          grep -Fq 'private let silenceDurationLimit: TimeInterval = 0.9' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'private let noSpeechDurationLimit: TimeInterval = 7.5' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'let duration = Double(frameCount) / sampleRate' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'struct NEMUVoiceActivityDetector' native-companion/NEMUVoiceActivityDetector.swift
+          grep -Fq 'silenceLimit: TimeInterval = 0.9' native-companion/NEMUVoiceActivityDetector.swift
+          grep -Fq 'noSpeechLimit: TimeInterval = 7.5' native-companion/NEMUVoiceActivityDetector.swift
+          grep -Fq 'maximumDuration: TimeInterval = 30.0' native-companion/NEMUVoiceActivityDetector.swift
+          grep -Fq 'Double(frameCount) / sampleRate' native-companion/NEMUVoiceActivityDetector.swift
+          grep -Fq 'voiceActivityDetector.consume(' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'NEMUVoiceActivityDetector.swift' native-companion/project.yml
+          grep -Fq 'NEMUVoiceActivityDetectorChecks.swift' .github/workflows/nemu-native-ios-build.yml
           grep -Fq 'buffer.int16ChannelData' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'buffer.int32ChannelData' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'rootMeanSquareLevel' native-companion/NEMUVoiceRecording.swift
