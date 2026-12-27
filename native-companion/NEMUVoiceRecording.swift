@@ -185,6 +185,17 @@ final class NEMUVoiceCaptureService {
     }
 
     private func finishActivity() async {
+        // Recognition can fail before VAD/user-stop closes the input engine.
+        // Tear down the producer first so no microphone tap survives the Live Activity.
+        isStopping = true
+        removeAudioSessionObservers()
+        if let engine = audioEngine {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+            audioEngine = nil
+        }
+        speechService = nil
+
         // Always release the audio session, even if the Live Activity was already dismissed.
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         guard let activity else { return }
