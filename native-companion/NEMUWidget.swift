@@ -57,19 +57,11 @@ struct NEMUWidgetProvider: TimelineProvider {
         }
 
         let state = currentActivity.content.state
-        let age = now.timeIntervalSince(state.updatedAt)
-        guard age >= 0, age <= 5 * 60 else {
-            return NEMUWidgetEntry(date: now, state: "idle", updatedAt: now)
-        }
-
-        let widgetState: String
-        switch state.phase {
-        case "starting", "listening", "transcribing": widgetState = "user"
-        case "thinking": widgetState = "thinking"
-        case "speaking": widgetState = "speaking"
-        case "error": widgetState = "error"
-        default: widgetState = "idle"
-        }
+        let widgetState = NEMUWidgetPresenceState.resolve(
+            phase: state.phase,
+            updatedAt: state.updatedAt,
+            now: now
+        )
         return NEMUWidgetEntry(date: now, state: widgetState, updatedAt: state.updatedAt)
     }
 }
