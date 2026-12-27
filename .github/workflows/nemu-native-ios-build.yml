@@ -53,6 +53,13 @@ jobs:
         working-directory: native-companion
         run: xcodegen generate --spec project.yml
 
+      - name: Run native voice frame validator checks
+        working-directory: native-companion
+        run: |
+          set -euo pipefail
+          swiftc NEMUVoiceTransport.swift NEMUVoiceFrameValidator.swift Tests/NEMUVoiceFrameValidatorChecks.swift -o /tmp/nemu-voice-validator-checks
+          /tmp/nemu-voice-validator-checks
+
       - name: Build unsigned app for physical iPhone architecture
         working-directory: native-companion
         run: |
