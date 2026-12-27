@@ -12,10 +12,10 @@ on:
 permissions:
   contents: read
 
-# Isolate this generation of the native build queue from the stale pending run.
+# Give each source revision its own queue key so a stale pending run cannot block a newer build.
 # Keep cancel-in-progress disabled so active Xcode compiles and artifact uploads finish.
 concurrency:
-  group: nemu-native-ios-build-v3-${{ github.ref }}
+  group: nemu-native-ios-build-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
