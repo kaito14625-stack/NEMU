@@ -310,6 +310,11 @@ jobs:
           grep -Fq 'if let existingActivity = activity' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'await existingActivity.update(' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'guard endingActivity else' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'private var sessionGeneration = UUID()' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'let expectedGeneration = sessionGeneration' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'sessionGeneration == expectedGeneration, shouldAutoContinue' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'try await self.start(isContinuation: true)' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'sessionGeneration = UUID()' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'await self.finishActivity()' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'shouldAutoContinue && !hasError && !isCancelled' native-companion/NEMUVoiceAutoContinuePolicy.swift
           grep -Fq 'NEMUVoiceAutoContinuePolicyChecks.swift' .github/workflows/nemu-native-ios-build.yml
