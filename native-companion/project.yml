@@ -46,6 +46,7 @@ targets:
       - path: NEMUVoiceRecording.swift
       - path: NEMUVoiceSpeechServices.swift
       - path: NEMUVoiceActivityDetector.swift
+      - path: NEMUVoiceTurnState.swift
       - path: NEMUVoiceAutoContinuePolicy.swift
     info:
       path: NEMUWidget-Info.plist
