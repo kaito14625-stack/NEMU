@@ -39,14 +39,14 @@ struct NEMUVoiceFrameValidatorChecks {
         _ name: String,
         operation: () throws -> Void
     ) throws {
+        var didReject = false
         do {
             try operation()
-            throw CheckFailure.expectedFailure(name)
-        } catch CheckFailure.expectedFailure {
-            throw CheckFailure.expectedFailure(name)
         } catch {
-            print("PASS: rejected \(name)")
+            didReject = true
         }
+        guard didReject else { throw CheckFailure.expectedFailure(name) }
+        print("PASS: rejected \\(name)")
     }
 }
 
