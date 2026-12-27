@@ -21,7 +21,14 @@ final class NEMUJapaneseSpeechRecognizer {
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
         guard status == .authorized else { throw NEMUSpeechError.permissionDenied }
-        guard recognizer?.isAvailable == true else { throw NEMUSpeechError.recognizerUnavailable }
+        guard let recognizer, recognizer.isAvailable else {
+            throw NEMUSpeechError.recognizerUnavailable
+        }
+        // Privacy-first: never fall back to Apple's network speech service.
+        // If this device cannot recognize Japanese locally, fail before capture.
+        guard recognizer.supportsOnDeviceRecognition else {
+            throw NEMUSpeechError.onDeviceRecognitionUnavailable
+        }
     }
 
     func start(
@@ -31,13 +38,14 @@ final class NEMUJapaneseSpeechRecognizer {
     ) throws -> SFSpeechAudioBufferRecognitionRequest {
         guard request == nil, task == nil else { throw NEMUSpeechError.alreadyRunning }
         guard let recognizer, recognizer.isAvailable else { throw NEMUSpeechError.recognizerUnavailable }
+        guard recognizer.supportsOnDeviceRecognition else {
+            throw NEMUSpeechError.onDeviceRecognitionUnavailable
+        }
 
         let audioRequest = SFSpeechAudioBufferRecognitionRequest()
         audioRequest.shouldReportPartialResults = true
         audioRequest.taskHint = .dictation
-        if recognizer.supportsOnDeviceRecognition {
-            audioRequest.requiresOnDeviceRecognition = true
-        }
+        audioRequest.requiresOnDeviceRecognition = true
         request = audioRequest
         didFinish = false
         onFinalTranscriptHandler = onFinalTranscript
@@ -139,12 +147,14 @@ final class NEMUJapaneseSpeechRecognizer {
 enum NEMUSpeechError: LocalizedError {
     case permissionDenied
     case recognizerUnavailable
+    case onDeviceRecognitionUnavailable
     case alreadyRunning
 
     var errorDescription: String? {
         switch self {
         case .permissionDenied: return "日本語音声認識の許可がありません。設定から音声認識を許可してください。"
         case .recognizerUnavailable: return "日本語音声認識を現在利用できません。"
+        case .onDeviceRecognitionUnavailable: return "この端末では日本語の端末内音声認識を利用できません。プライバシー保護のため、オンライン認識には切り替えません。"
         case .alreadyRunning: return "音声認識は既に実行中です。"
         }
     }
