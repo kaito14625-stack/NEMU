@@ -39,6 +39,7 @@ targets:
     platform: iOS
     sources:
       - path: NEMUWidget.swift
+      - path: NEMUWidgetPresenceState.swift
       - path: NEMUVoiceRecording.swift
       - path: NEMUVoiceSpeechServices.swift
       - path: NEMUVoiceActivityDetector.swift
