@@ -321,6 +321,12 @@ jobs:
           grep -Fq '音声認識とAI応答は端末内処理のみ。非対応の場合は開始しません。' native-companion/NEMUWidget.swift
           grep -Fq 'sessionGeneration = UUID()' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'await self.finishActivity()' native-companion/NEMUVoiceRecording.swift
+          grep -Fq '音声会話を開始できませんでした:' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'shouldAutoContinue = false' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'publishHomeScreenPresence(phase: phase)' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'Current implementation status' native-companion/VOICE-ARCHITECTURE.md
+          grep -Fq 'generic `iphoneos` successfully' native-companion/README.md
+          grep -Fq 'unconfigured `NEMUVoiceTransport` protocol' native-companion/README.md
           grep -Fq 'shouldAutoContinue && !hasError && !isCancelled' native-companion/NEMUVoiceAutoContinuePolicy.swift
           grep -Fq 'NEMUVoiceAutoContinuePolicyChecks.swift' .github/workflows/nemu-native-ios-build.yml
           grep -Fq 'does not present the NEMU app UI' native-companion/README.md
