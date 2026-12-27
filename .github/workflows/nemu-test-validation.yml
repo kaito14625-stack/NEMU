@@ -17,6 +17,7 @@ on:
       - "nemu-test-sw.js"
       - "test346.webmanifest"
       - ".github/workflows/nemu-test-validation.yml"
+      - ".github/workflows/nemu-native-ios-build.yml"
   workflow_dispatch:
 
 permissions:
@@ -33,6 +34,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Check native iOS workflow YAML syntax
+        run: ruby -e 'require "yaml"; YAML.load_file(".github/workflows/nemu-native-ios-build.yml"); puts "native iOS workflow YAML: valid"'
 
       - name: Extract inline JavaScript
         run: |
