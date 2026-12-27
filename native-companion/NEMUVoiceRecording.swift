@@ -255,6 +255,7 @@ final class NEMUVoiceCaptureService {
         guard let activity else { return }
         let pipeline = NEMUVoiceConversationPipeline.shared
         let phase = pipeline.lastError != nil ? "error" : (pipeline.isSessionCancelled ? "stopped" : "completed")
+        publishHomeScreenPresence(phase: phase)
         let finalState = NEMUVoiceActivityAttributes.ContentState(
             phase: phase,
             message: NEMUVoiceConversationPipeline.shared.lastError ?? phaseMessage(for: phase),
