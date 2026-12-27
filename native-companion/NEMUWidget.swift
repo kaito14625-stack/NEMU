@@ -104,22 +104,23 @@ struct NEMUHomeCompanionWidgetView: View {
                 .tint(.blue.opacity(0.55))
                 .accessibilityLabel("NEMUの音声会話を開始")
             } else {
-                HStack(spacing: 8) {
-                    Button(intent: NEMUOpenConversationIntent()) {
-                        Label("お話しする", systemImage: "bubble.left.and.bubble.right.fill")
+                if ["user", "thinking", "speaking"].contains(entry.state) {
+                    Button(intent: NEMUStopVoiceRecordingIntent()) {
+                        Label("会話を停止", systemImage: "stop.fill")
                             .frame(maxWidth: .infinity)
                     }
-                    .tint(.white.opacity(0.2))
-                    .accessibilityLabel("NEMUとの会話を開く")
-
+                    .tint(.red.opacity(0.7))
+                    .accessibilityLabel("NEMUの音声会話を停止")
+                    .font(.caption.weight(.semibold))
+                } else {
                     Button(intent: NEMUStartVoiceRecordingIntent()) {
-                        Label("声で話す", systemImage: "mic.fill")
+                        Label("NEMUと声で話す", systemImage: "mic.fill")
                             .frame(maxWidth: .infinity)
                     }
-                    .tint(.blue.opacity(0.45))
-                    .accessibilityLabel("NEMUの音声会話を開く")
+                    .tint(.blue.opacity(0.55))
+                    .accessibilityLabel("NEMUの音声会話を開始")
+                    .font(.caption.weight(.semibold))
                 }
-                .font(.caption.weight(.semibold))
             }
         }
         .padding()
