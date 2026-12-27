@@ -3,6 +3,7 @@ import AppIntents
 import AVFoundation
 import Foundation
 import Speech
+import WidgetKit
 
 struct NEMUVoiceActivityAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
@@ -320,6 +321,7 @@ final class NEMUVoiceCaptureService {
     }
 
     private func publish(phase: String) async {
+        publishHomeScreenPresence(phase: phase)
         guard let activity else { return }
         let state = NEMUVoiceActivityAttributes.ContentState(
             phase: phase,
@@ -330,6 +332,24 @@ final class NEMUVoiceCaptureService {
         await activity.update(
             ActivityContent(state: state, staleDate: Date.now.addingTimeInterval(60))
         )
+    }
+
+    /// Mirrors the current voice phase into the App Group for the Home Screen widget.
+    /// WidgetKit decides when the refreshed timeline is rendered; this is not a real-time guarantee.
+    private func publishHomeScreenPresence(phase: String) {
+        let presence: String
+        switch phase {
+        case "listening", "starting", "transcribing": presence = "user"
+        case "thinking": presence = "thinking"
+        case "speaking": presence = "speaking"
+        case "error": presence = "error"
+        case "stopped": presence = "stopped"
+        default: presence = "idle"
+        }
+        let defaults = UserDefaults(suiteName: NEMUWidgetConfiguration.appGroupID)
+        defaults?.set(presence, forKey: "presenceState")
+        defaults?.set(Date.now, forKey: "presenceUpdatedAt")
+        WidgetCenter.shared.reloadTimelines(ofKind: NEMUWidgetConfiguration.widgetKind)
     }
 }
 
