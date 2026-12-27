@@ -6,23 +6,15 @@ import UIKit
 /// Native host for the NEMU TEST web experience.
 @MainActor
 final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
-    static let appGroupID = "group.com.example.nemu"
     static let testURL = URL(string: "https://kaito14625-stack.github.io/NEMU/test346.html")!
 
     @Published private(set) var webView: WKWebView?
     @Published private(set) var loadError: String?
-    private var pendingAction: String?
     private var hasStartedInitialLoad = false
     private var pageReady = false
-    private var pendingActionAttempts = 0
 
     func makeWebView() -> WKWebView {
-        let controller = WKUserContentController()
-        let bridgeHandler = NEMUBridgeHandler()
-        NEMUBridgeHandler.install(on: controller, handler: bridgeHandler)
-
         let configuration = WKWebViewConfiguration()
-        configuration.userContentController = controller
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
 
@@ -51,28 +43,12 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
         loadTestExperience(force: true)
     }
 
-    /// Call from the app's onOpenURL handler for nemu://conversation.
+    /// The widget's deep link opens the TEST conversation page.
+    /// Voice capture is started separately by AudioRecordingIntent without presenting this UI.
     func handle(url: URL) {
         guard url.scheme == "nemu", url.host == "conversation" else { return }
-        pendingAction = consumePendingAction() ?? pendingAction ?? "open-chat"
-        pendingActionAttempts = 0
         if webView?.url == nil && !hasStartedInitialLoad {
             loadTestExperience()
-        } else {
-            deliverPendingActionIfReady()
-        }
-    }
-
-    /// Also consume actions when an App Intent activates the app.
-    func handleAppBecameActive() {
-        if let action = consumePendingAction() {
-            pendingAction = action
-            pendingActionAttempts = 0
-            if webView?.url == nil && !hasStartedInitialLoad {
-                loadTestExperience()
-            } else {
-                deliverPendingActionIfReady()
-            }
         }
     }
 
@@ -122,7 +98,6 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         pageReady = true
         loadError = nil
-        deliverPendingActionIfReady()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -142,67 +117,5 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
         NSLog("NEMU TEST web load failed (%@): %@", nsError.domain, nsError.localizedDescription)
     }
 
-    private func consumePendingAction() -> String? {
-        let defaults = UserDefaults(suiteName: Self.appGroupID)
-        let action = defaults?.string(forKey: "pendingNEMUAction")
-        let queuedAt = defaults?.object(forKey: "pendingNEMUActionAt") as? Date
-        defaults?.removeObject(forKey: "pendingNEMUAction")
-        defaults?.removeObject(forKey: "pendingNEMUActionAt")
 
-        // Widget actions are short-lived commands, not durable tasks.
-        // Drop stale or future-dated actions so an old tap cannot fire on a later app launch.
-        guard ["open-chat", "start-voice"].contains(action ?? ""),
-              let queuedAt else { return nil }
-        let age = Date.now.timeIntervalSince(queuedAt)
-        guard age >= 0, age <= 60 else { return nil }
-        return action
-    }
-
-    private func deliverPendingActionIfReady() {
-        guard pageReady, let action = pendingAction, let webView else { return }
-        pendingActionAttempts += 1
-
-        // The action is selected from a fixed allowlist; no user-provided script is interpolated.
-        let script = """
-        (() => {
-            const bridge = window.NEMU_NATIVE_COMPANION_BRIDGE;
-            if (!bridge || typeof bridge.receive !== 'function') {
-                return JSON.stringify({ok:false,error:'bridge-unavailable'});
-            }
-            return JSON.stringify(bridge.receive({action:'\(action)'}));
-        })()
-        """
-        webView.evaluateJavaScript(script) { [weak self] result, error in
-            Task { @MainActor [weak self] in
-                guard let self, self.pendingAction == action else { return }
-                let accepted: Bool
-                if error == nil,
-                   let json = result as? String,
-                   let data = json.data(using: .utf8),
-                   let response = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-                    accepted = response["ok"] as? Bool == true
-                } else {
-                    accepted = false
-                }
-
-                if accepted {
-                    self.pendingAction = nil
-                    self.pendingActionAttempts = 0
-                    NSLog("NEMU TEST native action delivered: %@", action)
-                } else if self.pendingActionAttempts < 4 {
-                    NSLog("NEMU TEST native action delivery retry %d/3: %@",
-                          self.pendingActionAttempts, action)
-                    Task { @MainActor [weak self] in
-                        try? await Task.sleep(nanoseconds: 350_000_000)
-                        self?.deliverPendingActionIfReady()
-                    }
-                } else {
-                    self.pendingAction = nil
-                    self.pendingActionAttempts = 0
-                    NSLog("NEMU TEST native action abandoned after retries: %@ (error: %@, result: %@)",
-                          action, error?.localizedDescription ?? "bridge-rejected", String(describing: result))
-                }
-            }
-        }
-    }
 }
