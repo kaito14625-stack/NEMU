@@ -65,6 +65,8 @@ jobs:
           /tmp/nemu-voice-activity-checks
           swiftc NEMUVoiceTurnState.swift Tests/NEMUVoiceTurnStateChecks.swift -o /tmp/nemu-voice-turn-state-checks
           /tmp/nemu-voice-turn-state-checks
+          swiftc NEMUWidgetPresenceState.swift Tests/NEMUWidgetPresenceStateChecks.swift -o /tmp/nemu-widget-presence-checks
+          /tmp/nemu-widget-presence-checks
           swiftc NEMUVoiceAutoContinuePolicy.swift Tests/NEMUVoiceAutoContinuePolicyChecks.swift -o /tmp/nemu-auto-continue-checks
           /tmp/nemu-auto-continue-checks
           swiftc NEMUVoiceTransport.swift NEMUVoiceFrameValidator.swift NEMUVoiceSessionCoordinator.swift Tests/NEMUVoiceSessionCoordinatorChecks.swift -o /tmp/nemu-voice-session-checks
