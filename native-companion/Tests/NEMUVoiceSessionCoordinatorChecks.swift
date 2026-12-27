@@ -8,7 +8,7 @@ enum NEMUVoiceSessionCoordinatorChecks {
         try await testRejectedFrameDoesNotConsumeSequence()
         try await testTransportFailureCanBeRetried()
         try await testFrameAndFinishFailuresPreserveRetryState()
-        print("NEMU voice session coordinator checks: 5 passed")
+        print("NEMU voice session coordinator checks: 6 passed")
     }
 
     private static func testRejectsEmptyPushToken() async throws {
@@ -39,6 +39,9 @@ enum NEMUVoiceSessionCoordinatorChecks {
         // Reopen after the legal close, then exercise the full turn lifecycle.
         try await coordinator.openSession(channelID: UUID(), ephemeralPushToken: Data([4]))
         try await coordinator.beginUserTurn()
+        try await expectRejected("close while turn is active") {
+            try await coordinator.closeSession()
+        }
         try await coordinator.sendAudioFrame(frame, sequence: 0, format: format)
         try await coordinator.finishUserTurn()
         try await coordinator.closeSession()
@@ -88,6 +91,39 @@ enum NEMUVoiceSessionCoordinatorChecks {
                    "a failed begin must leave the session retryable")
     }
 
+    private static func testFrameAndFinishFailuresPreserveRetryState() async throws {
+        let transport = RecordingTransport()
+        let coordinator = NEMUVoiceSessionCoordinator(transport: transport)
+        let format = NEMUVoiceAudioFormat(sampleRateHz: 16_000, channelCount: 1, encoding: .pcmS16LE)
+        let frame = Data(repeating: 0, count: 640)
+
+        try await coordinator.openSession(channelID: UUID(), ephemeralPushToken: Data([7]))
+        try await coordinator.beginUserTurn()
+
+        await transport.setFailNextFrame()
+        do {
+            try await coordinator.sendAudioFrame(frame, sequence: 0, format: format)
+            throw CheckFailure.expectedRejection("frame transport failure")
+        } catch RecordingTransport.TransportFailure.expected {
+            // Failed sends must not advance the validator sequence.
+        }
+        try await coordinator.sendAudioFrame(frame, sequence: 0, format: format)
+
+        await transport.setFailNextFinish()
+        do {
+            try await coordinator.finishUserTurn()
+            throw CheckFailure.expectedRejection("finish transport failure")
+        } catch RecordingTransport.TransportFailure.expected {
+            // Failed finish must leave the turn active for retry.
+        }
+        try await coordinator.finishUserTurn()
+        try await coordinator.closeSession()
+
+        let counts = await transport.counts
+        try expect(counts.frames == 1 && counts.finish == 2 && counts.close == 1,
+                   "frame and finish failures must preserve retryable state")
+    }
+
     private static func expectRejected(
         _ name: String,
         operation: () async throws -> Void
@@ -123,9 +159,19 @@ private actor RecordingTransport: NEMUVoiceTransport {
     private(set) var finishCount = 0
     private(set) var closeCount = 0
     private var failNextBegin = false
+    private var failNextFrame = false
+    private var failNextFinish = false
 
     func setFailNextBegin() {
         failNextBegin = true
+    }
+
+    func setFailNextFrame() {
+        failNextFrame = true
+    }
+
+    func setFailNextFinish() {
+        failNextFinish = true
     }
 
     var counts: (open: Int, begin: Int, frames: Int, finish: Int, close: Int) {
@@ -145,11 +191,19 @@ private actor RecordingTransport: NEMUVoiceTransport {
     }
 
     func sendAudioFrame(_ frame: Data, sequence: UInt64) async throws {
+        if failNextFrame {
+            failNextFrame = false
+            throw TransportFailure.expected
+        }
         frameSequences.append(sequence)
     }
 
     func finishUserTurn() async throws {
         finishCount += 1
+        if failNextFinish {
+            failNextFinish = false
+            throw TransportFailure.expected
+        }
     }
 
     func closeSession() async {
