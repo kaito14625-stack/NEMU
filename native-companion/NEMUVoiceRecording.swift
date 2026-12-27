@@ -384,17 +384,7 @@ final class NEMUVoiceCaptureService {
     /// Mirrors the current voice phase into the App Group for the Home Screen widget.
     /// WidgetKit decides when the refreshed timeline is rendered; this is not a real-time guarantee.
     private func publishHomeScreenPresence(phase: String) {
-        let presence: String
-        switch phase {
-        case "listening", "starting", "transcribing": presence = "user"
-        case "thinking": presence = "thinking"
-        case "speaking": presence = "speaking"
-        case "error": presence = "error"
-        case "stopped": presence = "stopped"
-        default: presence = "idle"
-        }
         // The widget derives state from ActivityKit; no shared container is required.
-        _ = presence
         WidgetCenter.shared.reloadTimelines(ofKind: "NEMUHomeCompanion")
     }
 }
