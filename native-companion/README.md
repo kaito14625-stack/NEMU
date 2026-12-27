@@ -13,6 +13,7 @@ This folder is the native iOS implementation scaffold for the requested Home Scr
 ## Files in this scaffold
 
 - `NEMUWidget.swift`: WidgetKit timeline provider, character/state display, voice-start and voice-stop App Intents, and Live Activity UI.
+- `NEMUWidgetPresenceState.swift`: pure ActivityKit phase/freshness mapper used by the Home Screen widget and tested independently.
 - `NEMUCompanionHost.swift`: TEST app-side WKWebView host and URL routing.
 - `NEMUPushToTalkController.swift`: deferred research scaffold only; excluded from the first installable app target so the initial widget + WKWebView route does not depend on Apple's Push to Talk entitlement.
 - `NEMUVoiceTransport.swift`: typed async transport contract for authenticated session setup, audio-frame upload, and turn completion. It has no configured backend implementation and must not be mistaken for working audio streaming.
