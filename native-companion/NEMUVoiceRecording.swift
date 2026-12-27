@@ -41,47 +41,48 @@ final class NEMUVoiceCaptureService {
             sessionGeneration = UUID()
             shouldAutoContinue = true
         }
-        do {
-        let expectedGeneration = sessionGeneration
-        guard shouldAutoContinue else { throw CancellationError() }
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
-            throw NEMUVoiceCaptureError.liveActivitiesDisabled
-        }
-        guard await AVAudioApplication.requestRecordPermission() else {
-            throw NEMUVoiceCaptureError.microphonePermissionDenied
-        }
-        guard sessionGeneration == expectedGeneration, shouldAutoContinue else {
-            throw CancellationError()
-        }
-
-        let speech = NEMUJapaneseSpeechRecognizer()
-        try await speech.authorize()
-        guard sessionGeneration == expectedGeneration, shouldAutoContinue else {
-            throw CancellationError()
-        }
-        NEMUVoiceConversationPipeline.shared.beginSession()
-        let initialState = NEMUVoiceActivityAttributes.ContentState(
-            phase: "starting", message: "音声セッションを準備しています", capturedBufferCount: 0, updatedAt: .now
-        )
-        if let existingActivity = activity {
-            // Preserve the same system surface during the next listening turn.
-            await existingActivity.update(
-                ActivityContent(state: initialState, staleDate: Date.now.addingTimeInterval(60))
-            )
+        // Treat permission, Live Activity, and audio-engine setup as one cleanup transaction.
+            do {
+                let expectedGeneration = sessionGeneration
+            guard shouldAutoContinue else { throw CancellationError() }
+            guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+                throw NEMUVoiceCaptureError.liveActivitiesDisabled
+            }
+            guard await AVAudioApplication.requestRecordPermission() else {
+                throw NEMUVoiceCaptureError.microphonePermissionDenied
+            }
             guard sessionGeneration == expectedGeneration, shouldAutoContinue else {
                 throw CancellationError()
             }
-        } else {
-            let attributes = NEMUVoiceActivityAttributes(sessionID: UUID().uuidString)
-            let newActivity = try Activity.request(
-                attributes: attributes,
-                content: ActivityContent(state: initialState, staleDate: Date.now.addingTimeInterval(60)),
-                pushType: nil
+    
+            let speech = NEMUJapaneseSpeechRecognizer()
+            try await speech.authorize()
+            guard sessionGeneration == expectedGeneration, shouldAutoContinue else {
+                throw CancellationError()
+            }
+            NEMUVoiceConversationPipeline.shared.beginSession()
+            let initialState = NEMUVoiceActivityAttributes.ContentState(
+                phase: "starting", message: "音声セッションを準備しています", capturedBufferCount: 0, updatedAt: .now
             )
-            activity = newActivity
-        }
-
-        let session = AVAudioSession.sharedInstance()
+            if let existingActivity = activity {
+                // Preserve the same system surface during the next listening turn.
+                await existingActivity.update(
+                    ActivityContent(state: initialState, staleDate: Date.now.addingTimeInterval(60))
+                )
+                guard sessionGeneration == expectedGeneration, shouldAutoContinue else {
+                    throw CancellationError()
+                }
+            } else {
+                let attributes = NEMUVoiceActivityAttributes(sessionID: UUID().uuidString)
+                let newActivity = try Activity.request(
+                    attributes: attributes,
+                    content: ActivityContent(state: initialState, staleDate: Date.now.addingTimeInterval(60)),
+                    pushType: nil
+                )
+                activity = newActivity
+            }
+    
+            let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker])
             try session.setActive(true)
             installAudioSessionObservers(session: session)
@@ -152,7 +153,7 @@ final class NEMUVoiceCaptureService {
             // Retain before start so the catch/stop path can always remove the tap.
             audioEngine = engine
             try engine.start()
-        await publish(phase: "listening")
+            await publish(phase: "listening")
         } catch {
             if error is CancellationError {
                 await finishActivity()
