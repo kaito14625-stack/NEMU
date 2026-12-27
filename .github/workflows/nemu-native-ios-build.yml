@@ -59,6 +59,8 @@ jobs:
           set -euo pipefail
           swiftc NEMUVoiceTransport.swift NEMUVoiceFrameValidator.swift Tests/NEMUVoiceFrameValidatorChecks.swift -o /tmp/nemu-voice-validator-checks
           /tmp/nemu-voice-validator-checks
+          swiftc NEMUVoiceActivityDetector.swift Tests/NEMUVoiceActivityDetectorChecks.swift -o /tmp/nemu-voice-activity-checks
+          /tmp/nemu-voice-activity-checks
 
       - name: Build unsigned app for physical iPhone architecture
         working-directory: native-companion
