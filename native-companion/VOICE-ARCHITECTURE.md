@@ -56,9 +56,13 @@ G. Multiple listen/transcribe/think/speak cycles work on a physical iPhone until
 
 Gate G is the only completion criterion for the requested experience. A build, an intent callback, or a Live Activity alone is not proof of voice conversation. Keep the overall progress percentage unchanged until a gate is independently verified.
 
-## Current known gap
+## Current implementation status — 2026-12-27
 
-The existing NEMUStartVoiceIntent sets openAppWhenRun = true and merely queues start-voice for a visible WKWebView. It therefore does not meet the new requirement. The current widget presence bridge and web microphone permission path also do not implement native background capture, transcription, AI transport, or speech playback.
+The first native voice loop is now implemented in TEST source and compiles in the hosted generic iPhoneOS Release build. The current widget start action uses NEMUStartVoiceRecordingIntent: AudioRecordingIntent with openAppWhenRun = false; the capture service starts a Live Activity, captures microphone buffers with AVAudioEngine, passes them directly to Japanese Speech with requiresOnDeviceRecognition = true, sends the transcript to Apple Foundation Models on iOS 26+, speaks the reply with AVSpeechSynthesizer, and attempts to start the next listening turn while retaining the same Live Activity.
+
+The loop is deliberately local-only. If on-device Japanese recognition is unsupported, or Apple Intelligence / Japanese model availability is missing, it stops with an explicit error. The NEMUVoiceTransport and NEMUVoiceSessionCoordinator remain an unused future authenticated-transport boundary; they are not called by the current local path. No microphone data or transcript is uploaded to a NEMU server.
+
+Startup failure handling now covers microphone permission, speech authorization, Live Activity creation, audio-session setup, and AVAudioEngine startup. Failures disable auto-continuation, release audio resources, and publish the error state even if the Live Activity was never created. The build and source checks pass, but the complete widget-to-multi-turn loop remains **unverified on a physical iPhone**.
 
 ## Delivery constraints
 
