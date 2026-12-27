@@ -102,6 +102,41 @@ jobs:
           echo "Verified app bundle: $app_id"
           echo "Verified widget bundle: $widget_id"
 
+      - name: Create reproducible build handoff manifest
+        if: success()
+        working-directory: native-companion
+        run: |
+          set -euo pipefail
+          app="/tmp/nemu-device-derived/Build/Products/Release-iphoneos/NEMU TEST.app"
+          widget="$app/PlugIns/NEMU Widget.appex"
+          out="/tmp/nemu-build-handoff"
+          mkdir -p "$out"
+          {
+            echo "NEMU TEST native iOS build handoff"
+            echo "Commit: $GITHUB_SHA"
+            echo "Workflow run: $GITHUB_RUN_ID"
+            echo "Built at (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "Xcode: $(xcodebuild -version | tr '\n' ' ')"
+            echo "SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
+            echo "Configuration: Release"
+            echo "Destination: generic/platform=iOS"
+            echo "Architecture: $(lipo -archs "$app/NEMU TEST")"
+            echo "App bundle ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+            echo "Widget bundle ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")"
+            echo "Minimum iOS: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")"
+            echo "Signing: DISABLED — this artifact is not installable"
+            echo
+            echo "SHA-256:"
+            shasum -a 256 "$app/NEMU TEST" "$widget/NEMU Widget"
+          } > "$out/BUILD-MANIFEST.txt"
+          cat > "$out/INSTALLATION-STATUS.txt" <<'EOF'
+          This is an unsigned Xcode .app bundle for source/build verification and signing handoff.
+          It is NOT an IPA and cannot be installed directly on an iPhone.
+          A registered App ID, matching App Group, Apple signing certificate, and provisioning
+          profiles are still required for a signed device build.
+          EOF
+          cp /tmp/nemu-iphoneos-build.log "$out/" 2>/dev/null || true
+
       - name: Upload native build logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -110,7 +145,7 @@ jobs:
           path: |
             /tmp/nemu-iphoneos-build.log
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 30
 
       - name: Upload unsigned iPhone app bundle for signing handoff
         if: success()
@@ -119,4 +154,13 @@ jobs:
           name: nemu-iphoneos-unsigned-app
           path: "/tmp/nemu-device-derived/Build/Products/Release-iphoneos/NEMU TEST.app"
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
+
+      - name: Upload build manifest and installation status
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nemu-iphoneos-build-manifest
+          path: /tmp/nemu-build-handoff/
+          if-no-files-found: error
+          retention-days: 30
