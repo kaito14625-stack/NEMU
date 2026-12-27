@@ -201,3 +201,8 @@ For TestFlight or Ad Hoc distribution, an active Apple Developer Program members
 The voice capture service now uses a guarded turn-completion callback: after a non-empty Japanese transcript is processed, an AI reply is generated, and speech playback finishes, the capture service may create the next listening turn. The restart gate rejects explicit stop, cancellation, recognition failure, and AI failure. A pure policy test covers successful continuation and the three rejection cases. The Live Activity is currently ended and recreated between turns, so a brief state refresh/flicker is possible; WidgetKit refresh timing remains system-controlled. This is a source-level flow, not proof of an uninterrupted always-on assistant.
 
 The small and medium Home Screen widget variants both switch between a voice-start action and a stop action based on the last published presence state. Presence older than five minutes or with an invalid future timestamp is treated as idle. WidgetKit may delay rendering, so the visible button can briefly lag the underlying recording state.
+
+
+### Live Activity continuity hardening (TEST, 2026-12-27)
+
+Successful voice turns now retain and update the existing Live Activity instead of ending it and immediately requesting a replacement. During the handoff, the App Group presence stays in a starting/active state so the Home Screen widget does not briefly revert to its idle/start control. Explicit stop, failed replies, cancellation, and next-turn startup failures still end the activity. This reduces a source-level UI gap; it does not establish that iOS will keep the recording intent alive indefinitely or that the flow works on a physical iPhone.
