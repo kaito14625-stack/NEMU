@@ -269,7 +269,7 @@ final class NEMUVoiceCaptureService {
             : "starting"
         publishHomeScreenPresence(phase: phase)
         let finalState = NEMUVoiceActivityAttributes.ContentState(
-            phase: pipeline.lastError ?? phaseMessage(for: phase),
+            phase: phase,
             message: pipeline.lastError ?? phaseMessage(for: phase),
             capturedBufferCount: capturedBufferCount,
             updatedAt: .now
