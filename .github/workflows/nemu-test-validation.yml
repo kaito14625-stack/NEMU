@@ -183,7 +183,7 @@ jobs:
           grep -Fq 'task = nil' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq 'request?.endAudio()' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq 'Keep the Live Activity visible during final transcription and AI handoff' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'await self?.finishActivity()' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'await self.finishActivity()' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'onFinalTranscript: @escaping (String) async -> Void' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq 'await onFinalTranscriptHandler?(transcript)' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq 'struct NEMUVoiceActivityDetector' native-companion/NEMUVoiceActivityDetector.swift
@@ -197,11 +197,11 @@ jobs:
           grep -Fq 'buffer.int16ChannelData' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'buffer.int32ChannelData' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'rootMeanSquareLevel' native-companion/NEMUVoiceRecording.swift
-          grep -Fq 'await self?.finishActivity()' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'await self.finishActivity()' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'await speakAndWait(utterance)' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq 'AVSpeechSynthesizerDelegate' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq '音声認識の処理方式はiOSの対応状況に依存します' native-companion/NEMUWidget.swift
-          grep -Fq 'self?.speechService = nil' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'self.speechService = nil' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'recordRecognitionFailure(message)' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'AVAudioSession.mediaServicesWereResetNotification' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'removeAudioSessionObservers()' native-companion/NEMUVoiceRecording.swift
