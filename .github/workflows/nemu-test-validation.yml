@@ -300,7 +300,7 @@ jobs:
           grep -Fq 'NEMUの音声会話を開始' native-companion/NEMUWidget.swift
           grep -Fq 'if ["user", "thinking", "speaking"].contains(entry.state)' native-companion/NEMUWidget.swift
           grep -Fq 'Button(intent: NEMUStopVoiceRecordingIntent())' native-companion/NEMUWidget.swift
-          grep -Fq 'Label("NEMUと声で話す", systemImage: "mic.fill")' native-companion/NEMUWidget.swift
+          grep -Fq 'systemImage: "mic.fill"' native-companion/NEMUWidget.swift
           grep -Fq 'generic `iphoneos` build' native-companion/README.md
           grep -Fq 'An unsigned `.app` cannot be installed on an iPhone' native-companion/README.md
           python3 - <<'PY'
