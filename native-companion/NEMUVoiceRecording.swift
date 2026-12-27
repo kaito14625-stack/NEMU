@@ -25,11 +25,13 @@ final class NEMUVoiceCaptureService {
     private var mediaServicesResetObserver: NSObjectProtocol?
     private var speechService: NEMUJapaneseSpeechRecognizer?
     private var speechDetected = false
-    private var silentBufferCount = 0
+    private var silentDuration: TimeInterval = 0
+    private var noSpeechDuration: TimeInterval = 0
+    private var captureDuration: TimeInterval = 0
     private var isStopping = false
-    private let silenceBufferLimit = 45
-    private let noSpeechBufferLimit = 350
-    private let maximumCaptureBufferCount = 1_300
+    private let silenceDurationLimit: TimeInterval = 0.9
+    private let noSpeechDurationLimit: TimeInterval = 7.5
+    private let maximumCaptureDuration: TimeInterval = 30.0
     private init() {}
 
     func start() async throws {
@@ -69,7 +71,9 @@ final class NEMUVoiceCaptureService {
             }
             capturedBufferCount = 0
             speechDetected = false
-            silentBufferCount = 0
+            silentDuration = 0
+            noSpeechDuration = 0
+            captureDuration = 0
             isStopping = false
             speechService = speech
             let speechRequest = try speech.start(
@@ -93,8 +97,14 @@ final class NEMUVoiceCaptureService {
                 // Live PCM is appended to Apple's Speech request; it is not written to disk.
                 speechRequest.append(buffer)
                 let level = Self.rootMeanSquareLevel(buffer)
+                let frameCount = Int(buffer.frameLength)
+                let sampleRate = buffer.format.sampleRate
                 Task { @MainActor [weak self] in
-                    await self?.consumeAudioLevel(level)
+                    await self?.consumeAudioLevel(
+                        level,
+                        frameCount: frameCount,
+                        sampleRate: sampleRate
+                    )
                 }
             }
             engine.prepare()
@@ -141,46 +151,76 @@ final class NEMUVoiceCaptureService {
         }
     }
 
-    /// Voice activity detection: end a spoken turn after sustained silence.
-    /// The initial grace period allows the user to start speaking after tapping the widget.
-    private func consumeAudioLevel(_ level: Float) async {
-        guard !isStopping, audioEngine != nil else { return }
+    /// Voice activity detection uses elapsed audio time rather than buffer counts,
+    /// so silence and no-speech limits remain stable across microphone sample rates.
+    private func consumeAudioLevel(
+        _ level: Float,
+        frameCount: Int,
+        sampleRate: Double
+    ) async {
+        guard !isStopping, audioEngine != nil, frameCount > 0, sampleRate > 0 else { return }
         capturedBufferCount += 1
+        let duration = Double(frameCount) / sampleRate
+        captureDuration += duration
 
         if level >= 0.010 {
             speechDetected = true
-            silentBufferCount = 0
+            silentDuration = 0
+            noSpeechDuration = 0
             if capturedBufferCount == 1 || capturedBufferCount.isMultiple(of: 100) {
                 await publish(phase: "listening")
             }
         } else if speechDetected {
-            silentBufferCount += 1
+            silentDuration += duration
+        } else {
+            noSpeechDuration += duration
         }
 
-        if speechDetected && silentBufferCount >= silenceBufferLimit {
+        if speechDetected && silentDuration >= silenceDurationLimit {
             await publish(phase: "transcribing")
             await stop(finalizeSpeech: true)
-        } else if !speechDetected && capturedBufferCount >= noSpeechBufferLimit {
+        } else if !speechDetected && noSpeechDuration >= noSpeechDurationLimit {
             NEMUVoiceConversationPipeline.shared.recordRecognitionFailure("音声が検出されませんでした。もう一度マイクを開始してください。")
             await stop(finalizeSpeech: false)
-        } else if capturedBufferCount >= maximumCaptureBufferCount {
+        } else if captureDuration >= maximumCaptureDuration {
             await stop(finalizeSpeech: true)
         }
     }
 
+    /// Supports the common float, Int16, and Int32 PCM representations exposed by AVAudioEngine.
     private nonisolated static func rootMeanSquareLevel(_ buffer: AVAudioPCMBuffer) -> Float {
-        guard let channels = buffer.floatChannelData else { return 0 }
         let frames = Int(buffer.frameLength)
-        guard frames > 0, buffer.format.channelCount > 0 else { return 0 }
+        let channels = Int(buffer.format.channelCount)
+        guard frames > 0, channels > 0 else { return 0 }
+        let count = Float(frames * channels)
         var sum: Float = 0
-        for channel in 0..<Int(buffer.format.channelCount) {
-            let samples = channels[channel]
-            for frame in 0..<frames {
-                let sample = samples[frame]
-                sum += sample * sample
+
+        if let samples = buffer.floatChannelData {
+            for channel in 0..<channels {
+                for frame in 0..<frames {
+                    let value = samples[channel][frame]
+                    sum += value * value
+                }
             }
+        } else if let samples = buffer.int16ChannelData {
+            let scale = 1.0 / Float(Int16.max)
+            for channel in 0..<channels {
+                for frame in 0..<frames {
+                    let value = Float(samples[channel][frame]) * scale
+                    sum += value * value
+                }
+            }
+        } else if let samples = buffer.int32ChannelData {
+            let scale = 1.0 / Float(Int32.max)
+            for channel in 0..<channels {
+                for frame in 0..<frames {
+                    let value = Float(samples[channel][frame]) * scale
+                    sum += value * value
+                }
+            }
+        } else {
+            return 0
         }
-        let count = Float(frames * Int(buffer.format.channelCount))
         return sqrt(sum / count)
     }
 
