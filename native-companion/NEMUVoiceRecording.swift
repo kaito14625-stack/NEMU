@@ -156,6 +156,7 @@ final class NEMUVoiceCaptureService {
         }
         // Keep the Live Activity visible during final transcription and AI handoff.
         if speechService != nil && finalizeSpeech {
+            NEMUVoiceConversationPipeline.shared.beginTranscription()
             await publish(phase: "transcribing")
             speechService?.finish()
         } else {
