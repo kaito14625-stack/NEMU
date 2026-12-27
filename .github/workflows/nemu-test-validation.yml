@@ -301,6 +301,15 @@ jobs:
           grep -Fq 'if ["user", "thinking", "speaking"].contains(entry.state)' native-companion/NEMUWidget.swift
           grep -Fq 'Button(intent: NEMUStopVoiceRecordingIntent())' native-companion/NEMUWidget.swift
           grep -Fq 'systemImage: "mic.fill"' native-companion/NEMUWidget.swift
+          grep -Fq 'static var openAppWhenRun: Bool = false' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'NEMUVoiceAutoContinuePolicy.shouldRestart(' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'shouldAutoContinue: self.shouldAutoContinue' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'hasError: NEMUVoiceConversationPipeline.shared.lastError != nil' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'isCancelled: NEMUVoiceConversationPipeline.shared.isSessionCancelled' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'shouldAutoContinue && !hasError && !isCancelled' native-companion/NEMUVoiceAutoContinuePolicy.swift
+          grep -Fq 'NEMUVoiceAutoContinuePolicyChecks.swift' .github/workflows/nemu-native-ios-build.yml
+          grep -Fq 'does not present the NEMU app UI' native-companion/README.md
+          grep -Fq 'Explicit stop, recognition failure, AI failure, and audio interruption prevent automatic restart' native-companion/README.md
           grep -Fq 'generic `iphoneos` build' native-companion/README.md
           grep -Fq 'An unsigned `.app` cannot be installed on an iPhone' native-companion/README.md
           python3 - <<'PY'
