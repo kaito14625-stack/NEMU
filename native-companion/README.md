@@ -13,43 +13,31 @@ This folder is the native iOS implementation scaffold for the requested Home Scr
 ## Files in this scaffold
 
 - `NEMUWidget.swift`: WidgetKit timeline provider, character/state display, voice-start and voice-stop App Intents, and Live Activity UI.
-- `NEMUBridgeHandler.swift`: WKWebView message handler. Accepts only the five-state presence enum and timestamp from the main-frame `/NEMU/test346.html` document on the exact HTTPS TEST host, then asks WidgetKit to refresh. Chat content and other paths cannot publish widget state.
-- `NEMUCompanionHost.swift`: TEST app-side WKWebView host, URL routing, and one-shot App Group action delivery.
+- `NEMUCompanionHost.swift`: TEST app-side WKWebView host and URL routing.
 - `NEMUPushToTalkController.swift`: deferred research scaffold only; excluded from the first installable app target so the initial widget + WKWebView route does not depend on Apple's Push to Talk entitlement.
 - `NEMUVoiceTransport.swift`: typed async transport contract for authenticated session setup, audio-frame upload, and turn completion. It has no configured backend implementation and must not be mistaken for working audio streaming.
 - `NEMUVoiceFrameValidator.swift`: bounded PCM S16LE frame validation (supported sample rates, payload-size ceiling, alignment, and monotonic sequence checks) before a future transport accepts audio. It validates supplied bytes only; it does not access the microphone or transmit audio.
 - `NEMUApp.swift` / `NEMUCompanionRootView.swift`: native SwiftUI app entry point and WKWebView container.
 - `project.yml`: XcodeGen project definition for the app and WidgetKit extension.
 - `NEMUApp-Info.plist` / `NEMUWidget-Info.plist`: URL scheme, microphone/speech privacy usage strings, and WidgetKit extension metadata.
-- `NEMUApp.entitlements` / `NEMUWidget.entitlements`: matching App Group declarations only. The first installable route deliberately avoids the extra Push to Talk entitlement.
 - `../nemu-native-companion-bridge.js`: TEST web-side bridge.
 - `../tests/nemu-native-companion-bridge.test.cjs`: Node-based behavior tests for the bridge command allowlist, control availability, and presence-only privacy.
-- The optional app-open fallback can consume the App Group key `pendingNEMUAction`; direct widget voice start does not depend on this WebView bridge or on clicking a web-page control.
+- Native voice status is read from the system-owned ActivityKit Live Activity state. The native app/widget handoff no longer requires an App Group container.
 
-## Web-to-native bridge
+## Native widget state handoff
 
-The TEST page sends envelopes through a WKWebView script message handler named `nemu`. The native host registers it:
-
-```swift
-let controller = WKUserContentController()
-let bridge = NEMUBridgeHandler()
-NEMUBridgeHandler.install(on: controller, handler: bridge)
-let configuration = WKWebViewConfiguration()
-configuration.userContentController = controller
-```
-
-Only presence metadata is sent. Chat text, memory contents, microphone transcripts, and generated answers are deliberately excluded.
+The Home Screen widget reads the active `NEMUVoiceActivityAttributes` Live Activity through ActivityKit. Native voice-state changes request a WidgetKit timeline refresh; the widget never reads chat text, memory, transcripts, or generated replies. This removes the App Group entitlement from the first native voice path. WidgetKit still controls when the refreshed Home Screen snapshot is rendered.
 
 ## Required Xcode project configuration
 
-The XcodeGen template currently uses placeholder identifiers `com.example.nemu`, `com.example.nemu.widget`, and `group.com.example.nemu`. Replace these with identifiers registered to the eventual Apple Developer team before device signing. Both entitlement files and all three Swift App Group constants must use the exact same registered App Group ID.
+The XcodeGen template uses TEST-specific bundle identifiers `com.kaito14625stack.nemu` and `com.kaito14625stack.nemu.widget`. The widget reads voice state from ActivityKit, so the first native voice path no longer requires an App Group entitlement. The identifiers still need to be registered and signed by the Apple team used for physical-device installation.
 
 ### Build the native TEST project on a Mac
 
 1. Install Xcode and XcodeGen (`brew install xcodegen`).
 2. In this folder run `xcodegen generate --spec project.yml`.
 3. Open `NEMU.xcodeproj`, select the NEMU scheme, choose an iPhone simulator, and build.
-4. For a physical iPhone, select the correct Apple Development team, register the App Group for both targets, and configure signing/provisioning before installing.
+4. For a physical iPhone, select the correct Apple Development team and configure signing/provisioning for both the app and widget extension before installing.
 
 GitHub Actions runs an unsigned **Release** build for generic `iphoneos` on a hosted macOS runner whenever `native-companion/**` changes. The workflow verifies the arm64 executable, app and embedded widget bundle identifiers, minimum iOS version, and both Info.plist files, then uploads the unsigned `.app`, build logs, and a reproducibility manifest as 30-day artifacts. This proves that the Release app and WidgetKit extension compile and package for the iPhone device architecture. It does not sign, install, or test the app on the user's physical iPhone. An unsigned `.app` cannot be installed on an iPhone. The current app embeds the TEST Pages URL; it does not yet bundle the web app offline.
 
@@ -65,7 +53,7 @@ GitHub Actions runs an unsigned **Release** build for generic `iphoneos` on a ho
 
 As of 2026-12-27, the latest native build for commit `b40149a4c68f18929ef9f6c6981c2fc2af975e78` completed successfully in workflow run `52090741496` (attempt 2). All 12 build, validation, packaging, manifest, and artifact-upload steps passed. Attempt 1 encountered a runner-side DNS/checkout failure before compilation; retrying the failed job succeeded. The TEST source-validation run `52090741574` and Pages deployment run `52090740377` also passed. Three artifacts were uploaded and verified in the run: the unsigned `.app`, build logs, and the build handoff manifest; each is retained for 30 days. This passes verification gate A (generic iPhoneOS Release compilation/package validation). The artifact is an **unsigned `.app`**, not an installable IPA; it proves compilation and packaging only. The hosted workflow performs a generic `iphoneos` build rather than a simulator-only build. The latest result confirms that generic `iphoneos` successfully completed.
 
-The bundle identifiers (`com.example.nemu`, `com.example.nemu.widget`) and App Group (`group.com.example.nemu`) remain placeholders. Physical-device signing, installation, widget-triggered execution, microphone permission, local Japanese transcription, Apple Intelligence availability, spoken response, and multi-turn continuation have not been verified on an iPhone. No source-level or hosted-build success is a substitute for those device tests.
+The TEST bundle identifiers are now unique to this project (`com.kaito14625stack.nemu` and `com.kaito14625stack.nemu.widget`), and the App Group entitlement dependency has been removed. Physical-device signing, installation, widget-triggered execution, microphone permission, local Japanese transcription, Apple Intelligence availability, spoken response, and multi-turn continuation have not been verified on an iPhone. No source-level or hosted-build success is a substitute for those device tests.
 
 The current native voice path is an on-device experiment: WidgetKit AudioRecordingIntent -> Live Activity -> AVAudioEngine -> on-device Japanese Speech recognition (required; no online fallback) -> Apple Foundation Models (iOS 26+, Japanese locale/model availability required) -> AVSpeechSynthesizer -> next listening turn. It does not use the WKWebView or the unconfigured `NEMUVoiceTransport` protocol. No audio, transcript, or reply is sent to a NEMU server. If local recognition or Apple Intelligence is unavailable, the flow fails closed rather than silently switching to a remote provider.
 
@@ -185,7 +173,7 @@ The native recognizer now has a 12-second final-result deadline after audio inpu
 
 The native TEST voice path uses Apple's Speech framework for Japanese transcription and, on supported iOS 26 devices, Apple's Foundation Models for a local reply followed by AVSpeechSynthesizer playback. VAD closes each spoken turn; after a successful reply and playback, the service attempts to start the next listening turn. Explicit stop, recognition failure, AI failure, and audio interruption prevent automatic restart. The native path does not reuse the web TEST page's Qwen model or localStorage conversation history, and it does not yet prove reliable Home Screen-only continuous conversation on a physical iPhone. Foundation Models availability and Japanese locale support are checked at runtime; unsupported devices fail explicitly rather than silently sending transcripts to a remote service.
 
-The future network transport and frame validator are separate scaffolding. The validator now requires complete interleaved Int16 sample frames for the declared channel count; passing validation does not mean audio is captured or transmitted. A real authenticated backend, signed native app, matching registered App Group / bundle identifiers, and device testing are still required.
+The future network transport and frame validator are separate scaffolding. The validator now requires complete interleaved Int16 sample frames for the declared channel count; passing validation does not mean audio is captured or transmitted. A real authenticated backend, signed native app, registered bundle identifiers, and device testing are still required.
 
 
 ## Release build and signing handoff (TEST, 2026-12-27)
@@ -194,12 +182,13 @@ The hosted CI workflow successfully builds the Release configuration for generic
 
 ### What is needed to install on a physical iPhone
 
-The current identifiers are placeholders and must be replaced before signing. Because the current setup has no registered Apple Developer App ID or App Group, a signed iPhone install is not yet possible:
-- App bundle ID: `com.example.nemu`
-- Widget bundle ID: `com.example.nemu.widget`
-- Shared App Group: `group.com.example.nemu`
+The TEST targets now use these distinct bundle identifiers:
+- App bundle ID: `com.kaito14625stack.nemu`
+- Widget bundle ID: `com.kaito14625stack.nemu.widget`
 
-For TestFlight or Ad Hoc distribution, an active Apple Developer Program membership is normally required. The Apple Developer account owner must register the App ID and App Group, create matching provisioning profiles for the app and widget extension, and provide an Apple Development/Distribution certificate. Signing secrets must be added to the repository's GitHub Actions secrets only after the identifiers and profiles are ready. Never commit certificates, private keys, provisioning profiles, or passwords to source control. A successful unsigned CI build is not a signed IPA and is not installable.
+The App Group entitlement was removed from this first-install route; widget state is derived from ActivityKit instead. The Apple team used for signing still needs to register the app and extension identifiers.
+
+For TestFlight or Ad Hoc distribution, an active Apple Developer Program membership is normally required. The Apple Developer account owner must register the app and extension identifiers, create matching provisioning profiles for both targets, and provide an Apple Development/Distribution certificate. Signing secrets must be added to the repository's GitHub Actions secrets only after the identifiers and profiles are ready. Never commit certificates, private keys, provisioning profiles, or passwords to source control. A successful unsigned CI build is not a signed IPA and is not installable.
 
 
 ## Hands-free turn loop hardening (TEST, 2026-12-27)
@@ -211,7 +200,7 @@ The small and medium Home Screen widget variants both switch between a voice-sta
 
 ### Live Activity continuity hardening (TEST, 2026-12-27)
 
-Successful voice turns now retain and update the existing Live Activity instead of ending it and immediately requesting a replacement. During the handoff, the App Group presence stays in a starting/active state so the Home Screen widget does not briefly revert to its idle/start control. Explicit stop, failed replies, cancellation, and next-turn startup failures still end the activity. This reduces a source-level UI gap; it does not establish that iOS will keep the recording intent alive indefinitely or that the flow works on a physical iPhone.
+Successful voice turns now retain and update the existing Live Activity instead of ending it and immediately requesting a replacement. During the handoff, the existing Live Activity is updated in place, and the Home Screen widget reads its current phase through ActivityKit rather than a shared App Group store. Explicit stop, failed replies, cancellation, and next-turn startup failures still end the activity. This reduces a source-level UI gap; it does not establish that iOS will keep the recording intent alive indefinitely or that the flow works on a physical iPhone.
 
 The start path also carries a session-generation token across asynchronous permission and recognizer setup. An explicit stop or audio interruption invalidates that token, preventing a delayed permission callback from resurrecting a microphone session after the user has stopped it.
 
@@ -219,3 +208,12 @@ The start path also carries a session-generation token across asynchronous permi
 ### Privacy hardening: fail-closed local Japanese recognition (TEST, 2026-12-27)
 
 The native Speech path now requires SFSpeechRecognizer.supportsOnDeviceRecognition and always sets requiresOnDeviceRecognition = true. If the iPhone cannot perform Japanese recognition locally, NEMU reports a clear error and does not silently fall back to Apple's network speech recognition. This is a privacy safeguard; local model availability and recognition quality still need physical-device verification.
+
+
+## TEST build queue recovery and App Group removal (2026-12-28)
+
+The native build workflow was updated to use the standard `macos-26` Apple Silicon hosted runner after repeated jobs remained unassigned on the Intel pool. GitHub Actions also showed unrelated Pages/Linux jobs queued, so the remaining delay is consistent with a hosted Actions scheduling backlog rather than an Xcode compile error. The build will be considered recovered only when a new run receives a runner and completes the Xcode build and artifact checks.
+
+The first native install path no longer uses an App Group entitlement. Widget state is derived from the active ActivityKit Live Activity; the legacy WKWebView presence bridge and shared pending-action store were removed from the native target. This avoids requiring a shared-container capability merely to mirror the microphone session state. The app and extension still require valid signing/provisioning for device installation.
+
+The latest code change is source-level only until the hosted iPhoneOS build passes. It does not prove that the widget extension can query the ActivityKit state on a physical device, nor that the AudioRecordingIntent works without opening the app UI.
