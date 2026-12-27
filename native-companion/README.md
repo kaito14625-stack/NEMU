@@ -51,7 +51,7 @@ The XcodeGen template currently uses placeholder identifiers `com.example.nemu`,
 3. Open `NEMU.xcodeproj`, select the NEMU scheme, choose an iPhone simulator, and build.
 4. For a physical iPhone, select the correct Apple Development team, register the App Group for both targets, and configure signing/provisioning before installing.
 
-GitHub Actions runs one unsigned generic `iphoneos` build on a hosted macOS runner whenever `native-companion/**` changes. The simulator build was removed from the shortest install path so CI spends its build time on the physical-device architecture. The workflow is intended to produce `NEMU TEST.app` as a short-lived CI artifact for a later signing handoff. An unsigned `.app` cannot be installed on an iPhone. Neither build signs, installs, nor tests on the user's physical device. The current app embeds the TEST Pages URL; it does not yet bundle the web app offline.
+GitHub Actions runs an unsigned **Release** build for generic `iphoneos` on a hosted macOS runner whenever `native-companion/**` changes. The workflow verifies the arm64 executable, app and embedded widget bundle identifiers, minimum iOS version, and both Info.plist files, then uploads the `.app` and build logs as short-lived artifacts. This proves that the Release app and WidgetKit extension compile and package for the iPhone device architecture. It does not sign, install, or test the app on the user's physical iPhone. An unsigned `.app` cannot be installed on an iPhone. The current app embeds the TEST Pages URL; it does not yet bundle the web app offline.
 
 ## Platform boundaries
 
@@ -78,7 +78,7 @@ Important boundaries:
 - The current small-widget voice action still opens the app. It is not evidence that a home-screen widget can directly record audio.
 - The PTT service status intentionally remains `connecting` until a real authenticated backend is attached. The transport protocol defines the future integration boundary only; no audio frames are currently captured, uploaded, or played back.
 
-The immediate engineering gate is a successful hosted Xcode simulator and generic iPhone build of the reduced app target. Push to Talk can be reconsidered only after the basic native app is installed and the foreground voice path is proven.
+The immediate engineering gate is now a successful hosted Xcode Release build for generic iPhoneOS, including the embedded widget. The next external gate is Apple code signing and installation on a physical iPhone. Push to Talk can be reconsidered only after the basic native app is installed and the foreground voice path is proven.
 
 
 ### Deferred Push to Talk research (TEST)
@@ -180,3 +180,17 @@ The native recognizer now has a 12-second final-result deadline after audio inpu
 The current foreground capture path uses Apple's Speech framework for Japanese transcription and, on supported iOS 26 devices, Apple's Foundation Models for a local reply followed by AVSpeechSynthesizer playback. It is a single-turn flow: VAD ends the user's turn, the reply is generated and spoken, and the capture session ends. It does not yet resume listening automatically, does not reuse the web TEST page's Qwen model or localStorage conversation history, and does not prove Home Screen-only continuous conversation. Foundation Models availability and Japanese locale support are checked at runtime; unsupported devices fail explicitly rather than silently sending transcripts to a remote service.
 
 The future network transport and frame validator are separate scaffolding. The validator now requires complete interleaved Int16 sample frames for the declared channel count; passing validation does not mean audio is captured or transmitted. A real authenticated backend, signed native app, matching registered App Group / bundle identifiers, and device testing are still required.
+
+
+## Release build and signing handoff (TEST, 2026-12-27)
+
+The hosted CI workflow now builds the Release configuration for generic iPhoneOS (arm64), verifies the executable architecture, checks that the WidgetKit extension is embedded, validates app/widget bundle identifiers and Info.plist files, and checks the minimum iOS deployment target. The resulting artifact is still unsigned and cannot be installed directly.
+
+### What is needed to install on a physical iPhone
+
+The current identifiers are placeholders and must be replaced before signing:
+- App bundle ID: `com.example.nemu`
+- Widget bundle ID: `com.example.nemu.widget`
+- Shared App Group: `group.com.example.nemu`
+
+For TestFlight or Ad Hoc distribution, an active Apple Developer Program membership is normally required. The Apple Developer account owner must register the App ID and App Group, create matching provisioning profiles for the app and widget extension, and provide an Apple Development/Distribution certificate. Signing secrets must be added to the repository's GitHub Actions secrets only after the identifiers and profiles are ready. Never commit certificates, private keys, provisioning profiles, or passwords to source control. A successful unsigned CI build is not a signed IPA and is not installable.
