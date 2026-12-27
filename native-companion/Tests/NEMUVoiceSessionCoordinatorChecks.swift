@@ -33,10 +33,8 @@ enum NEMUVoiceSessionCoordinatorChecks {
             try await coordinator.beginUserTurn()
         }
         try await coordinator.openSession(channelID: UUID(), ephemeralPushToken: Data([1, 2, 3]))
-        try await expectRejected("close during no turn is allowed only when open") {
-            // This is a legal close and is exercised separately below.
-            try await coordinator.closeSession()
-        }
+        // Closing an open session with no active turn is a legal transition.
+        try await coordinator.closeSession()
         // Reopen after the legal close, then exercise the full turn lifecycle.
         try await coordinator.openSession(channelID: UUID(), ephemeralPushToken: Data([4]))
         try await coordinator.beginUserTurn()
@@ -73,7 +71,7 @@ enum NEMUVoiceSessionCoordinatorChecks {
         let transport = RecordingTransport()
         let coordinator = NEMUVoiceSessionCoordinator(transport: transport)
         try await coordinator.openSession(channelID: UUID(), ephemeralPushToken: Data([9]))
-        await transport.failNextBegin = true
+        await transport.setFailNextBegin()
 
         do {
             try await coordinator.beginUserTurn()
@@ -123,7 +121,11 @@ private actor RecordingTransport: NEMUVoiceTransport {
     private(set) var frameSequences: [UInt64] = []
     private(set) var finishCount = 0
     private(set) var closeCount = 0
-    var failNextBegin = false
+    private var failNextBegin = false
+
+    func setFailNextBegin() {
+        failNextBegin = true
+    }
 
     var counts: (open: Int, begin: Int, frames: Int, finish: Int, close: Int) {
         (openCount, beginCount, frameSequences.count, finishCount, closeCount)
