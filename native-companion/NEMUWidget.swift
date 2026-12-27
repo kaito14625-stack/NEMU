@@ -94,33 +94,26 @@ struct NEMUHomeCompanionWidgetView: View {
                 }
                 Spacer(minLength: 0)
             }
-            if family == .systemSmall {
-                Button(intent: NEMUStartVoiceRecordingIntent()) {
-                    Label("声で話す", systemImage: "mic.fill")
+            if ["user", "thinking", "speaking"].contains(entry.state) {
+                Button(intent: NEMUStopVoiceRecordingIntent()) {
+                    Label(family == .systemSmall ? "停止" : "会話を停止",
+                          systemImage: "stop.fill")
                         .font(.caption.weight(.semibold))
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 5)
+                        .padding(.vertical, family == .systemSmall ? 5 : 0)
+                }
+                .tint(.red.opacity(0.7))
+                .accessibilityLabel("NEMUの音声会話を停止")
+            } else {
+                Button(intent: NEMUStartVoiceRecordingIntent()) {
+                    Label(family == .systemSmall ? "声で話す" : "NEMUと声で話す",
+                          systemImage: "mic.fill")
+                        .font(.caption.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, family == .systemSmall ? 5 : 0)
                 }
                 .tint(.blue.opacity(0.55))
                 .accessibilityLabel("NEMUの音声会話を開始")
-            } else {
-                if ["user", "thinking", "speaking"].contains(entry.state) {
-                    Button(intent: NEMUStopVoiceRecordingIntent()) {
-                        Label("会話を停止", systemImage: "stop.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .tint(.red.opacity(0.7))
-                    .accessibilityLabel("NEMUの音声会話を停止")
-                    .font(.caption.weight(.semibold))
-                } else {
-                    Button(intent: NEMUStartVoiceRecordingIntent()) {
-                        Label("NEMUと声で話す", systemImage: "mic.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .tint(.blue.opacity(0.55))
-                    .accessibilityLabel("NEMUの音声会話を開始")
-                    .font(.caption.weight(.semibold))
-                }
             }
         }
         .padding()
