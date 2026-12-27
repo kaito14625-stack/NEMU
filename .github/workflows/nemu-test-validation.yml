@@ -314,6 +314,10 @@ jobs:
           grep -Fq 'let expectedGeneration = sessionGeneration' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'sessionGeneration == expectedGeneration, shouldAutoContinue' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'try await self.start(isContinuation: true)' native-companion/NEMUVoiceRecording.swift
+          grep -Fq 'guard recognizer.supportsOnDeviceRecognition else' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'audioRequest.requiresOnDeviceRecognition = true' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'case onDeviceRecognitionUnavailable' native-companion/NEMUVoiceSpeechServices.swift
+          grep -Fq 'プライバシー保護のため、オンライン認識には切り替えません。' native-companion/NEMUVoiceSpeechServices.swift
           grep -Fq 'sessionGeneration = UUID()' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'await self.finishActivity()' native-companion/NEMUVoiceRecording.swift
           grep -Fq 'shouldAutoContinue && !hasError && !isCancelled' native-companion/NEMUVoiceAutoContinuePolicy.swift
