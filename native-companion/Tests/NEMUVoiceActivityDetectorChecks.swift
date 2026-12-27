@@ -6,9 +6,10 @@ enum NEMUVoiceActivityDetectorChecks {
         try testInvalidFramesAreIgnored()
         try testSpeechStartIsReportedOnce()
         try testSilenceTimeoutIsSampleRateIndependent()
+        try testSpeechResetsSilenceTimer()
         try testNoSpeechTimeout()
         try testMaximumCaptureDuration()
-        print("NEMU voice activity detector checks: 5 passed")
+        print("NEMU voice activity detector checks: 6 passed")
     }
 
     private static func expect(_ condition: @autoclosure () -> Bool, _ message: String) throws {
@@ -23,6 +24,8 @@ enum NEMUVoiceActivityDetectorChecks {
                    "non-finite level must be ignored")
         try expect(detector.consume(level: 0, frameCount: 160, sampleRate: 0) == nil,
                    "invalid sample rate must be ignored")
+        try expect(detector.consume(level: 0, frameCount: 160, sampleRate: .infinity) == nil,
+                   "infinite sample rate must be ignored")
         try expect(detector.captureDuration == 0, "invalid frames must not advance elapsed time")
     }
 
@@ -54,6 +57,23 @@ enum NEMUVoiceActivityDetectorChecks {
                    "silence timeout should be close to 0.9 seconds")
     }
 
+    private static func testSpeechResetsSilenceTimer() throws {
+        var detector = NEMUVoiceActivityDetector()
+        _ = detector.consume(level: 0.02, frameCount: 160, sampleRate: 16_000)
+        for _ in 0..<50 {
+            _ = detector.consume(level: 0, frameCount: 160, sampleRate: 16_000)
+        }
+        try expect(detector.silentDuration > 0.49 && detector.silentDuration < 0.51,
+                   "silence timer should accumulate before renewed speech")
+        try expect(detector.consume(level: 0.02, frameCount: 160, sampleRate: 16_000) == .continueCapture,
+                   "renewed speech should continue the active turn")
+        try expect(detector.silentDuration == 0, "renewed speech must reset the silence timer")
+        for _ in 0..<50 {
+            try expect(detector.consume(level: 0, frameCount: 160, sampleRate: 16_000) == .continueCapture,
+                       "silence shorter than the threshold must not end the turn")
+        }
+    }
+
     private static func testNoSpeechTimeout() throws {
         var detector = NEMUVoiceActivityDetector()
         var event: NEMUVoiceActivityDetector.Event?
@@ -78,7 +98,5 @@ enum NEMUVoiceActivityDetectorChecks {
                    "maximum capture duration should be close to 30 seconds")
     }
 
-    enum CheckFailure: Error {
-        case failed(String)
-    }
+    enum CheckFailure: Error { case failed(String) }
 }
