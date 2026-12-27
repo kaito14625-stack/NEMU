@@ -45,16 +45,23 @@ final class NEMUVoiceCaptureService {
         let speech = NEMUJapaneseSpeechRecognizer()
         try await speech.authorize()
         NEMUVoiceConversationPipeline.shared.beginSession()
-        let attributes = NEMUVoiceActivityAttributes(sessionID: UUID().uuidString)
         let initialState = NEMUVoiceActivityAttributes.ContentState(
             phase: "starting", message: "音声セッションを準備しています", capturedBufferCount: 0, updatedAt: .now
         )
-        let newActivity = try Activity.request(
-            attributes: attributes,
-            content: ActivityContent(state: initialState, staleDate: Date.now.addingTimeInterval(60)),
-            pushType: nil
-        )
-        activity = newActivity
+        if let existingActivity = activity {
+            // Preserve the same system surface during the next listening turn.
+            await existingActivity.update(
+                ActivityContent(state: initialState, staleDate: Date.now.addingTimeInterval(60))
+            )
+        } else {
+            let attributes = NEMUVoiceActivityAttributes(sessionID: UUID().uuidString)
+            let newActivity = try Activity.request(
+                attributes: attributes,
+                content: ActivityContent(state: initialState, staleDate: Date.now.addingTimeInterval(60)),
+                pushType: nil
+            )
+            activity = newActivity
+        }
 
         do {
             let session = AVAudioSession.sharedInstance()
@@ -84,12 +91,14 @@ final class NEMUVoiceCaptureService {
                     Task { @MainActor [weak self] in
                         guard let self else { return }
                         self.speechService = nil
-                        await self.finishActivity()
+                        // Reuse the Live Activity across successful turns to avoid a visible gap.
+                        await self.finishActivity(endingActivity: false)
                         guard NEMUVoiceAutoContinuePolicy.shouldRestart(
                             shouldAutoContinue: self.shouldAutoContinue,
                             hasError: NEMUVoiceConversationPipeline.shared.lastError != nil,
                             isCancelled: NEMUVoiceConversationPipeline.shared.isSessionCancelled
                         ) else {
+                            await self.finishActivity()
                             return
                         }
                         do {
@@ -99,6 +108,7 @@ final class NEMUVoiceCaptureService {
                             NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(
                                 "次の聞き取りを開始できませんでした: \(error.localizedDescription)"
                             )
+                            await self.finishActivity()
                         }
                     }
                 },
@@ -238,7 +248,7 @@ final class NEMUVoiceCaptureService {
         return sqrt(sum / count)
     }
 
-    private func finishActivity() async {
+    private func finishActivity(endingActivity: Bool = true) async {
         // Recognition can fail before VAD/user-stop closes the input engine.
         // Tear down the producer first so no microphone tap survives the Live Activity.
         isStopping = true
@@ -262,6 +272,12 @@ final class NEMUVoiceCaptureService {
             capturedBufferCount: capturedBufferCount,
             updatedAt: .now
         )
+        guard endingActivity else {
+            await activity.update(
+                ActivityContent(state: finalState, staleDate: Date.now.addingTimeInterval(60))
+            )
+            return
+        }
         await activity.end(
             ActivityContent(state: finalState, staleDate: nil),
             dismissalPolicy: .immediate
