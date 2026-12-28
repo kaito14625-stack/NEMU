@@ -99,18 +99,15 @@ enum NEMUVoiceMemoryError: LocalizedError {
 
 final class NEMUVoiceMemoryStore {
     static let shared = NEMUVoiceMemoryStore()
-    static let appGroupIdentifier = "group.com.kaito14625stack.nemu"
     private let fileName = "nemu-voice-memory-v1.json"
     private let fileManager = FileManager.default
     private init() {}
 
     private var snapshotURL: URL? {
-        guard let container = fileManager.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroupIdentifier) else {
+        guard let container = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
             return nil
         }
-        return container.appendingPathComponent("Library", isDirectory: true)
-            .appendingPathComponent("Application Support", isDirectory: true)
-            .appendingPathComponent("NEMU", isDirectory: true)
+        return container.appendingPathComponent("NEMU", isDirectory: true)
             .appendingPathComponent(fileName, isDirectory: false)
     }
 

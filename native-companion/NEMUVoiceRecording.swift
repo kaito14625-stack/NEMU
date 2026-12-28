@@ -435,7 +435,10 @@ enum NEMUVoiceCaptureError: LocalizedError {
     }
 }
 
-struct NEMUStartVoiceRecordingIntent: AudioRecordingIntent {
+/// LiveActivityIntent forces execution in the main app process. The native voice
+/// singleton and TEST WebView memory store therefore share the app container without
+/// an App Group entitlement or a separate paid capability.
+struct NEMUStartVoiceRecordingIntent: AudioRecordingIntent, LiveActivityIntent {
     static var title: LocalizedStringResource = "NEMU音声会話を開始"
     static var description = IntentDescription("NEMUの音声セッションを開始します。録音中はLive Activityを表示します。")
     static var openAppWhenRun: Bool = false

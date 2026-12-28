@@ -1344,7 +1344,7 @@ function publishNativeMemorySnapshot(){
   const clean=(v,n=240)=>String(v??"").replace(/\s+/g," ").trim().slice(0,n);
   const list=(v,n=8,m=100)=>Array.isArray(v)?v.map(x=>clean(x,m)).filter(Boolean).slice(0,n):[];
   handler.postMessage({
-   schemaVersion:1,updatedAt:new Date().toISOString(),
+   schemaVersion:1,updatedAt:new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
    profile:{name:clean(memory?.name,40),nameReading:clean(memory?.nameReading,40),
     likes:list(memory?.likes,8,80),hobbies:list(memory?.hobbies,8,80),
     facts:list(memory?.facts,8,160),goals:list(memory?.goals,6,160)},

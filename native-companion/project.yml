@@ -32,7 +32,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kaito14625stack.nemu
-        CODE_SIGN_ENTITLEMENTS: NEMU.entitlements
         PRODUCT_NAME: NEMU TEST
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "NEMUとの音声会話にマイクを使用します。"
@@ -59,7 +58,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kaito14625stack.nemu.widget
-        CODE_SIGN_ENTITLEMENTS: NEMUWidget.entitlements
         PRODUCT_NAME: NEMU Widget
         GENERATE_INFOPLIST_FILE: NO
         SKIP_INSTALL: YES

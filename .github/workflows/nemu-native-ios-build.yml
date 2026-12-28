@@ -128,9 +128,8 @@ jobs:
           widget_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")"
           test "$app_id" = "com.kaito14625stack.nemu"
           test "$widget_id" = "com.kaito14625stack.nemu.widget"
-          plutil -lint NEMU.entitlements NEMUWidget.entitlements
-          /usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' NEMU.entitlements | grep -Fx 'group.com.kaito14625stack.nemu'
-          /usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' NEMUWidget.entitlements | grep -Fx 'group.com.kaito14625stack.nemu'
+          grep -F 'struct NEMUStartVoiceRecordingIntent: AudioRecordingIntent, LiveActivityIntent' NEMUVoiceRecording.swift
+          grep -F 'struct NEMUStopVoiceRecordingIntent: LiveActivityIntent' NEMUVoiceRecording.swift
           case "$app_id:$widget_id" in
             *com.example*) echo "Placeholder bundle identifier detected" >&2; exit 1 ;;
           esac
@@ -184,7 +183,7 @@ jobs:
             echo "Widget bundle ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")"
             echo "Minimum iOS: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")"
             echo "Signing: DISABLED — this artifact is not installable"
-            echo "App Group: group.com.kaito14625stack.nemu (requires matching provisioning capability)"
+            echo "Memory sharing: main-app process via LiveActivityIntent; no App Group entitlement required"
             echo
             echo "SHA-256:"
             shasum -a 256 "$app/NEMU TEST" "$widget/NEMU Widget"
@@ -195,9 +194,9 @@ jobs:
           A registered App ID, Apple signing certificate, and matching provisioning profiles
           are still required for a signed device build.
           The TEST WebView sends a bounded memory snapshot to the native host through a
-          same-origin message handler. Native voice reads the snapshot from App Group
-          group.com.kaito14625stack.nemu. A matching App Group capability must be enabled
-          for the App ID and authorized by provisioning profiles before installation.
+          same-origin message handler. AudioRecordingIntent also conforms to LiveActivityIntent,
+          which makes iOS execute the voice action in the main app process. The WebView and
+          voice AI therefore use the same app-container file without an App Group capability.
           EOF
           cp /tmp/nemu-iphoneos-build.log "$out/" 2>/dev/null || true
 
