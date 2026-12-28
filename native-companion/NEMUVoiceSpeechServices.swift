@@ -264,6 +264,10 @@ final class NEMUVoiceConversationPipeline: NSObject {
 
     func cancelSession() {
         isSessionCancelled = true
+        // Cancel an in-flight on-device generation immediately when the user stops
+        // or iOS interrupts the session; do not leave model work running in background.
+        generationTask?.cancel()
+        generationTask = nil
         turnState.stop()
         stopSpeaking()
     }
