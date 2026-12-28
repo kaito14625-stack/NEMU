@@ -163,7 +163,7 @@ struct NEMUVoiceLiveActivityWidget: Widget {
                     Image(systemName: "mic.fill").foregroundStyle(.cyan)
                     Text("NEMU 音声セッション").font(.headline)
                     Spacer()
-                    Text(context.state.phase == "listening" ? "聞き取り中" : context.state.phase)
+                    Text(NEMUWidgetPresenceState.displayLabel(forPhase: context.state.phase))
                         .font(.caption)
                 }
                 Text(context.state.message)
