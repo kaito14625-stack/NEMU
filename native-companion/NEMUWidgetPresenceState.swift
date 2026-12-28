@@ -1,6 +1,6 @@
 import Foundation
 
-/// Pure mapping from the system-owned Live Activity phase to the Home Screen widget state.
+/// Pure mapping from the system-owned Live Activity phase to Home Screen presentation.
 enum NEMUWidgetPresenceState {
     static func resolve(
         phase: String,
@@ -22,6 +22,21 @@ enum NEMUWidgetPresenceState {
             return "error"
         default:
             return "idle"
+        }
+    }
+
+    /// Converts internal phases to short Japanese labels; never expose raw phase keys.
+    static func displayLabel(forPhase phase: String) -> String {
+        switch phase {
+        case "starting": return "準備中"
+        case "listening": return "聞き取り中"
+        case "transcribing": return "文字に変換中"
+        case "thinking": return "考え中…"
+        case "speaking": return "返答中"
+        case "completed": return "完了"
+        case "error": return "エラー"
+        case "stopped": return "停止"
+        default: return "待機中"
         }
     }
 }
