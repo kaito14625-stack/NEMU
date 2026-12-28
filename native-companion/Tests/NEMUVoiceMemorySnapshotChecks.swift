@@ -36,7 +36,7 @@ enum NEMUVoiceMemorySnapshotChecks {
         let safe = try NEMUVoiceMemorySnapshot.decode(messageBody: bounded)
         try expect(safe.recentTurns[0].text.count == 320, "turn text must be bounded")
         let manyTurns = (0..<6).reduce(snapshot) { value, index in
-            value.appendingNativeConversation(userText: "質問\\(index)", reply: "回答\\(index)")
+            value.appendingNativeConversation(userText: "質問\(index)", reply: "回答\(index)")
         }
         try expect(manyTurns.nativeRecentTurns?.count == 8, "native history must cap at the latest eight entries")
         try expect(manyTurns.nativeRecentTurns?.suffix(2).first?.text == "質問5", "native history must retain newest turns in order")
