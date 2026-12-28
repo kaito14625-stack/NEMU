@@ -4130,6 +4130,10 @@ function speak(text){
    SPEECH RECOGNITION
 ========================================= */
 
+function shouldAutoSubmitVoiceTranscript(transcript,isSending){
+ return typeof transcript==="string"&&transcript.trim().length>0&&!isSending;
+}
+
 function setupMic(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 
@@ -4142,12 +4146,14 @@ function setupMic(){
  recognition.lang="ja-JP";
  recognition.interimResults=true;
  recognition.continuous=false;
+ let finalTranscript="";
 
  recognition.onstart=()=>{
+  finalTranscript="";
   listening=true;
   setMood("listening");
   $("micButton").textContent="🔴";
-  $("searchStatus").textContent="聞いているよ…";
+  $("searchStatus").textContent="聞いているよ…話し終えると自動で返事をするね。";
   pauseSelfLearning();
  };
 
@@ -4157,18 +4163,22 @@ function setupMic(){
 
   for(let i=e.resultIndex;i<e.results.length;i++){
    const transcript=e.results[i][0].transcript;
-
    if(e.results[i].isFinal)finalText+=transcript;
    else interim+=transcript;
   }
 
-  if(finalText)$("input").value=finalText;
-  else if(interim)$("input").placeholder=interim;
+  if(finalText){
+   finalTranscript+=finalText;
+   $("input").value=finalTranscript;
+   $("input").placeholder="認識しました。返答を準備しています…";
+  }else if(interim){
+   $("input").placeholder=interim;
+  }
  };
 
  recognition.onerror=e=>{
-  $("searchStatus").textContent=
-   "音声入力エラー："+e.error;
+  finalTranscript="";
+  $("searchStatus").textContent="音声入力エラー："+e.error;
  };
 
  recognition.onend=()=>{
@@ -4176,12 +4186,28 @@ function setupMic(){
   $("micButton").textContent="🎙️";
   $("input").placeholder="NEMUに話しかけてみて...";
 
+  const completedTranscript=finalTranscript.trim();
+  finalTranscript="";
   finishMood();
   selfLearningLastInteraction=Date.now();
   scheduleSelfLearning();
+
+  // Turn a completed speech-recognition result into a real NEMU turn.
+  // The existing sendMessage path persists the conversation and speaks the reply
+  // when voiceOn is enabled. Never submit an empty or already-running turn.
+  if(shouldAutoSubmitVoiceTranscript(completedTranscript,sending)){
+   const input=$("input");
+   if(input){
+    input.value=completedTranscript;
+    resizeChatInput();
+    $("searchStatus").textContent="聞き取ったよ。NEMUが返事を考えているね…";
+    setTimeout(()=>{
+     if(!sending&&$("input")?.value.trim()===completedTranscript)sendMessage();
+    },100);
+   }
+  }
  };
 }
-
 /* =========================================
    DIARY / TASKS
 ========================================= */
@@ -8648,6 +8674,8 @@ function runTests(){
  test("返信確定後の例外でも保存確認前に中断マーカーを消さない",()=>sendMessage.toString().includes("const committedRecoverySaved=Core.persist()")&&sendMessage.toString().includes("Committed conversation could not be confirmed in storage"));
  test("回転計算の自己テストが利用者の入力状態を保存・復元する",()=>window.NEMU_ROTATIONAL_CHAT_3680_API?.selfTest?.toString().includes("const snapshot=localStorage.getItem(KEY)")&&window.NEMU_ROTATIONAL_CHAT_3680_API?.selfTest?.toString().includes("localStorage.setItem(KEY,snapshot)"));
  test("LLM再起動時に既存モデル保存データを削除しない",()=>LLM.load.toString().includes("保存済みモデルデータは削除していません")&&LLM.load.toString().includes("indexeddb"));
+ test("音声認識の確定結果を自動送信する",()=>shouldAutoSubmitVoiceTranscript("こんにちは",false)&&!shouldAutoSubmitVoiceTranscript("   ",false)&&!shouldAutoSubmitVoiceTranscript("こんにちは",true));
+ test("音声認識終了後に既存会話処理へ引き渡す",()=>setupMic.toString().includes("completedTranscript")&&setupMic.toString().includes("sendMessage()"));
  test("音声割り込み時に発話状態を解除",()=>speak.toString().includes('event?.error==="interrupted"){finish();return;}'));
  test("音声API例外時に次の文節へ進む",()=>speak.toString().includes("Speech segment failed")&&speak.toString().includes("setTimeout(next,80)"));
  test("画像スタジオがCanvas描画とモード選択を備える",()=>typeof drawArtwork==="function"&&!!$("artCanvas")&&!!$("artMode"));
