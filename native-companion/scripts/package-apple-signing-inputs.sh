@@ -35,8 +35,21 @@ read -r -s -p "Enter the export password for the Apple Development .p12: " P12_P
 printf '\n'
 export P12_PASSWORD
 openssl pkcs12 -in "$P12" -clcerts -nokeys -passin env:P12_PASSWORD -out "$WORK/certificate.pem"
-openssl pkcs12 -in "$P12" -nocerts -noout -passin env:P12_PASSWORD >/dev/null
+openssl pkcs12 -in "$P12" -nocerts -nodes -passin env:P12_PASSWORD -out "$WORK/private-key.pem"
+chmod 600 "$WORK/private-key.pem"
+openssl x509 -in "$WORK/certificate.pem" -checkend 0 -noout
+openssl x509 -in "$WORK/certificate.pem" -subject -nameopt RFC2253 -noout | grep -F "CN=Apple Development:" >/dev/null || {
+  echo "The P12 does not contain an Apple Development certificate." >&2
+  exit 1
+}
+openssl x509 -in "$WORK/certificate.pem" -pubkey -noout | openssl pkey -pubin -outform DER -out "$WORK/certificate-public.der"
+openssl pkey -in "$WORK/private-key.pem" -pubout -outform DER -out "$WORK/private-key-public.der"
+cmp -s "$WORK/certificate-public.der" "$WORK/private-key-public.der" || {
+  echo "The P12 private key does not match its Apple Development certificate." >&2
+  exit 1
+}
 openssl x509 -in "$WORK/certificate.pem" -outform DER -out "$WORK/certificate.der"
+rm -f "$WORK/private-key.pem" "$WORK/certificate-public.der" "$WORK/private-key-public.der"
 
 security cms -D -i "$APP_PROFILE" > "$WORK/app.plist"
 security cms -D -i "$WIDGET_PROFILE" > "$WORK/widget.plist"
