@@ -1,0 +1,62 @@
+name: NEMU signing contract validation (TEST only)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/nemu-native-ios-signing.yml"
+      - ".github/workflows/nemu-signing-contract.yml"
+      - "native-companion/project.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-signing-contract:
+    name: Validate signing workflow structure without credentials
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout TEST source
+        uses: actions/checkout@v4
+
+      - name: Parse workflow and XcodeGen YAML
+        run: |
+          set -euo pipefail
+          ruby -e 'require "yaml"; ARGV.each { |path| YAML.parse_file(path); puts "YAML syntax OK: #{path}" }' \
+            .github/workflows/nemu-native-ios-signing.yml \
+            .github/workflows/nemu-signing-contract.yml \
+            native-companion/project.yml
+
+      - name: Check signing safety invariants
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          workflow = Path(".github/workflows/nemu-native-ios-signing.yml").read_text()
+          project = Path("native-companion/project.yml").read_text()
+
+          required = {
+              "manual dispatch only": "on:\\n  workflow_dispatch:" in workflow,
+              "app profile bundle ID": "com.kaito14625stack.nemu" in workflow,
+              "widget profile bundle ID": "com.kaito14625stack.nemu.widget" in workflow,
+              "development profile gate": "get-task-allow" in workflow,
+              "device UDID membership gate": "ProvisionedDevices" in workflow,
+              "certificate authorized by both profiles": "DeveloperCertificates" in workflow,
+              "distinct target profiles": '[[ "$app_uuid" != "$widget_uuid" ]]' in workflow,
+              "app signature Team ID verification": 'TeamIdentifier=$APPLE_TEAM_ID' in workflow,
+              "widget signature Team ID verification": workflow.count('TeamIdentifier=$APPLE_TEAM_ID') >= 2,
+              "exact-profile cleanup": 'rm -f "$profile_dir/$APP_PROFILE_UUID.mobileprovision"' in workflow and 'rm -f "$profile_dir/$WIDGET_PROFILE_UUID.mobileprovision"' in workflow,
+              "no wildcard provisioning-profile deletion": 'rm -f "$profile_dir/"*.mobileprovision' not in workflow,
+              "manual signing for app and widget": project.count("CODE_SIGN_STYLE: Manual") == 2,
+              "team placeholder for app and widget": project.count('DEVELOPMENT_TEAM: "$(NEMU_TEAM_ID)"') == 2,
+          }
+          for label, passed in required.items():
+              print(("PASS" if passed else "FAIL") + ": " + label)
+          failed = [label for label, passed in required.items() if not passed]
+          if failed:
+              raise SystemExit("Signing contract checks failed: " + ", ".join(failed))
+          print(f"All {len(required)} signing contract checks passed. No credentials were accessed.")
+          PY
