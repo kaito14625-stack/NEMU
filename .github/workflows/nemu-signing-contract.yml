@@ -52,6 +52,8 @@ jobs:
               "widget signature Team ID verification": workflow.count('TeamIdentifier=$APPLE_TEAM_ID') >= 2,
               "exact-profile cleanup": 'rm -f "$profile_dir/$APP_PROFILE_UUID.mobileprovision"' in workflow and 'rm -f "$profile_dir/$WIDGET_PROFILE_UUID.mobileprovision"' in workflow,
               "no wildcard provisioning-profile deletion": 'rm -f "$profile_dir/"*.mobileprovision' not in workflow,
+              "refuse to overwrite runner app profile": '[[ ! -e "$app_profile_path" ]]' in workflow,
+              "refuse to overwrite runner widget profile": '[[ ! -e "$widget_profile_path" ]]' in workflow,
               "manual signing for app and widget": project.count("CODE_SIGN_STYLE: Manual") == 2,
               "team placeholder for app and widget": project.count('DEVELOPMENT_TEAM: "$(NEMU_TEAM_ID)"') == 2,
               "Xcode archive signing enabled": "CODE_SIGNING_ALLOWED=YES" in workflow and "archive" in workflow,
