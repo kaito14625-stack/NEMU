@@ -32,10 +32,29 @@ jobs:
             if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
           done
           if (( ${#missing[@]} )); then
-            printf 'Signing is not configured. Missing GitHub Actions secrets: %s\n' "${missing[*]}" >&2
-            echo "No signing credentials were read or modified. Add valid Apple Development signing material before rerunning." >&2
+            {
+              echo "## NEMU TEST signing readiness"
+              echo ""
+              echo "**Status: blocked — Apple-issued signing assets are not configured.**"
+              echo ""
+              echo "Missing secret names (values are never printed):"
+              for name in "${missing[@]}"; do echo "- `$name`"; done
+              echo ""
+              echo "Follow [the credential setup guide](https://github.com/kaito14625-stack/NEMU/blob/main/native-companion/APPLE_SIGNING_CREDENTIAL_SETUP.md)."
+              echo "Apple must issue the certificate and profiles; this workflow cannot create a Personal Team identity."
+              echo ""
+              echo "No signing credential values were read, changed, or exposed by this preflight."
+            } >> "$GITHUB_STEP_SUMMARY"
+            printf 'Signing is not configured. Missing GitHub Actions secrets: %s\\n' "${missing[*]}" >&2
+            echo "No signing credentials were read or modified. Follow native-companion/APPLE_SIGNING_CREDENTIAL_SETUP.md." >&2
             exit 1
           fi
+          {
+            echo "## NEMU TEST signing readiness"
+            echo ""
+            echo "**Status: all six required secret names are present.**"
+            echo "The workflow will now validate Apple-issued assets; presence alone does not prove validity."
+          } >> "$GITHUB_STEP_SUMMARY"
           if [[ ! "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
             echo "APPLE_TEAM_ID must be the 10-character Apple Team ID." >&2
             exit 1
