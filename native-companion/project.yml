@@ -55,6 +55,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kaito14625stack.nemu.widget
         PRODUCT_NAME: NEMU Widget
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
         SKIP_INSTALL: YES
         APPLICATION_EXTENSION_API_ONLY: YES
 schemes:
