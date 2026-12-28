@@ -1,6 +1,10 @@
 name: NEMU native iOS signing (TEST only)
 
 on:
+  push:
+    paths:
+      - ".github/workflows/nemu-native-ios-signing.yml"
+      - "native-companion/project.yml"
   workflow_dispatch:
 
 permissions:
@@ -8,6 +12,7 @@ permissions:
 
 jobs:
   signed-device-build:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     name: Validate credentials, sign, and export TEST IPA
     runs-on: macos-26
     timeout-minutes: 35
@@ -17,8 +22,8 @@ jobs:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       NEMU_APP_PROVISIONING_PROFILE_BASE64: ${{ secrets.NEMU_APP_PROVISIONING_PROFILE_BASE64 }}
       NEMU_WIDGET_PROVISIONING_PROFILE_BASE64: ${{ secrets.NEMU_WIDGET_PROVISIONING_PROFILE_BASE64 }}
+      NEMU_DEVICE_UDID: ${{ secrets.NEMU_DEVICE_UDID }}
       KEYCHAIN_PATH: ${{ runner.temp }}/nemu-signing.keychain-db
-      KEYCHAIN_PASSWORD: ${{ runner.temp }}-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Checkout TEST source
         uses: actions/checkout@v4
@@ -28,16 +33,20 @@ jobs:
         run: |
           set -euo pipefail
           missing=()
-          for name in APPLE_CERTIFICATE_P12_BASE64 APPLE_CERTIFICATE_PASSWORD APPLE_TEAM_ID NEMU_APP_PROVISIONING_PROFILE_BASE64 NEMU_WIDGET_PROVISIONING_PROFILE_BASE64; do
+          for name in APPLE_CERTIFICATE_P12_BASE64 APPLE_CERTIFICATE_PASSWORD APPLE_TEAM_ID NEMU_APP_PROVISIONING_PROFILE_BASE64 NEMU_WIDGET_PROVISIONING_PROFILE_BASE64 NEMU_DEVICE_UDID; do
             if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
           done
           if (( ${#missing[@]} )); then
-            printf 'Signing is not configured. Missing GitHub Actions secrets: %s\\n' "${missing[*]}" >&2
+            printf 'Signing is not configured. Missing GitHub Actions secrets: %s\n' "${missing[*]}" >&2
             echo "No signing credentials were read or modified. Add valid Apple Development signing material before rerunning." >&2
             exit 1
           fi
           if [[ ! "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
             echo "APPLE_TEAM_ID must be the 10-character Apple Team ID." >&2
+            exit 1
+          fi
+          if [[ ! "$NEMU_DEVICE_UDID" =~ ^[A-Fa-f0-9-]{20,40}$ ]]; then
+            echo "NEMU_DEVICE_UDID format is invalid." >&2
             exit 1
           fi
 
@@ -55,15 +64,14 @@ jobs:
 
           validate_profile() {
             local plist="$1" expected="$2" label="$3"
-            local uuid team appid devices
+            local uuid team appid
             uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$plist")
             team=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$plist")
             appid=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$plist")
-            devices=$(/usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' "$plist" 2>/dev/null || true)
             [[ "$team" == "$APPLE_TEAM_ID" ]] || { echo "$label profile Team ID mismatch" >&2; return 1; }
             [[ "$appid" == "$APPLE_TEAM_ID.$expected" ]] || { echo "$label profile App ID mismatch" >&2; return 1; }
             [[ -n "$devices" ]] || { echo "$label profile has no registered-device list; a development profile is required" >&2; return 1; }
-            python3 - "$plist" "$label" <<'PY'
+            python3 - "$plist" "$label" "$NEMU_DEVICE_UDID" <<'PY'
           import datetime, plistlib, sys
           with open(sys.argv[1], "rb") as stream:
               profile = plistlib.load(stream)
@@ -72,6 +80,8 @@ jobs:
               expiry = expiry.replace(tzinfo=datetime.timezone.utc)
           if expiry <= datetime.datetime.now(datetime.timezone.utc):
               raise SystemExit(sys.argv[2] + " provisioning profile has expired")
+          if sys.argv[3] not in profile.get("ProvisionedDevices", []):
+              raise SystemExit(sys.argv[2] + " provisioning profile does not include the configured iPhone UDID")
           PY
             echo "$uuid"
           }
@@ -83,6 +93,12 @@ jobs:
           echo "app_uuid=$app_uuid" >> "$GITHUB_OUTPUT"
           echo "widget_uuid=$widget_uuid" >> "$GITHUB_OUTPUT"
           echo "Validated matching app and widget development profiles for the configured team."
+
+      - name: Generate one-time keychain password
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "KEYCHAIN_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
 
       - name: Import Apple Development certificate into temporary keychain
         shell: bash
