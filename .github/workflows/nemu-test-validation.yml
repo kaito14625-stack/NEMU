@@ -114,10 +114,22 @@ jobs:
               raise SystemExit('Widget does not read the system-owned Live Activity state')
           if 'reloadTimelines(ofKind: "NEMUHomeCompanion")' not in voice:
               raise SystemExit('Native voice state does not request a widget timeline refresh')
-          for path in ('native-companion/NEMUApp.entitlements', 'native-companion/NEMUWidget.entitlements', 'native-companion/NEMUBridgeHandler.swift'):
+          for path in ('native-companion/NEMUApp.entitlements', 'native-companion/NEMUBridgeHandler.swift'):
               if Path(path).exists():
-                  raise SystemExit(f'Obsolete App Group scaffold remains: {path}')
-          print('Native identifiers and App Group-free ActivityKit state handoff verified.')
+                  raise SystemExit(f'Obsolete legacy App Group scaffold remains: {path}')
+          for path in ('native-companion/NEMU.entitlements', 'native-companion/NEMUWidget.entitlements'):
+              with Path(path).open('rb') as source:
+                  entitlements = plistlib.load(source)
+              groups = entitlements.get('com.apple.security.application-groups', [])
+              if groups != ['group.com.kaito14625stack.nemu']:
+                  raise SystemExit(f'{path}: shared App Group identifier mismatch')
+          memory_source = Path('native-companion/NEMUVoiceMemoryContext.swift').read_text()
+          host_source = Path('native-companion/NEMUCompanionHost.swift').read_text()
+          if 'nemuMemorySnapshot' not in memory_source and 'nemuMemorySnapshot' not in host_source:
+              raise SystemExit('Native memory bridge handler is missing')
+          if 'NEMUVoiceMemoryContext.swift' not in project:
+              raise SystemExit('Native memory snapshot source is not included in the app target')
+          print('Native identifiers, App Group memory bridge, and ActivityKit state handoff verified.')
           PY
           echo "Native companion starter contract verified (source checks only; not an iOS build)."
 
