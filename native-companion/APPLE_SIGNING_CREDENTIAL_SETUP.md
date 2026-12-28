@@ -13,6 +13,25 @@ Apple documents two relevant facts:
 
 **Current constraint:** with an iPhone only, no Mac/Xcode access, and no paid Apple Developer Program membership, there is no supported route identified for generating the Personal Team certificate/private key and device-specific profiles needed by this native IPA workflow. A GitHub runner cannot create the Personal Team identity on your behalf. A one-time session on a trusted Mac with Xcode is the lowest-cost Apple-supported route; it can use a free Personal Team, but the assets are short-lived. A paid membership is not assumed or required by this guide.
 
+
+## Cloud macOS route when the owner has only an iPhone
+
+A cloud Mac removes the need to own a Mac, but it does **not** automatically remove the need for a computer-side connection to the iPhone.
+
+- GitHub-hosted macOS runners are suitable for the repeatable build/sign stage after a valid certificate/private key and provisioning profiles have been created. GitHub's documented workflow imports a P12 certificate and provisioning profile from Actions secrets. A runner cannot invent the user's Apple identity or register a Personal Team device without the required Apple-side setup.
+- MacinCloud documents that connecting a physical iPhone/USB device to its server requires a **Dedicated** plan plus a third-party USB-redirection application. Its Managed and Pay-As-You-Go plans instead recommend TestFlight or exporting an already provisioned build. TestFlight distribution requires the appropriate paid Apple Developer Program membership; it is not a free Personal Team workaround.
+- USB-redirection tools require a supported client computer where the USB device is physically connected. An iPhone running a remote-desktop client is not equivalent to a Windows/macOS/Linux USB-redirection host. NoMachine explicitly documents iOS as a remote-desktop client; its USB-forwarding documentation does not establish an iPhone-only USB-host route.
+- Therefore, with the current constraints (iPhone only, no owned or borrowed computer, no paid Apple Developer Program membership), a cloud Mac by itself is **not yet a verified end-to-end route** to create a free Personal Team signing identity and register this iPhone. Do not rent a cloud Mac or buy a USB-redirection subscription on the assumption that it will work.
+
+### Decision gate before any cloud Mac purchase
+
+1. Keep using GitHub-hosted macOS for unsigned builds and automated source validation; this part already works.
+2. Do not pay for a cloud Mac until the provider confirms in writing that its service can register a real iPhone for Xcode Personal Team signing when the customer has only an iPhone and no local USB-host computer.
+3. If that cannot be confirmed, the remaining fully supported paths are either (a) a one-time trusted computer session with Xcode and a direct iPhone connection, or (b) a paid Apple Developer Program distribution workflow that can be provisioned without a local USB session. Neither is being purchased or enabled automatically.
+4. Never send Apple Account credentials, verification codes, private keys, P12 files, or provisioning profiles to ChatGPT or a cloud provider's support staff.
+
+This section is a feasibility boundary, not a request for the user to rent a service. NEMU TEST and production remain separate.
+
 ## One-time trusted-Mac route (free Personal Team)
 
 1. On a trusted Mac, install a current Xcode version and open Xcode → Settings → Accounts. Sign in to your Apple Account **only on that Mac** and confirm that Xcode shows your **Personal Team**. Do not send your Apple Account password or verification codes to anyone.
