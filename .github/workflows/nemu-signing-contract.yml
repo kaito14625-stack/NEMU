@@ -71,6 +71,10 @@ jobs:
               "exported profile certificate authorization rechecked": 'cert_hash not in allowed' in workflow,
               "exported executable app IDs rechecked": 'signed_entitlements.get("application-identifier") != expected_app_id' in workflow,
               "exported executable development entitlement rechecked": 'signed_entitlements.get("get-task-allow") is not True' in workflow,
+              "exported app profile cleanup on failure": '"$RUNNER_TEMP/exported-app-profile.plist"' in workflow,
+              "exported widget profile cleanup on failure": '"$RUNNER_TEMP/exported-widget-profile.plist"' in workflow,
+              "exported entitlement cleanup on failure": '"$RUNNER_TEMP/exported-widget-entitlements.plist"' in workflow and '"$RUNNER_TEMP/exported-app-entitlements.plist"' in workflow,
+              "exported certificate material cleanup on failure": '"$RUNNER_TEMP/exported-check.p12"' in workflow and '"$RUNNER_TEMP/exported-check.pem"' in workflow and '"$RUNNER_TEMP/exported-check.der"' in workflow,
           }
           for label, passed in required.items():
               print(("PASS" if passed else "FAIL") + ": " + label)
