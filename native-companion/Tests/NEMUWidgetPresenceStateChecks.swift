@@ -40,6 +40,24 @@ enum NEMUWidgetPresenceStateChecks {
             precondition(actual == expected, "label for \(phase): expected \(expected), got \(actual)")
         }
 
-        print("NEMU widget presence checks passed: 10 state cases + 9 Japanese phase labels.")
+        precondition(
+            NEMUWidgetPresenceState.speechBubbleMessage(forPhase: "speaking", message: "こんにちは") == "こんにちは",
+            "speaking reply should appear in the speech bubble"
+        )
+        precondition(
+            NEMUWidgetPresenceState.speechBubbleMessage(forPhase: "listening", message: "こんにちは") == nil,
+            "speech bubble must disappear outside voice playback"
+        )
+        precondition(
+            NEMUWidgetPresenceState.speechBubbleMessage(forPhase: "speaking", message: "  \n ") == nil,
+            "empty speech bubble must be suppressed"
+        )
+        let longReply = String(repeating: "あ", count: 300)
+        precondition(
+            NEMUWidgetPresenceState.speechBubbleMessage(forPhase: "speaking", message: longReply)?.count == 240,
+            "speech bubble must stay within its display limit"
+        )
+
+        print("NEMU widget presence checks passed: 10 state cases + 9 Japanese labels + 4 speech bubble cases.")
     }
 }

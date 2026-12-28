@@ -94,8 +94,11 @@ struct NEMUHomeCompanionWidgetView: View {
                     Text("NEMU")
                         .font(.headline)
                         .foregroundStyle(.white)
-                    if entry.state == "speaking", !entry.message.isEmpty {
-                        Text(entry.message)
+                    if let speechBubble = NEMUWidgetPresenceState.speechBubbleMessage(
+                        forPhase: entry.state,
+                        message: entry.message
+                    ) {
+                        Text(speechBubble)
                             .font(.caption)
                             .foregroundStyle(.white)
                             .lineLimit(family == .systemMedium ? 3 : 2)
@@ -104,7 +107,7 @@ struct NEMUHomeCompanionWidgetView: View {
                                 Color.white.opacity(0.14),
                                 in: RoundedRectangle(cornerRadius: 10, style: .continuous)
                             )
-                            .accessibilityLabel("NEMUの返答: " + entry.message)
+                            .accessibilityLabel("NEMUの返答: " + speechBubble)
                     } else {
                         Text(stateLabel)
                             .font(.caption)
