@@ -110,8 +110,15 @@ jobs:
           # can identify either profile even if the second copy fails.
           echo "app_uuid=$app_uuid" >> "$GITHUB_OUTPUT"
           echo "widget_uuid=$widget_uuid" >> "$GITHUB_OUTPUT"
-          cp "$work/app.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$app_uuid.mobileprovision"
-          cp "$work/widget.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$widget_uuid.mobileprovision"
+          profile_dir="$HOME/Library/MobileDevice/Provisioning Profiles"
+          app_profile_path="$profile_dir/$app_uuid.mobileprovision"
+          widget_profile_path="$profile_dir/$widget_uuid.mobileprovision"
+          # Never overwrite runner-provided profile files: cleanup owns only files
+          # this workflow has positively established were absent before install.
+          [[ ! -e "$app_profile_path" ]] || { echo "App profile UUID already exists on runner; refusing to overwrite it" >&2; exit 1; }
+          [[ ! -e "$widget_profile_path" ]] || { echo "Widget profile UUID already exists on runner; refusing to overwrite it" >&2; exit 1; }
+          cp "$work/app.mobileprovision" "$app_profile_path"
+          cp "$work/widget.mobileprovision" "$widget_profile_path"
           rm -f "$work/signing-certificate.p12" "$work/signing-certificate.pem" "$work/signing-certificate.der"
           echo "Validated matching app and widget development profiles for the configured team."
 
