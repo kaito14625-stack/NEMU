@@ -33,10 +33,15 @@ final class NEMUVoiceCaptureService {
     // Invalidates an in-flight permission/setup sequence when the user stops or
     // the audio session is interrupted while start() is suspended at an await.
     private var sessionGeneration = UUID()
+    // MainActor methods can re-enter at permission and ActivityKit awaits. Reserve
+    // startup synchronously so two widget taps/continuations cannot create two engines.
+    private var startupToken: UUID?
     private init() {}
 
     func start(isContinuation: Bool = false) async throws {
-        guard audioEngine == nil else { throw NEMUVoiceCaptureError.alreadyRecording }
+        guard audioEngine == nil, startupToken == nil else {
+            throw NEMUVoiceCaptureError.alreadyRecording
+        }
         if !isContinuation {
             sessionGeneration = UUID()
             shouldAutoContinue = true
@@ -44,6 +49,12 @@ final class NEMUVoiceCaptureService {
         // Each asynchronous start attempt owns cleanup only while its generation is current.
         // A duplicate tap or explicit stop invalidates older permission/setup continuations.
         let expectedGeneration = sessionGeneration
+        let expectedStartupToken = UUID()
+        startupToken = expectedStartupToken
+        defer {
+            // A stopped/obsolete startup must not clear a newer attempt's reservation.
+            if startupToken == expectedStartupToken { startupToken = nil }
+        }
         // Treat permission, Live Activity, and audio-engine setup as one cleanup transaction.
         do {
             guard shouldAutoContinue else { throw CancellationError() }
@@ -190,6 +201,9 @@ final class NEMUVoiceCaptureService {
         if !finalizeSpeech {
             shouldAutoContinue = false
             sessionGeneration = UUID()
+            // Release the reservation immediately so an intentional retry can start
+            // while an older permission/setup await is still unwinding.
+            startupToken = nil
             NEMUVoiceConversationPipeline.shared.cancelSession()
         }
         guard !isStopping else {
