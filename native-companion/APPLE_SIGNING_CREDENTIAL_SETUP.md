@@ -16,26 +16,30 @@ Apple documents two relevant facts:
 ## One-time trusted-Mac route (free Personal Team)
 
 1. On a trusted Mac, install a current Xcode version and open Xcode → Settings → Accounts. Sign in to your Apple Account **only on that Mac** and confirm that Xcode shows your **Personal Team**. Do not send your Apple Account password or verification codes to anyone.
-2. Connect your iPhone 16e to that Mac and accept the iPhone's Trust prompt. In Xcode's Devices and Simulators window, identify the iPhone's UDID. Confirm it is the intended device.
-3. Obtain the NEMU TEST source on that Mac and generate the Xcode project from `native-companion/project.yml` using XcodeGen. The two target bundle IDs are:
-   - App: `com.kaito14625stack.nemu`
-   - Widget: `com.kaito14625stack.nemu.widget`
-4. In Xcode, temporarily use **Automatically manage signing** for both the app and Widget extension and select the Personal Team. Build/run the TEST scheme on the connected iPhone so Xcode registers the device and creates the app and extension development signing assets. This is a local setup step; do not commit changes that switch the repository's manual-signing configuration.
-5. In Xcode → Settings → Accounts → select the Personal Team → Manage Certificates, create or confirm an **Apple Development** certificate, then export that certificate **with its private key** as a password-protected `.p12`. Keep the export password private.
-6. Locate the two generated `.mobileprovision` files in `~/Library/MobileDevice/Provisioning Profiles/`. Use the profile metadata to select the profiles whose App IDs match the two bundle IDs above and whose device list contains this iPhone's UDID. Do not substitute an App Store or Ad Hoc profile.
-7. On the Mac, run the packaging helper from the repository:
+2. In Xcode → Settings → Accounts → select the Personal Team → Manage Certificates, create or confirm an **Apple Development** certificate. The Team ID is the 10-character value shown in the certificate identity, in parentheses after the certificate name (or in the certificate's OU field).
+3. Connect your iPhone 16e to that Mac, accept the iPhone's Trust prompt, enable Developer Mode if iOS requests it, and use Xcode → Window → Devices and Simulators to obtain the iPhone UDID. Confirm it is the intended device.
+4. Obtain the NEMU TEST repository on that Mac. From the repository root, run the new bootstrap helper:
+   ```bash
+   bash native-companion/scripts/bootstrap-personal-team-signing.sh \
+     "YOUR_10_CHARACTER_TEAM_ID" \
+     "YOUR_IPHONE_UDID" \
+     "$HOME/Desktop/nemu-apple-profiles"
+   ```
+   This creates a temporary copy of the native project, changes **only that temporary copy** to Xcode automatic signing, builds NEMU TEST for the connected iPhone, installs it, then locates and validates the two Apple-issued development profiles for the exact app/widget IDs, Team ID, and iPhone UDID. It copies the two profiles into the output directory. It does not edit or commit the repository's manual-signing configuration, and it does not collect your Apple Account password.
+5. In Xcode → Settings → Accounts → select the Personal Team → Manage Certificates, export the same **Apple Development** certificate **with its private key** as a password-protected `.p12`. Keep the export password private. The bootstrap helper intentionally does not export or handle the private key.
+6. Run the packaging helper using the P12 and the two profile files produced in step 4:
    ```bash
    bash native-companion/scripts/package-apple-signing-inputs.sh \
      "/path/to/AppleDevelopment.p12" \
-     "/path/to/NEMU-App.mobileprovision" \
-     "/path/to/NEMU-Widget.mobileprovision" \
+     "$HOME/Desktop/nemu-apple-profiles/NEMU-App.mobileprovision" \
+     "$HOME/Desktop/nemu-apple-profiles/NEMU-Widget.mobileprovision" \
      "YOUR_IPHONE_UDID" \
      "$HOME/Desktop/nemu-signing-secrets"
    ```
    It asks for the P12 export password without echoing it, verifies that the certificate is an unexpired Apple Development identity and that its private key matches the certificate, checks both profile identities/expiry/device membership and certificate authorization, then writes restricted-permission Base64 files locally. The extracted private key is held only in a temporary directory and removed before packaging. It does not upload anything and does not save the P12 password.
-8. In GitHub on the iPhone or Mac, open the NEMU repository → Settings → Secrets and variables → Actions → New repository secret. Add the six values listed below. Paste the P12 password separately into `APPLE_CERTIFICATE_PASSWORD`; never put it in a source file, issue, chat, or commit.
-9. Only after all six secrets are present, manually run the **NEMU native iOS signing (TEST only)** workflow. The workflow revalidates the inputs and the exported IPA's embedded app/widget signatures and profiles. A green run and the `nemu-test-signed-development-ipa` artifact are the evidence of a signed development IPA; the artifact is not proof of successful installation until installed and opened on the iPhone.
-10. Delete the local packaging directory and exported P12 from the temporary Mac when no longer needed. Remove the signing secrets from GitHub when you no longer need this test identity. Personal Team profiles expire after 7 days and must be renewed.
+7. In GitHub on the iPhone or Mac, open the NEMU repository → Settings → Secrets and variables → Actions → New repository secret. Add the six values listed below. Paste the P12 password separately into `APPLE_CERTIFICATE_PASSWORD`; never put it in a source file, issue, chat, or commit.
+8. Only after all six secrets are present, manually run the **NEMU native iOS signing (TEST only)** workflow. The workflow revalidates the inputs and the exported IPA's embedded app/widget signatures and profiles. A green run and the `nemu-test-signed-development-ipa` artifact are the evidence of a signed development IPA; the artifact is not proof of successful installation until installed and opened on the iPhone.
+9. Delete the local packaging directory, profile copies, and exported P12 from the temporary Mac when no longer needed. Remove the signing secrets from GitHub when you no longer need this test identity. Personal Team profiles expire after 7 days and must be renewed.
 
 ## Exact GitHub Actions secret names
 
