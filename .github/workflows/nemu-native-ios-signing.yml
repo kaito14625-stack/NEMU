@@ -90,6 +90,8 @@ jobs:
           [[ "$app_uuid" != "$widget_uuid" ]] || { echo "App and Widget must use distinct provisioning profiles" >&2; exit 1; }
           printf '%s' "$APPLE_CERTIFICATE_P12_BASE64" | base64 --decode > "$work/signing-certificate.p12"
           openssl pkcs12 -in "$work/signing-certificate.p12" -clcerts -nokeys -passin "pass:$APPLE_CERTIFICATE_PASSWORD" -out "$work/signing-certificate.pem"
+          openssl x509 -in "$work/signing-certificate.pem" -checkend 0 -noout
+          openssl x509 -in "$work/signing-certificate.pem" -subject -nameopt RFC2253 -noout | grep -F "OU=$APPLE_TEAM_ID"
           openssl x509 -in "$work/signing-certificate.pem" -outform DER -out "$work/signing-certificate.der"
           python3 - "$work/app.plist" "$work/widget.plist" "$work/signing-certificate.der" <<'PY'
           import hashlib, plistlib, sys
