@@ -87,6 +87,7 @@ jobs:
 
           app_uuid="$(validate_profile "$work/app.plist" 'com.kaito14625stack.nemu' 'App')"
           widget_uuid="$(validate_profile "$work/widget.plist" 'com.kaito14625stack.nemu.widget' 'Widget')"
+          [[ "$app_uuid" != "$widget_uuid" ]] || { echo "App and Widget must use distinct provisioning profiles" >&2; exit 1; }
           cp "$work/app.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$app_uuid.mobileprovision"
           cp "$work/widget.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$widget_uuid.mobileprovision"
           printf '%s' "$APPLE_CERTIFICATE_P12_BASE64" | base64 --decode > "$work/signing-certificate.p12"
@@ -201,7 +202,8 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -dv --verbose=4 "$app" 2>&1 | grep -F "TeamIdentifier=$APPLE_TEAM_ID"
           codesign --verify --strict --verbose=2 "$widget"
-          echo "Signed IPA exported and signature/bundle identifiers verified."
+          codesign -dv --verbose=4 "$widget" 2>&1 | grep -F "TeamIdentifier=$APPLE_TEAM_ID"
+          echo "Signed IPA exported; app and widget signatures, team identifiers, and bundle identifiers verified."
 
       - name: Upload signed TEST IPA (7-day retention)
         uses: actions/upload-artifact@v4
@@ -214,10 +216,15 @@ jobs:
       - name: Remove temporary signing material
         if: always()
         shell: bash
+        env:
+          APP_PROFILE_UUID: ${{ steps.profiles.outputs.app_uuid }}
+          WIDGET_PROFILE_UUID: ${{ steps.profiles.outputs.widget_uuid }}
         run: |
           set +e
           security delete-keychain "$KEYCHAIN_PATH"
-          rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/"*.mobileprovision
-          rmdir "$HOME/Library/MobileDevice/Provisioning Profiles" 2>/dev/null
-          rm -rf "$RUNNER_TEMP/nemu-signing-inputs" "$RUNNER_TEMP/nemu-archive" "$RUNNER_TEMP/nemu-ipa-check"
+          profile_dir="$HOME/Library/MobileDevice/Provisioning Profiles"
+          [[ -z "$APP_PROFILE_UUID" ]] || rm -f "$profile_dir/$APP_PROFILE_UUID.mobileprovision"
+          [[ -z "$WIDGET_PROFILE_UUID" ]] || rm -f "$profile_dir/$WIDGET_PROFILE_UUID.mobileprovision"
+          rmdir "$profile_dir" 2>/dev/null
+          rm -rf "$RUNNER_TEMP/nemu-signing-inputs" "$RUNNER_TEMP/nemu-archive" "$RUNNER_TEMP/nemu-ipa-check" "$RUNNER_TEMP/nemu-signed-export"
           rm -f "$RUNNER_TEMP/ExportOptions.plist" "$RUNNER_TEMP/nemu-signing-certificate.p12"
