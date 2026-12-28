@@ -24,6 +24,22 @@ enum NEMUWidgetPresenceStateChecks {
         expect("speaking", age: -1, expected: "idle", label: "future timestamp")
         expect("speaking", age: 300, expected: "speaking", label: "expiry boundary")
 
-        print("NEMU widget presence state checks passed (10 cases).")
+        let labels: [(String, String)] = [
+            ("starting", "準備中"),
+            ("listening", "聞き取り中"),
+            ("transcribing", "文字に変換中"),
+            ("thinking", "考え中…"),
+            ("speaking", "返答中"),
+            ("completed", "完了"),
+            ("error", "エラー"),
+            ("stopped", "停止"),
+            ("unknown", "待機中")
+        ]
+        for (phase, expected) in labels {
+            let actual = NEMUWidgetPresenceState.displayLabel(forPhase: phase)
+            precondition(actual == expected, "label for \(phase): expected \(expected), got \(actual)")
+        }
+
+        print("NEMU widget presence checks passed: 10 state cases + 9 Japanese phase labels.")
     }
 }
