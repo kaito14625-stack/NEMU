@@ -126,13 +126,13 @@ struct NEMUVoiceMemorySnapshot: Codable, Equatable {
 }
 
 enum NEMUVoiceMemoryError: LocalizedError {
-    case invalidPayload, payloadTooLarge, unsupportedVersion, sharedContainerUnavailable
+    case invalidPayload, payloadTooLarge, unsupportedVersion, applicationSupportUnavailable
     var errorDescription: String? {
         switch self {
         case .invalidPayload: return "共有メモリーの形式が正しくありません。"
         case .payloadTooLarge: return "共有メモリーが上限サイズを超えています。"
         case .unsupportedVersion: return "共有メモリーのバージョンに対応していません。"
-        case .sharedContainerUnavailable: return "NEMU共有領域を利用できません。App Groupの署名設定を確認してください。"
+        case .applicationSupportUnavailable: return "NEMUの端末内保存領域を利用できません。"
         }
     }
 }
@@ -164,7 +164,7 @@ final class NEMUVoiceMemoryStore {
     }
 
     private func write(_ snapshot: NEMUVoiceMemorySnapshot) throws {
-        guard let url = snapshotURL else { throw NEMUVoiceMemoryError.sharedContainerUnavailable }
+        guard let url = snapshotURL else { throw NEMUVoiceMemoryError.applicationSupportUnavailable }
         try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601

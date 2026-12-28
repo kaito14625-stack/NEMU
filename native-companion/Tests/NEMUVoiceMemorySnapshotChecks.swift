@@ -35,7 +35,20 @@ enum NEMUVoiceMemorySnapshotChecks {
         bounded["recentTurns"] = [["role": "user", "text": String(repeating: "x", count: 2_000)]]
         let safe = try NEMUVoiceMemorySnapshot.decode(messageBody: bounded)
         try expect(safe.recentTurns[0].text.count == 320, "turn text must be bounded")
-        print("NEMU voice memory snapshot checks: 10 passed")
+        let manyTurns = snapshot.appendingNativeConversation(
+            userText: "新しい質問", reply: "新しい回答"
+        ).appendingNativeConversation(userText: "次の質問", reply: "次の回答")
+        try expect(manyTurns.nativeRecentTurns?.count == 6, "native history must retain only the latest eight entries")
+        try expect(manyTurns.nativeRecentTurns?.suffix(2).first?.text == "次の質問", "native history must retain newest turns in order")
+        var oversized = payload
+        oversized["recentTurns"] = [["role": "user", "text": String(repeating: "長", count: 70_000)]]
+        do {
+            _ = try NEMUVoiceMemorySnapshot.decode(messageBody: oversized)
+            throw CheckFailure.failed("payloads above 64 KiB must fail")
+        } catch NEMUVoiceMemoryError.payloadTooLarge {}
+        let empty = NEMUVoiceMemorySnapshot.empty()
+        try expect(empty.promptContext().contains("NEMU"), "empty snapshot should still produce a safe base context")
+        print("NEMU voice memory snapshot checks: 14 passed")
     }
     private static func expect(_ condition: @autoclosure () -> Bool, _ message: String) throws {
         guard condition() else { throw CheckFailure.failed(message) }
