@@ -39,7 +39,7 @@ jobs:
           project = Path("native-companion/project.yml").read_text()
 
           required = {
-              "manual dispatch only": "on:\\n  workflow_dispatch:" in workflow,
+              "manual dispatch only": workflow.split("jobs:", 1)[0].count("workflow_dispatch:") == 1 and "push:" not in workflow.split("jobs:", 1)[0],
               "app profile bundle ID": "com.kaito14625stack.nemu" in workflow,
               "widget profile bundle ID": "com.kaito14625stack.nemu.widget" in workflow,
               "development profile gate": "get-task-allow" in workflow,
