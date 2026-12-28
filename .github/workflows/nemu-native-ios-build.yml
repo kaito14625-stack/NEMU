@@ -175,8 +175,10 @@ jobs:
           cat > "$out/INSTALLATION-STATUS.txt" <<'EOF'
           This is an unsigned Xcode .app bundle for source/build verification and signing handoff.
           It is NOT an IPA and cannot be installed directly on an iPhone.
-          A registered App ID, matching App Group, Apple signing certificate, and provisioning
-          profiles are still required for a signed device build.
+          A registered App ID, Apple signing certificate, and matching provisioning profiles
+          are still required for a signed device build.
+          The current widget presence path uses ActivityKit Live Activities and does not require
+          an App Group entitlement.
           EOF
           cp /tmp/nemu-iphoneos-build.log "$out/" 2>/dev/null || true
 
