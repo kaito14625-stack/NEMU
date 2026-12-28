@@ -52,6 +52,7 @@ jobs:
               "device UDID membership gate": "ProvisionedDevices" in workflow,
               "certificate authorized by both profiles": "DeveloperCertificates" in workflow,
               "certificate validity check": 'openssl x509 -in "$work/signing-certificate.pem" -checkend 0 -noout' in workflow,
+              "P12 password passed via environment, not process arguments": workflow.count("-passin env:APPLE_CERTIFICATE_PASSWORD") == 2 and 'pass:$APPLE_CERTIFICATE_PASSWORD' not in workflow,
               "certificate Team ID subject check": 'grep -F "OU=$APPLE_TEAM_ID"' in workflow,
               "distinct target profiles": '[[ "$app_uuid" != "$widget_uuid" ]]' in workflow,
               "app signature Team ID verification": 'TeamIdentifier=$APPLE_TEAM_ID' in workflow,
