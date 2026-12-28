@@ -18,6 +18,7 @@ struct NEMUVoiceActivityDetector {
     private(set) var silentDuration: TimeInterval = 0
     private(set) var noSpeechDuration: TimeInterval = 0
     private(set) var captureDuration: TimeInterval = 0
+    private(set) var hasFinishedCapture = false
 
     init(
         rmsThreshold: Float = 0.010,
@@ -32,6 +33,10 @@ struct NEMUVoiceActivityDetector {
     }
 
     mutating func consume(level: Float, frameCount: Int, sampleRate: Double) -> Event? {
+        // Audio tap callbacks can already be queued when stop() begins. Once a
+        // terminal event is emitted, ignore every later frame until a new detector
+        // is created for the next listening turn.
+        guard !hasFinishedCapture else { return nil }
         guard level.isFinite, frameCount > 0, sampleRate.isFinite, sampleRate > 0 else {
             return nil
         }
@@ -52,12 +57,15 @@ struct NEMUVoiceActivityDetector {
         }
 
         if speechDetected && silentDuration >= silenceLimit {
+            hasFinishedCapture = true
             return .endOfSpeech
         }
         if !speechDetected && noSpeechDuration >= noSpeechLimit {
+            hasFinishedCapture = true
             return .noSpeechTimeout
         }
         if captureDuration >= maximumDuration {
+            hasFinishedCapture = true
             return .maximumDuration
         }
         return .continueCapture
