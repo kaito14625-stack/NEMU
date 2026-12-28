@@ -91,9 +91,10 @@ final class NEMUJapaneseSpeechRecognizer {
             self.didFinish = true
             self.onFailureHandler?("音声認識の最終結果が12秒以内に返りませんでした。")
             self.finishTimeoutTask = nil
-            let finished = self.onFinishedHandler
+            // Failure is terminal. The capture service's onFailure handler owns
+            // cancellation and teardown; do not also invoke onFinished, which could
+            // race that teardown and schedule an automatic microphone restart.
             self.clearCallbacks()
-            finished?()
         }
     }
 
@@ -104,11 +105,14 @@ final class NEMUJapaneseSpeechRecognizer {
         finishTimeoutTask = nil
         task = nil
         request = nil
-        if transcript.isEmpty {
+        guard !transcript.isEmpty else {
+            // Empty recognition is a terminal failure, not a successful turn.
+            // Keep the callback contract exclusive so cleanup cannot race auto-restart.
             onFailureHandler?("音声を文字に変換できませんでした。")
-        } else {
-            await onFinalTranscriptHandler?(transcript)
+            clearCallbacks()
+            return
         }
+        await onFinalTranscriptHandler?(transcript)
         let finished = onFinishedHandler
         clearCallbacks()
         finished?()
@@ -121,10 +125,10 @@ final class NEMUJapaneseSpeechRecognizer {
         finishTimeoutTask = nil
         task = nil
         request = nil
+        // A recognition error is terminal. onFailure owns session teardown;
+        // invoking onFinished as well can race teardown and auto-continuation.
         onFailureHandler?(error)
-        let finished = onFinishedHandler
         clearCallbacks()
-        finished?()
     }
 
     private func clearCallbacks() {
