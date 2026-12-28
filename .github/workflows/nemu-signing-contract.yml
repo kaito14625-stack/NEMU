@@ -63,6 +63,14 @@ jobs:
               "strict code signature verification": "codesign --verify --deep --strict" in workflow and 'codesign --verify --strict --verbose=2 "$widget"' in workflow,
               "signed IPA artifact retention": "nemu-test-signed-development-ipa" in workflow and "retention-days: 7" in workflow,
               "cleanup runs after failure": "if: always()" in workflow,
+              "exported app embedded profile decoded": 'security cms -D -i "$app/embedded.mobileprovision"' in workflow,
+              "exported widget embedded profile decoded": 'security cms -D -i "$widget/embedded.mobileprovision"' in workflow,
+              "exported signed entitlements inspected": workflow.count('codesign -d --entitlements :-') == 2,
+              "exported profile UUIDs rechecked": 'profile.get("UUID") != expected_uuid' in workflow,
+              "exported profile device membership rechecked": 'udid not in profile.get("ProvisionedDevices", [])' in workflow,
+              "exported profile certificate authorization rechecked": 'cert_hash not in allowed' in workflow,
+              "exported executable app IDs rechecked": 'signed_entitlements.get("application-identifier") != expected_app_id' in workflow,
+              "exported executable development entitlement rechecked": 'signed_entitlements.get("get-task-allow") is not True' in workflow,
           }
           for label, passed in required.items():
               print(("PASS" if passed else "FAIL") + ": " + label)
