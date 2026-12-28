@@ -108,7 +108,7 @@ jobs:
           widget_uuid="$(validate_profile "$work/widget.plist" 'com.kaito14625stack.nemu.widget' 'Widget')"
           [[ "$app_uuid" != "$widget_uuid" ]] || { echo "App and Widget must use distinct provisioning profiles" >&2; exit 1; }
           printf '%s' "$APPLE_CERTIFICATE_P12_BASE64" | base64 --decode > "$work/signing-certificate.p12"
-          openssl pkcs12 -in "$work/signing-certificate.p12" -clcerts -nokeys -passin "pass:$APPLE_CERTIFICATE_PASSWORD" -out "$work/signing-certificate.pem"
+          openssl pkcs12 -in "$work/signing-certificate.p12" -clcerts -nokeys -passin env:APPLE_CERTIFICATE_PASSWORD -out "$work/signing-certificate.pem"
           openssl x509 -in "$work/signing-certificate.pem" -checkend 0 -noout
           openssl x509 -in "$work/signing-certificate.pem" -subject -nameopt RFC2253 -noout | grep -F "OU=$APPLE_TEAM_ID"
           openssl x509 -in "$work/signing-certificate.pem" -outform DER -out "$work/signing-certificate.der"
@@ -242,7 +242,7 @@ jobs:
           codesign -d --entitlements :- "$widget" > "$RUNNER_TEMP/exported-widget-entitlements.plist" 2>/dev/null
           plutil -lint "$RUNNER_TEMP/exported-app-entitlements.plist" "$RUNNER_TEMP/exported-widget-entitlements.plist"
           printf '%s' "$APPLE_CERTIFICATE_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/exported-check.p12"
-          openssl pkcs12 -in "$RUNNER_TEMP/exported-check.p12" -clcerts -nokeys -passin "pass:$APPLE_CERTIFICATE_PASSWORD" -out "$RUNNER_TEMP/exported-check.pem"
+          openssl pkcs12 -in "$RUNNER_TEMP/exported-check.p12" -clcerts -nokeys -passin env:APPLE_CERTIFICATE_PASSWORD -out "$RUNNER_TEMP/exported-check.pem"
           openssl x509 -in "$RUNNER_TEMP/exported-check.pem" -outform DER -out "$RUNNER_TEMP/exported-check.der"
           python3 - "$RUNNER_TEMP/exported-app-profile.plist" "$RUNNER_TEMP/exported-widget-profile.plist" "$RUNNER_TEMP/exported-app-entitlements.plist" "$RUNNER_TEMP/exported-widget-entitlements.plist" "$RUNNER_TEMP/exported-check.der" "$APPLE_TEAM_ID" "$NEMU_DEVICE_UDID" "$APP_PROFILE_UUID" "$WIDGET_PROFILE_UUID" <<'PY'
           import datetime, hashlib, plistlib, sys
