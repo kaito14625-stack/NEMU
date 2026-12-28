@@ -294,8 +294,10 @@ final class NEMUVoiceCaptureService {
         let phase = endingActivity
             ? (pipeline.lastError != nil ? "error" : (pipeline.isSessionCancelled ? "stopped" : "completed"))
             : "starting"
-        publishHomeScreenPresence(phase: phase)
-        guard let activity else { return }
+        guard let activity else {
+            publishHomeScreenPresence(phase: phase)
+            return
+        }
         let finalState = NEMUVoiceActivityAttributes.ContentState(
             phase: phase,
             message: pipeline.lastError ?? phaseMessage(for: phase),
@@ -306,6 +308,7 @@ final class NEMUVoiceCaptureService {
             await activity.update(
                 ActivityContent(state: finalState, staleDate: Date.now.addingTimeInterval(60))
             )
+            publishHomeScreenPresence(phase: phase)
             return
         }
         await activity.end(
@@ -313,6 +316,7 @@ final class NEMUVoiceCaptureService {
             dismissalPolicy: .immediate
         )
         self.activity = nil
+        publishHomeScreenPresence(phase: phase)
     }
 
     private func installAudioSessionObservers(session: AVAudioSession) {
@@ -368,8 +372,10 @@ final class NEMUVoiceCaptureService {
     }
 
     private func publish(phase: String, message: String? = nil) async {
-        publishHomeScreenPresence(phase: phase)
-        guard let activity else { return }
+        guard let activity else {
+            publishHomeScreenPresence(phase: phase)
+            return
+        }
         let state = NEMUVoiceActivityAttributes.ContentState(
             phase: phase,
             message: message ?? NEMUVoiceConversationPipeline.shared.lastError ?? phaseMessage(for: phase),
@@ -379,6 +385,9 @@ final class NEMUVoiceCaptureService {
         await activity.update(
             ActivityContent(state: state, staleDate: Date.now.addingTimeInterval(60))
         )
+        // Reload only after ActivityKit has accepted the new state; otherwise the
+        // Home Screen provider can race and read the previous message.
+        publishHomeScreenPresence(phase: phase)
     }
 
     /// Mirrors the current voice phase into the App Group for the Home Screen widget.
