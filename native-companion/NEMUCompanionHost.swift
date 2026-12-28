@@ -6,7 +6,7 @@ import UIKit
 /// Native host for the NEMU TEST web experience.
 @MainActor
 final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
-    static let testURL = URL(string: "https://kaito14625-stack.github.io/NEMU/test346.html")!
+    static let testURL = URL(string: "https://kaito14625-stack.github.io/NEMU/test346.html?source=homescreen")!
 
     @Published private(set) var webView: WKWebView?
     @Published private(set) var loadError: String?
