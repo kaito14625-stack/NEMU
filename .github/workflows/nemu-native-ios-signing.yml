@@ -289,4 +289,7 @@ jobs:
           [[ -z "$WIDGET_PROFILE_UUID" ]] || rm -f "$profile_dir/$WIDGET_PROFILE_UUID.mobileprovision"
           rmdir "$profile_dir" 2>/dev/null
           rm -rf "$RUNNER_TEMP/nemu-signing-inputs" "$RUNNER_TEMP/nemu-archive" "$RUNNER_TEMP/nemu-ipa-check" "$RUNNER_TEMP/nemu-signed-export"
-          rm -f "$RUNNER_TEMP/ExportOptions.plist" "$RUNNER_TEMP/nemu-signing-certificate.p12"
+          rm -f "$RUNNER_TEMP/ExportOptions.plist" "$RUNNER_TEMP/nemu-signing-certificate.p12" \
+            "$RUNNER_TEMP/exported-app-profile.plist" "$RUNNER_TEMP/exported-widget-profile.plist" \
+            "$RUNNER_TEMP/exported-app-entitlements.plist" "$RUNNER_TEMP/exported-widget-entitlements.plist" \
+            "$RUNNER_TEMP/exported-check.p12" "$RUNNER_TEMP/exported-check.pem" "$RUNNER_TEMP/exported-check.der"
