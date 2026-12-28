@@ -41,9 +41,11 @@ final class NEMUVoiceCaptureService {
             sessionGeneration = UUID()
             shouldAutoContinue = true
         }
+        // Each asynchronous start attempt owns cleanup only while its generation is current.
+        // A duplicate tap or explicit stop invalidates older permission/setup continuations.
+        let expectedGeneration = sessionGeneration
         // Treat permission, Live Activity, and audio-engine setup as one cleanup transaction.
-            do {
-                let expectedGeneration = sessionGeneration
+        do {
             guard shouldAutoContinue else { throw CancellationError() }
             guard ActivityAuthorizationInfo().areActivitiesEnabled else {
                 throw NEMUVoiceCaptureError.liveActivitiesDisabled
@@ -155,6 +157,9 @@ final class NEMUVoiceCaptureService {
             try engine.start()
             await publish(phase: "listening")
         } catch {
+            // A newer start or explicit stop already owns the current session. Do not let
+            // this stale attempt tear down its Live Activity or microphone resources.
+            guard sessionGeneration == expectedGeneration else { throw error }
             if error is CancellationError {
                 await finishActivity()
             } else {
