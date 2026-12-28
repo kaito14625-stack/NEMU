@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - ".github/workflows/nemu-native-ios-signing.yml"
+      - ".github/workflows/nemu-native-ios-build.yml"
       - ".github/workflows/nemu-signing-contract.yml"
       - "native-companion/project.yml"
       - "native-companion/APPLE_SIGNING_CREDENTIAL_SETUP.md"
@@ -29,6 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           ruby -e 'require "yaml"; ARGV.each { |path| YAML.parse_file(path); puts "YAML syntax OK: #{path}" }' \
+            .github/workflows/nemu-native-ios-build.yml \
             .github/workflows/nemu-native-ios-signing.yml \
             .github/workflows/nemu-signing-contract.yml \
             native-companion/project.yml
@@ -42,6 +44,7 @@ jobs:
           from pathlib import Path
 
           workflow = Path(".github/workflows/nemu-native-ios-signing.yml").read_text()
+          native_build = Path(".github/workflows/nemu-native-ios-build.yml").read_text()
           project = Path("native-companion/project.yml").read_text()
           guide = Path("native-companion/APPLE_SIGNING_CREDENTIAL_SETUP.md").read_text()
           helper = Path("native-companion/scripts/package-apple-signing-inputs.sh").read_text()
@@ -66,6 +69,7 @@ jobs:
               "refuse to overwrite runner widget profile": '[[ ! -e "$widget_profile_path" ]]' in workflow,
               "manual signing for app and widget": project.count("CODE_SIGN_STYLE: Manual") == 2,
               "team placeholder for app and widget": project.count('DEVELOPMENT_TEAM: "$(NEMU_TEAM_ID)"') == 2,
+              "native build pins XcodeGen archive checksum": 'expected_xcodegen_sha256="a760b4bf97460341316a2c00d8c87b2946c6c2729eb57e9a72abb3ef7bc0ef82"' in native_build and 'shasum -a 256 -c -' in native_build,
               "signing workflow pins XcodeGen archive checksum": 'expected_xcodegen_sha256="a760b4bf97460341316a2c00d8c87b2946c6c2729eb57e9a72abb3ef7bc0ef82"' in workflow,
               "signing workflow verifies XcodeGen before execution": 'shasum -a 256 -c -' in workflow,
               "Xcode archive signing enabled": "CODE_SIGNING_ALLOWED=YES" in workflow and "archive" in workflow,
