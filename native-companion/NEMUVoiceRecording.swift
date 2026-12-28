@@ -178,6 +178,14 @@ final class NEMUVoiceCaptureService {
             audioEngine = engine
             try engine.start()
             await publish(phase: "listening")
+            // ActivityKit publication suspends on MainActor. A stop/interruption can
+            // arrive while that update is in flight; do not report a successful start
+            // after the session has already been invalidated and its engine torn down.
+            guard sessionGeneration == expectedGeneration,
+                  shouldAutoContinue,
+                  audioEngine === engine else {
+                throw CancellationError()
+            }
         } catch {
             // A newer start or explicit stop already owns the current session. Do not let
             // this stale attempt tear down its Live Activity or microphone resources.
