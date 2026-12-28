@@ -9,7 +9,8 @@ enum NEMUVoiceActivityDetectorChecks {
         try testSpeechResetsSilenceTimer()
         try testNoSpeechTimeout()
         try testMaximumCaptureDuration()
-        print("NEMU voice activity detector checks: 6 passed")
+        try testTerminalEventsAreLatched()
+        print("NEMU voice activity detector checks: 7 passed")
     }
 
     private static func expect(_ condition: @autoclosure () -> Bool, _ message: String) throws {
@@ -45,7 +46,7 @@ enum NEMUVoiceActivityDetectorChecks {
                 return detector.captureDuration
             }
         }
-        throw CheckFailure.failed("silence timeout did not fire at sample rate \(sampleRate)")
+        throw CheckFailure.failed("silence timeout did not fire at sample rate \\(sampleRate)")
     }
 
     private static func testSilenceTimeoutIsSampleRateIndependent() throws {
@@ -96,6 +97,45 @@ enum NEMUVoiceActivityDetectorChecks {
         try expect(event == .maximumDuration, "maximum capture duration must stop capture")
         try expect(detector.captureDuration >= 30 && detector.captureDuration < 30.01,
                    "maximum capture duration should be close to 30 seconds")
+    }
+
+    private static func testTerminalEventsAreLatched() throws {
+        var silenceDetector = NEMUVoiceActivityDetector()
+        _ = silenceDetector.consume(level: 0.02, frameCount: 160, sampleRate: 16_000)
+        var silenceEvent: NEMUVoiceActivityDetector.Event?
+        for _ in 0..<100 {
+            silenceEvent = silenceDetector.consume(level: 0, frameCount: 160, sampleRate: 16_000)
+            if silenceEvent == .endOfSpeech { break }
+        }
+        try expect(silenceEvent == .endOfSpeech && silenceDetector.hasFinishedCapture,
+                   "end-of-speech must latch capture as finished")
+        let silenceDuration = silenceDetector.captureDuration
+        try expect(silenceDetector.consume(level: 0.02, frameCount: 160, sampleRate: 16_000) == nil,
+                   "queued speech frames must be ignored after end-of-speech")
+        try expect(silenceDetector.captureDuration == silenceDuration,
+                   "finished capture duration must remain frozen")
+
+        var noSpeechDetector = NEMUVoiceActivityDetector()
+        var noSpeechEvent: NEMUVoiceActivityDetector.Event?
+        for _ in 0..<800 {
+            noSpeechEvent = noSpeechDetector.consume(level: 0, frameCount: 480, sampleRate: 48_000)
+            if noSpeechEvent == .noSpeechTimeout { break }
+        }
+        try expect(noSpeechEvent == .noSpeechTimeout && noSpeechDetector.hasFinishedCapture,
+                   "no-speech timeout must latch capture as finished")
+        try expect(noSpeechDetector.consume(level: 0.02, frameCount: 480, sampleRate: 48_000) == nil,
+                   "queued frames must be ignored after no-speech timeout")
+
+        var maximumDetector = NEMUVoiceActivityDetector()
+        var maximumEvent: NEMUVoiceActivityDetector.Event?
+        for _ in 0..<3_200 {
+            maximumEvent = maximumDetector.consume(level: 0.02, frameCount: 480, sampleRate: 48_000)
+            if maximumEvent == .maximumDuration { break }
+        }
+        try expect(maximumEvent == .maximumDuration && maximumDetector.hasFinishedCapture,
+                   "maximum duration must latch capture as finished")
+        try expect(maximumDetector.consume(level: 0.02, frameCount: 480, sampleRate: 48_000) == nil,
+                   "queued frames must be ignored after maximum duration")
     }
 
     enum CheckFailure: Error { case failed(String) }
