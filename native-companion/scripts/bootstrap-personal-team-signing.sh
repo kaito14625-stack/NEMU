@@ -98,6 +98,15 @@ grep -F "TeamIdentifier=$TEAM_ID" "$WORK/app-signature.txt" >/dev/null || {
   echo "The app signature Team ID does not match the requested Personal Team." >&2
   exit 1
 }
+codesign -dv --verbose=4 "$WIDGET_PATH" 2> "$WORK/widget-signature.txt"
+grep -F "Authority=Apple Development:" "$WORK/widget-signature.txt" >/dev/null || {
+  echo "The widget is not signed with an Apple Development identity." >&2
+  exit 1
+}
+grep -F "TeamIdentifier=$TEAM_ID" "$WORK/widget-signature.txt" >/dev/null || {
+  echo "The widget signature Team ID does not match the requested Personal Team." >&2
+  exit 1
+}
 codesign -d --entitlements :- "$APP_PATH" > "$WORK/app-entitlements.plist" 2>/dev/null
 codesign -d --entitlements :- "$WIDGET_PATH" > "$WORK/widget-entitlements.plist" 2>/dev/null
 security cms -D -i "$APP_PATH/embedded.mobileprovision" > "$WORK/embedded-app-profile.plist"
