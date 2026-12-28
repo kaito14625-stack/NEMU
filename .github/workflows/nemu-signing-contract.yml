@@ -54,6 +54,13 @@ jobs:
               "no wildcard provisioning-profile deletion": 'rm -f "$profile_dir/"*.mobileprovision' not in workflow,
               "manual signing for app and widget": project.count("CODE_SIGN_STYLE: Manual") == 2,
               "team placeholder for app and widget": project.count('DEVELOPMENT_TEAM: "$(NEMU_TEAM_ID)"') == 2,
+              "Xcode archive signing enabled": "CODE_SIGNING_ALLOWED=YES" in workflow and "archive" in workflow,
+              "manual development export": '<key>method</key><string>development</string>' in workflow and '<key>signingStyle</key><string>manual</string>' in workflow,
+              "both target profile mappings exported": workflow.count("<string>$APP_PROFILE_UUID</string>") == 1 and workflow.count("<string>$WIDGET_PROFILE_UUID</string>") == 1,
+              "signed IPA bundle verification": "Payload/NEMU TEST.app" in workflow and "PlugIns/NEMU Widget.appex" in workflow,
+              "strict code signature verification": "codesign --verify --deep --strict" in workflow and 'codesign --verify --strict --verbose=2 "$widget"' in workflow,
+              "signed IPA artifact retention": "nemu-test-signed-development-ipa" in workflow and "retention-days: 7" in workflow,
+              "cleanup runs after failure": "if: always()" in workflow,
           }
           for label, passed in required.items():
               print(("PASS" if passed else "FAIL") + ": " + label)
