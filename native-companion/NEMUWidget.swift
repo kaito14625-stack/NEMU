@@ -34,7 +34,7 @@ struct NEMUWidgetProvider: TimelineProvider {
             let expiry = entry.updatedAt.addingTimeInterval(5 * 60)
             if expiry > entry.date {
                 entries.append(
-                    NEMUWidgetEntry(date: expiry, state: "idle", updatedAt: expiry)
+                    NEMUWidgetEntry(date: expiry, state: "idle", message: "", updatedAt: expiry)
                 )
             }
         }
