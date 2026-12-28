@@ -93,6 +93,8 @@ jobs:
           /tmp/nemu-widget-presence-checks
           swiftc NEMUVoiceAutoContinuePolicy.swift Tests/NEMUVoiceAutoContinuePolicyChecks.swift -o /tmp/nemu-auto-continue-checks
           /tmp/nemu-auto-continue-checks
+          swiftc NEMUVoiceSpeechDurationPolicy.swift Tests/NEMUVoiceSpeechDurationPolicyChecks.swift -o /tmp/nemu-speech-duration-checks
+          /tmp/nemu-speech-duration-checks
           swiftc NEMUVoiceTransport.swift NEMUVoiceFrameValidator.swift NEMUVoiceSessionCoordinator.swift Tests/NEMUVoiceSessionCoordinatorChecks.swift -o /tmp/nemu-voice-session-checks
           /tmp/nemu-voice-session-checks
 

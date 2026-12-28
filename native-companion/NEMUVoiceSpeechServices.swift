@@ -284,8 +284,11 @@ final class NEMUVoiceConversationPipeline: NSObject {
                 throw NEMUVoicePipelineError.emptyReply
             }
             guard !isSessionCancelled else { return }
+            guard let japaneseVoice = AVSpeechSynthesisVoice(language: "ja-JP") else {
+                throw NEMUVoicePipelineError.japaneseVoiceUnavailable
+            }
             let utterance = AVSpeechUtterance(string: reply)
-            utterance.voice = AVSpeechSynthesisVoice(language: "ja-JP")
+            utterance.voice = japaneseVoice
             utterance.rate = AVSpeechUtteranceDefaultSpeechRate
             guard turnState.beginSpeaking() else { return }
             // Keep the spoken text available to the Home Screen widget while TTS runs.
@@ -321,7 +324,10 @@ final class NEMUVoiceConversationPipeline: NSObject {
             speechTimeoutTask?.cancel()
             speechTimeoutTask = Task { @MainActor [weak self] in
                 do {
-                    try await Task.sleep(for: .seconds(45))
+                    let timeout = NEMUVoiceSpeechDurationPolicy.timeout(
+                        forCharacterCount: utterance.speechString.count
+                    )
+                    try await Task.sleep(for: .seconds(timeout))
                 } catch {
                     return
                 }
@@ -367,5 +373,14 @@ extension NEMUVoiceConversationPipeline: @preconcurrency AVSpeechSynthesizerDele
 
 enum NEMUVoicePipelineError: LocalizedError {
     case emptyReply
-    var errorDescription: String? { "AIから空の返答が返されました。" }
+    case japaneseVoiceUnavailable
+
+    var errorDescription: String? {
+        switch self {
+        case .emptyReply:
+            return "AIから空の返答が返されました。"
+        case .japaneseVoiceUnavailable:
+            return "日本語音声が端末で利用できないため、読み上げを開始できません。"
+        }
+    }
 }
