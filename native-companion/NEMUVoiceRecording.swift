@@ -141,8 +141,8 @@ final class NEMUVoiceCaptureService {
                         // Recognition failure is terminal for this microphone turn.
                         // Invalidate any pending auto-restart before stopping the engine;
                         // the recognizer's onFinished callback must not reopen the mic.
-                        await self.stop(finalizeSpeech: false)
                         NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(message)
+                        await self.stop(finalizeSpeech: false)
                     }
                 }
             )
