@@ -214,7 +214,58 @@ jobs:
           codesign -dv --verbose=4 "$app" 2>&1 | grep -F "TeamIdentifier=$APPLE_TEAM_ID"
           codesign --verify --strict --verbose=2 "$widget"
           codesign -dv --verbose=4 "$widget" 2>&1 | grep -F "TeamIdentifier=$APPLE_TEAM_ID"
-          echo "Signed IPA exported; app and widget signatures, team identifiers, and bundle identifiers verified."
+
+          # Validate the profiles actually embedded by Xcode in the exported IPA,
+          # not only the input profiles used during archive.
+          security cms -D -i "$app/embedded.mobileprovision" > "$RUNNER_TEMP/exported-app-profile.plist"
+          security cms -D -i "$widget/embedded.mobileprovision" > "$RUNNER_TEMP/exported-widget-profile.plist"
+          codesign -d --entitlements :- "$app" > "$RUNNER_TEMP/exported-app-entitlements.plist" 2>/dev/null
+          codesign -d --entitlements :- "$widget" > "$RUNNER_TEMP/exported-widget-entitlements.plist" 2>/dev/null
+          plutil -lint "$RUNNER_TEMP/exported-app-entitlements.plist" "$RUNNER_TEMP/exported-widget-entitlements.plist"
+          printf '%s' "$APPLE_CERTIFICATE_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/exported-check.p12"
+          openssl pkcs12 -in "$RUNNER_TEMP/exported-check.p12" -clcerts -nokeys -passin "pass:$APPLE_CERTIFICATE_PASSWORD" -out "$RUNNER_TEMP/exported-check.pem"
+          openssl x509 -in "$RUNNER_TEMP/exported-check.pem" -outform DER -out "$RUNNER_TEMP/exported-check.der"
+          python3 - "$RUNNER_TEMP/exported-app-profile.plist" "$RUNNER_TEMP/exported-widget-profile.plist" "$RUNNER_TEMP/exported-app-entitlements.plist" "$RUNNER_TEMP/exported-widget-entitlements.plist" "$RUNNER_TEMP/exported-check.der" "$APPLE_TEAM_ID" "$NEMU_DEVICE_UDID" "$APP_PROFILE_UUID" "$WIDGET_PROFILE_UUID" <<'PY'
+          import datetime, hashlib, plistlib, sys
+          app_profile_path, widget_profile_path, app_ent_path, widget_ent_path, cert_path, team, udid, app_uuid, widget_uuid = sys.argv[1:]
+          with open(cert_path, "rb") as stream:
+              cert_hash = hashlib.sha256(stream.read()).hexdigest()
+          checks = (
+              ("App", app_profile_path, app_ent_path, "com.kaito14625stack.nemu", app_uuid),
+              ("Widget", widget_profile_path, widget_ent_path, "com.kaito14625stack.nemu.widget", widget_uuid),
+          )
+          for label, profile_path, ent_path, bundle_id, expected_uuid in checks:
+              with open(profile_path, "rb") as stream:
+                  profile = plistlib.load(stream)
+              with open(ent_path, "rb") as stream:
+                  signed_entitlements = plistlib.load(stream)
+              expiry = profile["ExpirationDate"]
+              if expiry.tzinfo is None:
+                  expiry = expiry.replace(tzinfo=datetime.timezone.utc)
+              if expiry <= datetime.datetime.now(datetime.timezone.utc):
+                  raise SystemExit(label + ": embedded profile has expired")
+              if profile.get("UUID") != expected_uuid:
+                  raise SystemExit(label + ": Xcode embedded an unexpected provisioning profile")
+              if profile.get("TeamIdentifier", [None])[0] != team:
+                  raise SystemExit(label + ": embedded profile Team ID mismatch")
+              expected_app_id = team + "." + bundle_id
+              if profile.get("Entitlements", {}).get("application-identifier") != expected_app_id:
+                  raise SystemExit(label + ": embedded profile application identifier mismatch")
+              if profile.get("Entitlements", {}).get("get-task-allow") is not True:
+                  raise SystemExit(label + ": embedded profile is not a development profile")
+              if udid not in profile.get("ProvisionedDevices", []):
+                  raise SystemExit(label + ": embedded profile does not include the target iPhone")
+              allowed = [hashlib.sha256(item).hexdigest() for item in profile.get("DeveloperCertificates", [])]
+              if cert_hash not in allowed:
+                  raise SystemExit(label + ": embedded profile does not authorize the signing certificate")
+              if signed_entitlements.get("application-identifier") != expected_app_id:
+                  raise SystemExit(label + ": signed executable entitlement application identifier mismatch")
+              if signed_entitlements.get("get-task-allow") is not True:
+                  raise SystemExit(label + ": signed executable is not development-signed")
+              print(label + ": embedded profile, target device, certificate, and signed entitlements verified.")
+          PY
+          rm -f "$RUNNER_TEMP/exported-check.p12" "$RUNNER_TEMP/exported-check.pem" "$RUNNER_TEMP/exported-check.der"
+          echo "Signed IPA exported; app and widget signatures, embedded profiles, target device, certificates, entitlements, team identifiers, and bundle identifiers verified."
 
       - name: Upload signed TEST IPA (7-day retention)
         uses: actions/upload-artifact@v4
