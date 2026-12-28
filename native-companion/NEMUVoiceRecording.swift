@@ -363,16 +363,16 @@ final class NEMUVoiceCaptureService {
         }
     }
 
-    func publishConversationPhase(_ phase: String) async {
-        await publish(phase: phase)
+    func publishConversationPhase(_ phase: String, message: String? = nil) async {
+        await publish(phase: phase, message: message)
     }
 
-    private func publish(phase: String) async {
+    private func publish(phase: String, message: String? = nil) async {
         publishHomeScreenPresence(phase: phase)
         guard let activity else { return }
         let state = NEMUVoiceActivityAttributes.ContentState(
             phase: phase,
-            message: NEMUVoiceConversationPipeline.shared.lastError ?? phaseMessage(for: phase),
+            message: message ?? NEMUVoiceConversationPipeline.shared.lastError ?? phaseMessage(for: phase),
             capturedBufferCount: capturedBufferCount,
             updatedAt: .now
         )
