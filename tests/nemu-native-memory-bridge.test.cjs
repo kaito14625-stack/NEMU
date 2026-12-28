@@ -42,7 +42,7 @@ assert.equal(payload.schemaVersion, 1);
 assert.equal(payload.profile.name, "NEMU user");
 assert.equal(payload.profile.likes.length, 8, "profile lists must be capped");
 assert.equal(payload.persona.likes[0], "curious");
-assert.deepEqual(payload.recentTurns.map((turn) => turn.role), ["user", "assistant", "assistant"]);
+assert.deepEqual(Array.from(payload.recentTurns, (turn) => turn.role), ["user", "assistant", "assistant"]);
 assert.deepEqual(Object.keys(payload).sort(), ["persona", "profile", "recentTurns", "schemaVersion", "updatedAt"]);
 assert(!("diary" in payload) && !("tasks" in payload) && !("alarms" in payload),
   "private diary, tasks, and alarms must never enter the native snapshot");
