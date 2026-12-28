@@ -66,6 +66,8 @@ jobs:
               "refuse to overwrite runner widget profile": '[[ ! -e "$widget_profile_path" ]]' in workflow,
               "manual signing for app and widget": project.count("CODE_SIGN_STYLE: Manual") == 2,
               "team placeholder for app and widget": project.count('DEVELOPMENT_TEAM: "$(NEMU_TEAM_ID)"') == 2,
+              "signing workflow pins XcodeGen archive checksum": 'expected_xcodegen_sha256="a760b4bf97460341316a2c00d8c87b2946c6c2729eb57e9a72abb3ef7bc0ef82"' in workflow,
+              "signing workflow verifies XcodeGen before execution": 'shasum -a 256 -c -' in workflow,
               "Xcode archive signing enabled": "CODE_SIGNING_ALLOWED=YES" in workflow and "archive" in workflow,
               "manual development export": '<key>method</key><string>development</string>' in workflow and '<key>signingStyle</key><string>manual</string>' in workflow,
               "both target profile mappings exported": workflow.count("<string>$APP_PROFILE_UUID</string>") == 1 and workflow.count("<string>$WIDGET_PROFILE_UUID</string>") == 1,
