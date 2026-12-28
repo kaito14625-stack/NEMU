@@ -138,6 +138,10 @@ final class NEMUVoiceCaptureService {
                 onFailure: { [weak self] message in
                     Task { @MainActor [weak self] in
                         guard let self, self.sessionGeneration == expectedGeneration else { return }
+                        // Recognition failure is terminal for this microphone turn.
+                        // Invalidate any pending auto-restart before stopping the engine;
+                        // the recognizer's onFinished callback must not reopen the mic.
+                        await self.stop(finalizeSpeech: false)
                         NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(message)
                     }
                 }
