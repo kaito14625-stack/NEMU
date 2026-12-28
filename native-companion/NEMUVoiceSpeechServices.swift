@@ -288,7 +288,11 @@ final class NEMUVoiceConversationPipeline: NSObject {
             utterance.voice = AVSpeechSynthesisVoice(language: "ja-JP")
             utterance.rate = AVSpeechUtteranceDefaultSpeechRate
             guard turnState.beginSpeaking() else { return }
-            await NEMUVoiceCaptureService.shared.publishConversationPhase("speaking")
+            // Keep the spoken text available to the Home Screen widget while TTS runs.
+            await NEMUVoiceCaptureService.shared.publishConversationPhase(
+                "speaking",
+                message: String(reply.prefix(240))
+            )
             await speakAndWait(utterance)
         } catch is CancellationError {
             // A user stop is an intentional end, not an AI failure.
