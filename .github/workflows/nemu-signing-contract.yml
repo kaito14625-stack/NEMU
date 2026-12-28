@@ -10,6 +10,7 @@ on:
       - "native-companion/project.yml"
       - "native-companion/APPLE_SIGNING_CREDENTIAL_SETUP.md"
       - "native-companion/scripts/package-apple-signing-inputs.sh"
+      - "native-companion/scripts/bootstrap-personal-team-signing.sh"
   workflow_dispatch:
 
 permissions:
@@ -32,7 +33,8 @@ jobs:
             .github/workflows/nemu-signing-contract.yml \
             native-companion/project.yml
           bash -n native-companion/scripts/package-apple-signing-inputs.sh
-          echo "Bash syntax OK: native-companion/scripts/package-apple-signing-inputs.sh"
+          bash -n native-companion/scripts/bootstrap-personal-team-signing.sh
+          echo "Bash syntax OK: both signing helper scripts"
 
       - name: Check signing safety invariants
         run: |
@@ -43,6 +45,7 @@ jobs:
           project = Path("native-companion/project.yml").read_text()
           guide = Path("native-companion/APPLE_SIGNING_CREDENTIAL_SETUP.md").read_text()
           helper = Path("native-companion/scripts/package-apple-signing-inputs.sh").read_text()
+          bootstrap = Path("native-companion/scripts/bootstrap-personal-team-signing.sh").read_text()
 
           required = {
               "manual dispatch only": workflow.split("jobs:", 1)[0].count("workflow_dispatch:") == 1 and "push:" not in workflow.split("jobs:", 1)[0],
@@ -95,6 +98,12 @@ jobs:
               "packaging helper verifies profile certificate authorization": 'fingerprint not in authorized' in helper,
               "packaging helper does not persist P12 password": 'unset P12_PASSWORD' in helper and "APPLE_CERTIFICATE_PASSWORD.txt" not in helper,
               "packaging helper restricts local secret file permissions": "umask 077" in helper and 'chmod 600 "$OUT"/*' in helper,
+              "bootstrap requires a trusted connected iPhone": 'xcrun devicectl list devices' in bootstrap and 'device install app' in bootstrap,
+              "bootstrap isolates automatic signing changes": 'cp -R "$ROOT/native-companion" "$WORK/native-companion"' in bootstrap and 'CODE_SIGN_STYLE: Automatic' in bootstrap,
+              "bootstrap keeps source project manual signing untouched": 'path.write_text(source)' in bootstrap and 'path.write_text(source)' in bootstrap and 'temporary copy' in bootstrap,
+              "bootstrap generates target profiles for exact bundle IDs": 'com.kaito14625stack.nemu.widget' in bootstrap and 'com.kaito14625stack.nemu' in bootstrap and 'ProvisionedDevices' in bootstrap,
+              "guide documents automated bootstrap and no source mutation": "bootstrap-personal-team-signing.sh" in guide and "does not edit or commit" in guide,
+              "guide separates P12 export from bootstrap": "does not export or handle the private key" in guide,
           }
           for label, passed in required.items():
               print(("PASS" if passed else "FAIL") + ": " + label)
