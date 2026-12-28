@@ -108,6 +108,8 @@ jobs:
               "bootstrap verifies widget code signature before install": 'codesign --verify --strict --verbose=2 "$WIDGET_PATH"' in bootstrap,
               "bootstrap requires Apple Development signing identity": 'Authority=Apple Development:' in bootstrap,
               "bootstrap checks signed Team ID": 'TeamIdentifier=$TEAM_ID' in bootstrap,
+              "bootstrap verifies widget Apple Development identity": 'grep -F "Authority=Apple Development:" "$WORK/widget-signature.txt"' in bootstrap,
+              "bootstrap verifies widget signature Team ID": 'grep -F "TeamIdentifier=$TEAM_ID" "$WORK/widget-signature.txt"' in bootstrap,
               "bootstrap decodes both embedded profiles": 'embedded-app-profile.plist' in bootstrap and 'embedded-widget-profile.plist' in bootstrap,
               "bootstrap checks actual app and widget bundle IDs": 'info.get("CFBundleIdentifier") != bundle' in bootstrap,
               "bootstrap checks signed executable App IDs": 'signed.get("application-identifier") != expected_app_id' in bootstrap,
