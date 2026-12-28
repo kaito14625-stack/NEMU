@@ -12,10 +12,10 @@ on:
 permissions:
   contents: read
 
-# Give each source revision its own queue key so a stale pending run cannot block a newer build.
-# Keep cancel-in-progress disabled so active Xcode compiles and artifact uploads finish.
+# Serialize native builds per branch: separate SHA groups can waste macOS runners compiling
+# several superseded revisions at once. Never interrupt an active build or artifact upload.
 concurrency:
-  group: nemu-native-ios-build-${{ github.sha }}
+  group: nemu-native-ios-build-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
