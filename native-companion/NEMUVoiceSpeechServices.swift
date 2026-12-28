@@ -248,6 +248,9 @@ final class NEMUVoiceConversationPipeline: NSObject {
     private(set) var lastTranscript: String?
     private(set) var lastError: String?
     private(set) var isSessionCancelled = false
+    // Every native conversation lifetime owns a generation token. This prevents an
+    // older suspended receive() from resuming after stop + a newer start.
+    private var sessionGeneration = UUID()
     private var turnState = NEMUVoiceTurnState()
 
     private override init() {
@@ -256,6 +259,7 @@ final class NEMUVoiceConversationPipeline: NSObject {
     }
 
     func beginSession() {
+        sessionGeneration = UUID()
         isSessionCancelled = false
         lastError = nil
         turnState.reset()
@@ -268,6 +272,9 @@ final class NEMUVoiceConversationPipeline: NSObject {
 
     func cancelSession() {
         isSessionCancelled = true
+        // Invalidate suspended receive() calls before cancelling their model task.
+        // A subsequent beginSession() receives a different token and cannot revive them.
+        sessionGeneration = UUID()
         // Cancel an in-flight on-device generation immediately when the user stops
         // or iOS interrupts the session; do not leave model work running in background.
         generationTask?.cancel()
@@ -279,10 +286,14 @@ final class NEMUVoiceConversationPipeline: NSObject {
     func receive(transcript: String) async {
         let normalized = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalized.isEmpty, !isSessionCancelled else { return }
+        let expectedSession = sessionGeneration
         lastTranscript = normalized
         lastError = nil
         guard turnState.beginThinking() else { return }
         await NEMUVoiceCaptureService.shared.publishConversationPhase("thinking")
+        // publishConversationPhase() suspends. The user may stop or start a new
+        // session while ActivityKit updates; never launch stale model work afterward.
+        guard sessionGeneration == expectedSession, !isSessionCancelled else { return }
         do {
             // Keep a cancellable handle while the on-device model is generating.
             // A Live Activity stop or audio interruption must not allow a late reply
@@ -290,12 +301,12 @@ final class NEMUVoiceConversationPipeline: NSObject {
             let generation = Task { try await ai.generateReply(to: normalized) }
             generationTask = generation
             let reply = try await generation.value
-            guard !generation.isCancelled, !isSessionCancelled else { return }
+            guard sessionGeneration == expectedSession,
+                  !generation.isCancelled, !isSessionCancelled else { return }
             generationTask = nil
             guard !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw NEMUVoicePipelineError.emptyReply
             }
-            guard !isSessionCancelled else { return }
             // Persist successful native turns separately so a later WebView sync
             // cannot overwrite the Home Screen conversation history.
             NEMUVoiceMemoryStore.shared.appendNativeConversation(userText: normalized, reply: reply)
@@ -305,17 +316,23 @@ final class NEMUVoiceConversationPipeline: NSObject {
             let utterance = AVSpeechUtterance(string: reply)
             utterance.voice = japaneseVoice
             utterance.rate = AVSpeechUtteranceDefaultSpeechRate
-            guard turnState.beginSpeaking() else { return }
+            guard sessionGeneration == expectedSession,
+                  !isSessionCancelled, turnState.beginSpeaking() else { return }
             // Keep the spoken text available to the Home Screen widget while TTS runs.
             await NEMUVoiceCaptureService.shared.publishConversationPhase(
                 "speaking",
                 message: String(reply.prefix(240))
             )
+            // A stop/new session can arrive during the ActivityKit update above.
+            guard sessionGeneration == expectedSession, !isSessionCancelled else { return }
             await speakAndWait(utterance)
         } catch is CancellationError {
             // A user stop is an intentional end, not an AI failure.
+            guard sessionGeneration == expectedSession else { return }
             lastError = nil
         } catch {
+            // An obsolete turn must not overwrite the current session's visible error.
+            guard sessionGeneration == expectedSession, !isSessionCancelled else { return }
             generationTask = nil
             lastError = error.localizedDescription
             turnState.fail()
