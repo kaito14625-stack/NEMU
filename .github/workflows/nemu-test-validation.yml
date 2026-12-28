@@ -102,6 +102,7 @@ jobs:
           PY
           ruby -e 'require "yaml"; YAML.load_file("native-companion/project.yml"); puts "project.yml: valid YAML"'
           python3 - <<'PY'
+          import plistlib
           from pathlib import Path
           project = Path('native-companion/project.yml').read_text()
           widget = Path('native-companion/NEMUWidget.swift').read_text()
