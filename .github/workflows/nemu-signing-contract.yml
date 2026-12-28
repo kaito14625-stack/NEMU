@@ -8,6 +8,8 @@ on:
       - ".github/workflows/nemu-native-ios-signing.yml"
       - ".github/workflows/nemu-signing-contract.yml"
       - "native-companion/project.yml"
+      - "native-companion/APPLE_SIGNING_CREDENTIAL_SETUP.md"
+      - "native-companion/scripts/package-apple-signing-inputs.sh"
   workflow_dispatch:
 
 permissions:
@@ -37,6 +39,8 @@ jobs:
 
           workflow = Path(".github/workflows/nemu-native-ios-signing.yml").read_text()
           project = Path("native-companion/project.yml").read_text()
+          guide = Path("native-companion/APPLE_SIGNING_CREDENTIAL_SETUP.md").read_text()
+          helper = Path("native-companion/scripts/package-apple-signing-inputs.sh").read_text()
 
           required = {
               "manual dispatch only": workflow.split("jobs:", 1)[0].count("workflow_dispatch:") == 1 and "push:" not in workflow.split("jobs:", 1)[0],
@@ -75,6 +79,15 @@ jobs:
               "exported widget profile cleanup on failure": '"$RUNNER_TEMP/exported-widget-profile.plist"' in workflow,
               "exported entitlement cleanup on failure": '"$RUNNER_TEMP/exported-widget-entitlements.plist"' in workflow and '"$RUNNER_TEMP/exported-app-entitlements.plist"' in workflow,
               "exported certificate material cleanup on failure": '"$RUNNER_TEMP/exported-check.p12"' in workflow and '"$RUNNER_TEMP/exported-check.pem"' in workflow and '"$RUNNER_TEMP/exported-check.der"' in workflow,
+              "missing-secret summary points to credential guide": "APPLE_SIGNING_CREDENTIAL_SETUP.md" in workflow and "$GITHUB_STEP_SUMMARY" in workflow,
+              "credential guide states Apple is issuer": "Apple is the only issuer" in guide and "cannot mint" in guide,
+              "credential guide documents free Personal Team expiry": "expire after 7 days" in guide and "no paid Apple Developer Program membership" in guide,
+              "credential guide prohibits sharing Apple credentials": "Never send Apple Account credentials" in guide and "P12 passwords" in guide,
+              "packaging helper validates app and widget IDs": "com.kaito14625stack.nemu" in helper and "com.kaito14625stack.nemu.widget" in helper,
+              "packaging helper verifies private key exists": 'openssl pkcs12 -in "$P12" -nocerts -noout' in helper,
+              "packaging helper verifies profile certificate authorization": 'fingerprint not in authorized' in helper,
+              "packaging helper does not persist P12 password": 'unset P12_PASSWORD' in helper and "APPLE_CERTIFICATE_PASSWORD.txt" not in helper,
+              "packaging helper restricts local secret file permissions": "umask 077" in helper and 'chmod 600 "$OUT"/*' in helper,
           }
           for label, passed in required.items():
               print(("PASS" if passed else "FAIL") + ": " + label)
