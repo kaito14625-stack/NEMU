@@ -134,7 +134,16 @@ jobs:
               raise SystemExit('Voice stop intent must run in the main app process')
           if 'containerURL(forSecurityApplicationGroupIdentifier' in memory_source:
               raise SystemExit('Native memory store must not require an App Group entitlement')
-          print('Native identifiers, main-process voice intents, and local memory bridge verified.')
+          speech_source = Path('native-companion/NEMUVoiceSpeechServices.swift').read_text()
+          if 'private var session: LanguageModelSession?' in speech_source:
+              raise SystemExit('Foundation Models session must not retain an unbounded duplicate transcript')
+          if 'let session = LanguageModelSession(instructions:' not in speech_source:
+              raise SystemExit('Each native voice turn must create a bounded fresh model session')
+          if 'session.respond(to: prompt)' not in speech_source:
+              raise SystemExit('Fresh model session is not used for response generation')
+          if 'com.kaito14625stack.nemu.conversation' not in Path('native-companion/NEMUApp-Info.plist').read_text():
+              raise SystemExit('URL scheme name does not match the NEMU app identifier')
+          print('Native identifiers, main-process voice intents, bounded per-turn AI context, and local memory bridge verified.')
           PY
           echo "Native companion starter contract verified (source checks only; not an iOS build)."
 
