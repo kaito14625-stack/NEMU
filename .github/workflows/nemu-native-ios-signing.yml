@@ -63,8 +63,10 @@ jobs:
             uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$plist")
             team=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$plist")
             appid=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$plist")
+            get_task_allow=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:get-task-allow' "$plist")
             [[ "$team" == "$APPLE_TEAM_ID" ]] || { echo "$label profile Team ID mismatch" >&2; return 1; }
             [[ "$appid" == "$APPLE_TEAM_ID.$expected" ]] || { echo "$label profile App ID mismatch" >&2; return 1; }
+            [[ "$get_task_allow" == "true" ]] || { echo "$label profile is not a development profile (get-task-allow is not true)" >&2; return 1; }
             python3 - "$plist" "$label" "$NEMU_DEVICE_UDID" <<'PY'
           import datetime, plistlib, sys
           with open(sys.argv[1], "rb") as stream:
@@ -87,6 +89,23 @@ jobs:
           widget_uuid="$(validate_profile "$work/widget.plist" 'com.kaito14625stack.nemu.widget' 'Widget')"
           cp "$work/app.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$app_uuid.mobileprovision"
           cp "$work/widget.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$widget_uuid.mobileprovision"
+          printf '%s' "$APPLE_CERTIFICATE_P12_BASE64" | base64 --decode > "$work/signing-certificate.p12"
+          openssl pkcs12 -in "$work/signing-certificate.p12" -clcerts -nokeys -passin "pass:$APPLE_CERTIFICATE_PASSWORD" -out "$work/signing-certificate.pem"
+          openssl x509 -in "$work/signing-certificate.pem" -outform DER -out "$work/signing-certificate.der"
+          python3 - "$work/app.plist" "$work/widget.plist" "$work/signing-certificate.der" <<'PY'
+          import hashlib, plistlib, sys
+          with open(sys.argv[3], "rb") as stream:
+              certificate = stream.read()
+          fingerprint = hashlib.sha256(certificate).hexdigest()
+          for label, path in (("App", sys.argv[1]), ("Widget", sys.argv[2])):
+              with open(path, "rb") as stream:
+                  profile = plistlib.load(stream)
+              allowed = [hashlib.sha256(item).hexdigest() for item in profile.get("DeveloperCertificates", [])]
+              if fingerprint not in allowed:
+                  raise SystemExit(label + " provisioning profile does not authorize the supplied Apple Development certificate")
+          print("Certificate matches both provisioning profiles.")
+          PY
+          rm -f "$work/signing-certificate.p12" "$work/signing-certificate.pem" "$work/signing-certificate.der"
           echo "app_uuid=$app_uuid" >> "$GITHUB_OUTPUT"
           echo "widget_uuid=$widget_uuid" >> "$GITHUB_OUTPUT"
           echo "Validated matching app and widget development profiles for the configured team."
@@ -198,6 +217,7 @@ jobs:
         run: |
           set +e
           security delete-keychain "$KEYCHAIN_PATH"
-          rm -rf "$HOME/Library/MobileDevice/Provisioning Profiles"
+          rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/"*.mobileprovision
+          rmdir "$HOME/Library/MobileDevice/Provisioning Profiles" 2>/dev/null
           rm -rf "$RUNNER_TEMP/nemu-signing-inputs" "$RUNNER_TEMP/nemu-archive" "$RUNNER_TEMP/nemu-ipa-check"
           rm -f "$RUNNER_TEMP/ExportOptions.plist" "$RUNNER_TEMP/nemu-signing-certificate.p12"
