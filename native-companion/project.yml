@@ -32,6 +32,10 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kaito14625stack.nemu
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "Apple Development"
+        DEVELOPMENT_TEAM: "$(NEMU_TEAM_ID)"
+        PROVISIONING_PROFILE_SPECIFIER: "$(NEMU_APP_PROFILE_UUID)"
         PRODUCT_NAME: NEMU TEST
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "NEMUとの音声会話にマイクを使用します。"
@@ -58,6 +62,10 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kaito14625stack.nemu.widget
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "Apple Development"
+        DEVELOPMENT_TEAM: "$(NEMU_TEAM_ID)"
+        PROVISIONING_PROFILE_SPECIFIER: "$(NEMU_WIDGET_PROFILE_UUID)"
         PRODUCT_NAME: NEMU Widget
         GENERATE_INFOPLIST_FILE: NO
         SKIP_INSTALL: YES

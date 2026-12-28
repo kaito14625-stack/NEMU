@@ -255,3 +255,22 @@ The next genuine signing milestone requires access to a Mac with Xcode and the u
 - Apple, physical-device signing setup in Xcode: https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices
 - Apple, Xcode Cloud prerequisites: https://developer.apple.com/documentation/xcode/setting-up-your-project-to-use-xcode-cloud
 - GitHub, signing Xcode apps on macOS runners: https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications
+
+
+## Conditional signed TEST IPA pipeline (2026-12-28)
+
+A separate manual-only workflow, `.github/workflows/nemu-native-ios-signing.yml`, defines the signing/export path without changing the normal unsigned validation workflow. It is deliberately not triggered by pushes and does not run unless a repository maintainer manually dispatches it.
+
+The workflow expects these GitHub Actions secrets, created only after legitimate Apple-issued development assets exist:
+
+- `APPLE_CERTIFICATE_P12_BASE64`: base64-encoded Apple Development certificate and private key exported as a password-protected PKCS#12 file.
+- `APPLE_CERTIFICATE_PASSWORD`: password protecting that PKCS#12 file.
+- `APPLE_TEAM_ID`: the 10-character Apple Team ID.
+- `NEMU_APP_PROVISIONING_PROFILE_BASE64`: base64-encoded development provisioning profile for `com.kaito14625stack.nemu`.
+- `NEMU_WIDGET_PROVISIONING_PROFILE_BASE64`: base64-encoded development provisioning profile for `com.kaito14625stack.nemu.widget`.
+
+The workflow validates profile CMS decoding, team IDs, exact bundle identifiers, expiry, and the presence of a registered-device list before importing the certificate. It uses a temporary macOS keychain, manual per-target profile UUID settings, an Xcode archive, and a development IPA export. It verifies the IPA's app and embedded widget signatures and bundle identifiers, uploads only the IPA for seven days, and removes temporary keychain/profile/input material even after failure.
+
+The XcodeGen project now has target-specific manual signing placeholders: the app reads `NEMU_APP_PROFILE_UUID`, while the widget extension reads `NEMU_WIDGET_PROFILE_UUID`; both read `NEMU_TEAM_ID`. The existing unsigned workflow continues to pass `CODE_SIGNING_ALLOWED=NO` and does not require any secrets.
+
+**Important:** this pipeline is prepared but not yet credential-tested. No certificate, private key, profile, UDID, or Apple password was created or supplied by this change. The current hosted build remains unsigned until all five secrets contain valid Apple-issued assets. For a free Personal Team workflow, the development profiles must include the user's own iPhone and will need renewal when Apple's short-lived Personal Team assets expire. Do not upload secrets to chat or commit them to the repository.

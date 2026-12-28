@@ -1,0 +1,190 @@
+name: NEMU native iOS signing (TEST only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  signed-device-build:
+    name: Validate credentials, sign, and export TEST IPA
+    runs-on: macos-26
+    timeout-minutes: 35
+    env:
+      APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      NEMU_APP_PROVISIONING_PROFILE_BASE64: ${{ secrets.NEMU_APP_PROVISIONING_PROFILE_BASE64 }}
+      NEMU_WIDGET_PROVISIONING_PROFILE_BASE64: ${{ secrets.NEMU_WIDGET_PROVISIONING_PROFILE_BASE64 }}
+      KEYCHAIN_PATH: ${{ runner.temp }}/nemu-signing.keychain-db
+      KEYCHAIN_PASSWORD: ${{ runner.temp }}-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Checkout TEST source
+        uses: actions/checkout@v4
+
+      - name: Check required signing inputs without exposing values
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in APPLE_CERTIFICATE_P12_BASE64 APPLE_CERTIFICATE_PASSWORD APPLE_TEAM_ID NEMU_APP_PROVISIONING_PROFILE_BASE64 NEMU_WIDGET_PROVISIONING_PROFILE_BASE64; do
+            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} )); then
+            printf 'Signing is not configured. Missing GitHub Actions secrets: %s\\n' "${missing[*]}" >&2
+            echo "No signing credentials were read or modified. Add valid Apple Development signing material before rerunning." >&2
+            exit 1
+          fi
+          if [[ ! "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
+            echo "APPLE_TEAM_ID must be the 10-character Apple Team ID." >&2
+            exit 1
+          fi
+
+      - name: Decode and validate device provisioning profiles
+        id: profiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/nemu-signing-inputs"
+          mkdir -p "$work" "$HOME/Library/MobileDevice/Provisioning Profiles"
+          printf '%s' "$NEMU_APP_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$work/app.mobileprovision"
+          printf '%s' "$NEMU_WIDGET_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$work/widget.mobileprovision"
+          security cms -D -i "$work/app.mobileprovision" > "$work/app.plist"
+          security cms -D -i "$work/widget.mobileprovision" > "$work/widget.plist"
+
+          validate_profile() {
+            local plist="$1" expected="$2" label="$3"
+            local uuid team appid devices
+            uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$plist")
+            team=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$plist")
+            appid=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$plist")
+            devices=$(/usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' "$plist" 2>/dev/null || true)
+            [[ "$team" == "$APPLE_TEAM_ID" ]] || { echo "$label profile Team ID mismatch" >&2; return 1; }
+            [[ "$appid" == "$APPLE_TEAM_ID.$expected" ]] || { echo "$label profile App ID mismatch" >&2; return 1; }
+            [[ -n "$devices" ]] || { echo "$label profile has no registered-device list; a development profile is required" >&2; return 1; }
+            python3 - "$plist" "$label" <<'PY'
+          import datetime, plistlib, sys
+          with open(sys.argv[1], "rb") as stream:
+              profile = plistlib.load(stream)
+          expiry = profile["ExpirationDate"]
+          if expiry.tzinfo is None:
+              expiry = expiry.replace(tzinfo=datetime.timezone.utc)
+          if expiry <= datetime.datetime.now(datetime.timezone.utc):
+              raise SystemExit(sys.argv[2] + " provisioning profile has expired")
+          PY
+            echo "$uuid"
+          }
+
+          app_uuid="$(validate_profile "$work/app.plist" 'com.kaito14625stack.nemu' 'App')"
+          widget_uuid="$(validate_profile "$work/widget.plist" 'com.kaito14625stack.nemu.widget' 'Widget')"
+          cp "$work/app.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$app_uuid.mobileprovision"
+          cp "$work/widget.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$widget_uuid.mobileprovision"
+          echo "app_uuid=$app_uuid" >> "$GITHUB_OUTPUT"
+          echo "widget_uuid=$widget_uuid" >> "$GITHUB_OUTPUT"
+          echo "Validated matching app and widget development profiles for the configured team."
+
+      - name: Import Apple Development certificate into temporary keychain
+        shell: bash
+        run: |
+          set -euo pipefail
+          cert="$RUNNER_TEMP/nemu-signing-certificate.p12"
+          printf '%s' "$APPLE_CERTIFICATE_P12_BASE64" | base64 --decode > "$cert"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$cert" -k "$KEYCHAIN_PATH" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH"
+          security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -F "Apple Development" | grep -F "($APPLE_TEAM_ID)"
+          rm -f "$cert"
+
+      - name: Generate Xcode project and archive signed TEST app
+        working-directory: native-companion
+        shell: bash
+        env:
+          APP_PROFILE_UUID: ${{ steps.profiles.outputs.app_uuid }}
+          WIDGET_PROFILE_UUID: ${{ steps.profiles.outputs.widget_uuid }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/nemu-archive"
+          curl --fail --location --silent --show-error \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip \
+            --output "$RUNNER_TEMP/xcodegen.zip"
+          unzip -q -o "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
+          binary="$(find "$RUNNER_TEMP/xcodegen" -type f -name xcodegen -perm -111 | head -n 1)"
+          test -n "$binary"
+          "$binary" generate --spec project.yml
+          xcodebuild -version
+          xcodebuild \
+            -project NEMU.xcodeproj \
+            -scheme NEMU \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/nemu-archive/NEMU-TEST.xcarchive" \
+            NEMU_TEAM_ID="$APPLE_TEAM_ID" \
+            NEMU_APP_PROFILE_UUID="$APP_PROFILE_UUID" \
+            NEMU_WIDGET_PROFILE_UUID="$WIDGET_PROFILE_UUID" \
+            CODE_SIGNING_ALLOWED=YES \
+            archive
+
+      - name: Export signed development IPA
+        shell: bash
+        env:
+          APP_PROFILE_UUID: ${{ steps.profiles.outputs.app_uuid }}
+          WIDGET_PROFILE_UUID: ${{ steps.profiles.outputs.widget_uuid }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>development</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingCertificate</key><string>Apple Development</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>com.kaito14625stack.nemu</key><string>$APP_PROFILE_UUID</string>
+              <key>com.kaito14625stack.nemu.widget</key><string>$WIDGET_PROFILE_UUID</string>
+            </dict>
+          </dict>
+          </plist>
+          PLIST
+          plutil -lint "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/nemu-archive/NEMU-TEST.xcarchive" \
+            -exportPath "$RUNNER_TEMP/nemu-signed-export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+          ipa="$(find "$RUNNER_TEMP/nemu-signed-export" -maxdepth 1 -name '*.ipa' -print -quit)"
+          test -n "$ipa"
+          mkdir -p "$RUNNER_TEMP/nemu-ipa-check"
+          ditto -x -k "$ipa" "$RUNNER_TEMP/nemu-ipa-check"
+          app="$RUNNER_TEMP/nemu-ipa-check/Payload/NEMU TEST.app"
+          widget="$app/PlugIns/NEMU Widget.appex"
+          test -d "$app" && test -d "$widget"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist" | grep -Fx 'com.kaito14625stack.nemu'
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist" | grep -Fx 'com.kaito14625stack.nemu.widget'
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv --verbose=4 "$app" 2>&1 | grep -F "TeamIdentifier=$APPLE_TEAM_ID"
+          codesign --verify --strict --verbose=2 "$widget"
+          echo "Signed IPA exported and signature/bundle identifiers verified."
+
+      - name: Upload signed TEST IPA (7-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nemu-test-signed-development-ipa
+          path: ${{ runner.temp }}/nemu-signed-export/*.ipa
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Remove temporary signing material
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          security delete-keychain "$KEYCHAIN_PATH"
+          rm -rf "$HOME/Library/MobileDevice/Provisioning Profiles"
+          rm -rf "$RUNNER_TEMP/nemu-signing-inputs" "$RUNNER_TEMP/nemu-archive" "$RUNNER_TEMP/nemu-ipa-check"
+          rm -f "$RUNNER_TEMP/ExportOptions.plist" "$RUNNER_TEMP/nemu-signing-certificate.p12"
