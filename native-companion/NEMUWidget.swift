@@ -86,7 +86,9 @@ struct NEMUHomeCompanionWidgetView: View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
                 NEMUMascotGlyph()
-                    .frame(width: 68, height: 68)
+                    .scaleEffect(family == .systemMedium ? 1.28 : 1.0)
+                    .frame(width: family == .systemMedium ? 88 : 68,
+                           height: family == .systemMedium ? 88 : 68)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("NEMU")
                         .font(.headline)
