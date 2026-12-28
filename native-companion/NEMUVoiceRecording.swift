@@ -100,16 +100,16 @@ final class NEMUVoiceCaptureService {
             isStopping = false
             speechService = speech
             let speechRequest = try speech.start(
-                onFinalTranscript: { transcript in
-                    // Keep the Live Activity alive while the transcript is handed to the AI layer.
-                    await NEMUVoiceConversationPipeline.shared.receive(transcript: transcript)
+                onFinalTranscript: { [weak self] transcript in
+                    // Ignore a delayed result from a superseded microphone session.
+                    await self?.receiveTranscriptIfCurrent(transcript, generation: expectedGeneration)
                 },
                 onFinished: { [weak self] in
                     // Recognition invokes this only after the transcript handoff returns.
                     // That handoff includes AI generation and speech playback, so a clean
                     // completion is the safe point to begin the next listening turn.
                     Task { @MainActor [weak self] in
-                        guard let self else { return }
+                        guard let self, self.sessionGeneration == expectedGeneration else { return }
                         self.speechService = nil
                         // Reuse the Live Activity across successful turns to avoid a visible gap.
                         await self.finishActivity(endingActivity: false)
@@ -132,8 +132,11 @@ final class NEMUVoiceCaptureService {
                         }
                     }
                 },
-                onFailure: { message in
-                    NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(message)
+                onFailure: { [weak self] message in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.sessionGeneration == expectedGeneration else { return }
+                        NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(message)
+                    }
                 }
             )
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
@@ -147,7 +150,8 @@ final class NEMUVoiceCaptureService {
                     await self?.consumeAudioLevel(
                         level,
                         frameCount: frameCount,
-                        sampleRate: sampleRate
+                        sampleRate: sampleRate,
+                        generation: expectedGeneration
                     )
                 }
             }
@@ -211,12 +215,19 @@ final class NEMUVoiceCaptureService {
     }
 
     /// Consume one microphone frame through the pure elapsed-time VAD.
+    private func receiveTranscriptIfCurrent(_ transcript: String, generation: UUID) async {
+        guard sessionGeneration == generation, shouldAutoContinue else { return }
+        await NEMUVoiceConversationPipeline.shared.receive(transcript: transcript)
+    }
+
     private func consumeAudioLevel(
         _ level: Float,
         frameCount: Int,
-        sampleRate: Double
+        sampleRate: Double,
+        generation: UUID
     ) async {
-        guard !isStopping, audioEngine != nil else { return }
+        guard sessionGeneration == generation, shouldAutoContinue,
+              !isStopping, audioEngine != nil else { return }
         capturedBufferCount += 1
         guard let event = voiceActivityDetector.consume(
             level: level,
