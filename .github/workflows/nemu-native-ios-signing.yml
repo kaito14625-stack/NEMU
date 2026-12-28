@@ -174,6 +174,8 @@ jobs:
           curl --fail --location --silent --show-error \
             https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip \
             --output "$RUNNER_TEMP/xcodegen.zip"
+          expected_xcodegen_sha256="a760b4bf97460341316a2c00d8c87b2946c6c2729eb57e9a72abb3ef7bc0ef82"
+          printf '%s  %s\\n' "$expected_xcodegen_sha256" "$RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
           unzip -q -o "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
           binary="$(find "$RUNNER_TEMP/xcodegen" -type f -name xcodegen -perm -111 | head -n 1)"
           test -n "$binary"
