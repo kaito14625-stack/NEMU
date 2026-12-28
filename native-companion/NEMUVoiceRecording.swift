@@ -113,6 +113,7 @@ final class NEMUVoiceCaptureService {
                         self.speechService = nil
                         // Reuse the Live Activity across successful turns to avoid a visible gap.
                         await self.finishActivity(endingActivity: false)
+                        guard self.sessionGeneration == expectedGeneration else { return }
                         guard NEMUVoiceAutoContinuePolicy.shouldRestart(
                             shouldAutoContinue: self.shouldAutoContinue,
                             hasError: NEMUVoiceConversationPipeline.shared.lastError != nil,
@@ -124,6 +125,8 @@ final class NEMUVoiceCaptureService {
                         do {
                             try await self.start(isContinuation: true)
                         } catch {
+                            // A newer user-initiated session may have superseded this restart.
+                            guard self.sessionGeneration == expectedGeneration else { return }
                             self.shouldAutoContinue = false
                             NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(
                                 "次の聞き取りを開始できませんでした: \(error.localizedDescription)"
