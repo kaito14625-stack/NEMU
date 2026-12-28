@@ -22,6 +22,7 @@ struct NEMUVoiceMemorySnapshot: Codable, Equatable {
     var profile: Profile
     var persona: Persona
     var recentTurns: [Turn]
+    var nativeRecentTurns: [Turn]?
 
     static func decode(messageBody: Any) throws -> NEMUVoiceMemorySnapshot {
         guard JSONSerialization.isValidJSONObject(messageBody) else { throw NEMUVoiceMemoryError.invalidPayload }
@@ -60,8 +61,43 @@ struct NEMUVoiceMemorySnapshot: Codable, Equatable {
                 let role = turn.role == "user" ? "user" : "assistant"
                 let text = clean(turn.text, limit: 320)
                 return text.isEmpty ? nil : Turn(role: role, text: text)
-            })
+            }),
+            nativeRecentTurns: nativeRecentTurns.map { turns in
+                Array(turns.suffix(8).compactMap { turn in
+                    let role = turn.role == "user" ? "user" : "assistant"
+                    let text = clean(turn.text, limit: 320)
+                    return text.isEmpty ? nil : Turn(role: role, text: text)
+                })
+            }
         )
+    }
+
+    static func empty(now: Date = .now) -> NEMUVoiceMemorySnapshot {
+        NEMUVoiceMemorySnapshot(
+            schemaVersion: 1,
+            updatedAt: now,
+            profile: Profile(name: "", nameReading: "", likes: [], hobbies: [], facts: [], goals: []),
+            persona: Persona(likes: [], hobbies: []),
+            recentTurns: [],
+            nativeRecentTurns: []
+        )
+    }
+
+    func preservingNativeTurns(from previous: NEMUVoiceMemorySnapshot?) -> NEMUVoiceMemorySnapshot {
+        var value = self
+        value.nativeRecentTurns = previous?.nativeRecentTurns
+        return value
+    }
+
+    func appendingNativeConversation(userText: String, reply: String, at date: Date = .now) -> NEMUVoiceMemorySnapshot {
+        var value = sanitized()
+        let additions = [
+            Turn(role: "user", text: userText),
+            Turn(role: "assistant", text: reply)
+        ]
+        value.nativeRecentTurns = Array(((value.nativeRecentTurns ?? []) + additions).suffix(8))
+        value.updatedAt = date
+        return value.sanitized()
     }
 
     func promptContext() -> String {
@@ -78,8 +114,12 @@ struct NEMUVoiceMemorySnapshot: Codable, Equatable {
         if !value.persona.likes.isEmpty { lines.append("NEMUの好み：\(value.persona.likes.joined(separator: "、"))") }
         if !value.persona.hobbies.isEmpty { lines.append("NEMUの趣味：\(value.persona.hobbies.joined(separator: "、"))") }
         if !value.recentTurns.isEmpty {
-            lines.append("直近の会話：")
+            lines.append("Web版の直近の会話：")
             lines.append(contentsOf: value.recentTurns.map { ($0.role == "user" ? "ユーザー：" : "NEMU：") + $0.text })
+        }
+        if let nativeTurns = value.nativeRecentTurns, !nativeTurns.isEmpty {
+            lines.append("ホーム画面音声会話の直近の記録：")
+            lines.append(contentsOf: nativeTurns.map { ($0.role == "user" ? "ユーザー：" : "NEMU：") + $0.text })
         }
         return String(lines.joined(separator: "\n").prefix(4_000))
     }
@@ -112,7 +152,18 @@ final class NEMUVoiceMemoryStore {
     }
 
     func save(messageBody: Any) throws {
-        let snapshot = try NEMUVoiceMemorySnapshot.decode(messageBody: messageBody)
+        let incoming = try NEMUVoiceMemorySnapshot.decode(messageBody: messageBody)
+        try write(incoming.preservingNativeTurns(from: load()))
+    }
+
+    /// Keeps the native voice transcript across later WebView refreshes.
+    func appendNativeConversation(userText: String, reply: String) {
+        let current = load() ?? NEMUVoiceMemorySnapshot.empty()
+        let updated = current.appendingNativeConversation(userText: userText, reply: reply)
+        try? write(updated)
+    }
+
+    private func write(_ snapshot: NEMUVoiceMemorySnapshot) throws {
         guard let url = snapshotURL else { throw NEMUVoiceMemoryError.sharedContainerUnavailable }
         try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let encoder = JSONEncoder()

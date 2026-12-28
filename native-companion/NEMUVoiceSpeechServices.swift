@@ -289,6 +289,9 @@ final class NEMUVoiceConversationPipeline: NSObject {
                 throw NEMUVoicePipelineError.emptyReply
             }
             guard !isSessionCancelled else { return }
+            // Persist successful native turns separately so a later WebView sync
+            // cannot overwrite the Home Screen conversation history.
+            NEMUVoiceMemoryStore.shared.appendNativeConversation(userText: normalized, reply: reply)
             guard let japaneseVoice = AVSpeechSynthesisVoice(language: "ja-JP") else {
                 throw NEMUVoicePipelineError.japaneseVoiceUnavailable
             }
