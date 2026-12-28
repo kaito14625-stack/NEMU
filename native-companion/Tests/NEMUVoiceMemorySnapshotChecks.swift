@@ -48,7 +48,16 @@ enum NEMUVoiceMemorySnapshotChecks {
         } catch NEMUVoiceMemoryError.payloadTooLarge {}
         let empty = NEMUVoiceMemorySnapshot.empty()
         try expect(empty.promptContext().contains("NEMU"), "empty snapshot should still produce a safe base context")
-        print("NEMU voice memory snapshot checks: 14 passed")
+        var crowded = snapshot
+        crowded.profile.facts = Array(repeating: String(repeating: "プロフィール", count: 12), count: 8)
+        crowded.recentTurns = (0..<8).map { .init(role: "user", text: "Web質問\($0) " + String(repeating: "W", count: 300)) }
+        crowded.nativeRecentTurns = (0..<8).map { .init(role: "assistant", text: "音声回答\($0) " + String(repeating: "V", count: 300)) }
+        let balancedPrompt = crowded.promptContext()
+        try expect(balancedPrompt.count <= 4_000, "combined memory prompt must stay within its character budget")
+        try expect(balancedPrompt.contains("Web質問7"), "newest Web turns must survive prompt budgeting")
+        try expect(balancedPrompt.contains("音声回答7"), "newest native voice turns must survive prompt budgeting")
+        try expect(!balancedPrompt.contains("Web質問0"), "older Web turns must be trimmed before recent turns")
+        print("NEMU voice memory snapshot checks: 18 passed")
     }
     private static func expect(_ condition: @autoclosure () -> Bool, _ message: String) throws {
         guard condition() else { throw CheckFailure.failed(message) }

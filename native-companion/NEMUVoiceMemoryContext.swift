@@ -102,26 +102,36 @@ struct NEMUVoiceMemorySnapshot: Codable, Equatable {
 
     func promptContext() -> String {
         let value = sanitized()
-        var lines = ["【NEMUの端末内メモリー（参考情報）】"]
+        var profileLines = ["【NEMUの端末内メモリー（参考情報）】"]
         if !value.profile.name.isEmpty {
             let reading = value.profile.nameReading.isEmpty ? "" : "（読み：\(value.profile.nameReading)）"
-            lines.append("ユーザー名：\(value.profile.name)\(reading)")
+            profileLines.append("ユーザー名：\(value.profile.name)\(reading)")
         }
-        if !value.profile.likes.isEmpty { lines.append("ユーザーの好み：\(value.profile.likes.joined(separator: "、"))") }
-        if !value.profile.hobbies.isEmpty { lines.append("ユーザーの趣味：\(value.profile.hobbies.joined(separator: "、"))") }
-        if !value.profile.facts.isEmpty { lines.append("ユーザーについて：\(value.profile.facts.joined(separator: "、"))") }
-        if !value.profile.goals.isEmpty { lines.append("ユーザーの目標：\(value.profile.goals.joined(separator: "、"))") }
-        if !value.persona.likes.isEmpty { lines.append("NEMUの好み：\(value.persona.likes.joined(separator: "、"))") }
-        if !value.persona.hobbies.isEmpty { lines.append("NEMUの趣味：\(value.persona.hobbies.joined(separator: "、"))") }
-        if !value.recentTurns.isEmpty {
+        if !value.profile.likes.isEmpty { profileLines.append("ユーザーの好み：\(value.profile.likes.joined(separator: "、"))") }
+        if !value.profile.hobbies.isEmpty { profileLines.append("ユーザーの趣味：\(value.profile.hobbies.joined(separator: "、"))") }
+        if !value.profile.facts.isEmpty { profileLines.append("ユーザーについて：\(value.profile.facts.joined(separator: "、"))") }
+        if !value.profile.goals.isEmpty { profileLines.append("ユーザーの目標：\(value.profile.goals.joined(separator: "、"))") }
+        if !value.persona.likes.isEmpty { profileLines.append("NEMUの好み：\(value.persona.likes.joined(separator: "、"))") }
+        if !value.persona.hobbies.isEmpty { profileLines.append("NEMUの趣味：\(value.persona.hobbies.joined(separator: "、"))") }
+
+        // Reserve space for both channels instead of truncating the entire prompt
+        // from the end, which could silently discard the newest native voice turns.
+        var lines = [String(profileLines.joined(separator: "\n").prefix(1_400))]
+        let webTurns = value.recentTurns.suffix(4)
+        if !webTurns.isEmpty {
             lines.append("Web版の直近の会話：")
-            lines.append(contentsOf: value.recentTurns.map { ($0.role == "user" ? "ユーザー：" : "NEMU：") + $0.text })
+            lines.append(contentsOf: webTurns.map {
+                ($0.role == "user" ? "ユーザー：" : "NEMU：") + String($0.text.prefix(240))
+            })
         }
-        if let nativeTurns = value.nativeRecentTurns, !nativeTurns.isEmpty {
+        let nativeTurns = (value.nativeRecentTurns ?? []).suffix(4)
+        if !nativeTurns.isEmpty {
             lines.append("ホーム画面音声会話の直近の記録：")
-            lines.append(contentsOf: nativeTurns.map { ($0.role == "user" ? "ユーザー：" : "NEMU：") + $0.text })
+            lines.append(contentsOf: nativeTurns.map {
+                ($0.role == "user" ? "ユーザー：" : "NEMU：") + String($0.text.prefix(240))
+            })
         }
-        return String(lines.joined(separator: "\n").prefix(4_000))
+        return lines.joined(separator: "\n")
     }
 }
 
