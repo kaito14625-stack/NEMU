@@ -45,6 +45,8 @@ jobs:
               "development profile gate": "get-task-allow" in workflow,
               "device UDID membership gate": "ProvisionedDevices" in workflow,
               "certificate authorized by both profiles": "DeveloperCertificates" in workflow,
+              "certificate validity check": 'openssl x509 -in "$work/signing-certificate.pem" -checkend 0 -noout' in workflow,
+              "certificate Team ID subject check": 'grep -F "OU=$APPLE_TEAM_ID"' in workflow,
               "distinct target profiles": '[[ "$app_uuid" != "$widget_uuid" ]]' in workflow,
               "app signature Team ID verification": 'TeamIdentifier=$APPLE_TEAM_ID' in workflow,
               "widget signature Team ID verification": workflow.count('TeamIdentifier=$APPLE_TEAM_ID') >= 2,
