@@ -406,9 +406,6 @@ enum NEMUVoiceCaptureError: LocalizedError {
 }
 
 struct NEMUStartVoiceRecordingIntent: AudioRecordingIntent {
-    // Both app and widget targets compile this intent definition. Force execution into
-    // the main app process so the audio engine and stop intent share one live singleton.
-    static var allowedExecutionTargets: IntentExecutionTargets { .main }
     static var title: LocalizedStringResource = "NEMU音声会話を開始"
     static var description = IntentDescription("NEMUの音声セッションを開始します。録音中はLive Activityを表示します。")
     static var openAppWhenRun: Bool = false
@@ -419,8 +416,6 @@ struct NEMUStartVoiceRecordingIntent: AudioRecordingIntent {
 }
 
 struct NEMUStopVoiceRecordingIntent: LiveActivityIntent {
-    // Keep stop execution in the same process as the active microphone capture service.
-    static var allowedExecutionTargets: IntentExecutionTargets { .main }
     static var title: LocalizedStringResource = "NEMU音声会話を停止"
     static var description = IntentDescription("NEMUのマイク録音とLive Activityを停止します。")
     func perform() async throws -> some IntentResult {
