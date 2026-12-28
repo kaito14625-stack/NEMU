@@ -77,6 +77,66 @@ DERIVED="$WORK/DerivedData"
 
 APP_PATH="$DERIVED/Build/Products/Debug-iphoneos/NEMU TEST.app"
 [[ -d "$APP_PATH" ]] || { echo "Xcode build succeeded but the expected NEMU TEST.app was not found at $APP_PATH." >&2; exit 1; }
+WIDGET_PATH="$APP_PATH/PlugIns/NEMU Widget.appex"
+[[ -d "$WIDGET_PATH" ]] || { echo "The built app does not contain the expected NEMU Widget extension." >&2; exit 1; }
+
+# Validate the actual signed build products before installing anything.
+codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+codesign --verify --strict --verbose=2 "$WIDGET_PATH"
+codesign -dv --verbose=4 "$APP_PATH" 2> "$WORK/app-signature.txt"
+grep -F "Authority=Apple Development:" "$WORK/app-signature.txt" >/dev/null || {
+  echo "The app is not signed with an Apple Development identity." >&2
+  exit 1
+}
+grep -F "TeamIdentifier=$TEAM_ID" "$WORK/app-signature.txt" >/dev/null || {
+  echo "The app signature Team ID does not match the requested Personal Team." >&2
+  exit 1
+}
+codesign -d --entitlements :- "$APP_PATH" > "$WORK/app-entitlements.plist" 2>/dev/null
+codesign -d --entitlements :- "$WIDGET_PATH" > "$WORK/widget-entitlements.plist" 2>/dev/null
+security cms -D -i "$APP_PATH/embedded.mobileprovision" > "$WORK/embedded-app-profile.plist"
+security cms -D -i "$WIDGET_PATH/embedded.mobileprovision" > "$WORK/embedded-widget-profile.plist"
+python3 - "$APP_PATH/Info.plist" "$WIDGET_PATH/Info.plist" "$WORK/app-entitlements.plist" "$WORK/widget-entitlements.plist" "$WORK/embedded-app-profile.plist" "$WORK/embedded-widget-profile.plist" "$TEAM_ID" "$DEVICE_UDID" <<'PY'
+import datetime, plistlib, sys
+app_info, widget_info, app_signed, widget_signed, app_profile_path, widget_profile_path, team, udid = sys.argv[1:]
+def load(path):
+    with open(path, "rb") as stream:
+        return plistlib.load(stream)
+targets = (
+    ("App", app_info, app_signed, app_profile_path, "com.kaito14625stack.nemu"),
+    ("Widget", widget_info, widget_signed, widget_profile_path, "com.kaito14625stack.nemu.widget"),
+)
+uuids = []
+for label, info_path, signed_path, profile_path, bundle in targets:
+    info, signed, profile = load(info_path), load(signed_path), load(profile_path)
+    if info.get("CFBundleIdentifier") != bundle:
+        raise SystemExit(label + " built bundle identifier mismatch")
+    expected_app_id = team + "." + bundle
+    if signed.get("application-identifier") != expected_app_id:
+        raise SystemExit(label + " signed application identifier mismatch")
+    if signed.get("get-task-allow") is not True:
+        raise SystemExit(label + " executable is not development-signed")
+    if profile.get("TeamIdentifier", [None])[0] != team:
+        raise SystemExit(label + " embedded profile Team ID mismatch")
+    if profile.get("Entitlements", {}).get("application-identifier") != expected_app_id:
+        raise SystemExit(label + " embedded profile App ID mismatch")
+    if profile.get("Entitlements", {}).get("get-task-allow") is not True:
+        raise SystemExit(label + " embedded profile is not a development profile")
+    if udid not in profile.get("ProvisionedDevices", []):
+        raise SystemExit(label + " embedded profile does not include the connected iPhone")
+    expiry = profile.get("ExpirationDate")
+    if not expiry:
+        raise SystemExit(label + " embedded profile has no expiry")
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=datetime.timezone.utc)
+    if expiry <= datetime.datetime.now(datetime.timezone.utc):
+        raise SystemExit(label + " embedded profile has expired")
+    uuids.append(profile.get("UUID"))
+if not all(uuids) or uuids[0] == uuids[1]:
+    raise SystemExit("App and Widget must contain distinct valid provisioning profiles")
+print("Built app and widget signatures, bundle IDs, development entitlements, profile expiry, Team ID, and iPhone UDID verified.")
+PY
+
 xcrun devicectl device install app --device "$DEVICE_UDID" "$APP_PATH"
 
 PROFILE_SOURCE="$HOME/Library/MobileDevice/Provisioning Profiles"
