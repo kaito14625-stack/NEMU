@@ -67,7 +67,7 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
     }
 
     /// Accept snapshots only from the main frame of the trusted TEST origin.
-    /// The data is written to the on-device App Group and never uploaded.
+    /// The data is written to the app's local Application Support storage and never uploaded.
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == "nemuMemorySnapshot",
               message.frameInfo.isMainFrame,
