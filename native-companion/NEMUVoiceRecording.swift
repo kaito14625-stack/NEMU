@@ -330,11 +330,13 @@ final class NEMUVoiceCaptureService {
             publishHomeScreenPresence(phase: phase)
             return
         }
+        // Detach before the suspension point. A fresh start may create a new
+        // Live Activity while ActivityKit is dismissing the previous one.
+        self.activity = nil
         await activity.end(
             ActivityContent(state: finalState, staleDate: nil),
             dismissalPolicy: .immediate
         )
-        self.activity = nil
         publishHomeScreenPresence(phase: phase)
     }
 
