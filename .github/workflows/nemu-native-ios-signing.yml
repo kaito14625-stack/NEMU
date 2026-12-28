@@ -88,8 +88,6 @@ jobs:
           app_uuid="$(validate_profile "$work/app.plist" 'com.kaito14625stack.nemu' 'App')"
           widget_uuid="$(validate_profile "$work/widget.plist" 'com.kaito14625stack.nemu.widget' 'Widget')"
           [[ "$app_uuid" != "$widget_uuid" ]] || { echo "App and Widget must use distinct provisioning profiles" >&2; exit 1; }
-          cp "$work/app.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$app_uuid.mobileprovision"
-          cp "$work/widget.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$widget_uuid.mobileprovision"
           printf '%s' "$APPLE_CERTIFICATE_P12_BASE64" | base64 --decode > "$work/signing-certificate.p12"
           openssl pkcs12 -in "$work/signing-certificate.p12" -clcerts -nokeys -passin "pass:$APPLE_CERTIFICATE_PASSWORD" -out "$work/signing-certificate.pem"
           openssl x509 -in "$work/signing-certificate.pem" -outform DER -out "$work/signing-certificate.der"
@@ -106,6 +104,8 @@ jobs:
                   raise SystemExit(label + " provisioning profile does not authorize the supplied Apple Development certificate")
           print("Certificate matches both provisioning profiles.")
           PY
+          cp "$work/app.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$app_uuid.mobileprovision"
+          cp "$work/widget.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$widget_uuid.mobileprovision"
           rm -f "$work/signing-certificate.p12" "$work/signing-certificate.pem" "$work/signing-certificate.der"
           echo "app_uuid=$app_uuid" >> "$GITHUB_OUTPUT"
           echo "widget_uuid=$widget_uuid" >> "$GITHUB_OUTPUT"
