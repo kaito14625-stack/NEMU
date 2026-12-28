@@ -31,6 +31,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kaito14625stack.nemu
         PRODUCT_NAME: NEMU TEST
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "NEMUとの音声会話にマイクを使用します。"
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "NEMUが音声での話しかけを認識するために使用します。"
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
     dependencies:
       - target: NEMUWidgetExtension
         embed: true
