@@ -16,7 +16,7 @@ OUT="$3"
 [[ "$DEVICE_UDID" =~ ^[A-Za-z0-9-]{20,40}$ ]] || { echo "Invalid iPhone UDID format." >&2; exit 2; }
 [[ ! -e "$OUT" ]] || { echo "Output directory already exists; choose a new path." >&2; exit 2; }
 
-for tool in xcodebuild xcrun curl unzip python3 security; do
+for tool in xcodebuild xcrun curl unzip python3 security shasum; do
   command -v "$tool" >/dev/null || { echo "Required macOS tool not found: $tool" >&2; exit 2; }
 done
 xcode-select -p >/dev/null
@@ -53,6 +53,12 @@ PY
 curl --fail --location --silent --show-error \
   https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip \
   --output "$WORK/xcodegen.zip"
+EXPECTED_XCODEGEN_SHA256="a760b4bf97460341316a2c00d8c87b2946c6c2729eb57e9a72abb3ef7bc0ef82"
+ACTUAL_XCODEGEN_SHA256="$(shasum -a 256 "$WORK/xcodegen.zip" | awk '{print $1}')"
+[[ "$ACTUAL_XCODEGEN_SHA256" == "$EXPECTED_XCODEGEN_SHA256" ]] || {
+  echo "Pinned XcodeGen archive checksum mismatch; refusing to execute the downloaded binary." >&2
+  exit 1
+}
 mkdir "$WORK/xcodegen"
 unzip -q "$WORK/xcodegen.zip" -d "$WORK/xcodegen"
 XCODEGEN="$(find "$WORK/xcodegen" -type f -name xcodegen -perm -111 | head -n 1)"
