@@ -35,11 +35,11 @@ enum NEMUVoiceMemorySnapshotChecks {
         bounded["recentTurns"] = [["role": "user", "text": String(repeating: "x", count: 2_000)]]
         let safe = try NEMUVoiceMemorySnapshot.decode(messageBody: bounded)
         try expect(safe.recentTurns[0].text.count == 320, "turn text must be bounded")
-        let manyTurns = snapshot.appendingNativeConversation(
-            userText: "新しい質問", reply: "新しい回答"
-        ).appendingNativeConversation(userText: "次の質問", reply: "次の回答")
-        try expect(manyTurns.nativeRecentTurns?.count == 6, "native history must retain only the latest eight entries")
-        try expect(manyTurns.nativeRecentTurns?.suffix(2).first?.text == "次の質問", "native history must retain newest turns in order")
+        let manyTurns = (0..<6).reduce(snapshot) { value, index in
+            value.appendingNativeConversation(userText: "質問\\(index)", reply: "回答\\(index)")
+        }
+        try expect(manyTurns.nativeRecentTurns?.count == 8, "native history must cap at the latest eight entries")
+        try expect(manyTurns.nativeRecentTurns?.suffix(2).first?.text == "質問5", "native history must retain newest turns in order")
         var oversized = payload
         oversized["recentTurns"] = [["role": "user", "text": String(repeating: "長", count: 70_000)]]
         do {
