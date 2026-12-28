@@ -95,6 +95,8 @@ jobs:
           /tmp/nemu-auto-continue-checks
           swiftc NEMUVoiceSpeechDurationPolicy.swift Tests/NEMUVoiceSpeechDurationPolicyChecks.swift -o /tmp/nemu-speech-duration-checks
           /tmp/nemu-speech-duration-checks
+          swiftc NEMUVoiceMemoryContext.swift Tests/NEMUVoiceMemorySnapshotChecks.swift -o /tmp/nemu-memory-snapshot-checks
+          /tmp/nemu-memory-snapshot-checks
           swiftc NEMUVoiceTransport.swift NEMUVoiceFrameValidator.swift NEMUVoiceSessionCoordinator.swift Tests/NEMUVoiceSessionCoordinatorChecks.swift -o /tmp/nemu-voice-session-checks
           /tmp/nemu-voice-session-checks
 
@@ -126,6 +128,9 @@ jobs:
           widget_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")"
           test "$app_id" = "com.kaito14625stack.nemu"
           test "$widget_id" = "com.kaito14625stack.nemu.widget"
+          plutil -lint NEMU.entitlements NEMUWidget.entitlements
+          /usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' NEMU.entitlements | grep -Fx 'group.com.kaito14625stack.nemu'
+          /usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' NEMUWidget.entitlements | grep -Fx 'group.com.kaito14625stack.nemu'
           case "$app_id:$widget_id" in
             *com.example*) echo "Placeholder bundle identifier detected" >&2; exit 1 ;;
           esac
@@ -179,6 +184,7 @@ jobs:
             echo "Widget bundle ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")"
             echo "Minimum iOS: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")"
             echo "Signing: DISABLED — this artifact is not installable"
+            echo "App Group: group.com.kaito14625stack.nemu (requires matching provisioning capability)"
             echo
             echo "SHA-256:"
             shasum -a 256 "$app/NEMU TEST" "$widget/NEMU Widget"
@@ -188,8 +194,10 @@ jobs:
           It is NOT an IPA and cannot be installed directly on an iPhone.
           A registered App ID, Apple signing certificate, and matching provisioning profiles
           are still required for a signed device build.
-          The current widget presence path uses ActivityKit Live Activities and does not require
-          an App Group entitlement.
+          The TEST WebView sends a bounded memory snapshot to the native host through a
+          same-origin message handler. Native voice reads the snapshot from App Group
+          group.com.kaito14625stack.nemu. A matching App Group capability must be enabled
+          for the App ID and authorized by provisioning profiles before installation.
           EOF
           cp /tmp/nemu-iphoneos-build.log "$out/" 2>/dev/null || true
 

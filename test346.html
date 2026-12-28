@@ -1336,6 +1336,27 @@ let selfLearningBusy=false;
 let selfLearningLastInteraction=Date.now();
 let selfLearningPaused=false;
 
+/* Local-only bridge: share a bounded subset of NEMU memory with native voice AI. */
+function publishNativeMemorySnapshot(){
+ try{
+  const handler=window.webkit?.messageHandlers?.nemuMemorySnapshot;
+  if(!handler||typeof handler.postMessage!=="function")return false;
+  const clean=(v,n=240)=>String(v??"").replace(/\s+/g," ").trim().slice(0,n);
+  const list=(v,n=8,m=100)=>Array.isArray(v)?v.map(x=>clean(x,m)).filter(Boolean).slice(0,n):[];
+  handler.postMessage({
+   schemaVersion:1,updatedAt:new Date().toISOString(),
+   profile:{name:clean(memory?.name,40),nameReading:clean(memory?.nameReading,40),
+    likes:list(memory?.likes,8,80),hobbies:list(memory?.hobbies,8,80),
+    facts:list(memory?.facts,8,160),goals:list(memory?.goals,6,160)},
+   persona:{likes:list(persona?.likes,6,80),hobbies:list(persona?.hobbies,6,80)},
+   recentTurns:(Array.isArray(history)?history.slice(-8):[])
+    .map(t=>({role:t?.role==="user"?"user":"assistant",text:clean(t?.text,320)}))
+    .filter(t=>t.text)
+  });
+  return true;
+ }catch(error){console.warn("Native NEMU memory sync skipped",error);return false;}
+}
+
 const Core={
  persist(){
   const writes=[
@@ -1351,13 +1372,16 @@ const Core={
    safeWrite(KEY.selfLearning,selfLearning),
    safeWrite(ALARM_KEY,alarms)
   ];
-  return writes.every(Boolean);
+  const persisted=writes.every(Boolean);
+  if(persisted)publishNativeMemorySnapshot();
+  return persisted;
  },
  label(){
   $("memoryLabel").textContent=
    `NEMU ${VERSION} · 記憶 ${experiences.length} · 知識 ${knowledge.length} · 自律学習 ${selfLearning.totalSaved}件`;
  }
 };
+publishNativeMemorySnapshot();
 
 /* ここから2/3へ続く */
  /* =========================================

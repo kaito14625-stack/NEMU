@@ -3,6 +3,14 @@ import SwiftUI
 import WebKit
 import UIKit
 
+private final class NEMUWeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
+    weak var host: NEMUCompanionHost?
+    init(host: NEMUCompanionHost) { self.host = host }
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        host?.userContentController(userContentController, didReceive: message)
+    }
+}
+
 /// Native host for the NEMU TEST web experience.
 @MainActor
 final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
@@ -12,9 +20,15 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
     @Published private(set) var loadError: String?
     private var hasStartedInitialLoad = false
     private var pageReady = false
+    private var memoryMessageHandler: NEMUWeakScriptMessageHandler?
 
     func makeWebView() -> WKWebView {
         let configuration = WKWebViewConfiguration()
+        let contentController = WKUserContentController()
+        let memoryHandler = NEMUWeakScriptMessageHandler(host: self)
+        memoryMessageHandler = memoryHandler
+        contentController.add(memoryHandler, name: "nemuMemorySnapshot")
+        configuration.userContentController = contentController
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
 
@@ -49,6 +63,20 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
         guard url.scheme == "nemu", url.host == "conversation" else { return }
         if webView?.url == nil && !hasStartedInitialLoad {
             loadTestExperience()
+        }
+    }
+
+    /// Accept snapshots only from the main frame of the trusted TEST origin.
+    /// The data is written to the on-device App Group and never uploaded.
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "nemuMemorySnapshot",
+              message.frameInfo.isMainFrame,
+              message.frameInfo.securityOrigin.host == Self.testURL.host,
+              message.frameInfo.securityOrigin.protocol == "https" else { return }
+        do {
+            try NEMUVoiceMemoryStore.shared.save(messageBody: message.body)
+        } catch {
+            NSLog("NEMU local memory bridge could not save snapshot: %@", error.localizedDescription)
         }
     }
 

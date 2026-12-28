@@ -1,0 +1,147 @@
+import Foundation
+
+struct NEMUVoiceMemorySnapshot: Codable, Equatable {
+    struct Profile: Codable, Equatable {
+        var name: String
+        var nameReading: String
+        var likes: [String]
+        var hobbies: [String]
+        var facts: [String]
+        var goals: [String]
+    }
+    struct Persona: Codable, Equatable {
+        var likes: [String]
+        var hobbies: [String]
+    }
+    struct Turn: Codable, Equatable {
+        var role: String
+        var text: String
+    }
+    var schemaVersion: Int
+    var updatedAt: Date
+    var profile: Profile
+    var persona: Persona
+    var recentTurns: [Turn]
+
+    static func decode(messageBody: Any) throws -> NEMUVoiceMemorySnapshot {
+        guard JSONSerialization.isValidJSONObject(messageBody) else { throw NEMUVoiceMemoryError.invalidPayload }
+        let data = try JSONSerialization.data(withJSONObject: messageBody, options: [.fragmentsAllowed])
+        guard data.count <= 64 * 1024 else { throw NEMUVoiceMemoryError.payloadTooLarge }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(NEMUVoiceMemorySnapshot.self, from: data)
+        guard decoded.schemaVersion == 1 else { throw NEMUVoiceMemoryError.unsupportedVersion }
+        return decoded.sanitized()
+    }
+
+    func sanitized() -> NEMUVoiceMemorySnapshot {
+        func clean(_ value: String, limit: Int) -> String {
+            String(value.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+                .trimmingCharacters(in: .whitespacesAndNewlines).prefix(limit))
+        }
+        func cleanList(_ values: [String], count: Int, itemLimit: Int) -> [String] {
+            Array(values.map { clean($0, limit: itemLimit) }.filter { !$0.isEmpty }.prefix(count))
+        }
+        return NEMUVoiceMemorySnapshot(
+            schemaVersion: 1, updatedAt: updatedAt,
+            profile: Profile(
+                name: clean(profile.name, limit: 40),
+                nameReading: clean(profile.nameReading, limit: 40),
+                likes: cleanList(profile.likes, count: 8, itemLimit: 80),
+                hobbies: cleanList(profile.hobbies, count: 8, itemLimit: 80),
+                facts: cleanList(profile.facts, count: 8, itemLimit: 160),
+                goals: cleanList(profile.goals, count: 6, itemLimit: 160)
+            ),
+            persona: Persona(
+                likes: cleanList(persona.likes, count: 6, itemLimit: 80),
+                hobbies: cleanList(persona.hobbies, count: 6, itemLimit: 80)
+            ),
+            recentTurns: Array(recentTurns.suffix(8).compactMap { turn in
+                let role = turn.role == "user" ? "user" : "assistant"
+                let text = clean(turn.text, limit: 320)
+                return text.isEmpty ? nil : Turn(role: role, text: text)
+            })
+        )
+    }
+
+    func promptContext() -> String {
+        let value = sanitized()
+        var lines = ["【NEMUの端末内メモリー（参考情報）】"]
+        if !value.profile.name.isEmpty {
+            let reading = value.profile.nameReading.isEmpty ? "" : "（読み：\(value.profile.nameReading)）"
+            lines.append("ユーザー名：\(value.profile.name)\(reading)")
+        }
+        if !value.profile.likes.isEmpty { lines.append("ユーザーの好み：\(value.profile.likes.joined(separator: "、"))") }
+        if !value.profile.hobbies.isEmpty { lines.append("ユーザーの趣味：\(value.profile.hobbies.joined(separator: "、"))") }
+        if !value.profile.facts.isEmpty { lines.append("ユーザーについて：\(value.profile.facts.joined(separator: "、"))") }
+        if !value.profile.goals.isEmpty { lines.append("ユーザーの目標：\(value.profile.goals.joined(separator: "、"))") }
+        if !value.persona.likes.isEmpty { lines.append("NEMUの好み：\(value.persona.likes.joined(separator: "、"))") }
+        if !value.persona.hobbies.isEmpty { lines.append("NEMUの趣味：\(value.persona.hobbies.joined(separator: "、"))") }
+        if !value.recentTurns.isEmpty {
+            lines.append("直近の会話：")
+            lines.append(contentsOf: value.recentTurns.map { ($0.role == "user" ? "ユーザー：" : "NEMU：") + $0.text })
+        }
+        return String(lines.joined(separator: "\n").prefix(4_000))
+    }
+}
+
+enum NEMUVoiceMemoryError: LocalizedError {
+    case invalidPayload, payloadTooLarge, unsupportedVersion, sharedContainerUnavailable
+    var errorDescription: String? {
+        switch self {
+        case .invalidPayload: return "共有メモリーの形式が正しくありません。"
+        case .payloadTooLarge: return "共有メモリーが上限サイズを超えています。"
+        case .unsupportedVersion: return "共有メモリーのバージョンに対応していません。"
+        case .sharedContainerUnavailable: return "NEMU共有領域を利用できません。App Groupの署名設定を確認してください。"
+        }
+    }
+}
+
+final class NEMUVoiceMemoryStore {
+    static let shared = NEMUVoiceMemoryStore()
+    static let appGroupIdentifier = "group.com.kaito14625stack.nemu"
+    private let fileName = "nemu-voice-memory-v1.json"
+    private let fileManager = FileManager.default
+    private init() {}
+
+    private var snapshotURL: URL? {
+        guard let container = fileManager.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroupIdentifier) else {
+            return nil
+        }
+        return container.appendingPathComponent("Library", isDirectory: true)
+            .appendingPathComponent("Application Support", isDirectory: true)
+            .appendingPathComponent("NEMU", isDirectory: true)
+            .appendingPathComponent(fileName, isDirectory: false)
+    }
+
+    func save(messageBody: Any) throws {
+        let snapshot = try NEMUVoiceMemorySnapshot.decode(messageBody: messageBody)
+        guard let url = snapshotURL else { throw NEMUVoiceMemoryError.sharedContainerUnavailable }
+        try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(snapshot)
+        guard data.count <= 64 * 1024 else { throw NEMUVoiceMemoryError.payloadTooLarge }
+        try data.write(to: url, options: [.atomic, .completeFileProtectionUnlessOpen])
+    }
+
+    func load() -> NEMUVoiceMemorySnapshot? {
+        guard let url = snapshotURL,
+              let attributes = try? fileManager.attributesOfItem(atPath: url.path),
+              let size = attributes[.size] as? NSNumber, size.intValue <= 64 * 1024,
+              let data = try? Data(contentsOf: url) else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let snapshot = try? decoder.decode(NEMUVoiceMemorySnapshot.self, from: data),
+              snapshot.schemaVersion == 1,
+              snapshot.updatedAt <= Date.now.addingTimeInterval(300) else { return nil }
+        return snapshot.sanitized()
+    }
+
+    func promptContext() -> String? {
+        guard let snapshot = load() else { return nil }
+        let context = snapshot.promptContext()
+        return context.contains("：") ? context : nil
+    }
+}
