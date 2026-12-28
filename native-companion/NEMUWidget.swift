@@ -11,12 +11,13 @@ enum NEMUWidgetConfiguration {
 struct NEMUWidgetEntry: TimelineEntry {
     let date: Date
     let state: String
+    let message: String
     let updatedAt: Date
 }
 
 struct NEMUWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> NEMUWidgetEntry {
-        NEMUWidgetEntry(date: .now, state: "idle", updatedAt: .now)
+        NEMUWidgetEntry(date: .now, state: "idle", message: "", updatedAt: .now)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (NEMUWidgetEntry) -> Void) {
@@ -53,7 +54,7 @@ struct NEMUWidgetProvider: TimelineProvider {
             .max { $0.content.state.updatedAt < $1.content.state.updatedAt }
 
         guard let currentActivity else {
-            return NEMUWidgetEntry(date: now, state: "idle", updatedAt: now)
+            return NEMUWidgetEntry(date: now, state: "idle", message: "", updatedAt: now)
         }
 
         let state = currentActivity.content.state
@@ -62,7 +63,7 @@ struct NEMUWidgetProvider: TimelineProvider {
             updatedAt: state.updatedAt,
             now: now
         )
-        return NEMUWidgetEntry(date: now, state: widgetState, updatedAt: state.updatedAt)
+        return NEMUWidgetEntry(date: now, state: widgetState, message: state.message, updatedAt: state.updatedAt)
     }
 }
 
@@ -93,10 +94,23 @@ struct NEMUHomeCompanionWidgetView: View {
                     Text("NEMU")
                         .font(.headline)
                         .foregroundStyle(.white)
-                    Text(stateLabel)
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.9))
-                        .lineLimit(2)
+                    if entry.state == "speaking", !entry.message.isEmpty {
+                        Text(entry.message)
+                            .font(.caption)
+                            .foregroundStyle(.white)
+                            .lineLimit(family == .systemMedium ? 3 : 2)
+                            .padding(7)
+                            .background(
+                                Color.white.opacity(0.14),
+                                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            )
+                            .accessibilityLabel("NEMUの返答: " + entry.message)
+                    } else {
+                        Text(stateLabel)
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.9))
+                            .lineLimit(2)
+                    }
                 }
                 Spacer(minLength: 0)
             }
