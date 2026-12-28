@@ -107,13 +107,23 @@ grep -F "TeamIdentifier=$TEAM_ID" "$WORK/widget-signature.txt" >/dev/null || {
   echo "The widget signature Team ID does not match the requested Personal Team." >&2
   exit 1
 }
+
+# Extract the actual leaf certificates embedded in each code signature. A matching
+# Team ID alone is insufficient: each embedded profile must authorize this exact cert.
+(
+  cd "$WORK"
+  codesign -d --extract-certificates "$APP_PATH" >/dev/null 2>&1
+  mv codesign0 app-signing-certificate.der
+  codesign -d --extract-certificates "$WIDGET_PATH" >/dev/null 2>&1
+  mv codesign0 widget-signing-certificate.der
+)
 codesign -d --entitlements :- "$APP_PATH" > "$WORK/app-entitlements.plist" 2>/dev/null
 codesign -d --entitlements :- "$WIDGET_PATH" > "$WORK/widget-entitlements.plist" 2>/dev/null
 security cms -D -i "$APP_PATH/embedded.mobileprovision" > "$WORK/embedded-app-profile.plist"
 security cms -D -i "$WIDGET_PATH/embedded.mobileprovision" > "$WORK/embedded-widget-profile.plist"
-python3 - "$APP_PATH/Info.plist" "$WIDGET_PATH/Info.plist" "$WORK/app-entitlements.plist" "$WORK/widget-entitlements.plist" "$WORK/embedded-app-profile.plist" "$WORK/embedded-widget-profile.plist" "$TEAM_ID" "$DEVICE_UDID" <<'PY'
-import datetime, plistlib, sys
-app_info, widget_info, app_signed, widget_signed, app_profile_path, widget_profile_path, team, udid = sys.argv[1:]
+python3 - "$APP_PATH/Info.plist" "$WIDGET_PATH/Info.plist" "$WORK/app-entitlements.plist" "$WORK/widget-entitlements.plist" "$WORK/embedded-app-profile.plist" "$WORK/embedded-widget-profile.plist" "$WORK/app-signing-certificate.der" "$WORK/widget-signing-certificate.der" "$TEAM_ID" "$DEVICE_UDID" <<'PY'
+import datetime, hashlib, plistlib, sys
+app_info, widget_info, app_signed, widget_signed, app_profile_path, widget_profile_path, app_cert_path, widget_cert_path, team, udid = sys.argv[1:]
 def load(path):
     with open(path, "rb") as stream:
         return plistlib.load(stream)
@@ -122,8 +132,18 @@ targets = (
     ("Widget", widget_info, widget_signed, widget_profile_path, "com.kaito14625stack.nemu.widget"),
 )
 uuids = []
-for label, info_path, signed_path, profile_path, bundle in targets:
+cert_paths = (app_cert_path, widget_cert_path)
+cert_fingerprints = []
+for cert_path in cert_paths:
+    with open(cert_path, "rb") as stream:
+        cert_fingerprints.append(hashlib.sha256(stream.read()).hexdigest())
+if cert_fingerprints[0] != cert_fingerprints[1]:
+    raise SystemExit("App and Widget were signed by different Apple Development certificates")
+for (label, info_path, signed_path, profile_path, bundle), cert_fingerprint in zip(targets, cert_fingerprints):
     info, signed, profile = load(info_path), load(signed_path), load(profile_path)
+    authorized = [hashlib.sha256(cert).hexdigest() for cert in profile.get("DeveloperCertificates", [])]
+    if cert_fingerprint not in authorized:
+        raise SystemExit(label + " embedded profile does not authorize the exact signing certificate")
     if info.get("CFBundleIdentifier") != bundle:
         raise SystemExit(label + " built bundle identifier mismatch")
     expected_app_id = team + "." + bundle
