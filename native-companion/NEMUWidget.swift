@@ -184,7 +184,7 @@ struct NEMUVoiceLiveActivityWidget: Widget {
                     Image(systemName: "mic.fill").foregroundStyle(.cyan)
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    Text(context.state.phase == "listening" ? "NEMU 聞き取り中" : context.state.message)
+                    Text("NEMU " + NEMUWidgetPresenceState.displayLabel(forPhase: context.state.phase))
                         .font(.caption)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
