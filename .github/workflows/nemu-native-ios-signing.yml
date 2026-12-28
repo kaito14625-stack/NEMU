@@ -1,10 +1,6 @@
 name: NEMU native iOS signing (TEST only)
 
 on:
-  push:
-    paths:
-      - ".github/workflows/nemu-native-ios-signing.yml"
-      - "native-companion/project.yml"
   workflow_dispatch:
 
 permissions:
@@ -12,7 +8,6 @@ permissions:
 
 jobs:
   signed-device-build:
-    if: ${{ github.event_name == 'workflow_dispatch' }}
     name: Validate credentials, sign, and export TEST IPA
     runs-on: macos-26
     timeout-minutes: 35
@@ -45,8 +40,8 @@ jobs:
             echo "APPLE_TEAM_ID must be the 10-character Apple Team ID." >&2
             exit 1
           fi
-          if [[ ! "$NEMU_DEVICE_UDID" =~ ^[A-Fa-f0-9-]{20,40}$ ]]; then
-            echo "NEMU_DEVICE_UDID format is invalid." >&2
+          if [[ ! "$NEMU_DEVICE_UDID" =~ ^[A-Za-z0-9-]{20,40}$ ]]; then
+            echo "NEMU_DEVICE_UDID must be a 20–40 character alphanumeric device identifier." >&2
             exit 1
           fi
 
@@ -70,7 +65,6 @@ jobs:
             appid=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$plist")
             [[ "$team" == "$APPLE_TEAM_ID" ]] || { echo "$label profile Team ID mismatch" >&2; return 1; }
             [[ "$appid" == "$APPLE_TEAM_ID.$expected" ]] || { echo "$label profile App ID mismatch" >&2; return 1; }
-            [[ -n "$devices" ]] || { echo "$label profile has no registered-device list; a development profile is required" >&2; return 1; }
             python3 - "$plist" "$label" "$NEMU_DEVICE_UDID" <<'PY'
           import datetime, plistlib, sys
           with open(sys.argv[1], "rb") as stream:
@@ -80,7 +74,10 @@ jobs:
               expiry = expiry.replace(tzinfo=datetime.timezone.utc)
           if expiry <= datetime.datetime.now(datetime.timezone.utc):
               raise SystemExit(sys.argv[2] + " provisioning profile has expired")
-          if sys.argv[3] not in profile.get("ProvisionedDevices", []):
+          devices = profile.get("ProvisionedDevices", [])
+          if not devices:
+              raise SystemExit(sys.argv[2] + " profile is not a device development profile")
+          if sys.argv[3] not in devices:
               raise SystemExit(sys.argv[2] + " provisioning profile does not include the configured iPhone UDID")
           PY
             echo "$uuid"
