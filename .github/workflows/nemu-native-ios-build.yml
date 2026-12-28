@@ -56,10 +56,12 @@ jobs:
         timeout-minutes: 5
         run: |
           set -euo pipefail
+          expected_xcodegen_sha256="a760b4bf97460341316a2c00d8c87b2946c6c2729eb57e9a72abb3ef7bc0ef82"
           mkdir -p "$HOME/.local/bin" /tmp/xcodegen-release
           curl --fail --location --silent --show-error \
             https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip \
             --output /tmp/xcodegen.zip
+          printf '%s  %s\n' "$expected_xcodegen_sha256" /tmp/xcodegen.zip | shasum -a 256 -c -
           unzip -q -o /tmp/xcodegen.zip -d /tmp/xcodegen-release
           binary="$(find /tmp/xcodegen-release -type f -name xcodegen -perm -111 | head -n 1)"
           test -n "$binary"
