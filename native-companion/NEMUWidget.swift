@@ -229,31 +229,67 @@ struct NEMUVoiceLiveActivityWidget: Widget {
 /// Lightweight vector placeholder so the widget target builds without a missing image asset.
 /// Replace the artwork with the final NEMU mascot asset once the approved artwork is added.
 private struct NEMUMascotGlyph: View {
+    private let bodyGradient = LinearGradient(
+        colors: [Color(red: 0.82, green: 0.96, blue: 1.0), Color(red: 0.22, green: 0.62, blue: 0.94)],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
+
     var body: some View {
         ZStack {
+            // A soft halo keeps the character recognizable at small widget sizes.
             Capsule()
-                .stroke(Color.white.opacity(0.82), lineWidth: 3)
-                .frame(width: 48, height: 10)
+                .stroke(Color.white.opacity(0.84), lineWidth: 3)
+                .frame(width: 43, height: 9)
                 .rotationEffect(.degrees(-18))
-                .offset(y: -23)
+                .offset(y: -25)
+
+            // Small rounded arms and feet make the mascot read as a character,
+            // not just a floating face, while staying within the widget footprint.
+            HStack(spacing: 0) {
+                Capsule().fill(bodyGradient)
+                    .frame(width: 10, height: 24)
+                    .rotationEffect(.degrees(24))
+                Spacer(minLength: 0)
+                Capsule().fill(bodyGradient)
+                    .frame(width: 10, height: 24)
+                    .rotationEffect(.degrees(-24))
+            }
+            .frame(width: 64)
+            .offset(y: 7)
+
+            HStack(spacing: 13) {
+                Capsule().fill(Color(red: 0.22, green: 0.62, blue: 0.94))
+                    .frame(width: 10, height: 13)
+                Capsule().fill(Color(red: 0.22, green: 0.62, blue: 0.94))
+                    .frame(width: 10, height: 13)
+            }
+            .offset(y: 29)
+
             Ellipse()
-                .fill(LinearGradient(
-                    colors: [Color(red: 0.78, green: 0.94, blue: 1.0), Color(red: 0.22, green: 0.62, blue: 0.94)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing
-                ))
+                .fill(bodyGradient)
                 .frame(width: 48, height: 53)
                 .overlay(alignment: .bottom) {
                     Ellipse()
-                        .fill(Color.white.opacity(0.88))
+                        .fill(Color.white.opacity(0.9))
                         .frame(width: 29, height: 22)
                         .offset(y: -5)
                 }
                 .overlay {
                     HStack(spacing: 11) {
-                        Circle().fill(Color(red: 0.08, green: 0.20, blue: 0.40)).frame(width: 4, height: 6)
-                        Circle().fill(Color(red: 0.08, green: 0.20, blue: 0.40)).frame(width: 4, height: 6)
+                        Circle().fill(Color(red: 0.08, green: 0.20, blue: 0.40))
+                            .frame(width: 4, height: 6)
+                        Circle().fill(Color(red: 0.08, green: 0.20, blue: 0.40))
+                            .frame(width: 4, height: 6)
                     }
-                    .offset(y: -5)
+                    .offset(y: -6)
+                }
+                .overlay {
+                    HStack(spacing: 23) {
+                        Circle().fill(Color.white.opacity(0.65)).frame(width: 5, height: 4)
+                        Circle().fill(Color.white.opacity(0.65)).frame(width: 5, height: 4)
+                    }
+                    .offset(y: 5)
                 }
                 .overlay(alignment: .bottom) {
                     Capsule().fill(Color(red: 0.08, green: 0.20, blue: 0.40))
