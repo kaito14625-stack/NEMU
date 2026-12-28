@@ -197,7 +197,13 @@ final class NEMUVoiceCaptureService {
             return
         }
         isStopping = true
-        removeAudioSessionObservers()
+        // Keep interruption/reset observers alive while final transcription, AI generation,
+        // and speech playback are in progress. A phone call or audio-route interruption
+        // during those phases must cancel the whole hands-free session instead of allowing
+        // a delayed reply or automatic microphone restart. finishActivity() removes them.
+        if !finalizeSpeech {
+            removeAudioSessionObservers()
+        }
         // Stop the producer before closing the Speech request. Otherwise an in-flight
         // input tap can append another PCM buffer after endAudio().
         if let engine = audioEngine {
