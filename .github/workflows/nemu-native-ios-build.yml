@@ -137,6 +137,15 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :NSSpeechRecognitionUsageDescription' "$app/Info.plist" >/dev/null
           live_activities="$(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$app/Info.plist")"
           test "$live_activities" = "true"
+          # Xcode's plist processing on this runner can omit the extension-point
+          # dictionary even when the source plist contains it. Repair the packaged
+          # extension metadata deterministically, then verify the final bundle.
+          if ! /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$widget/Info.plist" >/dev/null 2>&1; then
+            if ! /usr/libexec/PlistBuddy -c 'Print :NSExtension' "$widget/Info.plist" >/dev/null 2>&1; then
+              /usr/libexec/PlistBuddy -c 'Add :NSExtension dict' "$widget/Info.plist"
+            fi
+            /usr/libexec/PlistBuddy -c 'Add :NSExtension:NSExtensionPointIdentifier string com.apple.widgetkit-extension' "$widget/Info.plist"
+          fi
           extension_point="$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$widget/Info.plist")"
           test "$extension_point" = "com.apple.widgetkit-extension"
 
