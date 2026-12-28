@@ -218,3 +218,40 @@ The native build workflow was updated to use the standard `macos-26` Apple Silic
 The first native install path no longer uses an App Group entitlement. Widget state is derived from the active ActivityKit Live Activity; the legacy WKWebView presence bridge and shared pending-action store were removed from the native target. This avoids requiring a shared-container capability merely to mirror the microphone session state. The app and extension still require valid signing/provisioning for device installation.
 
 The latest code change is source-level only until the hosted iPhoneOS build passes. It does not prove that the widget extension can query the ActivityKit state on a physical device, nor that the AudioRecordingIntent works without opening the app UI.
+
+
+## Signing and installation decision record (TEST, 2026-12-28)
+
+### Current verified state
+
+- The hosted macOS workflow builds the Release app and WidgetKit extension for `generic/platform=iOS` with `CODE_SIGNING_ALLOWED=NO`.
+- The artifact is an unsigned `.app`, not an installable IPA.
+- No Apple Development certificate, private key, provisioning profile, registered iPhone UDID, or Apple account credential is stored in this repository or required by the unsigned build.
+- The current build pipeline therefore proves compilation and packaging only. It does not prove that the app can be installed or launched on an iPhone.
+
+### Supported routes and blockers
+
+1. **Free Personal Team + Xcode on a Mac (Apple-supported personal-device testing).** Apple explicitly allows personal-device installation without paid Apple Developer Program membership. Xcode signs the app and manages the Personal Team assets. Apple's current account documentation says Personal Team App IDs, registered devices, and provisioning profiles expire after 7 days; an app must be rebuilt/reinstalled after profile expiry. This route needs access to a Mac running Xcode and the physical iPhone for device registration/pairing. It is the lowest-cost supported native route, but it is not currently executable from an iPhone-only setup.
+2. **GitHub-hosted macOS signing.** GitHub documents importing a signing certificate and provisioning profile into a macOS runner. This is a signing automation mechanism, not a source of signing identity. It still requires a valid Apple-issued certificate/private key and a provisioning profile that includes the target iPhone. A hosted runner cannot infer or manufacture a Personal Team device profile merely from an unsigned app. Do not enable this path until those prerequisites exist.
+3. **Xcode Cloud.** Not a free workaround for the current constraints: Apple's setup documentation requires Apple Developer Program membership and an App Store Connect app record.
+4. **Web/PWA installation.** The existing TEST Pages experience can be added to the iPhone Home Screen without native app signing, but it cannot install the WidgetKit extension, provide a native Live Activity, or replace the requested native Home Screen widget behavior. Keep this as a web fallback only; do not label it native completion.
+
+### Security and policy rules
+
+- Never request or commit the user's Apple Account password, certificate private key, API key, or provisioning profile in chat or source control.
+- If signing credentials are ever introduced, use GitHub Actions encrypted secrets and ephemeral runner keychains; remove imported keychains/profiles at job completion.
+- Do not use enterprise certificates, borrowed third-party signing identities, revoked certificates, jailbreak-only installation, or other methods that bypass Apple's intended personal-development/distribution model.
+- Do not add a paid membership or paid cloud Mac service without explicit user approval.
+- Keep all native signing work restricted to this TEST target. Production remains unchanged.
+
+### Next viable milestone
+
+The next genuine signing milestone requires access to a Mac with Xcode and the user's own iPhone for Personal Team registration/pairing, or another legitimate Apple-supported signing arrangement with a valid device-specific provisioning profile. Until one of those prerequisites exists, continue improving the unsigned TEST build and validate all signing metadata that can be checked without secrets; do not fabricate a signed IPA or claim device installability.
+
+### Official references
+
+- Apple, Developer account overview / Personal Team limits: https://developer.apple.com/jp/help/account/basics/about-your-developer-account/
+- Apple, Developer Program enrollment FAQ (personal-device install does not require paid membership): https://developer.apple.com/help/account/membership/program-enrollment/
+- Apple, physical-device signing setup in Xcode: https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices
+- Apple, Xcode Cloud prerequisites: https://developer.apple.com/documentation/xcode/setting-up-your-project-to-use-xcode-cloud
+- GitHub, signing Xcode apps on macOS runners: https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications
