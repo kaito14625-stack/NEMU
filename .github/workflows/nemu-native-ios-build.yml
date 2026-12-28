@@ -12,12 +12,6 @@ on:
 permissions:
   contents: read
 
-# Serialize native builds per branch: separate SHA groups can waste macOS runners compiling
-# several superseded revisions at once. Never interrupt an active build or artifact upload.
-concurrency:
-  group: nemu-native-ios-build-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   cleanup-stale-native-builds:
     name: Clear stale queued native build attempts
@@ -44,6 +38,11 @@ jobs:
 
   build-ios-device:
     needs: cleanup-stale-native-builds
+    # Keep serialization at the build-job level so the cleanup job can run first and
+    # cancel stale queued builds instead of being blocked behind workflow-level concurrency.
+    concurrency:
+      group: nemu-native-ios-build-${{ github.ref }}
+      cancel-in-progress: false
     # Use the Intel macOS 26 pool already proven by the earlier successful Xcode 26.6 build.
     # The output remains an arm64 iPhoneOS app; host architecture does not change the target.
     runs-on: macos-26-intel
@@ -162,6 +161,27 @@ jobs:
           echo "Verified WidgetKit extension point: $extension_point"
           echo "Verified microphone, Speech, and Live Activity usage declarations"
 
+      - name: Package unsigned IPA for on-device signing
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="/tmp/nemu-device-derived/Build/Products/Release-iphoneos/NEMU TEST.app"
+          out="/tmp/nemu-unsigned-ipa"
+          ipa="/tmp/NEMU-TEST-unsigned.ipa"
+          test -d "$app"
+          rm -rf "$out" "$ipa"
+          mkdir -p "$out/Payload"
+          ditto "$app" "$out/Payload/NEMU TEST.app"
+          (cd "$out" && /usr/bin/zip -qry "$ipa" Payload)
+          unzip -t "$ipa"
+          entries="$(unzip -Z1 "$ipa")"
+          grep -Fx "Payload/NEMU TEST.app/Info.plist" <<< "$entries"
+          grep -Fx "Payload/NEMU TEST.app/PlugIns/NEMU Widget.appex/Info.plist" <<< "$entries"
+          test -s "$ipa"
+          echo "Created unsigned IPA containing the NEMU app and WidgetKit extension."
+          shasum -a 256 "$ipa"
+
       - name: Create reproducible build handoff manifest
         if: success()
         working-directory: native-companion
@@ -184,17 +204,24 @@ jobs:
             echo "App bundle ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
             echo "Widget bundle ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")"
             echo "Minimum iOS: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")"
-            echo "Signing: DISABLED — this artifact is not installable"
+            echo "Signing: DISABLED — unsigned IPA is intended for on-device signing with a free Apple Account on iOS 27+"
+            echo "On-device signing: not yet validated on this NEMU WidgetKit package; free Personal Team signatures expire after 7 days"
             echo "Memory sharing: main-app process via LiveActivityIntent; no App Group entitlement required"
             echo
-            echo "SHA-256:"
+            echo "Unsigned IPA:"
+            shasum -a 256 /tmp/NEMU-TEST-unsigned.ipa
+            cp /tmp/NEMU-TEST-unsigned.ipa "$out/NEMU-TEST-unsigned.ipa"
+            echo
+            echo "App binaries:"
             shasum -a 256 "$app/NEMU TEST" "$widget/NEMU Widget"
           } > "$out/BUILD-MANIFEST.txt"
           cat > "$out/INSTALLATION-STATUS.txt" <<'EOF'
-          This is an unsigned Xcode .app bundle for source/build verification and signing handoff.
-          It is NOT an IPA and cannot be installed directly on an iPhone.
-          A registered App ID, Apple signing certificate, and matching provisioning profiles
-          are still required for a signed device build.
+          This artifact includes NEMU-TEST-unsigned.ipa: a valid Payload-based unsigned IPA
+          containing the NEMU TEST app and its WidgetKit extension.
+          It is not directly installable until signed. A possible PC-free route is AltLoad
+          on iOS 27+ with a free Personal Apple Account; this has not yet been validated
+          against this app's WidgetKit extension. Free Personal Team signatures expire
+          after 7 days and must be refreshed. No Apple credentials are stored in GitHub.
           The TEST WebView sends a bounded memory snapshot to the native host through a
           same-origin message handler. AudioRecordingIntent also conforms to LiveActivityIntent,
           which makes iOS execute the voice action in the main app process. The WebView and
@@ -218,6 +245,15 @@ jobs:
         with:
           name: nemu-iphoneos-unsigned-app
           path: "/tmp/nemu-device-derived/Build/Products/Release-iphoneos/NEMU TEST.app"
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload unsigned IPA for iPhone-side signing
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nemu-iphoneos-unsigned-ipa
+          path: /tmp/NEMU-TEST-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
 
