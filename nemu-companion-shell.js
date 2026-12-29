@@ -147,7 +147,8 @@
    `;
    document.head.append(style);
   }
-  document.body.classList.add("nemu-companion-mode");
+  /* TEST UIは従来レイアウトを維持する。3.5由来の全画面固定・履歴非表示CSSを有効化しない。 */
+  document.body.classList.remove("nemu-companion-mode");
   if(!$(BUBBLE_ID)){
    const bubble=document.createElement("div");bubble.id=BUBBLE_ID;bubble.setAttribute("role","status");bubble.setAttribute("aria-live","polite");bubble.setAttribute("aria-atomic","true");document.body.append(bubble);
   }
