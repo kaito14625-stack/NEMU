@@ -2514,7 +2514,7 @@ const LLM={
     messages,
     temperature:options.temperature??0.7,
     top_p:options.top_p??0.8,
-    max_tokens:Math.min(Number(options.max_tokens)||192,192),
+    max_tokens:Math.min(Number(options.max_tokens)||144,144),
     stream:false,
     extra_body:{enable_thinking:false}
    });
@@ -3877,8 +3877,7 @@ function gesture(name){
 }
 
 function mascotCanRoam(){
- return document.visibilityState!=="hidden"&&
-  !mascotHeld&&!sending&&!thinking&&
+ return !mascotHeld&&!sending&&!thinking&&
   !speaking&&!listening&&
   !document.querySelector(".panel.open");
 }
@@ -3889,11 +3888,10 @@ function mascotSetPosition(x,y,animate=true){
 
  const margin=8;
  const maxX=Math.max(margin,window.innerWidth-el.offsetWidth- margin);
- const minY=Math.max(76,Math.round(window.innerHeight*.16));
- const maxY=Math.max(minY,Math.min(window.innerHeight-el.offsetHeight-190,Math.round(window.innerHeight*.58)));
+ const maxY=Math.max(80,window.innerHeight-el.offsetHeight-100);
 
  mascotX=Math.max(margin,Math.min(maxX,x));
- mascotY=Math.max(minY,Math.min(maxY,y));
+ mascotY=Math.max(80,Math.min(maxY,y));
 
  el.classList.toggle("roaming",!!animate);
 
@@ -3911,11 +3909,10 @@ function mascotScheduleRoam(delay=3500){
   if(!el)return;
 
   const maxX=Math.max(8,window.innerWidth-el.offsetWidth-8);
-  const minY=Math.max(76,Math.round(window.innerHeight*.16));
-  const maxY=Math.max(minY,Math.min(window.innerHeight-el.offsetHeight-190,Math.round(window.innerHeight*.58)));
+  const maxY=Math.max(100,window.innerHeight-el.offsetHeight-110);
 
   const nx=8+Math.random()*Math.max(1,maxX-8);
-  const ny=minY+Math.random()*Math.max(1,maxY-minY);
+  const ny=100+Math.random()*Math.max(1,maxY-100);
 
   mascotLastX=mascotX;
   mascotLastY=mascotY;
@@ -4014,18 +4011,6 @@ function mascotPointerUp(e){
 function setupMascot(){
  const el=$("mascot");
  if(!el)return;
- if(!el.dataset.lifecycleBound){
-  el.dataset.lifecycleBound="1";
-  document.addEventListener("visibilitychange",()=>{
-   if(document.visibilityState==="hidden"){
-    clearTimeout(mascotRoamTimer);clearTimeout(mascotWalkTimer);
-    el.classList.remove("roaming");
-   }else mascotStartRoam();
-  });
-  window.addEventListener("resize",()=>{
-   if(!mascotHeld)mascotSetPosition(mascotX,mascotY,false);
-  },{passive:true});
- }
 
  const startX=Math.max(8,(window.innerWidth-145)/2);
  const startY=Math.max(95,window.innerHeight*.22);
