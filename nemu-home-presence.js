@@ -16,16 +16,8 @@
  let lastTap=0,tapCount=0,tapTimer=0,captionTimer=0,awaySince=0,installed=false;
  const reduced=()=>window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches===true;
  function currentDaypart(){const h=new Date().getHours();return h>=5&&h<10?"morning":h>=10&&h<17?"day":h>=17&&h<21?"evening":"night";}
- function setCaption(text,restore=true){
-  const el=$("characterCaption");if(!el)return;
-  el.textContent=text;
-  clearTimeout(captionTimer);
-  if(restore)captionTimer=setTimeout(()=>{el.textContent="NEMU · いつもそばにいるよ";},5200);
- }
- function show(text,kind="bot"){
-  const api=window.NEMU_COMPANION_SHELL_4100;
-  if(api?.showBubble)api.showBubble(text,kind,kind==="user"?3200:6500);
- }
+ function setCaption(){ /* キャラクター付近のテキスト表示はTEST版では撤去 */ }
+ function show(){ /* 吹き出し表示はTEST版では撤去 */ }
  function isStandalone(){
   return window.matchMedia?.("(display-mode: standalone)")?.matches===true||navigator.standalone===true;
  }
