@@ -711,6 +711,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 }
 #sendButton{font-size:0}
 #sendButton:after{content:"➤";font-size:20px;line-height:1}
+ #sendButton[data-thinking="true"]:after{content:"🔳";font-size:17px;animation:nemuSendThinking 1.05s ease-in-out infinite}
 .character{z-index:4}
 @media(max-width:380px){
  .voice-controls{gap:5px;padding-left:6px;padding-right:6px}
