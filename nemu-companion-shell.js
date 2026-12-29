@@ -151,9 +151,6 @@
   }
   /* TEST UIは従来レイアウトを維持する。3.5由来の全画面固定・履歴非表示CSSを有効化しない。 */
   document.body.classList.remove("nemu-companion-mode");
-  if(!$(BUBBLE_ID)){
-   const bubble=document.createElement("div");bubble.id=BUBBLE_ID;bubble.setAttribute("role","status");bubble.setAttribute("aria-live","polite");bubble.setAttribute("aria-atomic","true");document.body.append(bubble);
-  }
   if(!$("nemuCompanionTools4100")){
    const tools=document.createElement("div");tools.id="nemuCompanionTools4100";
    tools.innerHTML='<button type="button" id="nemuCompanionVoice4100" aria-label="NEMUの音声切替">🔊</button><button type="button" id="nemuCompanionVoiceSettings4100" aria-label="声の設定">声</button>';
@@ -219,14 +216,8 @@
   positionFrame=requestAnimationFrame(tick);
  }
  function shouldAutoHideBubble(duration,active=speechActive){return duration!==0&&!active;}
- function showBubble(value,kind="bot",duration){
-  ensureUI();const bubble=$(BUBBLE_ID);if(!bubble)return;
-  const text=String(value||"").trim();if(!text)return;
-  bubble.textContent=text.slice(0,1200);bubble.dataset.kind=kind;bubble.classList.add("visible");
-  clearTimeout(hideTimer);
-  followMascot(1400);
-  if(shouldAutoHideBubble(duration)){const ms=duration||Math.max(6500,Math.min(18000,text.length*95));hideTimer=setTimeout(()=>{if(!speechActive)bubble.classList.remove("visible");},ms);}
- }
+ function showBubble(){ /* 吹き出し機能はTEST版では無効 */ }
+
  function wrapGlobal(name,wrapper){
   const original=window[name];if(typeof original!=="function"||original.__nemuCompanionWrapped)return;
   const wrapped=wrapper(original);wrapped.__nemuCompanionWrapped=true;window[name]=wrapped;
@@ -305,7 +296,7 @@
   const status=$("nemuCompanionShellStatus4100");
   if(status)status.textContent="NEMU · キャラクター待機中";
   setPresenceState("idle");
-  setTimeout(()=>{if(!$(BUBBLE_ID)?.classList.contains("visible"))showBubble("おかえり！今日は何をお話ししよう？","bot",7000);},900);
+  /* 吹き出しの自動表示は行わない */
   if("serviceWorker" in navigator){
    navigator.serviceWorker.register("./nemu-test-sw.js",{scope:"./test346.html",updateViaCache:"none"}).then(reg=>{
     const text=navigator.serviceWorker.controller?"本体キャッシュ利用可能":"本体を保存中（次回起動から適用）";
