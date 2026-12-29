@@ -3,7 +3,7 @@
  * Caches the TEST app shell and icon; does not cache model weights or user data.
  */
 "use strict";
-const CACHE_NAME="nemu-test-shell-v20";
+const CACHE_NAME="nemu-test-shell-v21";
 const PAGE_URL=new URL("./test346.html",self.location.href).href;
 const ASSETS=[
  PAGE_URL,
@@ -55,10 +55,18 @@ self.addEventListener("fetch",event=>{
  if(ASSETS.includes(url.href.split("#")[0].split("?")[0])){
   event.respondWith((async()=>{
    const cache=await caches.open(CACHE_NAME);
-   const cached=await cache.match(url.href.split("#")[0].split("?")[0]);
-   if(cached)return cached;
-   try{const response=await fetch(request);if(response&&response.ok)await cache.put(url.href.split("#")[0].split("?")[0],response.clone());return response;}
-   catch(error){throw error;}
+   const cacheKey=url.href.split("#")[0].split("?")[0];
+   /* TESTの補助スクリプトは更新版を優先し、通信不能時だけ保存版へ戻す。
+      古いJSが残ってドラッグ・会話UIの変更が反映されない状態を防ぐ。 */
+   try{
+    const response=await fetch(request,{cache:"no-store"});
+    if(response&&response.ok)await cache.put(cacheKey,response.clone());
+    return response;
+   }catch(error){
+    const cached=await cache.match(cacheKey);
+    if(cached)return cached;
+    throw error;
+   }
   })());
  }
 });
