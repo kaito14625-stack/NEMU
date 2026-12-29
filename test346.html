@@ -1189,15 +1189,42 @@ function tryAutoEngineeringCalculation(text){
   "K":{"K":1},
   "1":{"1":1}
  };
+ const geometry={values:{},steps:[]};
+ const dim=key=>{
+  if(!Object.prototype.hasOwnProperty.call(rawValues,key))return null;
+  const u=units[key]||"m",n=Number(rawValues[key]),factor=({m:1,mm:.001,cm:.01})[u];
+  return factor===undefined?null:n*factor;
+ };
+ const d=dim("d")??dim("D"),Do=dim("Do"),Di=dim("Di"),b=dim("b"),h=dim("h"),length=dim("L");
+ const circle=d>0?{A:Math.PI*d*d/4,I:Math.PI*d**4/64,J:Math.PI*d**4/32,y:d/2,c:d/2,r:d/2}:null;
+ const hollow=Do>0&&Di>0&&Do>Di?{A:Math.PI*(Do**2-Di**2)/4,I:Math.PI*(Do**4-Di**4)/64,J:Math.PI*(Do**4-Di**4)/32,y:Do/2,c:Do/2,r:Do/2}:null;
+ const rectangle=b>0&&h>0?{A:b*h,I:b*h**3/12,y:h/2,c:h/2}:null;
+ const section=hollow||circle||rectangle;
+ if(section){
+  Object.entries(section).forEach(([key,value])=>{geometry.values[key]=value;});
+  const shape=hollow?"中空円形断面":circle?"中実円形断面":"長方形断面";
+  if(section.A)geometry.steps.push(shape+"の断面積："+(hollow?"A=π(Do²−Di²)/4":circle?"A=πd²/4":"A=bh")+" = "+section.A.toExponential(6)+" m²");
+  if(section.I)geometry.steps.push(shape+"の断面二次モーメント："+(hollow?"I=π(Do⁴−Di⁴)/64":circle?"I=πd⁴/64":"I=bh³/12")+" = "+section.I.toExponential(6)+" m⁴");
+  if(section.J)geometry.steps.push("極断面二次モーメント："+(hollow?"J=π(Do⁴−Di⁴)/32":"J=πd⁴/32")+" = "+section.J.toExponential(6)+" m⁴");
+  if(section.y)geometry.steps.push("最外縁距離："+(hollow?"c=Do/2":circle?"c=d/2":"c=h/2")+" = "+section.y.toExponential(6)+" m");
+ }
+ if(length>0){
+  let volume=null,expression="";
+  if(hollow){volume=Math.PI*(Do**2-Di**2)*length/4;expression="V=π(Do²−Di²)L/4";}
+  else if(circle){volume=Math.PI*d*d*length/4;expression="V=πd²L/4";}
+  else if(rectangle){volume=b*h*length;expression="V=bhL";}
+  if(volume!==null){geometry.values.V=volume;geometry.steps.push("体積："+expression+" = "+volume.toExponential(6)+" m³");}
+ }
  for(const formula of candidates){
   const required=Object.keys(formula.inputs||{});
   if(!required.length)continue;
-  const present=required.filter(key=>Object.prototype.hasOwnProperty.call(rawValues,key));
+  const values={...rawValues,...geometry.values};
+  const present=required.filter(key=>Object.prototype.hasOwnProperty.call(values,key));
   if(!present.length)continue;
-  const missing=required.filter(key=>!Object.prototype.hasOwnProperty.call(rawValues,key));
-  if(missing.length)return {status:"missing",formula,missing};
-  const values={...rawValues};
+  const missing=required.filter(key=>!Object.prototype.hasOwnProperty.call(values,key));
+  if(missing.length)return {status:"missing",formula,missing,derived:geometry.steps};
   for(const key of required){
+   if(Object.prototype.hasOwnProperty.call(geometry.values,key))continue;
    const supplied=units[key];
    if(!supplied)continue;
    const expected=formula.inputs[key];
@@ -1206,7 +1233,9 @@ function tryAutoEngineeringCalculation(text){
    values[key]=values[key]*factor;
   }
   try{
-   const result=calculateEngineeringFormula(formula.id,values);
+   const cleanValues=Object.fromEntries(required.map(key=>[key,values[key]]));
+   const result=calculateEngineeringFormula(formula.id,cleanValues);
+   result.derived=geometry.steps;
    return {status:"calculated",formula,result};
   }catch(error){
    return {status:"error",formula,message:String(error.message||error)};
