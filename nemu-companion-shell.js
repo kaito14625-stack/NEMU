@@ -18,7 +18,6 @@
     body.nemu-companion-mode>footer,
     body.nemu-companion-mode .memory-label,
     body.nemu-companion-mode .llm-status,
-    body.nemu-companion-mode #messages,
     body.nemu-companion-mode .voice-controls,
     body.nemu-companion-mode .voice-settings {display:none!important}
     body.nemu-companion-mode .voice-settings[open]{display:block!important;position:fixed;left:3vw;right:3vw;bottom:82px;width:auto;z-index:48;background:#142b55f5}
@@ -33,9 +32,12 @@
     body.nemu-companion-mode .character-stage{height:0}
     /* Keep NEMU as a stable, larger on-screen companion instead of a roaming avatar. */
     body.nemu-companion-mode #mascot{
-     position:fixed!important;left:50%!important;top:68%!important;right:auto!important;bottom:auto!important;
-     width:145px!important;height:155px!important;transform:translate(-50%,-50%) scale(.92)!important;
-     transform-origin:center center!important;animation:none!important;z-index:15!important;
+     /* left/top are controlled by mascotSetPosition() so touch-drag and roaming work.
+        Keep the larger companion scale without centering-transform that cancels dragging. */
+     position:fixed!important;right:auto!important;bottom:auto!important;
+     width:145px!important;height:155px!important;transform:scale(.92)!important;
+     transform-origin:top left!important;animation:none!important;z-index:15!important;
+     pointer-events:auto!important;touch-action:none!important;
     }
     body.nemu-companion-mode #mascot.roaming{animation:none!important}
     body.nemu-companion-mode #characterCaption{font-size:10px!important;color:#e3f3ff!important;text-shadow:0 1px 9px #07132f;margin-top:2px!important}
