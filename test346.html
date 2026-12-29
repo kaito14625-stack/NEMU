@@ -353,6 +353,10 @@ footer{
 .pass{border-left:4px solid #54d9a7}
 .fail{border-left:4px solid #ff7387}
 .search-status{font-size:10px;color:#c6e7ff;margin:3px 0;min-height:12px}
+#searchStatus[data-state="thinking"]{display:flex;align-items:center;justify-content:center;gap:6px;color:#e2f5ff;font-weight:600;letter-spacing:.02em}
+#searchStatus[data-state="thinking"]::before{content:"🔳";display:inline-block;font-size:11px;line-height:1;animation:nemuThinkingIndicator 1.15s ease-in-out infinite}
+@keyframes nemuThinkingIndicator{0%,100%{opacity:.55;transform:scale(.88)}50%{opacity:1;transform:scale(1.12)}}
+@media(prefers-reduced-motion:reduce){#searchStatus[data-state="thinking"]::before{animation:none}}
 .learning-indicator{
  display:inline-block;padding:3px 8px;margin:2px;
  border-radius:10px;background:#54d9a722;
@@ -2072,11 +2076,12 @@ function getLoadProgressEta(progress,now=Date.now()){
 
 function setThinking(on){
  thinking=!!on;
+ const status=$("searchStatus");
  if(thinking){
   setMood("thinking");
-  $("searchStatus").textContent="NEMUが考えています…";
+  if(status){status.dataset.state="thinking";status.textContent="考え中…";}
  }else{
-  $("searchStatus").textContent="";
+  if(status){delete status.dataset.state;status.textContent="";}
   if(!speaking&&!listening)setMood("idle");
  }
 }
