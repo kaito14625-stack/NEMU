@@ -9034,5 +9034,34 @@ window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.6 (3.771)",runTests};
 <script src="./nemu-watch-bridge.js?v=20261225-1"></script>
 <script src="./nemu-home-presence.js?v=20261230-033"></script>
 <script src="./nemu-native-companion-bridge.js?v=20261226-1"></script>
+<script>
+/* TEST-only: suppress the unwanted night/home-launch overlay without touching the chat UI. */
+(()=> {
+ "use strict";
+ const phrase="ホーム画面から起動中";
+ const night=/NEMU\s*[:：]\s*夜の時間/;
+ function removeNightLaunchNotice(){
+  const all=document.body?document.body.querySelectorAll("*"):[];
+  for(const el of all){
+   if(!el.isConnected) continue;
+   const own=(el.innerText||el.textContent||"").replace(/\s+/g," ").trim();
+   if(!own || own.length>110 || !(night.test(own)&&own.includes(phrase))) continue;
+   let target=el;
+   while(target.parentElement && target.parentElement!==document.body){
+    const p=target.parentElement;
+    const txt=(p.innerText||p.textContent||"").replace(/\s+/g," ").trim();
+    if(txt.length>140 || !(night.test(txt)&&txt.includes(phrase))) break;
+    target=p;
+   }
+   if(target!==document.body) target.remove();
+  }
+ }
+ if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",removeNightLaunchNotice,{once:true});
+ else removeNightLaunchNotice();
+ const observer=new MutationObserver(removeNightLaunchNotice);
+ observer.observe(document.documentElement,{subtree:true,childList:true,characterData:true});
+ window.NEMU_TEST_NIGHT_NOTICE_SUPPRESSOR_001={run:removeNightLaunchNotice};
+})();
+</script>
 </body>
 </html>
