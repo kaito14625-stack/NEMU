@@ -1276,10 +1276,10 @@ function tryAutoEngineeringCalculation(text){
 function formatEngineeringCalculationResponse(calculation,sourceText){
  if(!calculation)return "";
  if(calculation.customType==="shaft"){
-  if(calculation.status==="missing")return "複合応力の計算には次の値が必要です：My、Mz、T、I、J、c、Sy。単位も併記してください。";
+   if(calculation.status==="missing")return "複合応力の計算には、My・Mz・T・材料の降伏強さSyと、軸径d（中実／中空円形）を教えてください。I・J・cは軸径と断面形状から自動計算します。断面特性が既知ならI・J・cを直接指定しても構いません。不足："+calculation.missing.join("、")+"。";
   if(calculation.status==="error")return "複合応力の計算を中止しました。"+calculation.message;
   const r=calculation.result,fmt=x=>Number(x).toLocaleString("en-US",{maximumSignificantDigits:8});
-  return "軸の曲げ＋ねじり複合応力を計算しました。\n\n【使用式】\n$M_b=\sqrt{M_y^2+M_z^2}$\n$\sigma_b=\frac{M_b c}{I},\quad \tau=\frac{Tc}{J}$\n$\sigma_{VM}=\sqrt{\sigma_b^2+3\tau^2},\quad n=\frac{S_y}{\sigma_{VM}}$\n\n【計算結果】\n合成曲げモーメント："+fmt(r.Mb)+" N·m\n曲げ応力："+fmt(r.sigmaB/1e6)+" MPa\nねじりせん断応力："+fmt(r.tau/1e6)+" MPa\nミーゼス相当応力："+fmt(r.sigmaVM/1e6)+" MPa\n安全率（Sy/σVM）："+fmt(r.safetyFactor)+"\n\n【確認事項】応力集中、疲労、軸力、たわみ、荷重組合せの設計基準は含めていません。IとJは対象の曲げ軸・ねじり軸に対応する断面二次モーメントです。";
+   return "軸の曲げ＋ねじり複合応力を計算しました。\n\n【式の導出】\n$M_b=\\sqrt{M_y^2+M_z^2}$（直交2方向の曲げモーメントを合成）\n$\\sigma_b=\\frac{M_b c}{I},\\quad \\tau=\\frac{Tc}{J}$（曲げ・ねじりの弾性応力）\n$\\sigma_{VM}=\\sqrt{\\sigma_b^2+3\\tau^2},\\quad n=\\frac{S_y}{\\sigma_{VM}}$（ミーゼス相当応力と降伏強さの比）\n"+(calculation.derived?.length?"\n【断面特性の自動導出】\n"+calculation.derived.join("\n")+"\n":"")+"\n【計算結果】\n合成曲げモーメント："+fmt(r.Mb)+" N·m\n曲げ応力："+fmt(r.sigmaB/1e6)+" MPa\nねじりせん断応力："+fmt(r.tau/1e6)+" MPa\nミーゼス相当応力："+fmt(r.sigmaVM/1e6)+" MPa\n安全率（Sy/σVM）："+fmt(r.safetyFactor)+"\n\n【確認事項】応力集中、疲労、軸力、たわみ、荷重組合せの設計基準は含めていません。断面形状が円形以外の場合は適用できません。";
  }
  if(calculation.customType==="beam"){
   if(calculation.status==="missing")return "単純支持はりの計算にはP（荷重）、L（支点間距離）、a（左支点から荷重点までの距離）が必要です。不足値："+calculation.missing.join("、")+"。";
