@@ -599,6 +599,10 @@ body{min-height:0;overflow:hidden;gap:0}
 #micButton,#sendButton{flex:0 0 44px;width:44px;min-width:44px;height:44px;padding:0}
 #sendButton{font-size:0}
 #sendButton:after{content:"➤";font-size:20px;line-height:1}
+#sendButton[data-thinking="true"]{background:linear-gradient(135deg,#2b5f91,#173b67);border-color:#a8dcff;box-shadow:0 0 0 3px #83cfff2b,0 0 16px #6fc5ff88}
+#sendButton[data-thinking="true"]:after{content:"🔳";font-size:17px;animation:nemuSendThinking 1.05s ease-in-out infinite}
+@keyframes nemuSendThinking{0%,100%{opacity:.58;transform:scale(.88)}50%{opacity:1;transform:scale(1.12)}}
+@media(prefers-reduced-motion:reduce){#sendButton[data-thinking="true"]:after{animation:none}}
 .menu-drawer{flex:0 0 auto;margin:2px 0 0}
 .menu-drawer>summary{min-height:42px;padding:8px 11px}
 footer{flex:0 0 auto;min-height:13px;padding:2px 0}
@@ -2076,7 +2080,11 @@ function getLoadProgressEta(progress,now=Date.now()){
 
 function setThinking(on){
  thinking=!!on;
- const status=$("searchStatus");
+ const status=$("searchStatus"),send=$("sendButton");
+ if(send){
+  if(thinking){send.dataset.thinking="true";send.setAttribute("aria-label","NEMUが考え中です");send.title="考え中…";}
+  else{delete send.dataset.thinking;send.setAttribute("aria-label","送信");send.title="送信";}
+ }
  if(thinking){
   setMood("thinking");
   if(status){status.dataset.state="thinking";status.textContent="考え中…";}
