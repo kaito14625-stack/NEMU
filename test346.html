@@ -1263,7 +1263,14 @@ function tryAutoEngineeringCalculation(text){
   try{
    const cleanValues=Object.fromEntries(required.map(key=>[key,values[key]]));
    const result=calculateEngineeringFormula(formula.id,cleanValues);
-   result.derived=geometry.steps;
+   const derivedLabels={
+    normal_stress:["断面積"],shear_stress:["断面積"],axial_deformation:["断面積"],
+    bending_stress:["断面二次モーメント","最外縁距離"],
+    torsion_stress:["極断面二次モーメント","最外縁距離"],
+    torsion_angle:["極断面二次モーメント"],section_modulus:["断面二次モーメント","最外縁距離"],
+    density:["体積"]
+   }[formula.id]||[];
+   result.derived=geometry.steps.filter(line=>derivedLabels.some(label=>line.includes(label)));
    return {status:"calculated",formula,result};
   }catch(error){
    return {status:"error",formula,message:String(error.message||error)};
