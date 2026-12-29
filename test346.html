@@ -1480,6 +1480,10 @@ const KEY={
 };
 
 let history=safeRead(KEY.history,[]);
+if(!Array.isArray(history)||!history.length){
+ const historyBackup=safeRead("nemu_history_backup_v1",[]);
+ if(Array.isArray(historyBackup)&&historyBackup.length)history=historyBackup;
+}
 let memory=safeRead(KEY.memory,{
  name:"",nameReading:"",likes:[],hobbies:[],facts:[],goals:[]
 });
@@ -1634,6 +1638,7 @@ const Core={
  persist(){
   const writes=[
    safeWrite(KEY.history,history),
+   safeWrite("nemu_history_backup_v1",Array.isArray(history)?history.slice(-120):[]),
    safeWrite(KEY.memory,memory),
    safeWrite(KEY.diary,diary),
    safeWrite(KEY.tasks,tasks),
@@ -9039,7 +9044,7 @@ window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.6 (3.771)",runTests};
 </script>
 
 <script src="./nemu-core-diagnostics.js?v=20261226-2"></script>
-<script src="./nemu-companion-shell.js?v=20261230-232"></script>
+<script src="./nemu-companion-shell.js?v=20261230-233"></script>
 <script src="./nemu-watch-bridge.js?v=20261225-1"></script>
 <script src="./nemu-home-presence.js?v=20261230-033"></script>
 <script src="./nemu-native-companion-bridge.js?v=20261226-1"></script>
