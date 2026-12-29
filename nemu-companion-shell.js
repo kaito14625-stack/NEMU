@@ -147,9 +147,8 @@
   document.body.classList.remove("nemu-companion-mode");
   if(!$("nemuCompanionTools4100")){
    const tools=document.createElement("div");tools.id="nemuCompanionTools4100";
-   tools.innerHTML='<button type="button" id="nemuCompanionVoice4100" aria-label="NEMUの音声切替">🔊</button><button type="button" id="nemuCompanionVoiceSettings4100" aria-label="声の設定">声</button>';
+   tools.innerHTML='<button type="button" id="nemuCompanionVoiceSettings4100" aria-label="声の設定">声</button>';
    document.body.append(tools);
-   $("nemuCompanionVoice4100").addEventListener("click",()=>{$("voiceButton")?.click();syncVoiceButton();});
    $("nemuCompanionVoiceSettings4100").addEventListener("click",()=>{const d=document.querySelector(".voice-settings");if(d){d.open=!d.open;}});
    const guideButton=document.createElement("button");guideButton.type="button";guideButton.id="nemuHomeGuideOpen4100";guideButton.textContent="⌂";guideButton.setAttribute("aria-label","iPhoneホーム画面への追加方法");
    guideButton.addEventListener("click",openHomeGuide);tools.append(guideButton);
@@ -189,12 +188,8 @@
   window.dispatchEvent(new CustomEvent("nemu:presence",{detail:{state,label,updatedAt:Date.now()}}));
   if(duration>0)stateTimer=setTimeout(()=>{if(currentState===state)setPresenceState("idle");},duration);
  }
- function syncVoiceButton(){
-  const enabled=String($("voiceButton")?.textContent||"").includes("音声 ON");
-  const button=$("nemuCompanionVoice4100");if(button)button.textContent=enabled?"🔊":"🔇";
- }
  function purgeSpeechBubbles(){
-  const selectors=["#nemuCompanionBubble4100","#nemuCompanionBubble","#nemuSpeechBubble",".nemu-speech-bubble",".nemu-companion-bubble",".speech-bubble",".speechBubble"];
+  const selectors=["#nemuCompanionBubble4100","#nemuCompanionBubble","#nemuSpeechBubble","#characterCaption",".nemu-speech-bubble",".nemu-companion-bubble",".speech-bubble",".speechBubble","[data-nemu-bubble]"];
   for(const selector of selectors){document.querySelectorAll(selector).forEach(el=>el.remove());}
  }
  function showBubble(){ /* 吹き出しはTEST版から完全撤去 */ }
@@ -227,7 +222,7 @@
   const send=$("sendButton");if(send)send.textContent="➤";
   const mic=$("micButton");if(mic)mic.title="NEMUに声で話しかける";
   const menu=document.querySelector(".menu-drawer>summary");if(menu){menu.childNodes[0].textContent="☰ 機能メニュー";}
-  syncVoiceButton();
+  document.getElementById("nemuCompanionVoice4100")?.remove();
  }
  function speechStarted(){setPresenceState("speaking");}
  function speechFinished(){setPresenceState("idle");}
