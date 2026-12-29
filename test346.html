@@ -1107,7 +1107,7 @@ const ENGINEERING_FORMULAS=[
 ];
 function parseEngineeringAssignments(source){
  const values={},units={};
- const re=/^\s*([A-Za-z][A-Za-z0-9]*)\s*[:=]\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(.*?)\s*$/gm;
+ const re=/([A-Za-z][A-Za-z0-9]*)\s*[:=]\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(kg·m²|kg\*m²|N·mm|N\*mm|kN·m|N·m|MPa|GPa|kPa|Pa|mm⁴|mm4|cm⁴|cm4|m⁴|m4|mm|cm|m|kN|N|kg|rpm|m\/s²|rad\/s²)?/g;
  let m;while((m=re.exec(String(source||"")))!==null){const key=m[1].toUpperCase(),value=Number(m[2]),unit=(m[3]||"").trim();if(Number.isFinite(value)){values[key]=value;if(unit)units[key]=unit;}}
  return {values,units};
 }
@@ -1120,13 +1120,29 @@ function readEngineeringValue(p,key,kind){const value=p.values[key];if(value===u
 function tryAutoCombinedEngineeringCalculation(source){
  const text=String(source||""),p=parseEngineeringAssignments(text),v=p.values;
  if(/複合応力|複合荷重|曲げ.{0,8}ねじり|ねじり.{0,8}曲げ|軸の強度/.test(text)){
-  const missing=["MY","MZ","T","I","J","C","SY"].filter(k=>v[k]===undefined);
+  const missing=["MY","MZ","T","SY"].filter(k=>v[k]===undefined);
+  const hasSection=(v.D!==undefined&&v.D>0)||(v.DO!==undefined&&v.DI!==undefined&&v.DO>v.DI);
+  const hasProperties=v.I!==undefined&&v.J!==undefined&&v.C!==undefined;
+  if(!hasSection&&!hasProperties)return {status:"missing",customType:"shaft",missing:[...missing,"軸径 d（または I・J・c）"]};
   if(missing.length)return {status:"missing",customType:"shaft",missing};
-  try{const My=readEngineeringValue(p,"MY","moment"),Mz=readEngineeringValue(p,"MZ","moment"),T=readEngineeringValue(p,"T","moment"),I=readEngineeringValue(p,"I","inertia"),J=readEngineeringValue(p,"J","inertia"),c=readEngineeringValue(p,"C","length"),Sy=readEngineeringValue(p,"SY","stress");
-   if(!(I>0&&J>0&&c>0&&Sy>0))throw Error("I・J・c・Syは0より大きい値が必要です。");
+  try{
+   let I,J,c,derived=[];
+   if(hasProperties){I=readEngineeringValue(p,"I","inertia");J=readEngineeringValue(p,"J","inertia");c=readEngineeringValue(p,"C","length");}
+   else{
+    const od=readEngineeringValue(p,v.DO!==undefined?"DO":"D","length");
+    const id=v.DO!==undefined?readEngineeringValue(p,"DI","length"):0;
+    if(!(od>id&&id>=0))throw Error("外径は内径より大きい値が必要です。");
+    I=Math.PI*(od**4-id**4)/64;J=Math.PI*(od**4-id**4)/32;c=od/2;
+    derived.push("断面形状から自動算出："+(id>0?"中空円形":"中実円形"));
+    derived.push("I=π(Do⁴−Di⁴)/64 = "+I.toExponential(6)+" m⁴");
+    derived.push("J=π(Do⁴−Di⁴)/32 = "+J.toExponential(6)+" m⁴");
+    derived.push("c=Do/2 = "+c.toExponential(6)+" m");
+   }
+   const My=readEngineeringValue(p,"MY","moment"),Mz=readEngineeringValue(p,"MZ","moment"),T=readEngineeringValue(p,"T","moment"),Sy=readEngineeringValue(p,"SY","stress");
+   if(!(I>0&&J>0&&c>0&&Sy>0))throw Error("断面特性と材料降伏強さは0より大きい値が必要です。");
    const Mb=Math.hypot(My,Mz),sigmaB=Mb*c/I,tau=Math.abs(T)*c/J,sigmaVM=Math.hypot(sigmaB,Math.sqrt(3)*tau);
    if(![Mb,sigmaB,tau,sigmaVM].every(Number.isFinite))throw Error("計算結果が有限値になりません。");
-   return {status:"calculated",customType:"shaft",values:{My,Mz,T,I,J,c,Sy},result:{Mb,sigmaB,tau,sigmaVM,safetyFactor:Sy/sigmaVM}};
+   return {status:"calculated",customType:"shaft",values:{My,Mz,T,I,J,c,Sy},derived,result:{Mb,sigmaB,tau,sigmaVM,safetyFactor:Sy/sigmaVM}};
   }catch(e){return {status:"error",customType:"shaft",message:String(e.message||e)};}
  }
  if(/単純支持.{0,8}(はり|梁)|はり.{0,8}反力|梁.{0,8}反力/.test(text)){
