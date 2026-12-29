@@ -1,4 +1,4 @@
-/* NEMU Companion Shell 2.3.0
+/* NEMU Companion Shell 2.3.1
  * Character-first iPhone interface for TEST only.
  * Keeps the existing conversation, memory, voice and model engines.
  */
@@ -110,6 +110,40 @@
     }
     @keyframes nemuBubbleIn4100{from{opacity:0;transform:translate(-50%,6px) scale(.97)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
     @media(prefers-reduced-motion:reduce){#${BUBBLE_ID}.visible{animation:none}}
+
+    /* 2.3.1: eliminate duplicate status overlays and anchor the input row at screen bottom. */
+    body.nemu-companion-mode #characterCaption,
+    body.nemu-companion-mode #nemuCompanionShellStatus4100,
+    body.nemu-companion-mode #nemuHomePresenceStatus020,
+    body.nemu-companion-mode .ai-health-strip,
+    body.nemu-companion-mode .search-status,
+    body.nemu-companion-mode .menu-drawer{display:none!important}
+    body.nemu-companion-mode .chat{
+     display:flex!important;flex-direction:column!important;
+     justify-content:flex-end!important;align-items:stretch!important;
+     flex:1 1 auto!important;min-height:0!important;height:auto!important;
+     width:100%!important;overflow:hidden!important;
+     padding:0 12px max(12px,env(safe-area-inset-bottom))!important;
+    }
+    body.nemu-companion-mode .input-area{
+     display:flex!important;flex:0 0 auto!important;width:100%!important;
+     margin-top:auto!important;padding:8px 0 max(8px,env(safe-area-inset-bottom))!important;
+     gap:8px!important;align-items:center!important;position:relative!important;inset:auto!important;
+    }
+    body.nemu-companion-mode #input{
+     display:block!important;flex:1 1 0!important;width:0!important;min-width:0!important;
+     height:46px!important;min-height:46px!important;max-height:96px!important;margin:0!important;
+    }
+    body.nemu-companion-mode #micButton,body.nemu-companion-mode #sendButton{
+     display:flex!important;position:static!important;flex:0 0 46px!important;
+     width:46px!important;min-width:46px!important;height:46px!important;min-height:46px!important;
+     margin:0!important;align-items:center!important;justify-content:center!important;
+    }
+    body.nemu-companion-mode #nemuCompanionTools4100{
+     position:fixed!important;top:max(8px,env(safe-area-inset-top))!important;
+     right:9px!important;left:auto!important;bottom:auto!important;z-index:45!important;
+    }
+    #nemuCompanionBubble4100{z-index:30!important;max-width:calc(100vw - 28px)!important}
    `;
    document.head.append(style);
   }
@@ -278,5 +312,5 @@
   }else if(status)status.textContent="NEMU · この環境ではオフライン保存非対応";
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
- window.NEMU_COMPANION_SHELL_4100={version:"2.3.0",showBubble,speechStarted,speechFinished,setPresenceState,selfTest,boot};
+ window.NEMU_COMPANION_SHELL_4100={version:"2.3.1",showBubble,speechStarted,speechFinished,setPresenceState,selfTest,boot};
 })();
