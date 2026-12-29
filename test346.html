@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.985</title>
+<title>NEMU TEST · 3.986</title>
 
 <style>
 *{box-sizing:border-box}
@@ -453,7 +453,7 @@ footer{
  .character.eureka .thought-mark,.character.eureka .body{animation:none!important}
 }
 .art-reference-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 14px}.art-reference-card{min-width:0;border:1px solid #ffffff2b;border-radius:12px;overflow:hidden;background:#0b173455}.art-reference-card img{display:block;width:100%;height:130px;object-fit:cover;background:#0b1734}.art-reference-meta{padding:8px;font-size:12px;line-height:1.45;overflow-wrap:anywhere}.art-reference-meta a{color:#9edcff;text-decoration:underline}.art-reference-title{font-weight:650;margin-bottom:5px}.art-reference-license{opacity:.85;margin:4px 0}.art-reference-use{display:block;margin-top:6px;padding:5px 7px;border-radius:8px;background:#ffffff16;color:#eaf5ff;text-align:center}@media(min-width:640px){.art-reference-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}\n
-/* NEMU 3.985 — チャット画面の可読性・操作領域を整理 */
+/* NEMU 3.986 — チャット画面の可読性・操作領域を整理 */
 .chat{max-width:720px;padding:5px 12px 0;gap:3px}
 .memory-label{font-size:10px;letter-spacing:.035em;color:#c8e2ff;margin:1px 0 4px}
 .llm-status{font-size:10px;padding:7px 10px;margin:2px 0 3px;border-color:#9bcfff55;background:linear-gradient(135deg,#183765dd,#102344dd);box-shadow:0 5px 18px #020b1d33}
@@ -481,7 +481,7 @@ footer{
 @media(prefers-reduced-motion:reduce){.message{box-shadow:none}}
 
 
-/* NEMU 3.985 — iPhone縦画面の上部情報・入力・会話領域を分離 */
+/* NEMU 3.986 — iPhone縦画面の上部情報・入力・会話領域を分離 */
 html,body{height:100%;height:100dvh}
 body{min-height:0;overflow:hidden;gap:0}
 #characterCaption{
@@ -620,7 +620,7 @@ footer{flex:0 0 auto;min-height:13px;padding:2px 0}
 }
 
 
-/* NEMU 3.985 — 必要最小限UI。表示を減らし、重なりを構造的に防ぐ */
+/* NEMU 3.986 — 必要最小限UI。表示を減らし、重なりを構造的に防ぐ */
 html,body{width:100%;height:100%;height:100dvh;min-height:0}
 body{
  position:fixed;inset:0;
@@ -725,7 +725,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.985</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.986</p>
 </header>
 
 <section class="character-stage">
@@ -785,7 +785,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.985 · LOCAL FIRST</div>
+ <div class="memory-label" id="memoryLabel">NEMU TEST 3.986 · LOCAL FIRST</div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -829,7 +829,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · IMAGE STUDIO 3.985 · ANIME FINISH</footer>
+<footer>NEMU TEST · IMAGE STUDIO 3.986 · ANIME FINISH</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1392,7 +1392,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.985";
+const VERSION="3.986";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3507,7 +3507,7 @@ async function createChatImage(prompt){
  if(!details||!frame)throw Error("AI画像エンジン画面が見つかりません");
  details.open=true;
  if(!frame.contentWindow)throw Error("画像エンジンiframeを起動できません");
- const expectedEngineVersion="3.985";
+ const expectedEngineVersion="3.986";
  const engineIsCurrent=()=>{try{const w=frame.contentWindow;return !!(w&&w.__NEMU_IMAGE_ENGINE_VERSION__===expectedEngineVersion&&typeof w.__NEMU_RUN_REAL_TINY_SD_IMAGE_GENERATION__==="function"&&typeof w.__NEMU_ONNX_GRAPH_INSPECTOR__==="function"&&typeof w.__NEMU_FETCH_INSPECT_TINY_SD_ONNX_COMPONENT__==="function");}catch{return false;}};
  if(!engineIsCurrent()){
   frame.loading="eager";
@@ -6165,8 +6165,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.985と画面表示の同期",()=>{
-  assert(VERSION==="3.985");
+ test("バージョン3.986と画面表示の同期",()=>{
+  assert(VERSION==="3.986");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -6176,8 +6176,8 @@ function runTests(){
   assert(styles.length>=1,"style要素が見つからない");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.985と画面表示の同期",()=>{
-  assert(VERSION==="3.985");
+ test("バージョン3.986と画面表示の同期",()=>{
+  assert(VERSION==="3.986");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -9030,9 +9030,9 @@ window.NEMU_FINAL_RELEASE_3690={version:"IMAGE STUDIO 1.6 (3.771)",runTests};
 </script>
 
 <script src="./nemu-core-diagnostics.js?v=20261226-2"></script>
-<script src="./nemu-companion-shell.js?v=20261226-1"></script>
+<script src="./nemu-companion-shell.js?v=20261229-230"></script>
 <script src="./nemu-watch-bridge.js?v=20261225-1"></script>
-<script src="./nemu-home-presence.js?v=20261225-3"></script>
+<script src="./nemu-home-presence.js?v=20261229-031"></script>
 <script src="./nemu-native-companion-bridge.js?v=20261226-1"></script>
 </body>
 </html>
