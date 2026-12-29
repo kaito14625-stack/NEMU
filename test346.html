@@ -7759,7 +7759,9 @@ function init(){
   ))return;
 
   history=[];
+  /* TEST backupも同時に消去し、次回起動時に古い履歴が復活しないようにする */
   safeWrite(KEY.history,history);
+  try{localStorage.removeItem("nemu_history_backup_v1")}catch(storageError){console.warn("History backup reset failed",storageError)}
 
   $("messages").innerHTML="";
   addMessage("新しい会話を始めよう！また何でも話してね。");
