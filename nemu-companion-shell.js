@@ -6,8 +6,8 @@
  "use strict";
  if(window.NEMU_COMPANION_SHELL_4100)return;
  const STYLE_ID="nemuCompanionShellStyle4100";
- const BUBBLE_ID="nemuCompanionBubble4100";
- let hideTimer=0, positionFrame=0, positionUntil=0, speechActive=false, currentState="idle", stateTimer=0;
+ 
+ let currentState="idle", stateTimer=0;
  const $=id=>document.getElementById(id);
  function ensureUI(){
   if(!document.getElementById(STYLE_ID)){
@@ -41,11 +41,6 @@
     }
     body.nemu-companion-mode #mascot.roaming{animation:none!important}
     body.nemu-companion-mode #characterCaption{font-size:10px!important;color:#e3f3ff!important;text-shadow:0 1px 9px #07132f;margin-top:2px!important}
-    #${BUBBLE_ID}{position:fixed;z-index:14;display:none;box-sizing:border-box;width:min(88vw,420px);max-height:30svh;overflow:auto;padding:12px 16px;border:1px solid #d9f2ffb8;border-radius:19px;background:linear-gradient(145deg,rgba(247,252,255,.97),rgba(208,237,255,.96));color:#17345c;box-shadow:0 9px 32px #07132f66,0 0 22px #9cddff66;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none;transform:translateX(-50%);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-    #${BUBBLE_ID}.visible{display:block;animation:nemuBubbleIn4100 .22s ease-out}
-    #${BUBBLE_ID}:after{content:"";position:absolute;left:var(--tail-x,50%);bottom:-9px;width:16px;height:16px;background:#d8efff;border-right:1px solid #d9f2ffb8;border-bottom:1px solid #d9f2ffb8;transform:translateX(-50%) rotate(45deg)}
-    #${BUBBLE_ID}[data-kind="user"]{background:linear-gradient(145deg,#e7f5ff,#c8e5ff)}
-    #${BUBBLE_ID}[data-kind="thinking"]{background:linear-gradient(145deg,#f5f2ff,#dfe8ff)}
     #nemuCompanionTools4100{position:fixed;top:max(8px,env(safe-area-inset-top));right:9px;z-index:45;display:flex;gap:6px}
     #nemuCompanionTools4100 button{padding:7px 10px;border:1px solid #d2edff66;border-radius:18px;background:#10244dcc;color:#f4fbff;font-size:12px;box-shadow:0 3px 14px #07132f55}
     #nemuHomeGuide4100{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;padding:max(18px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));box-sizing:border-box;background:#06132be8;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
@@ -145,7 +140,6 @@
      position:fixed!important;top:max(8px,env(safe-area-inset-top))!important;
      right:9px!important;left:auto!important;bottom:auto!important;z-index:45!important;
     }
-    #nemuCompanionBubble4100{z-index:30!important;max-width:calc(100vw - 28px)!important}
    `;
    document.head.append(style);
   }
@@ -199,24 +193,11 @@
   const enabled=String($("voiceButton")?.textContent||"").includes("音声 ON");
   const button=$("nemuCompanionVoice4100");if(button)button.textContent=enabled?"🔊":"🔇";
  }
- function placeBubble(){
-  const bubble=$(BUBBLE_ID),mascot=$("mascot");if(!bubble||!mascot||!bubble.classList.contains("visible"))return;
-  const r=mascot.getBoundingClientRect(),b=bubble.getBoundingClientRect(),gap=12;
-  let x=r.left+r.width/2,y=r.top-b.height-gap;
-  if(y<Math.max(8,window.visualViewport?.offsetTop||0)+8)y=Math.min(window.innerHeight-b.height-12,r.bottom+gap);
-  x=Math.max(b.width/2+8,Math.min(window.innerWidth-b.width/2-8,x));
-  bubble.style.left=x+"px";bubble.style.top=Math.max(8,y)+"px";
-  const tail=Math.max(18,Math.min(b.width-18,r.left+r.width/2-(x-b.width/2)));
-  bubble.style.setProperty("--tail-x",tail+"px");
+ function purgeSpeechBubbles(){
+  const selectors=["#nemuCompanionBubble4100","#nemuCompanionBubble","#nemuSpeechBubble",".nemu-speech-bubble",".nemu-companion-bubble",".speech-bubble",".speechBubble"];
+  for(const selector of selectors){document.querySelectorAll(selector).forEach(el=>el.remove());}
  }
- function followMascot(ms=900){
-  positionUntil=Date.now()+ms;
-  if(positionFrame)return;
-  const tick=()=>{placeBubble();if(Date.now()<positionUntil&&document.visibilityState==="visible")positionFrame=requestAnimationFrame(tick);else positionFrame=0;};
-  positionFrame=requestAnimationFrame(tick);
- }
- function shouldAutoHideBubble(duration,active=speechActive){return duration!==0&&!active;}
- function showBubble(){ /* 吹き出し機能はTEST版では無効 */ }
+ function showBubble(){ /* 吹き出しはTEST版から完全撤去 */ }
 
  function wrapGlobal(name,wrapper){
   const original=window[name];if(typeof original!=="function"||original.__nemuCompanionWrapped)return;
@@ -225,60 +206,35 @@
  function installHooks(){
   wrapGlobal("addMessage",original=>function(text,role="bot",sources=[],target=null){
    const result=original.apply(this,arguments);
-   if(role==="user"){setPresenceState("user",4200);showBubble("「"+String(text||"").slice(0,170)+"」", "user",4200);}
-   else{setPresenceState("reply",3200);showBubble(text,"bot");}
+   if(role==="user"){setPresenceState("user",4200);}
+   else{setPresenceState("reply",3200);}
    return result;
   });
   wrapGlobal("speak",original=>function(text){
    return original.apply(this,arguments);
   });
   wrapGlobal("setThinking",original=>function(on){
-   if(on){setPresenceState("thinking");showBubble("うーん…ちょっと考えているね。","thinking",0);}
-   else{if(currentState==="thinking")setPresenceState("reply",2800);if($(BUBBLE_ID)?.dataset.kind==="thinking")showBubble("できたよ。","bot",2800);}
+   if(on){setPresenceState("thinking");}
+   else{if(currentState==="thinking")setPresenceState("reply",2800);}
    return original.apply(this,arguments);
   });
   const mascot=$("mascot");
-  if(mascot&&!mascot.dataset.nemuBubbleFollow4100){
-   mascot.dataset.nemuBubbleFollow4100="1";
-   const observer=new MutationObserver(()=>followMascot(800));
-   observer.observe(mascot,{attributes:true,attributeFilter:["style","class"]});
-   mascot.addEventListener("pointerdown",()=>followMascot(5000),{passive:true});
-   mascot.addEventListener("pointerup",()=>followMascot(1200),{passive:true});
-  }
-  window.addEventListener("resize",()=>followMascot(500),{passive:true});
   const syncPageVisibility=()=>document.body.classList.toggle("nemu-page-hidden",document.visibilityState!=="visible");
   syncPageVisibility();
-  document.addEventListener("visibilitychange",()=>{syncPageVisibility();if(document.visibilityState==="visible")followMascot(500);else{clearTimeout(hideTimer);if(positionFrame)cancelAnimationFrame(positionFrame);positionFrame=0;}});
+  document.addEventListener("visibilitychange",syncPageVisibility);
   const input=$("input");
   if(input)input.placeholder="NEMUに話しかけてみて…";
   const send=$("sendButton");if(send)send.textContent="➤";
   const mic=$("micButton");if(mic)mic.title="NEMUに声で話しかける";
   const menu=document.querySelector(".menu-drawer>summary");if(menu){menu.childNodes[0].textContent="☰ 機能メニュー";}
-  if(typeof recognition!=="undefined"&&recognition&&!recognition.__nemuBubbleHook4100){
-   const old=recognition.onresult;
-   recognition.onresult=function(event){
-    if(typeof old==="function")old.call(this,event);
-    let spoken="";for(let i=event.resultIndex;i<event.results.length;i++)spoken+=event.results[i][0]?.transcript||"";
-    if(spoken)showBubble(spoken,"user",0);
-   };
-   recognition.__nemuBubbleHook4100=true;
-  }
   syncVoiceButton();
  }
- function speechStarted(text){
-  speechActive=true;setPresenceState("speaking");clearTimeout(hideTimer);showBubble(text,"bot",0);
- }
- function speechFinished(){
-  speechActive=false;setPresenceState("idle");clearTimeout(hideTimer);
-  hideTimer=setTimeout(()=>{const bubble=$(BUBBLE_ID);if(bubble?.dataset.kind==="bot")bubble.classList.remove("visible");},1200);
- }
+ function speechStarted(){setPresenceState("speaking");}
+ function speechFinished(){setPresenceState("idle");}
  function selfTest(){
   const checks=[];
   checks.push({name:"キャラクター中心モード",ok:document.body.classList.contains("nemu-companion-mode")});
-  checks.push({name:"吹き出しDOM",ok:!!$(BUBBLE_ID)});
   checks.push({name:"音声終了連動フック",ok:typeof speechStarted==="function"&&typeof speechFinished==="function"});
-  checks.push({name:"音声再生中は吹き出しを保持",ok:shouldAutoHideBubble(7000,true)===false&&shouldAutoHideBubble(0,true)===false});
-  checks.push({name:"音声終了後は通常タイマーへ復帰",ok:shouldAutoHideBubble(7000,false)===true&&shouldAutoHideBubble(0,false)===false});
   checks.push({name:"会話状態の表示連動",ok:!!$("characterCaption")&&!!$("nemuCompanionShellStatus4100")&&typeof setPresenceState==="function"});
   checks.push({name:"既存チャット入力を維持",ok:!!$("input")&&!!$("micButton")&&!!$("sendButton")});
   checks.push({name:"既存キャラクターを維持",ok:!!$("mascot")});
@@ -292,7 +248,9 @@
   return checks;
  }
  function boot(){
-  ensureUI();installHooks();
+  ensureUI();installHooks();purgeSpeechBubbles();
+  const bubbleCleanupObserver=new MutationObserver(purgeSpeechBubbles);
+  bubbleCleanupObserver.observe(document.documentElement,{subtree:true,childList:true});
   const status=$("nemuCompanionShellStatus4100");
   if(status)status.textContent="NEMU · キャラクター待機中";
   setPresenceState("idle");
@@ -306,5 +264,5 @@
   }else if(status)status.textContent="NEMU · この環境ではオフライン保存非対応";
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
- window.NEMU_COMPANION_SHELL_4100={version:"2.3.1",showBubble,speechStarted,speechFinished,setPresenceState,selfTest,boot};
+ window.NEMU_COMPANION_SHELL_4100={version:"2.4.0",showBubble,speechStarted,speechFinished,setPresenceState,selfTest,boot};
 })();
