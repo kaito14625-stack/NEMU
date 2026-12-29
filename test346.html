@@ -6102,6 +6102,10 @@ function runTests(){
   assert(source.includes("assessResponseQuality"),"応答品質チェックがない");
   assert(source.includes("localReply(text)"),"ローカル復旧応答がない");
  });
+  test("送信ボタンが思考中に🔳へ切り替わる",()=>{const source=setThinking.toString();assert(source.includes('send.dataset.thinking="true"')&&source.includes('delete send.dataset.thinking'),"送信ボタンの思考状態切替がない");assert(document.querySelector("#sendButton[data-thinking=\\"true\\"]")===null,"初期状態で思考中表示になっている");});
+  test("軸応力は直径から断面積を自動算出",()=>{const r=tryAutoEngineeringCalculation("軸応力 F=10000 N d=20 mm");assert(r?.status==="calculated","断面積の自動導出に失敗");const expected=10000/(Math.PI*.02*.02/4);assert(Math.abs(r.result.value-expected)/expected<1e-12,"軸応力の計算値が不一致");assert(r.result.derived.some(x=>x.includes("断面積")),"断面積の導出過程が表示対象にない");});
+  test("密度計算は円柱寸法から体積を自動算出",()=>{const r=tryAutoEngineeringCalculation("密度 m=10 kg d=20 mm L=100 mm");assert(r?.status==="calculated","体積の自動導出に失敗");const expected=10/(Math.PI*.02*.02/4*.1);assert(Math.abs(r.result.value-expected)/expected<1e-12,"密度の計算値が不一致");assert(r.result.derived.some(x=>x.includes("体積")),"体積の導出過程が表示対象にない");});
+  test("複合軸応力は直径からI・J・cを自動算出",()=>{const r=tryAutoEngineeringCalculation("軸の複合応力 My=100 N·m Mz=0 N·m T=50 N·m d=20 mm Sy=250 MPa");assert(r?.status==="calculated","軸径から断面特性を導出できない");assert(r.derived?.length===3,"I・J・cの導出過程が不足");});
  test("中実丸軸の曲げ・ねじり複合応力",()=>{
   const r=calculateCombinedShaftStress({My:100,Mz:0,T:50,d:0.02,Sy:250e6});
   const expectedB=32*100/(Math.PI*Math.pow(.02,3));
