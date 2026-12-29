@@ -1484,6 +1484,7 @@ if(!Array.isArray(history)||!history.length){
  const historyBackup=safeRead("nemu_history_backup_v1",[]);
  if(Array.isArray(historyBackup)&&historyBackup.length)history=historyBackup;
 }
+if(!Array.isArray(history))history=[];
 let memory=safeRead(KEY.memory,{
  name:"",nameReading:"",likes:[],hobbies:[],facts:[],goals:[]
 });
@@ -7857,8 +7858,8 @@ function init(){
  const renderHistoryDeferred=()=>{
   try{renderHistory();}catch(error){console.error("NEMU history render:",error);}
  };
- if("requestIdleCallback" in window)requestIdleCallback(renderHistoryDeferred,{timeout:2200});
- else setTimeout(renderHistoryDeferred,900);
+ /* Restore history right after the first paint instead of leaving an empty chat during idle wait. */
+ requestAnimationFrame(renderHistoryDeferred);
  const startupRender=()=>{
   try{renderTasks();}catch(e){console.error("NEMU startup tasks render:",e);}
   /* 自律学習キューは起動時に生成・保存しない。 */
