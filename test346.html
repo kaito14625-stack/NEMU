@@ -1140,7 +1140,7 @@ function tryAutoEngineeringCalculation(text){
  const source=String(text||"");
  const specialized=tryAutoCombinedEngineeringCalculation(source);
  if(specialized)return specialized;
- if(!/[A-Za-z][A-Za-z0-9]*\s*[:=]\s*-?(?:\d+(?:\.\d*)?|\.\d+)/.test(source))return null;
+ if(!/[A-Za-z][A-Za-z0-9]*\s*[:=]\s*-?(?:\d+(?:\.\d*)?|\.\d+)/.test(source)&&!/(?:軸径|直径|外径|内径|幅|断面幅|高さ|断面高さ|長さ|軸長|厚さ|荷重|質量|曲げモーメント|トルク)\s*[:=：]?\s*-?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:mm|cm|m|kN|N|kg|N·mm|N·m)?/.test(source))return null;
  const rawValues={},units={};
  const assignment=/([A-Za-z][A-Za-z0-9]*)\s*[:=]\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)/g;
  const unitTokens=["kg·m²","kg*m²","rad/s²","rad/s^2","kW","N·mm","kN·m","N·m","N*m","MPa","GPa","kPa","Pa","mm/s^2","m/s^2","mm/s²","m/s²","mm⁴","m⁴","mm4","m4","mm²","m²","mm³","m³","kg/m³","Pa·s","kN/m","N/m","rad/s","rpm","m/s","kg","g","cm","mm","m","Hz","kJ","J","W","K","°C","N","kN"];
@@ -1161,6 +1161,18 @@ function tryAutoEngineeringCalculation(text){
    if(rawUnit&&!["and","or","to","with","for"].includes(rawUnit.toLowerCase()))units[key]=rawUnit;
   }
  }
+ const namedPatterns=[
+  ["Do",/(?:外径|外直径)\s*[:=：]?\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s*(mm|cm|m)?/],
+  ["Di",/(?:内径|内直径)\s*[:=：]?\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s*(mm|cm|m)?/],
+  ["d",/(?:軸径|直径|径)\s*[:=：]?\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s*(mm|cm|m)?/],
+  ["b",/(?:断面幅|幅)\s*[:=：]?\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s*(mm|cm|m)?/],
+  ["h",/(?:断面高さ|高さ)\s*[:=：]?\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s*(mm|cm|m)?/],
+  ["L",/(?:軸長|長さ|厚さ)\s*[:=：]?\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s*(mm|cm|m)?/],
+  ["F",/(?:荷重|軸力)\s*[:=：]?\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s*(kN|N)?/],
+  ["m",/(?:質量)\s*[:=：]?\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s*(kg)?/],
+  ["M",/(?:曲げモーメント)\s*[:=：]?\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s*(kN·m|N·m|N·mm)?/]
+ ];
+ for(const [key,re] of namedPatterns){const m=re.exec(source);if(m&&!Object.prototype.hasOwnProperty.call(rawValues,key)){rawValues[key]=Number(m[1]);if(m[2])units[key]=m[2];}}
  const candidates=findEngineeringFormulas(source,5);
  const scales={
   "m":{"m":1,"mm":.001,"cm":.01},
