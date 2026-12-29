@@ -1,4 +1,4 @@
-/* NEMU Home Presence 0.3.0
+/* NEMU Home Presence 0.3.1
  * TEST-only lifecycle-aware companion presence for the iPhone PWA.
  * iOS suspends web apps in the background; this module never claims background execution
  * or a persistent overlay on the SpringBoard.
@@ -87,7 +87,7 @@
   if(!$("nemuHomePresenceStyle020")){
    const style=document.createElement("style");style.id="nemuHomePresenceStyle020";
    style.textContent=`
-    #nemuHomePresenceStatus020{position:fixed;left:50%;top:max(46px,calc(env(safe-area-inset-top) + 42px));transform:translateX(-50%);z-index:12;max-width:78vw;padding:5px 10px;border:1px solid #bcecff55;border-radius:14px;background:#10244d88;color:#d9efff;font-size:9px;letter-spacing:.02em;white-space:nowrap;pointer-events:none;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+    #nemuHomePresenceStatus020{display:none!important;position:fixed;left:50%;top:max(46px,calc(env(safe-area-inset-top) + 42px));transform:translateX(-50%);z-index:12;max-width:78vw;padding:5px 10px;border:1px solid #bcecff55;border-radius:14px;background:#10244d88;color:#d9efff;font-size:9px;letter-spacing:.02em;white-space:nowrap;pointer-events:none;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
     #nemuHomePresenceStatus020[data-state="standalone"]{border-color:#9de7ff99;background:#123c5caa}
     #nemuHomePresenceStatus020[data-state="offline"]{border-color:#ffd58b99;color:#ffe8bd}
     #nemuHomePresenceStatus020[data-state="away"]{opacity:.65}
@@ -135,5 +135,5 @@
   ];
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",install,{once:true});else install();
- window[API]=Object.freeze({version:"0.3.0",install,selfTest,isStandalone,updatePresence,currentState,currentDaypart});
+ window[API]=Object.freeze({version:"0.3.1",install,selfTest,isStandalone,updatePresence,currentState,currentDaypart});
 })();
