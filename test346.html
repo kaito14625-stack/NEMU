@@ -4984,6 +4984,7 @@ async function fetchWeatherForPlace(requestedPlace,contextMessage=""){
   const resolvedPlace=[loc.name,prefecture].filter(Boolean).join("・");
   lastWeatherData={place:resolvedPlace,requestedPlace:place,coordinates:{latitude:loc.latitude,longitude:loc.longitude},locationId:loc.id,data,receivedAt:new Date().toISOString()};
   safeWrite(WEATHER_LOCATION_KEY,place);
+  safeWrite("nemu_weather_use_current_location",false);
   safeWrite("nemu_weather_last_fetch_at",lastWeatherData.receivedAt);
   if($("weatherLocation"))$("weatherLocation").value=place;
   renderWeather(lastWeatherData);
@@ -5002,30 +5003,30 @@ async function fetchWeather(){
 }
 async function fetchWeatherAtCurrentLocation(){
  const button=$("weatherCurrentLocationButton"),status=$("weatherStatus");
- if(!navigator.geolocation){if(status)status.textContent="このブラウザでは現在地を取得できません。地域名を入力してください。";return;}
- if(button)button.disabled=true;
- if(status)status.textContent="現在地の利用許可を確認しています…";
+ if(!navigator.geolocation){if(status)status.textContent="この環境では位置情報APIが利用できません。地域名を入力してください。";return null;}
+ if(!window.isSecureContext){if(status)status.textContent="HTTPS接続ではないため現在地を取得できません。NEMU TESTの公式リンクから開いてください。";return null;}
+ if(button)button.disabled=true;if(status)status.textContent="iPhoneの位置情報サービスに接続しています…";
+ const requestPosition=options=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,options));
  try{
-  const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:false,timeout:12000,maximumAge:600000}));
+  let position;
+  try{position=await requestPosition({enableHighAccuracy:false,timeout:30000,maximumAge:300000});}
+  catch(firstError){if(firstError?.code!==3)throw firstError;if(status)status.textContent="位置情報の応答を待っています。もう一度だけ取得を試します…";position=await requestPosition({enableHighAccuracy:false,timeout:45000,maximumAge:0});}
   const latitude=Number(position.coords.latitude),longitude=Number(position.coords.longitude);
-  if(!Number.isFinite(latitude)||!Number.isFinite(longitude))throw Error("現在地の座標を取得できませんでした");
-  const params=new URLSearchParams({
-   latitude:String(latitude),longitude:String(longitude),
-   daily:"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,uv_index_max,snowfall_sum,sunrise,sunset",
-   current:"temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m",
-   timezone:"auto",forecast_days:"16"
-  });
-  const response=await fetchTimeout("https://api.open-meteo.com/v1/forecast?"+params.toString(),{headers:{Accept:"application/json"},cache:"no-store"});
-  if(!response.ok)throw Error("天気予報を取得できません（HTTP "+response.status+"）");
-  const data=await response.json();
-  if(!data.current||!data.daily?.time?.length)throw Error("予報データの形式が想定と異なります");
-  lastWeatherData={place:"現在地周辺",requestedPlace:"現在地",coordinates:{latitude,longitude},data,receivedAt:new Date().toISOString()};
-  safeWrite("nemu_weather_last_fetch_at",lastWeatherData.receivedAt);
-  renderWeather(lastWeatherData);
-  if(status)status.textContent="現在地周辺の予報を取得しました · "+new Date().toLocaleString("ja-JP")+"（座標は保存しません）";
+  if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180)throw Error("位置情報の座標が不正です");
+  const params=new URLSearchParams({latitude:String(latitude),longitude:String(longitude),daily:"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,uv_index_max,snowfall_sum,sunrise,sunset",current:"temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m",timezone:"auto",forecast_days:"16"});
+  const response=await fetchTimeout("https://api.open-meteo.com/v1/forecast?"+params.toString(),{headers:{Accept:"application/json"},cache:"no-store"},25000);
+  if(!response.ok)throw Error("天気APIがHTTP "+response.status+"を返しました");
+  const data=await response.json();if(!data.current||!data.daily?.time?.length)throw Error("天気APIの応答に予報データがありません");
+  lastWeatherData={place:"現在地周辺 · "+String(data.timezone||"現地時刻"),requestedPlace:"現在地",coordinates:{latitude,longitude},accuracyMeters:Number(position.coords.accuracy)||null,data,receivedAt:new Date().toISOString()};
+  safeWrite("nemu_weather_last_fetch_at",lastWeatherData.receivedAt);safeWrite("nemu_weather_use_current_location",true);renderWeather(lastWeatherData);
+  if(status)status.textContent="現在地の天気を取得しました · 精度約"+(lastWeatherData.accuracyMeters?Math.round(lastWeatherData.accuracyMeters)+"m":"不明")+" · "+new Date().toLocaleString("ja-JP")+"（座標は保存しません）";
+  return lastWeatherData;
  }catch(error){
-  const reason=error?.code===1?"位置情報の利用が許可されませんでした":error?.code===2?"現在地を特定できませんでした":error?.code===3?"位置情報の取得がタイムアウトしました":String(error.message||error);
-  if(status)status.textContent="現在地の天気を取得できませんでした："+reason;
+  let reason=String(error?.message||error);
+  if(error?.code===1)reason="位置情報の利用が拒否されています。iPhoneの「設定」→「アプリ」→「Safari」→「位置情報」を「確認」または「許可」にし、SafariでNEMU TESTのページメニュー→「Webサイトの設定」→「位置情報」も「許可」にしてください。さらに「設定」→「プライバシーとセキュリティ」→「位置情報サービス」がオンか確認してください。";
+  else if(error?.code===2)reason="iPhoneが現在地を特定できませんでした。位置情報サービスをオンにし、Wi‑Fiまたはモバイル通信を有効にして再試行してください。";
+  else if(error?.code===3)reason="iPhoneから位置情報が返らず、2回の取得がタイムアウトしました。位置情報サービスとSafariのWebサイト許可を確認してください。";
+  if(status)status.textContent="現在地の取得に失敗しました："+reason;return null;
  }finally{if(button)button.disabled=false;}
 }
 function renderNewsBriefing(items){
@@ -5069,10 +5070,14 @@ async function refreshLifeBriefingIfStale(){
  const lastNews=safeRead("nemu_news_last_fetch_at","");
  if(info.shouldRefresh(lastNews,Date.now(),60))jobs.push(fetchNewsBriefing());
  const savedPlace=safeRead(WEATHER_LOCATION_KEY,"");
+ const useCurrent=safeRead("nemu_weather_use_current_location",false)===true;
  const lastWeather=safeRead("nemu_weather_last_fetch_at","");
- if(savedPlace&&info.shouldRefresh(lastWeather,Date.now(),60))jobs.push(fetchWeatherForPlace(savedPlace,"").catch(error=>{
-  const status=$("weatherStatus");if(status)status.textContent="保存地域の天気を更新できませんでした："+String(error.message||error);
- }));
+ if(info.shouldRefresh(lastWeather,Date.now(),60)){
+  if(useCurrent)jobs.push(fetchWeatherAtCurrentLocation());
+  else if(savedPlace)jobs.push(fetchWeatherForPlace(savedPlace,"").catch(error=>{
+   const status=$("weatherStatus");if(status)status.textContent="保存地域の天気を更新できませんでした："+String(error.message||error);
+  }));
+ }
  if(jobs.length)await Promise.allSettled(jobs);
 }
 
