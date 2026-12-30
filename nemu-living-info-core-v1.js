@@ -52,7 +52,8 @@
   const feeds=[];
   if(region){
    const query=new URLSearchParams({q:region,hl:edition.hl,gl:edition.gl,ceid:edition.ceid});
-   feeds.push({id:"google-region",name:"Google News · "+region,url:"https://news.google.com/rss/search?"+query.toString(),category:"general",edition:edition.code,region});
+   feeds.push({id:"google-geo",name:"Google News 地域版 · "+region,url:"https://news.google.com/rss/headlines/section/geo/"+encodeURIComponent(region)+"?"+params.toString(),category:"general",edition:edition.code,region});
+   feeds.push({id:"google-region",name:"Google News 検索 · "+region,url:"https://news.google.com/rss/search?"+query.toString(),category:"general",edition:edition.code,region});
    if(edition.code==="JP")feeds.push(...FEEDS);
   }else{
    feeds.push({id:"google-"+edition.code,name:"Google News · "+edition.label,url:"https://news.google.com/rss?"+params.toString(),category:"general",edition:edition.code});
