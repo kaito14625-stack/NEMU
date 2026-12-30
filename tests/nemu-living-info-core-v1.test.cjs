@@ -253,7 +253,7 @@ assert.equal(newsRegionSandbox.window.normalize("でも先ほどホテルアカ�
 assert.equal(newsRegionSandbox.window.normalize("京都"),"京都");
 assert.equal(newsRegionSandbox.window.normalize("ホテルアカオ"),"");
 
-const voiceExitStart=html.indexOf("function isVoiceConversationExitCommand(value){");
+const voiceExitStart=html.indexOf("function normalizeVoiceCommandText(value){");
 const voiceExitEnd=html.indexOf("function setupMic(){",voiceExitStart);
 assert.ok(voiceExitStart>=0&&voiceExitEnd>voiceExitStart);
 const voiceExitSandbox={window:{}};
