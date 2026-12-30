@@ -5,18 +5,24 @@ const path = require("node:path");
 
 const html = fs.readFileSync(path.join(__dirname, "..", "test346.html"), "utf8");
 
-test("初回音声解錠は無音で行い、認識結果を破棄しない", () => {
+test("初回音声解錠の仮utteranceを短時間で破棄し、iOSの読み上げキューを塞がない", () => {
   const unlock = html.slice(html.indexOf("function unlockNemuSpeechFromGesture"), html.indexOf("function classifyVoiceEmotion"));
-  assert.match(unlock, /nemuSpeechUnlockTimer=setTimeout/);
-  assert.match(unlock, /new SpeechSynthesisUtterance\("\\u200B"\)/);
+  assert.match(unlock, /new SpeechSynthesisUtterance\(" "\)/);
   assert.match(unlock, /utterance\.volume=0/);
-  assert.match(unlock, /utterance\.onend=\(\)=>finishUnlock\(false\)/);
-  assert.match(unlock, /utterance\.onerror=\(\)=>finishUnlock\(true\)/);
+  assert.match(unlock, /utterance\.onend=finishUnlock/);
+  assert.match(unlock, /utterance\.onerror=finishUnlock/);
   assert.match(unlock, /nemuSpeechGestureUnlocked=true/);
-  assert.doesNotMatch(unlock, /SpeechSynthesisUtterance\("あ"\)/);
-  assert.match(unlock, /900/);
-  assert.match(unlock, /setTimeout\(\(\)=>finishUnlock\(false\),900\)/);
-  assert.doesNotMatch(unlock, /speechSynthesis\.cancel\(\)/);
+  assert.match(unlock, /setTimeout\(\(\)=>\{/);
+  assert.match(unlock, /speechSynthesis\.cancel\(\)/);
+  assert.match(unlock, /\},250\)/);
+  assert.doesNotMatch(unlock, /\\u200B/);
+  assert.doesNotMatch(unlock, /speaking=false|finishMood\(\)/);
+});
+
+test("初回開始案内の前に残留した解錠音声キューを破棄して再開する", () => {
+  const greeting = html.slice(html.indexOf("function startVoiceConversationGreeting(){"), html.indexOf("function setVoiceConversationMode("));
+  assert.ok(greeting.indexOf("speechSynthesis.cancel()") < greeting.indexOf('new SpeechSynthesisUtterance("音声会話を開始します。")'));
+  assert.ok(greeting.indexOf("speechSynthesis.resume") < greeting.indexOf('new SpeechSynthesisUtterance("音声会話を開始します。")'));
 });
 
 test("音声解錠中も音声認識結果とonendを処理し、認識をstopしない", () => {
