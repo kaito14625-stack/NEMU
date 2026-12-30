@@ -3102,12 +3102,21 @@ function parseFacilityExistenceQuery(value){
  if(after)location=after[1];
  return {name,location};
 }
+const facilityLookupCache=new Map();
+let lastFacilityLookupAt=0;
 async function verifyFacilityExistence(query){
+ const cacheKey=normalizeText(query);
+ const cached=facilityLookupCache.get(cacheKey);
+ if(cached&&Date.now()-cached.at<24*60*60*1000)return cached.result;
+
  const parsed=parseFacilityExistenceQuery(query);
  if(!parsed.name||!parsed.location||normalizeText(parsed.name.replace(/ホテル|旅館|宿泊施設|民宿|ホステル/gi,"")).length<2){
   return {title:"施設の実在確認",summary:"施設名と所在地を検索条件として正確に分離できなかったため、実在を確認できていません。名称や地名を補って再確認する必要があります。",source:"https://www.openstreetmap.org/",sourceName:"OpenStreetMap（検索条件未確定）",verification:"unconfirmed",informationType:"place-verification"};
  }
  const params=new URLSearchParams({q:parsed.name+" "+parsed.location+" 日本",format:"jsonv2",addressdetails:"1",limit:"8","accept-language":"ja"});
+ const wait=Math.max(0,1100-(Date.now()-lastFacilityLookupAt));
+ if(wait)await new Promise(resolve=>setTimeout(resolve,wait));
+ lastFacilityLookupAt=Date.now();
  try{
   const response=await fetchTimeout("https://nominatim.openstreetmap.org/search?"+params.toString(),{headers:{Accept:"application/json"}},10000);
   if(!response.ok)throw Error("地図検索HTTP "+response.status);
@@ -3123,11 +3132,11 @@ async function verifyFacilityExistence(query){
   });
   if(matches.length){
    const item=matches[0];
-   return {title:parsed.name+"（"+parsed.location+"）",summary:"OpenStreetMapの施設レコードで名称と所在地の両方が一致しました。登録名称："+String(item.name||parsed.name)+"。登録住所："+String(item.display_name||"住所情報なし")+"。この確認は地図データ上の登録を示すもので、営業中・予約可否までは保証しません。",source:"https://www.openstreetmap.org/"+String(item.osm_type||"")+"/"+String(item.osm_id||""),sourceName:"OpenStreetMap（名称・所在地一致）",verification:"name-and-location-match",informationType:"place-verification"};
+   const result={title:parsed.name+"（"+parsed.location+"）",summary:"OpenStreetMapの施設レコードで名称と所在地の両方が一致しました。登録名称："+String(item.name||parsed.name)+"。登録住所："+String(item.display_name||"住所情報なし")+"。この確認は地図データ上の登録を示すもので、営業中・予約可否までは保証しません。",source:"https://www.openstreetmap.org/"+String(item.osm_type||"")+"/"+String(item.osm_id||""),sourceName:"OpenStreetMap（名称・所在地一致）",verification:"name-and-location-match",informationType:"place-verification"};\n   facilityLookupCache.set(cacheKey,{at:Date.now(),result});return result;
   }
-  return {title:parsed.name+"（"+parsed.location+"）の実在確認",summary:"OpenStreetMapで施設名と所在地を組み合わせて検索しましたが、両方が一致するホテル等の施設レコードは確認できませんでした。これは施設が存在しないことの証明ではありません。別表記・新設・地図未登録の可能性があるため、現時点では「ある」と断定できません。",source:"https://www.openstreetmap.org/",sourceName:"OpenStreetMap（該当レコード未確認）",verification:"not-confirmed",informationType:"place-verification"};
+  const result={title:parsed.name+"（"+parsed.location+"）の実在確認",summary:"OpenStreetMapで施設名と所在地を組み合わせて検索しましたが、両方が一致するホテル等の施設レコードは確認できませんでした。これは施設が存在しないことの証明ではありません。別表記・新設・地図未登録の可能性があるため、現時点では「ある」と断定できません。",source:"https://www.openstreetmap.org/",sourceName:"OpenStreetMap（該当レコード未確認）",verification:"not-confirmed",informationType:"place-verification"};\n  facilityLookupCache.set(cacheKey,{at:Date.now(),result});return result;
  }catch(error){
-  return {title:parsed.name+"（"+parsed.location+"）の実在確認",summary:"OpenStreetMapへの照会に失敗したため、施設の存在を確認できていません。検索できていない状態を「存在する」と解釈してはいけません。",source:"https://www.openstreetmap.org/",sourceName:"OpenStreetMap（照会失敗）",verification:"lookup-failed",informationType:"place-verification"};
+  const result={title:parsed.name+"（"+parsed.location+"）の実在確認",summary:"OpenStreetMapへの照会に失敗したため、施設の存在を確認できていません。検索できていない状態を「存在する」と解釈してはいけません。",source:"https://www.openstreetmap.org/",sourceName:"OpenStreetMap（照会失敗）",verification:"lookup-failed",informationType:"place-verification"};\n  facilityLookupCache.set(cacheKey,{at:Date.now(),result});return result;
  }
 }
 
