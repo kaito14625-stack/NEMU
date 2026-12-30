@@ -57,3 +57,6 @@ assert.equal(catalog.status().sideEffects, false);
 
   console.log("NEMU SKILL CATALOG 3.0 tests passed:", catalog.selfTest().passed + "/" + catalog.selfTest().total);
 })().catch(error => { console.error(error); process.exitCode = 1; });
+const lifeInfo = await core.invoke("明日の京都の天気と地域ニュースを教えて", { intent: { type: "question" } });
+assert.equal(lifeInfo.selected?.id, "life-information");
+assert.ok(lifeInfo.promptContext.includes("更新時刻"));
