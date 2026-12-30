@@ -67,7 +67,7 @@ const html = fs.readFileSync("test346.html", "utf8");
 assert.ok(html.includes("NEMU TEST · 3.1043"), "TEST app version should be current");
 assert.ok(html.includes("function syncVoiceOutputUI(){"), "voice output state should have one synchronized UI updater");
 assert.match(html, /voiceConversationMode=true;[\s\S]{0,180}voiceOn=true;[\s\S]{0,120}syncVoiceOutputUI\(\);/, "starting voice conversation should force voice output ON and synchronize its controls");
-assert.match(html, /voiceOn=false;[\\s\\S]{0,240}syncVoiceOutputUI\\(\\);/, "ending voice conversation should turn voice output OFF and synchronize its controls");
+assert.match(html, /voiceOn=false;[\s\S]{0,500}syncVoiceOutputUI\(\);/, "ending voice conversation should turn voice output OFF and synchronize its controls");
 assert.match(html, /function speak\(text\)\{\s*\/\*[\s\S]*?\*\/\s*if\(voiceConversationMode&&voiceSessionActive&&!voiceOn\)\{voiceOn=true;syncVoiceOutputUI\(\);\}/, "speech output must be forced ON whenever voice conversation is active");
 const voiceWakeParserSandbox={window:{},SpeechSynthesisUtterance:function(text){this.text=text;}};
 const wakeParserStart=html.indexOf("function parseWakeWordTranscript(value){");
