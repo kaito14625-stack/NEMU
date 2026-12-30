@@ -75,7 +75,7 @@ const wakeParserEnd=html.indexOf("function scheduleWakeWordRecognition",wakePars
 const exitStart=html.indexOf("function isVoiceConversationExitCommand(value){");
 const exitEnd=html.indexOf("function armWakeWordFromGesture",exitStart);
 assert.ok(wakeParserStart>=0&&wakeParserEnd>wakeParserStart&&exitStart>wakeParserEnd&&exitEnd>exitStart);
-vm.runInNewContext(html.slice(wakeParserStart,wakeParserEnd)+html.slice(exitStart,exitEnd)+"window.parseWake=parseWakeWordTranscript;window.exit=isVoiceConversationExitCommand;window.start=isVoiceConversationStartCommand;",voiceWakeParserSandbox);
+vm.runInNewContext(html.slice(wakeParserStart,wakeParserEnd)+html.slice(exitStart,exitEnd)+"window.parseWake=parseWakeWordTranscript;window.exit=isVoiceConversationExitCommand;",voiceWakeParserSandbox);
 assert.equal(voiceWakeParserSandbox.window.parseWake("音声会話開始").detected,true);
 assert.equal(voiceWakeParserSandbox.window.parseWake("音声会話を開始").detected,true);
 assert.equal(voiceWakeParserSandbox.window.parseWake("音声会話開始して").command,"");
@@ -86,8 +86,6 @@ assert.equal(voiceWakeParserSandbox.window.parseWake("ヘイ、ネム").detected
 assert.equal(voiceWakeParserSandbox.window.exit("音声会話終了"),true);
 assert.equal(voiceWakeParserSandbox.window.exit("音声会話を終了します"),true);
 assert.equal(voiceWakeParserSandbox.window.exit("音声会話を終了してください"),true);
-assert.equal(voiceWakeParserSandbox.window.start("音声会話開始して"),true);
-assert.equal(voiceWakeParserSandbox.window.start("音声会話を開始してください"),true);
 const voiceStartStart=html.indexOf("function isVoiceConversationStartCommand(value){");
 const voiceStartEnd=html.indexOf("function isVoiceConversationExitCommand(value){",voiceStartStart);
 assert.ok(voiceStartStart>=0&&voiceStartEnd>voiceStartStart);
