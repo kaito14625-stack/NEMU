@@ -64,7 +64,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1034"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1035"), "TEST app version should be current");
 assert.ok(html.includes("function syncVoiceOutputUI(){"), "voice output state should have one synchronized UI updater");
 assert.match(html, /voiceConversationMode=true;[\s\S]{0,180}voiceOn=true;[\s\S]{0,120}syncVoiceOutputUI\(\);/, "starting voice conversation should force voice output ON and synchronize its controls");
 assert.match(html, /voiceOn=false;\s*syncVoiceOutputUI\(\);/, "ending voice conversation should turn voice output OFF and synchronize its controls");
@@ -204,7 +204,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("<title>NEMU TEST · 3.1034</title>")&&html.includes("<footer>NEMU TEST · 3.1034</footer>"), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("<title>NEMU TEST · 3.1035</title>")&&html.includes("<footer>NEMU TEST · 3.1035</footer>"), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
@@ -280,3 +280,6 @@ assert.deepEqual(JSON.parse(JSON.stringify(wakeSandbox.parse("Hey NEMU"))),{dete
 assert.deepEqual(JSON.parse(JSON.stringify(wakeSandbox.parse("Hey NEMU、明日の京都の天気を教えて"))),{detected:true,command:"明日の京都の天気を教えて"});
 assert.deepEqual(JSON.parse(JSON.stringify(wakeSandbox.parse("ヘイ ネム、ニュースを教えて"))),{detected:true,command:"ニュースを教えて"});
 assert.equal(wakeSandbox.parse("ねえ、別の話").detected,false);
+
+assert.ok(html.includes("voiceExitAnnouncementCompleted=!failed"), "exit announcement completion must be recorded");
+assert.ok(html.includes("if(voiceExitAnnouncementCompleted)voiceExitAnnouncementCompleted=false;"), "completed exit audio must not be canceled by the mode shutdown path");
