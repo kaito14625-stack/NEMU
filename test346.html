@@ -1483,8 +1483,8 @@ const FALLBACK_MODEL_ID=MODEL_ID;
 /* 1.7Bは維持。KVキャッシュ用メモリを抑えるためコンテキストを768へ */
 const MODEL_CHAT_OPTIONS={context_window_size:512};
 const MAX_RENDERED_MESSAGES=60;
-const MAX_CONTEXT_TURNS=6;
-const MAX_CONTEXT_CHARS=180;
+const MAX_CONTEXT_TURNS=4;
+const MAX_CONTEXT_CHARS=144;
 /* 長い発言は先頭だけでなく末尾の結論も残し、文脈の欠落を抑える */
 function trimContextText(value,max=MAX_CONTEXT_CHARS){
  const text=String(value||"");
@@ -2604,7 +2604,7 @@ const LLM={
     messages,
     temperature:options.temperature??0.7,
     top_p:options.top_p??0.8,
-    max_tokens:Math.min(Number(options.max_tokens)||144,144),
+    max_tokens:Math.min(Number(options.max_tokens)||112,160),
     stream:false,
     extra_body:{enable_thinking:false}
    });
@@ -2737,28 +2737,15 @@ const LLM={
   try{
    const taskRequest=!!conversationContext.intent?.task;
    const draft=await this.generate(messages,casual
-    ?{temperature:taskRequest?0.55:0.7,top_p:0.82,max_tokens:taskRequest?208:144}
-    :{temperature:0.2,top_p:0.75,max_tokens:208}
+    ?{temperature:taskRequest?0.55:0.7,top_p:0.82,max_tokens:taskRequest?160:112}
+    :{temperature:0.2,top_p:0.75,max_tokens:160}
    );
    if(!draft)return null;
    let clean=sanitizeModelReply(draft);
    if(!clean)return null;
-   /* 意図と大きくずれた返答だけ、同じ1.7Bモデルで一度だけ修正する */
-   const quality=assessResponseQuality(text,clean);
-   if(!quality.ok){
-    const repaired=lastGenerationWasGpuFailure?null:await this.generate([
-     {role:"system",content:"あなたはNEMU。直前の返答がユーザーの発言意図に合っていません。発言と会話文脈に直接答える自然な日本語へ修正してください。余計な挨拶や話題転換はしないでください。"},
-     ...recent,
-     {role:"user",content:"【発言】"+text+"\\n【意図】"+conversationContext.focus+"\\n【不適切だった返答】"+clean+"\\n意図に合う返答だけを書いてください。"}
-    ],{temperature:0.25,top_p:0.7,max_tokens:112});
-    const candidate=toPlainText(sanitizeModelReply(repaired));
-    if(candidate&&assessResponseQuality(text,candidate).ok){
-     if(!sources.length)return candidate;
-     /* 資料付き回答は後段の出典監査へ進める */
-     clean=candidate;
-    }
-   }
-   if(!sources.length)return assessResponseQuality(text,clean).ok?clean:null;
+   /* 速度優先：品質判定で追加の1.7B推論を連続実行しない。
+      明白な不正出力だけを後段で除外し、通常回答は1回の推論で確定する。 */
+   if(!sources.length)return clean;
 
    const auditSystem="あなたは回答の事実確認担当です。\n"+
     "回答案を提示資料と照合し、資料にない数値・固有名詞・因果関係を削除してください。\n"+
