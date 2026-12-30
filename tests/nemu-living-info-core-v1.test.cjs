@@ -84,7 +84,8 @@ assert.equal(voiceWakeParserSandbox.window.exit("音声会話終了"),true);
 assert.equal(voiceWakeParserSandbox.window.exit("音声会話を終了します"),true);
 assert.ok(html.includes("音声会話を終了します。"), "NEMU should announce voice-session exit");
 assert.match(html, /function announceVoiceConversationExit\(\)\{[\s\S]{0,220}voiceOn=true;syncVoiceOutputUI\(\);[\s\S]{0,500}new SpeechSynthesisUtterance\("音声会話を終了します。"\)/, "voice exit must force output ON and queue the spoken exit announcement even if voice was OFF");
-assert.match(html, /utterance\.onend=close;utterance\.onerror=close;[\s\S]{0,80}setVoiceConversationMode\(false\)/, "voice mode must end and turn output OFF only after the exit utterance finishes or errors");
+assert.match(html, /utterance\.onend=close;utterance\.onerror=close;/, "voice exit must wait for the exit utterance completion callback");
+assert.match(html, /const close=\(\)=>\{[\s\S]{0,240}setVoiceConversationMode\(false\);\};/, "voice mode must end and turn output OFF from the utterance completion callback");
 assert.ok(html.includes('utterance.lang="ja-JP";utterance.volume=1;'), "voice exit announcement should use audible full volume");
 assert.ok(html.includes("speechSynthesis?.cancel();speechSynthesis?.resume?.();"), "voice conversation start should clear stale speech and resume speech synthesis");
 
