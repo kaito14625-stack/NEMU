@@ -5083,7 +5083,7 @@ function renderNewsBriefing(items){
   const heading=document.createElement("strong");heading.textContent=item.title;
   const meta=document.createElement("p");meta.className="panel-text";
   const published=item.publishedAt?new Date(item.publishedAt).toLocaleString("ja-JP"):"配信時刻不明";
-  meta.textContent=(item.category==="safety"?"⚠️ 防災・安全":item.category==="transport"?"🚆 交通":item.category==="economy"?"📈 経済":item.category==="science"?"🔬 科学・技術":"📰 一般")+" · "+published;
+  meta.textContent=(item.category==="safety"?"⚠️ 防災・安全":item.category==="transport"?"🚆 交通":item.category==="economy"?"📈 経済":item.category==="science"?"🔬 科学・技術":"📰 一般")+" · "+(item.source||"配信元不明")+" · "+published;
   card.append(heading,meta);
   if(item.summary){const summary=document.createElement("p");summary.textContent=item.summary;card.append(summary);}
   const link=document.createElement("a");link.href=item.link;link.target="_blank";link.rel="noopener noreferrer";link.textContent="配信元の記事を開く";link.style.color="#9ee3ff";link.style.fontSize="11px";card.append(link);
@@ -5097,10 +5097,11 @@ async function fetchNewsBriefing(){
  try{
   const info=window.NEMU_LIVING_INFO_1;
   if(!info)throw Error("生活情報コアが読み込まれていません");
-  const items=await info.fetchFeed(info.feeds[0],{limit:8,timeoutMs:12000});
+  const fetched=await info.fetchFeed(info.feeds[0],{limit:24,timeoutMs:12000});
+  const items=info.selectBriefing(fetched,{explicitRequest:true,limit:8});
   renderNewsBriefing(items);
   safeWrite("nemu_news_last_fetch_at",new Date().toISOString());
-  if(status)status.textContent=items.length+"件 · NHKニュース・総合 · "+new Date().toLocaleString("ja-JP")+" に取得";
+  if(status)status.textContent=items.length+"件表示（取得 "+fetched.length+"件・古い情報は除外） · NHKニュース・総合 · "+new Date().toLocaleString("ja-JP")+" に取得";
  }catch(error){
   if(status)status.textContent="ニュースを取得できませんでした："+String(error.message||error)+"。配信元サイトから直接確認できます。";
   const box=$("newsContent");if(box){box.replaceChildren();const link=document.createElement("a");link.href="https://www3.nhk.or.jp/news/";link.target="_blank";link.rel="noopener noreferrer";link.textContent="NHKニュースを開く";link.style.color="#9ee3ff";box.append(link);}
