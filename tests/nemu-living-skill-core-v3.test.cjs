@@ -7,7 +7,7 @@ const sandbox = { window: {}, console, Object, String, Number, Array, Map, Set, 
 vm.runInNewContext(source, sandbox, { filename: "nemu-living-skill-core-v3.js" });
 const core = sandbox.window.NEMU_LIVING_SKILL_3;
 assert.ok(core);
-assert.equal(core.version, undefined);
+assert.equal(core.version, "3.0.0");
 assert.equal(core.status().version, "3.0.0");
 assert.equal(core.selfTest().ok, true);
 
