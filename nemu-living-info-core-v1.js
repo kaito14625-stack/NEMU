@@ -33,9 +33,10 @@
  }
  function buildNewsFeeds(options={}){
   const raw=clean(options.region||"",100);
-  const explicit=editionFor(options.countryCode||raw);
+  const parts=raw.split(",").map(x=>x.trim()).filter(Boolean);
+  const explicit=editionFor(options.countryCode||parts[parts.length-1]||raw);
   const edition=explicit||EDITIONS.JP;
-  const region=raw&&!explicit?raw:"";
+  const region=parts.length>1&&explicit?parts.slice(0,-1).join(", "):(raw&&!explicit?raw:"");
   const params=new URLSearchParams({hl:edition.hl,gl:edition.gl,ceid:edition.ceid});
   const feeds=[];
   if(region){
