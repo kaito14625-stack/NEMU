@@ -3083,11 +3083,6 @@ async function research(query){
     .sort((a,b)=>b.relevance-a.relevance)
     .slice(0,3);
 
-  if(!ranked.length){
-   $("searchStatus").textContent="質問に十分関連する資料を確認できませんでした";
-   return [];
-  }
-
   const detailed=await Promise.all(ranked.map(async item=>{
    try{
     const page=await wikiSummary(item.title);
@@ -3110,7 +3105,30 @@ async function research(query){
    const key=normalizeText(item.title);
    if(!key||seen.has(key)||!item.summary)continue;
    seen.add(key);
-   uniqueResults.push({...item,verification:"single_source"});
+   uniqueResults.push({...item,verification:"single_source",informationType:"reference"});
+  }
+
+  /* 百科事典に加え、公開ニュース検索から現在の報道を補う。公開日と取得日を分離する。 */
+  try{
+   const info=window.NEMU_LIVING_INFO_1;
+   if(info?.fetchBriefing){
+    const briefing=await info.fetchBriefing({region:q,limit:6,timeoutMs:12000});
+    for(const item of briefing.items||[]){
+     const key=normalizeText(item.title);
+     if(!key||seen.has(key)||!item.summary)continue;
+     seen.add(key);
+     uniqueResults.push({
+      title:item.title,summary:item.summary,source:item.link,
+      sourceName:(item.source||"ニュース配信元")+"（公開記事）",
+      publishedAt:item.publishedAt||null,retrievedAt:briefing.fetchedAt||date(),
+      verification:"publication",informationType:"current-report"
+     });
+    }
+   }
+  }catch(newsError){console.warn("Supplemental public web search unavailable",newsError);}
+  if(!uniqueResults.length){
+   $("searchStatus").textContent="関連する公開情報を確認できませんでした";
+   return [];
   }
 
   /* 関連性を通過した記事だけ保存。Wikidataの短い説明は事実根拠に混ぜない */
@@ -3139,7 +3157,7 @@ function answerWithSources(items){
  if(!items?.length)return "";
 
  return items.slice(0,3).map((x,i)=>
-  `【参考資料${i+1}】${x.title}\n${String(x.summary||"").slice(0,1100)}\n出典：${x.sourceName||"情報源不明"}`
+  `【参考資料${i+1}】${x.title}${x.publishedAt?"（公開日："+new Date(x.publishedAt).toLocaleDateString("ja-JP")+"）":""}\n${String(x.summary||"").slice(0,1100)}\n出典：${x.sourceName||"情報源不明"}${x.retrievedAt?"／取得："+new Date(x.retrievedAt).toLocaleDateString("ja-JP"):""}`
  ).join("\n\n");
 }
 
@@ -5100,8 +5118,14 @@ function weatherConversationSummary(result,targetDate){
  const date=new Date(requested+"T12:00:00");
  const label=date.toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric",weekday:"long"});
  const current=requested===localDateString(new Date())?result.data.current:null;
- const currentText=current?" 現在は"+weatherCodeLabel(current.weather_code)+"、気温"+current.temperature_2m+"℃（体感"+current.apparent_temperature+"℃）、湿度"+current.relative_humidity_2m+"%、風速"+current.wind_speed_10m+"km/h。":"";
- return "【"+result.place+"・"+label+"の天気予報】"+weatherCodeLabel(d.weather_code[index])+"。最高気温"+d.temperature_2m_max[index]+"℃、最低気温"+d.temperature_2m_min[index]+"℃、降水確率"+(d.precipitation_probability_max?.[index]??"不明")+"%。"+currentText+"取得時刻："+new Date(result.receivedAt).toLocaleString("ja-JP")+"。";
+ const locationLabel=result.requestedPlace==="現在地"?"現在地":String(result.place||"").split(" · ")[0];
+ const lines=[
+  "【"+locationLabel+"の天気 · "+date.toLocaleDateString("ja-JP",{month:"numeric",day:"numeric",weekday:"short"})+"】",
+  weatherCodeLabel(d.weather_code[index])+"、最高 "+d.temperature_2m_max[index]+"℃／最低 "+d.temperature_2m_min[index]+"℃",
+  "降水確率 "+(d.precipitation_probability_max?.[index]??"不明")+"%"
+ ];
+ if(current)lines.push("現在 "+weatherCodeLabel(current.weather_code)+"・"+current.temperature_2m+"℃（体感 "+current.apparent_temperature+"℃）");
+ return lines.join("\n");
 }
 
 function weatherDateFromMessage(message){
