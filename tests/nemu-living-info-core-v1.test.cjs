@@ -98,7 +98,7 @@ assert.equal(voiceStartSandbox.window.isStart("普通に会話を始めたい"),
 assert.ok(html.includes('if(isVoiceConversationStartCommand(completedTranscript))'), "spoken start command must be intercepted before normal chat submission");
 assert.ok(html.includes('if(isVoiceConversationExitCommand(completedTranscript))'), "spoken exit command must be intercepted before normal chat submission");
 assert.ok(html.includes("announceVoiceConversationExit();"), "voice exit paths should use the spoken exit announcement");
-assert.doesNotMatch(html.slice(html.indexOf("function startVoiceConversationGreeting()"),html.indexOf("function setVoiceConversationMode(enabled)")), /speechSynthesis\.resume\?\.\(\)/, "voice start greeting should retain the previous direct speak behavior");
+assert.match(html.slice(html.indexOf("function startVoiceConversationGreeting()"),html.indexOf("function setVoiceConversationMode(enabled)")), /speechSynthesis\.cancel\(\)[\s\S]*speechSynthesis\.resume\?\.\(\)[\s\S]*new SpeechSynthesisUtterance\("音声会話を開始します。"\)/, "voice start greeting should clear a stale unlock utterance and resume before speaking");
 assert.doesNotMatch(html.slice(html.indexOf("function announceVoiceConversationExit()"),html.indexOf("function armVoiceRecognitionFromGesture(event)")), /speechSynthesis\.speak\(utterance\);\s*try\{speechSynthesis\.resume/, "voice exit should not force-resume after queueing the utterance");
 assert.doesNotMatch(html, /setTimeout\(\(\)=>\{if\(!closed&&voiceOn\)try\{speechSynthesis\.resume/, "voice exit should not schedule a delayed speech queue resume");
 assert.ok(!html.includes('bind("voiceModeButton",()=>setVoiceConversationMode(!voiceConversationMode));'), "voice button should not use a silent toggle");
