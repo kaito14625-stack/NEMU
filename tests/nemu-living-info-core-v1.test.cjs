@@ -64,7 +64,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1037"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1038"), "TEST app version should be current");
 assert.ok(html.includes("function syncVoiceOutputUI(){"), "voice output state should have one synchronized UI updater");
 assert.match(html, /voiceConversationMode=true;[\s\S]{0,180}voiceOn=true;[\s\S]{0,120}syncVoiceOutputUI\(\);/, "starting voice conversation should force voice output ON and synchronize its controls");
 assert.match(html, /voiceOn=false;\s*syncVoiceOutputUI\(\);/, "ending voice conversation should turn voice output OFF and synchronize its controls");
@@ -209,7 +209,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("<title>NEMU TEST · 3.1037</title>")&&html.includes("<footer>NEMU TEST · 3.1037</footer>"), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("<title>NEMU TEST · 3.1038</title>")&&html.includes("<footer>NEMU TEST · 3.1038</footer>"), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
