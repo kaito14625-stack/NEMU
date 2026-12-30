@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1019</title>
+<title>NEMU TEST · 3.1020</title>
 
 <style>
 *{box-sizing:border-box}
@@ -757,7 +757,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1019</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1020</p>
 </header>
 
 <section class="character-stage">
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1019</footer>
+<footer>NEMU TEST · 3.1020</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1019";
+const VERSION="3.1020";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -5024,11 +5024,11 @@ function parseWakeWordTranscript(value){
  const text=String(value||"").normalize("NFKC").trim();
  const normalized=text.replace(/[\s　、。！？!?.,:：!！]/g,"").toLowerCase();
  /* 起動指示の後ろに付く「して」「お願いします」等を会話本文として返さない。 */
- const start=normalized.match(/^(?:音声会話(?:を)?(?:開始|始めて|スタート)|音声モード(?:を)?開始)(?:して|ください|お願いします|します|する)?(.*)$/);
+ const start=normalized.match(/^(?:音声会話(?:を)?(?:開始|始めて|スタート)|音声モード(?:を)?開始)(?:してください|して|お願いします|ください|します|する)?(.*)$/);
  if(start)return {detected:true,command:String(start[1]||"").trim()};
  const match=normalized.match(/^(?:heynemu|ヘイネム|ねえネム)(.*)$/i);
  if(!match)return {detected:false,command:""};
- const remainder=String(match[1]||"").replace(/^(?:音声会話(?:を)?(?:開始|始めて|スタート)|音声モード(?:を)?開始)(?:して|ください|お願いします|します|する)?/,"");
+ const remainder=String(match[1]||"").replace(/^(?:音声会話(?:を)?(?:開始|始めて|スタート)|音声モード(?:を)?開始)(?:してください|して|お願いします|ください|します|する)?/,"");
  return {detected:true,command:remainder.trim()};
 }
 function scheduleWakeWordRecognition(delay=800){
@@ -5043,11 +5043,11 @@ function scheduleWakeWordRecognition(delay=800){
 
 function isVoiceConversationStartCommand(value){
  const text=String(value||"").normalize("NFKC").replace(/[\\s　、。！？!?.,:：!！]/g,"");
- return /^(?:音声会話(?:を)?(?:開始|始めて|スタート)(?:して|ください|お願いします|します|する)?|音声モード(?:を)?開始(?:して|ください|お願いします|します|する)?)$/.test(text);
+ return /^(?:音声会話(?:を)?(?:開始|始めて|スタート)(?:してください|して|お願いします|ください|します|する)?|音声モード(?:を)?開始(?:してください|して|お願いします|ください|します|する)?)$/.test(text);
 }
 function isVoiceConversationExitCommand(value){
  const text=String(value||"").normalize("NFKC").replace(/[\s　、。！？!?.,:：!！]/g,"");
- return /^(?:音声会話(?:を)?(?:終了|終わり|終えて|やめて)(?:して|ください|お願いします|します|する)?|音声モード(?:を)?終了(?:して|ください|お願いします|します|する)?|会話モード終了|チャットに戻って)$/.test(text);
+ return /^(?:音声会話(?:を)?(?:終了|終わり|終えて|やめて)(?:してください|して|お願いします|ください|します|する)?|音声モード(?:を)?終了(?:してください|して|お願いします|ください|します|する)?|会話モード終了|チャットに戻って)$/.test(text);
 }
 function announceVoiceConversationExit(){
   voiceSessionActive=false;clearTimeout(voiceRestartTimer);voiceRestartTimer=null;
