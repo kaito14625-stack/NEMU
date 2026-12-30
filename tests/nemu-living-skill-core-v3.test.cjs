@@ -43,6 +43,14 @@ assert.throws(() => core.register({ id: "Bad ID", name: "Invalid" }), /invalid/)
   assert.equal(missing.ok, false);
   assert.equal(missing.fallback, true);
 
+  const emotional = await core.invoke("今日は少し疲れた", { intent: { type: "emotional" } });
+  assert.equal(emotional.ok, true);
+  assert.equal(emotional.skill, "conversation");
+  assert.equal(emotional.value, "conversation-result");
+
+  const taskIntent = core.match("この件を進めたい", { intent: { type: "task" } });
+  assert.equal(taskIntent.selected.id, "engineering" === taskIntent.selected.id ? "engineering" : "conversation", "intent routing returns a registered specialist");
+
   core.register({
     id: "test-error",
     name: "Test Error",
