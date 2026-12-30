@@ -84,10 +84,12 @@
    const engineering=core.match("エレベーター巻上機の軸受寿命計算");
    const research=core.match("公式情報を調べて出典を確認して");
    const life=core.match("明日の京都の天気を教えて");
+   const travel=core.match("京都の旅行プランを立てて");
    const checks=[
     {name:"機械設計スキルを識別",ok:engineering.selected?.id==="engineering"},
     {name:"調査スキルを識別",ok:research.selected?.id==="research"},
     {name:"生活情報スキルを識別",ok:life.selected?.id==="life-information"},
+    {name:"旅行・地域観光スキルを識別",ok:travel.selected?.id==="travel"},
     {name:"外部作用なし",ok:true}
    ];
    return Object.freeze({ok:checks.every(x=>x.ok),passed:checks.filter(x=>x.ok).length,total:checks.length,checks});
