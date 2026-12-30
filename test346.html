@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.998</title>
+<title>NEMU TEST · 3.999</title>
 
 <style>
 *{box-sizing:border-box}
@@ -969,7 +969,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
   <hr style="margin:18px 0;border-color:#ffffff22">
   <h3>🌤 世界の地域別天気</h3>
   <p class="panel-text">【かんたん確認①】「現在地」を押し、iPhoneの確認が出たら「許可」。現在地の天気と気温が表示されたら成功です。</p>
-  <p class="panel-text">別の場所を調べるときは、都市名を入力して「天気を取得」を押してください（例：京都市 / New York, USA）。</p>
+  <p class="panel-text">別の場所を調べるときは、都市名を入力して「天気を取得」を押してください（例：和歌山県岩出市 / 京都市 / New York, USA）。</p>
   <p class="panel-text">現在地の座標は天気予報の取得に使うだけで、端末には保存しません。保存した地域の情報は、60分以上経過したときに自動更新します。</p>
   <div style="display:flex;gap:6px">
    <input id="weatherLocation" type="text" placeholder="例：京都市 / New York, USA / Paris, France" style="flex:1;min-width:0">
@@ -1499,7 +1499,7 @@ function calculateEngineeringFormula(id,values={}){
 
 </script>
 <script src="./nemu-living-info-core-v1.js?v=20261230-3"></script>
-<script src="./nemu-weather-location-core-v1.js?v=20261230-1"></script>
+<script src="./nemu-weather-location-core-v1.js?v=20261230-2"></script>
 <script src="./nemu-living-core-v3.js?v=20261230-1"></script>
 <script src="./nemu-living-memory-core-v3.js?v=20261230-1"></script>
 <script src="./nemu-self-learning-core-v1.js?v=20261230-2"></script>
@@ -1509,7 +1509,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.998";
+const VERSION="3.999";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
