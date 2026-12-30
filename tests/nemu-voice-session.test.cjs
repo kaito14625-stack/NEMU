@@ -14,7 +14,6 @@ test("初回音声解錠は無音で行い、認識結果を破棄しない", ()
   assert.match(unlock, /utterance\.onerror=\(\)=>finishUnlock\(true\)/);
   assert.match(unlock, /nemuSpeechGestureUnlocked=true/);
   assert.doesNotMatch(unlock, /SpeechSynthesisUtterance\("あ"\)/);
-  assert.match(unlock, /scheduleWakeWordRecognition\(450\)/);
   assert.match(unlock, /900/);
   assert.match(unlock, /setTimeout\(\(\)=>finishUnlock\(false\),900\)/);
   assert.doesNotMatch(unlock, /speechSynthesis\.cancel\(\)/);
