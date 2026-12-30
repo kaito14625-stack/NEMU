@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1024</title>
+<title>NEMU TEST · 3.1025</title>
 
 <style>
 *{box-sizing:border-box}
@@ -757,7 +757,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1024</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1025</p>
 </header>
 
 <section class="character-stage">
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1024</footer>
+<footer>NEMU TEST · 3.1025</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1024";
+const VERSION="3.1025";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4796,17 +4796,23 @@ function loadVoices(){
 
 let nemuVoiceGeneration=0;
 let nemuSpeechGestureUnlocked=false;
+let nemuSpeechUnlockPending=false;
 function unlockNemuSpeechFromGesture(){
  if(nemuSpeechGestureUnlocked||!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined")return nemuSpeechGestureUnlocked;
  try{
-  const unlockUtterance=new SpeechSynthesisUtterance("NEMU");
-  unlockUtterance.lang="ja-JP";unlockUtterance.volume=0;unlockUtterance.rate=10;
-  unlockUtterance.onend=()=>{};unlockUtterance.onerror=()=>{};
+  /* iOS Safariは無音utteranceだけでは音声出力が解錠されない場合があるため、
+     最初の明示的なタップで短い音声を一度だけ再生して出力経路を初期化する。 */
+  nemuSpeechUnlockPending=true;
+  const unlockUtterance=new SpeechSynthesisUtterance("音声の準備ができたよ。");
+  unlockUtterance.lang="ja-JP";unlockUtterance.volume=1;unlockUtterance.rate=1;
+  unlockUtterance.onstart=()=>{speaking=true;setMood("speaking");window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声の準備ができたよ。");};
+  unlockUtterance.onend=()=>{nemuSpeechUnlockPending=false;speaking=false;finishMood();window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();if(wakeWordArmed&&!voiceConversationMode)scheduleWakeWordRecognition(450);};
+  unlockUtterance.onerror=()=>{nemuSpeechUnlockPending=false;speaking=false;finishMood();window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();if(wakeWordArmed&&!voiceConversationMode)scheduleWakeWordRecognition(650);};
   window.speechSynthesis.speak(unlockUtterance);
   window.speechSynthesis.resume?.();
   nemuSpeechGestureUnlocked=true;
   return true;
- }catch(error){return false;}
+ }catch(error){nemuSpeechUnlockPending=false;return false;}
 }
 function classifyVoiceEmotion(phrase){
  const t=String(phrase||"");
@@ -5104,20 +5110,21 @@ function announceVoiceConversationExit(){
  catch(error){close(true);}
 }
 function armWakeWordFromGesture(event){
- /* 初回のマイク許可タップを、iOS Safariの音声出力エンジンの解錠にも使う。 */
+ /* 最初のタップで音声出力を解錠し、同じ操作でマイク許可も要求する。 */
+ const wasUnlocked=nemuSpeechGestureUnlocked;
  unlockNemuSpeechFromGesture();
- if(!wakeWordArmed||voiceConversationMode||!recognition||listening||voiceRecognitionStarting||speaking||sending)return;
+ if(!wakeWordArmed||voiceConversationMode||!recognition||listening||voiceRecognitionStarting||sending)return;
  const target=event?.target;
  if(target?.closest?.("input,textarea,button,select,a,[contenteditable='true']"))return;
  clearTimeout(wakeWordTimer);
  wakeWordListening=true;voiceRecognitionStarting=true;
  try{
-  /* iOS Safari requires a user gesture for initial microphone permission. */
   recognition.start();
-  $("searchStatus").textContent="「Hey NEMU」と呼びかけてね。音声会話の待機中です。";
+  $("searchStatus").textContent=wasUnlocked?"「Hey NEMU」と呼びかけてね。音声会話の待機中です。":"音声機能を準備しています…";
  }catch(error){
   wakeWordListening=false;voiceRecognitionStarting=false;
-  $("searchStatus").textContent="音声待機を開始できませんでした。マイクの許可後、もう一度画面をタップしてください。";
+  $("searchStatus").textContent="音声待機を開始できませんでした。画面をもう一度タップしてください。";
+  if(nemuSpeechUnlockPending)scheduleWakeWordRecognition(900);
  }
 }
 function setupMic(){
@@ -5139,6 +5146,8 @@ function setupMic(){
   voiceRecognitionStarting=false;
   finalTranscript="";interimTranscript="";
   listening=true;
+  /* 初回の音声出力をマイクが拾わないよう、許可取得用の一時認識を止める。 */
+  if(nemuSpeechUnlockPending){try{recognition.stop();}catch(error){}return;}
   setMood("listening");
   $("micButton").textContent="🔴";
   updateVoiceConversationUI();
@@ -5170,18 +5179,20 @@ function setupMic(){
  };
 
  recognition.onerror=e=>{
-  finalTranscript="";voiceRecognitionStarting=false;
+  voiceRecognitionStarting=false;
   $("searchStatus").textContent="音声入力エラー："+e.error;
+  if(nemuSpeechUnlockPending){wakeWordListening=false;return;}
   if(wakeWordListening){
    wakeWordListening=false;
    if(e.error==="not-allowed"||e.error==="service-not-allowed")$("searchStatus").textContent="マイクの許可が必要です。Safariのサイト設定でマイクを許可してください。";
-   else scheduleWakeWordRecognition(e.error==="no-speech"?700:1300);
-  }else if(voiceConversationMode&&voiceSessionActive&&e.error!=="not-allowed"&&e.error!=="service-not-allowed")scheduleVoiceRecognitionRestart(1200);
+   else scheduleWakeWordRecognition(e.error==="no-speech"?500:900);
+  }else if(voiceConversationMode&&voiceSessionActive&&e.error!=="not-allowed"&&e.error!=="service-not-allowed")scheduleVoiceRecognitionRestart(e.error==="no-speech"?450:850);
   else if(voiceConversationMode&&(e.error==="not-allowed"||e.error==="service-not-allowed")){voiceSessionActive=false;updateVoiceConversationUI();}
  };
 
  recognition.onend=()=>{
   listening=false;voiceRecognitionStarting=false;
+  if(nemuSpeechUnlockPending)return;
   const completedTranscript=(finalTranscript.trim()||interimTranscript.trim());
   if(completedTranscript)voiceSilenceCount=0;
   finalTranscript="";
@@ -5240,8 +5251,7 @@ function setupMic(){
    }
   }else if(voiceConversationMode&&voiceSessionActive){
    voiceSilenceCount++;
-   const backoff=Math.min(3200,700+voiceSilenceCount*450);
-   scheduleVoiceRecognitionRestart(backoff);
+   scheduleVoiceRecognitionRestart(Math.min(900,350+voiceSilenceCount*80));
   }
  };
 }
