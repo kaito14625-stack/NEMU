@@ -32,9 +32,11 @@ assert.equal(restoredSandbox.window.NEMU_ADAPTIVE_LEARNING_1.status().feedbackCo
 assert.equal(restoredSandbox.window.NEMU_ADAPTIVE_LEARNING_1.status().correctionCount,1);
 assert.equal(restoredSandbox.window.NEMU_ADAPTIVE_LEARNING_1.status().updatesModelWeights,false);
 
-const first=ledger.record({category:"fact",topic:"NEMUの会話方針",content:"基本UIはチャットのみ",source:"explicit-user-correction",verified:true,confidence:0.95});
+const first=ledger.record({category:"fact",topic:"NEMUの会話方針",content:"基本UIはチャットのみ",source:"explicit-user-statement",verified:true,confidence:0.95});
 assert.equal(first.ok,true);
 assert.match(ledger.buildContext("NEMUの会話方針"),/基本UIはチャットのみ/);
+assert.match(ledger.buildContext("NEMUの会話方針"),/本人申告（外部事実未検証）/);
+assert.equal(ledger.status().version,"1.2.0");
 const revised=ledger.record({category:"fact",topic:"NEMUの会話方針",content:"チャット画面だけを基本UIにする",source:"explicit-user-correction",verified:true,confidence:0.98});
 assert.equal(revised.superseded,1);
 assert.match(ledger.buildContext("NEMUの会話方針"),/チャット画面だけを基本UIにする/);
@@ -51,6 +53,7 @@ assert.match(ledger.buildContext("NEMUの会話方針"),/チャット画面だ�
 assert.doesNotMatch(ledger.buildContext("NEMUの会話方針"),/未検証の候補情報/);
 assert.equal(ledger.resolve(candidate.id,"verify").status,"active");
 assert.match(ledger.buildContext("NEMUの会話方針"),/未検証の候補情報/);
+assert.match(ledger.buildContext("NEMUの会話方針"),/手動確認済み/);
 assert.doesNotMatch(ledger.buildContext("NEMUの会話方針"),/チャット画面だけを基本UIにする/);
 assert.equal(ledger.status().expired,1);
 
