@@ -153,7 +153,7 @@ test("通常チャットでは音声出力・ウェイクワード待機を停�
   const mode = html.slice(html.indexOf("function setVoiceConversationMode(enabled){"), html.indexOf("function parseWakeWordTranscript"));
   const micButton = html.slice(html.indexOf('bind("micButton"'), html.indexOf('const voiceSelect=$("voiceSelect")'));
   const exit = mode.slice(mode.indexOf("}else{"));
-  assert.match(mode, /voiceConversationMode=true;[\\s\\S]*?voiceOn=true;/);
+  assert.match(mode, /voiceConversationMode=true;[\s\S]*?voiceOn=true;/);
   assert.match(exit, /voiceOn=false;/);
   assert.match(exit, /wakeWordArmed=false;/);
   assert.match(exit, /wakeWordListening=false;/);
