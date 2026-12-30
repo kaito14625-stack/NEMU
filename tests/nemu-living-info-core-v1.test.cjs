@@ -91,7 +91,7 @@ assert.ok(html.includes("timeout:30000"));
 assert.ok(html.includes("weatherCurrentLocationButton"));
 assert.ok(html.includes('return lines.join("\\n")'), "weather reply should use compact line breaks");
 assert.ok(html.includes('locationLabel=result.requestedPlace==="現在地"?"現在地"'), "current location label should be concise");
-assert.ok(html.includes('info.fetchBriefing({region:q,limit:6'), "general research should supplement encyclopedia sources with live web reports");
+assert.ok(!html.includes('info.fetchBriefing({region:q,limit:6'), "generic fact research must not mix in unrelated news feeds");\nassert.ok(html.includes("if(!reply&&decision.research&&!sources.length)"), "unverified factual questions must not be answered from model memory alone");\nassert.ok(html.includes("sources[0]?.verification!==\"name-and-location-match\""), "facility existence must require a matched map record");
 assert.ok(html.includes("publishedAt:item.publishedAt||null"), "research should preserve article publication dates");
 assert.ok(html.includes("公開日："), "source context should distinguish publication dates");
 
@@ -142,7 +142,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("const VERSION=\"3.1002\""), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("const VERSION=\"3.1003\""), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
@@ -151,4 +151,4 @@ assert.ok(html.includes("NEMU_WEATHER_LOCATION_CORE_1"), "chat weather resolver 
 assert.ok(html.includes("const administrativeArea=locationCore?.resolveAdministrativeArea(raw)"), "prefectures and regions must resolve without city geocoding");
 assert.ok(html.includes("const prepared=locationCore?.prepareQuery(raw,context)"), "prefecture-qualified city names must be normalized before geocoding");
 assert.ok(html.includes("const core=window.NEMU_WEATHER_LOCATION_CORE_1;"), "chat place extraction must use the location core");
-assert.ok(html.includes('const VERSION="3.1002"'), "NEMU TEST version should be synchronized after weather resolver changes");
+assert.ok(html.includes('const VERSION="3.1003"'), "NEMU TEST version should be synchronized after weather resolver changes");
