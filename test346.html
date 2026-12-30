@@ -2729,9 +2729,6 @@ const LLM={
    }));
   }
   const unifiedMemoryContext=memoryCore?memoryCore.buildContext(text,{limit:5}):"";
-  /* 明示訂正・回答評価から蓄積した学習結果を、次のLLM推論へ必ず接続する */
-  const adaptiveLearningCore=window.NEMU_ADAPTIVE_LEARNING_1||null;
-  const adaptiveLearningContext=adaptiveLearningCore?.buildContext?.(text)||"";
   const legacyProfileParts=[];
   if(memory.name)legacyProfileParts.push("呼び名："+memory.name);
   legacyProfileParts.push(...findRelevantProfileMemories(text,5));
@@ -2740,7 +2737,6 @@ const LLM={
   );
   const memoryContext=[
    unifiedMemoryContext,
-   adaptiveLearningContext,
    !unifiedMemoryContext&&legacyProfileParts.length?"【ユーザーの保存プロフィール】\\n"+legacyProfileParts.join("\\n"):"",
    !unifiedMemoryContext&&legacyRecalled.length?"【関連する過去の会話】\\n"+legacyRecalled.join("\\n"):"",
    conversationContext.intent?.followup?"【文脈の扱い】直近の会話を優先し、指示語や省略をその流れで解釈する。":"",
