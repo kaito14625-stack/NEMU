@@ -70,5 +70,8 @@ const html=fs.readFileSync("test346.html","utf8");
 assert.ok(html.includes("const adaptiveLearningContext=window.NEMU_ADAPTIVE_LEARNING_1?.buildContext?.(text)||\"\";"));
 assert.ok(html.includes("const knowledgeLedgerContext=window.NEMU_KNOWLEDGE_LEDGER_1?.buildContext?.(text)||\"\";"));
 assert.ok(html.includes("nemu-knowledge-ledger-core-v1.js"));
+assert.ok(html.includes("const alreadyLearned=learning.corrections.some"));
+assert.ok(html.indexOf("learnCorrection?.(correction)")<html.indexOf("if(alreadyLearned)return false;"));
+assert.ok(html.indexOf("NEMU_KNOWLEDGE_LEDGER_1?.record")<html.indexOf("if(alreadyLearned)return false;"));
 assert.ok(html.includes('(adaptiveLearningContext?"\\\\n"+adaptiveLearningContext:"")'));
 console.log("NEMU ADAPTIVE LEARNING CORE tests passed; learned corrections and feedback are wired into LLM context");
