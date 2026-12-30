@@ -3863,11 +3863,15 @@ async function createChatImage(prompt){
    if(document.visibilityState==="hidden"){if(!hiddenAt)hiddenAt=Date.now();return;}
    if(hiddenAt){
     const awayMs=Date.now()-hiddenAt;hiddenAt=0;
-    if(awayMs>=15000&&!settled){
-     try{frame.contentWindow.postMessage({type:"NEMU_TINY_SD_CANCEL",requestId},location.origin);}catch{}
-     cleanup();
-     reject(Error("アプリ切替による中断を検知しました（バックグラウンド "+Math.round(awayMs/1000)+" 秒）。生成処理を安全に停止しました。NEMUを開いたまま再試行してください。"));
-     $("searchStatus").textContent="画像生成を中断しました。画面復帰を検知したため、処理を停止しました。";
+    if(!settled){
+     /* iOS Safariはバックグラウンド中に通信・タイマーを一時停止することがある。
+        iframe側のwaitUntilVisible/retryReadに再開を任せ、親画面から先回りして中止しない。 */
+     lastProgressAt=Date.now();
+     lastProgress="画面復帰後の再開確認";
+     armInactivity();
+     if(awayMs>=15000){
+      $("searchStatus").textContent="NEMUに戻りました。画像生成エンジンの通信・推論再開を確認しています…";
+     }
     }
    }
   };
