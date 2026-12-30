@@ -6,7 +6,7 @@ const sandbox = { window: {}, Object, String, Number, Array, Math, RegExp };
 vm.runInNewContext(source, sandbox, { filename: "nemu-weather-location-core-v1.js" });
 const core = sandbox.window.NEMU_WEATHER_LOCATION_CORE_1;
 assert.ok(core);
-assert.equal(core.version, "1.1.0");
+assert.equal(core.version, "1.1.1");
 assert.equal(Object.keys(core.prefectures).length, 47);
 for (const name of ["北海道","青森県","東京都","京都府","大阪府","福岡県","沖縄県"]) {
  const area=core.resolveAdministrativeArea(name);
@@ -22,7 +22,7 @@ for (const name of ["岩出市","和歌山県岩出市","岩出","Iwade","Iwade 
  const iwade=core.resolveAdministrativeArea(name);
  assert.equal(iwade.kind,"municipality");
  assert.equal(iwade.label,"和歌山県岩出市");
- assert.equal(iwade.admin1,"和歌山県");
+ assert.equal(iwade.prefecture,"和歌山県");
  assert.ok(Math.abs(iwade.latitude-34.2559)<0.001);
  assert.ok(Math.abs(iwade.longitude-135.3112)<0.001);
 }
