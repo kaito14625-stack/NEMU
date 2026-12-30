@@ -148,7 +148,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("const VERSION=\"3.1006\""), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("const VERSION=\"3.1007\""), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
