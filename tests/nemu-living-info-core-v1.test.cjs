@@ -130,4 +130,4 @@ assert.ok(html.includes("NEMU_WEATHER_LOCATION_CORE_1"), "chat weather resolver 
 assert.ok(html.includes("const administrativeArea=locationCore?.resolveAdministrativeArea(raw)"), "prefectures and regions must resolve without city geocoding");
 assert.ok(html.includes("const prepared=locationCore?.prepareQuery(raw,context)"), "prefecture-qualified city names must be normalized before geocoding");
 assert.ok(html.includes("const core=window.NEMU_WEATHER_LOCATION_CORE_1;"), "chat place extraction must use the location core");
-assert.ok(html.includes('const VERSION="3.1000"'), "NEMU TEST version should be synchronized after weather resolver changes");
+assert.ok(html.includes('const VERSION="3.1001"'), "NEMU TEST version should be synchronized after weather resolver changes");
