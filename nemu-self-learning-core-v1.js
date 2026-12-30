@@ -106,7 +106,8 @@
  function selfTest(){
   const checks=[
    {name:"評価データから永続的な方針パラメータを更新",ok:typeof observeFeedback==="function"},
-   {name:"明示訂正を独立して学習保存",ok:typeof learnCorrection==="function"},\n   {name:"訂正の改訂時に旧ルールを現行ルールから除外",ok:typeof learnCorrection==="function"},
+   {name:"明示訂正を独立して学習保存",ok:typeof learnCorrection==="function"},
+   {name:"訂正の改訂時に旧ルールを現行ルールから除外",ok:typeof learnCorrection==="function"},
    {name:"類似質問で訂正を再利用",ok:similarity("軸受寿命を計算","軸受寿命")>0.2},
    {name:"モデル重みを変更したと偽装しない",ok:status().updatesModelWeights===false}
   ];
