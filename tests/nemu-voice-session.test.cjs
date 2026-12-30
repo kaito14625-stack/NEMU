@@ -138,3 +138,13 @@ test("初回の音声出力解錠中にcancelでiOSの読み上げ許可を壊�
   assert.match(unlock, /1400/);
   assert.doesNotMatch(unlock, /speechSynthesis\.cancel\(\)/);
 });
+
+test("通常チャットではマイク表示を赤い録音中状態にせず常に待機表示へ戻す", () => {
+  const ui = html.slice(html.indexOf("function updateVoiceConversationUI(){"), html.indexOf("function scheduleVoiceRecognitionRestart"));
+  const mic = html.slice(html.indexOf("recognition.onstart=()=>"), html.indexOf("recognition.onresult=e=>"));
+  assert.match(ui, /if\(mic\)\{/);
+  assert.match(ui, /if\(voiceConversationMode\)/);
+  assert.match(ui, /mic\.textContent="🎙️"/);
+  assert.match(ui, /mic\.setAttribute\("aria-pressed","false"\)/);
+  assert.doesNotMatch(mic, /micButton"\)\.textContent="🔴"/);
+});
