@@ -1846,6 +1846,26 @@ function applyExplicitMemoryCorrection(text){
  return false;
 }
 
+/* 明示的な訂正だけを、直前の会話と結び付けて保存する。否定表現だけから正解を推測しない。 */
+function captureExplicitCorrection(text){
+ const value=String(text||"").trim();
+ if(!/(?:正しくは|正確には|訂正すると|訂正：|訂正:|間違いで|誤りで|ではなくて|じゃなくて)/.test(value))return false;
+ if(value.length<4||value.length>500)return false;
+ const previous=experiences.length?experiences[experiences.length-1]:null;
+ const correction={
+  prompt:String(previous?.text||"").slice(0,240),
+  answer:String(previous?.reply||"").slice(0,300),
+  correction:value.slice(0,300),
+  date:date()
+ };
+ if(!Array.isArray(learning.corrections))learning.corrections=[];
+ const key=normalizeText(correction.correction);
+ if(learning.corrections.some(item=>normalizeText(item?.correction||"")===key))return false;
+ learning.corrections.push(correction);
+ learning.corrections=learning.corrections.slice(-80);
+ return true;
+}
+
 function remember(text,reply){
  const t=String(text||"").trim();
  if(!t)return;
@@ -1874,6 +1894,7 @@ function remember(text,reply){
  experiences=experiences.slice(-400);
 
  const corrected=applyExplicitMemoryCorrection(t);
+ captureExplicitCorrection(t);
  const patterns=[
   [/私の名前は(.+?)(?:です|だよ|だ)$/,"name"],
   [/名前は(.+?)(?:です|だよ|だ)$/,"name"],
@@ -3149,8 +3170,10 @@ function buildFeedbackLearningContext(text){
   .filter(x=>x.score>=0.28&&x.item.text).sort((a,b)=>b.score-a.score).slice(0,2);
  const negatives=(learning.negativeExamples||[]).map(item=>({item,score:similarity(item)}))
   .filter(x=>x.score>=0.28&&x.item.text).sort((a,b)=>b.score-a.score).slice(0,1);
- if(!positives.length&&!negatives.length)return "";
- const lines=["【過去の明示的な回答評価からの参考情報】"];
+ const corrections=(learning.corrections||[]).map(item=>({item,score:similarity({prompt:item.prompt||item.correction||""})}))
+  .filter(x=>x.score>=0.22&&x.item.correction).sort((a,b)=>b.score-a.score).slice(0,2);
+ if(!positives.length&&!negatives.length&&!corrections.length)return "";
+ const lines=["【過去の明示的な回答評価・訂正からの参考情報】"];
  if(positives.length){
   lines.push("類似した質問でユーザーが良い評価を付けた回答例（文体・具体性の参考に限り、内容は今回の質問に合わせる）：");
   positives.forEach((x,i)=>lines.push((i+1)+". "+String(x.item.text).slice(0,180)));
@@ -3159,7 +3182,11 @@ function buildFeedbackLearningContext(text){
   lines.push("類似した質問で低評価だった回答例（低評価の理由は不明。内容を正しいと決めつけず、同じ表現・構成をそのまま繰り返さない）：");
   negatives.forEach((x,i)=>lines.push((i+1)+". "+String(x.item.text).slice(0,160)));
  }
- lines.push("評価履歴は補助信号であり、正確性・安全性・今回の依頼を最優先する。");
+ if(corrections.length){
+  lines.push("過去にユーザーが明示した訂正（訂正内容を今回の質問に関係する範囲で優先し、古い情報や今回と異なる条件を無条件に適用しない）：");
+  corrections.forEach((x,i)=>lines.push((i+1)+". 訂正："+String(x.item.correction).slice(0,180)));
+ }
+ lines.push("評価・訂正履歴は補助信号であり、今回の明示条件・根拠・安全性を最優先する。");
  return lines.join("\\n");
 }
 
