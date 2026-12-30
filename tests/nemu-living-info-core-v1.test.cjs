@@ -6,7 +6,7 @@ const sandbox = { window: {}, console, Date, Map, Set, Object, String, Number, A
 vm.runInNewContext(source, sandbox, { filename: "nemu-living-info-core-v1.js" });
 const info = sandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(info);
-assert.equal(info.version, "1.0.0");
+assert.equal(info.version, "1.1.0");
 const xml = '<?xml version="1.0"?><rss><channel>' +
 '<item><title>大雨警報 避難情報を確認</title><description>自治体が避難情報を発表</description><link>https://example.jp/a</link><pubDate>Tue, 30 Dec 2026 09:00:00 +0900</pubDate></item>' +
 '<item><title>新しい科学技術の研究</title><description><![CDATA[新技術の発表]]></description><link>https://example.jp/b</link><pubDate>Tue, 30 Dec 2026 08:00:00 +0900</pubDate></item>' +
@@ -28,3 +28,19 @@ assert.deepEqual(Array.from(info.weatherAdvice({ daily: { precipitation_probabil
 assert.equal(info.shouldRefresh(new Date(Date.now()-61*60000).toISOString()), true);
 assert.equal(info.shouldRefresh(new Date().toISOString()), false);
 console.log("NEMU LIVING INFORMATION CORE 1.0 tests passed");
+
+const now = Date.parse("2026-12-30T02:00:00Z");
+const safetyFresh = info.rankItems([{title:"大雨警報",summary:"避難情報",link:"https://example.jp/alert",publishedAt:new Date(now-2*3600000).toISOString()}],{now})[0];
+const safetyOld = info.rankItems([{title:"大雨警報",summary:"避難情報",link:"https://example.jp/old-alert",publishedAt:new Date(now-30*3600000).toISOString()}],{now})[0];
+const noDate = info.rankItems([{title:"地震情報",summary:"速報",link:"https://example.jp/no-date"}],{now})[0];
+assert.equal(info.shouldPresent(safetyFresh,{explicitRequest:true}).show,true);
+assert.equal(info.shouldPresent(safetyOld,{explicitRequest:true}).reason,"stale");
+assert.equal(info.shouldPresent(noDate,{explicitRequest:true}).reason,"unknown-published-time");
+assert.equal(info.selectBriefing([safetyFresh,safetyOld,noDate],{explicitRequest:true,limit:8}).length,1);
+const duplicate = info.rankItems([
+ {title:"記事A",link:"https://example.jp/story?utm_source=one",publishedAt:new Date(now).toISOString()},
+ {title:"記事A重複",link:"https://example.jp/story?utm_source=two",publishedAt:new Date(now).toISOString()}
+],{now});
+assert.equal(duplicate.length,1);
+assert.equal(info.maxAgeHours("safety"),24);
+assert.equal(info.maxAgeHours("general"),72);
