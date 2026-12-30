@@ -1,4 +1,4 @@
-/* NEMU KNOWLEDGE LEDGER 1.1.0
+/* NEMU KNOWLEDGE LEDGER 1.2.0
  * Evidence-aware local knowledge records. No model-weight training.
  */
 (()=> {
@@ -27,6 +27,7 @@
   const content=clean(input.content,700);
   if(!topic||content.length<2)return {ok:false,reason:"missing-topic-or-content"};
   const source=clean(input.source||"unspecified",80);
+  const verificationBasis=clean(input.verificationBasis||(source==="explicit-user-statement"?"user-confirmed":source==="explicit-user-correction"?"user-corrected":input.verified===true?"verified-unspecified":"unverified"),60);
   const now=new Date().toISOString();
   const verified=input.verified===true;
   const rawConfidence=Number(input.confidence);
@@ -42,6 +43,7 @@
    duplicate.updatedAt=now;
    duplicate.confidence=Math.max(duplicate.confidence||0,confidence);
    duplicate.verified=duplicate.verified||verified;
+   if(verified)duplicate.verificationBasis=verificationBasis;
    if(duplicate.verified)duplicate.status="active";
    if(expiresAt)duplicate.expiresAt=expiresAt;
    if(!persist()){rollback(snapshot);return {ok:false,reason:"storage-unavailable"};}
@@ -60,7 +62,7 @@
   }
   const conflictsWith=verified?[]:verifiedActive.map(x=>x.id);
   const id="kl-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
-  const item={id,category,topic,content,source,verified,confidence,confirmations:1,status:verified?"active":"unverified",createdAt:now,updatedAt:now,expiresAt,supersedes:superseded,conflictsWith};
+  const item={id,category,topic,content,source,verificationBasis,verified,confidence,confirmations:1,status:verified?"active":"unverified",createdAt:now,updatedAt:now,expiresAt,supersedes:superseded,conflictsWith};
   state.records.push(item);
   for(const old of state.records)if(superseded.includes(old.id))old.supersededBy=id;
   state.records=state.records.slice(-300);
@@ -78,7 +80,7 @@
    const current=state.records.filter(x=>x.id!==id&&x.category===item.category&&norm(x.topic)===key&&x.status==="active"&&x.verified===true);
    for(const old of current){old.status="superseded";old.supersededAt=now;old.supersededBy=id;}
    item.supersedes=[...(item.supersedes||[]),...current.map(x=>x.id)];
-   item.verified=true;item.status="active";item.confidence=Math.max(item.confidence||0,0.8);
+   item.verified=true;item.status="active";item.verificationBasis="manually-verified";item.confidence=Math.max(item.confidence||0,0.8);
   }else{
    item.status="retracted";item.retractedAt=now;
   }
@@ -103,7 +105,8 @@
   const lines=["【NEMUの根拠付き学習記録】"];
   for(const x of matches){
    const stamp=x.updatedAt?x.updatedAt.slice(0,10):"日付不明";
-   lines.push("- ["+x.category+"] "+x.topic+"： "+x.content+"（出所："+x.source+"／更新："+stamp+"／確信度目安："+Math.round((x.confidence||0)*100)+"%）。文脈が一致する場合のみ使用し、時点依存情報は最新性を確認する。");
+   const basis=x.verificationBasis==="user-confirmed"?"本人申告（外部事実未検証）":x.verificationBasis==="user-corrected"?"ユーザーによる明示訂正":x.verificationBasis==="manually-verified"?"手動確認済み":x.verificationBasis==="verified-unspecified"?"確認済み（確認方法未記録）":"未検証";
+   lines.push("- ["+x.category+"] "+x.topic+"： "+x.content+"（確認区分："+basis+"／出所："+x.source+"／更新："+stamp+"／確信度目安："+Math.round((x.confidence||0)*100)+"%）。文脈が一致する場合のみ使用し、時点依存情報は最新性を確認する。");
   }
   return lines.join("\n");
  }
@@ -111,7 +114,7 @@
   const counts={};for(const c of CATEGORIES)counts[c]=0;
   for(const x of state.records)if(counts[x.category]!==undefined&&x.status!=="superseded"&&x.status!=="retracted")counts[x.category]++;
   const now=Date.now();
-  return Object.freeze({version:"1.1.0",total:state.records.length,active:state.records.filter(x=>x.status==="active"&&!expired(x,now)).length,unverified:state.records.filter(x=>x.status==="unverified").length,superseded:state.records.filter(x=>x.status==="superseded").length,expired:state.records.filter(x=>expired(x,now)).length,byCategory:counts,persistence:"localStorage",updatesModelWeights:false});
+  return Object.freeze({version:"1.2.0",total:state.records.length,active:state.records.filter(x=>x.status==="active"&&!expired(x,now)).length,unverified:state.records.filter(x=>x.status==="unverified").length,superseded:state.records.filter(x=>x.status==="superseded").length,expired:state.records.filter(x=>expired(x,now)).length,byCategory:counts,persistence:"localStorage",updatesModelWeights:false});
  }
  function selfTest(){
   const checks=[
@@ -124,5 +127,5 @@
   ];
   return Object.freeze({ok:checks.every(x=>x.ok),passed:checks.filter(x=>x.ok).length,total:checks.length,tests:checks});
  }
- window[GLOBAL]=Object.freeze({version:"1.1.0",categories:CATEGORIES,record,resolve,buildContext,status,selfTest});
+ window[GLOBAL]=Object.freeze({version:"1.2.0",categories:CATEGORIES,record,resolve,buildContext,status,selfTest});
 })();
