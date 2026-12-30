@@ -6875,6 +6875,15 @@ function runTests(){
   assert(core.status().updatesModelWeights===false,"モデル重み更新を誤表示している");
  });
 
+ test("自己学習コアをチャットの訂正・評価・回答経路へ統合",()=>{
+  const core=window.NEMU_ADAPTIVE_LEARNING_1;
+  assert(core&&core.version==="1.0.0","自己学習コアが読み込まれていない");
+  assert(LLM.reply.toString().includes("adaptiveLearningContext"),"学習結果がLLM回答へ反映されない");
+  assert(feedback.toString().includes("observeFeedback"),"評価結果が学習されない");
+  assert(captureExplicitCorrection.toString().includes("learnCorrection"),"明示訂正が学習されない");
+  assert(core.status().updatesModelWeights===false,"モデル重み更新を誤表示している");
+ });
+
  test("学習候補配列",()=>{
   assert(Array.isArray(selfLearning.queue));
  });
