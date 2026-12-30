@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1028</title>
+<title>NEMU TEST · 3.1029</title>
 
 <style>
 *{box-sizing:border-box}
@@ -5166,23 +5166,24 @@ function setupMic(){
  let interimTranscript="";
  let voiceCommandHandled=false;
 
+ let pendingVoiceModeCommand="";
  const dispatchVoiceModeCommand=(candidate)=>{
   const phrase=String(candidate||"").trim();
   if(!phrase||voiceCommandHandled)return false;
   if(isVoiceConversationStartCommand(phrase)){
    voiceCommandHandled=true;
+   pendingVoiceModeCommand="start";
    wakeWordListening=false;
    $("searchStatus").textContent="音声会話を開始します。";
-   if(!voiceConversationMode)setVoiceConversationMode(true);
+   try{if(listening&&recognition)recognition.stop();}catch(error){pendingVoiceModeCommand="";}
    return true;
   }
   if(isVoiceConversationExitCommand(phrase)){
    voiceCommandHandled=true;
+   pendingVoiceModeCommand="exit";
    wakeWordListening=false;
    $("searchStatus").textContent="音声会話を終了します。";
-   try{if(listening&&recognition)recognition.stop();}catch(error){}
-   if(voiceConversationMode)announceVoiceConversationExit();
-   else $("searchStatus").textContent="現在はチャットモードです。";
+   try{if(listening&&recognition)recognition.stop();}catch(error){pendingVoiceModeCommand="";}
    return true;
   }
   return false;
@@ -5217,8 +5218,7 @@ function setupMic(){
    else $("searchStatus").textContent="聞き取ったよ："+finalTranscript;
   }else if(interim){
    interimTranscript=interim;
-   if(dispatchVoiceModeCommand(interimTranscript))return;
-   if(wakeWordListening)$("searchStatus").textContent="ウェイクワード待機中…";
+    if(wakeWordListening)$("searchStatus").textContent="ウェイクワード待機中…";
    else if(!voiceConversationMode)$("input").placeholder=interim;
    else $("searchStatus").textContent="聞き取り中："+interim;
   }
@@ -5237,6 +5237,18 @@ function setupMic(){
 
  recognition.onend=()=>{
   listening=false;voiceRecognitionStarting=false;
+  if(pendingVoiceModeCommand){
+   const command=pendingVoiceModeCommand;pendingVoiceModeCommand="";
+   finalTranscript="";interimTranscript="";
+   if(command==="start"){
+    if(!voiceConversationMode)setVoiceConversationMode(true);
+    else if(voiceSessionActive)startVoiceConversationGreeting();
+   }else if(command==="exit"){
+    if(voiceConversationMode)announceVoiceConversationExit();
+    else $("searchStatus").textContent="現在はチャットモードです。";
+   }
+   return;
+  }
   if(voiceCommandHandled){finalTranscript="";interimTranscript="";return;}
   const completedTranscript=(finalTranscript.trim()||interimTranscript.trim());
   if(completedTranscript)voiceSilenceCount=0;
