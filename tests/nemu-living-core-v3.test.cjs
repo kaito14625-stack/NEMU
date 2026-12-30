@@ -17,6 +17,19 @@ assert.equal(eng.domain, "engineering");
 assert.equal(eng.category, "academic", "mechanical and elevator engineering belongs to the academic category");
 assert.ok(eng.steps.some(step => step.id === "calculate"));
 
+const broadAcademicCases = [
+  "線形代数の固有値を説明して",
+  "量子力学の不確定性原理を教えて",
+  "有機化学の反応機構を説明して",
+  "アルゴリズムとデータ構造の違いを教えて"
+];
+for (const query of broadAcademicCases) {
+  const plan = core.plan(query, { intent: { type: "question" } });
+  assert.equal(plan.domain, "academic", `broad academic routing: ${query}`);
+  assert.equal(plan.category, "academic", `broad academic category: ${query}`);
+  assert.ok(plan.steps.some(step => step.id === "study"));
+}
+
 const academicCases = [
   "材料力学の曲げ応力を計算したい",
   "流体力学のベルヌーイの定理を説明して",
@@ -55,5 +68,5 @@ core.registerCapability("external-test", { local: false, requiresConfirmation: t
   assert.equal(allowed.ok, true);
   assert.equal(executed, true);
   assert.equal(core.status().externalActions, "blocked-by-default");
-  console.log("NEMU LIVING CORE 3.0 tests passed:", report.passed + "/" + report.total, "self-tests plus integration checks");
+  console.log("NEMU LIVING CORE 3.0 tests passed:", report.passed + "/" + report.total, "self-tests plus academic routing and integration checks");
 })().catch(error => { console.error(error); process.exitCode = 1; });
