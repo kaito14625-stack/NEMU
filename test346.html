@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1037</title>
+<title>NEMU TEST · 3.1038</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1037</footer>
+<footer>NEMU TEST · 3.1038</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1037";
+const VERSION="3.1038";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -5016,10 +5016,10 @@ function startVoiceConversationGreeting(){
   $("searchStatus").textContent="音声出力を利用できないため、音声認識を開始します。";
   startVoiceRecognition();return false;
  }
- let settled=false,retryCount=0;
- let fallbackTimer=setTimeout(()=>finish("開始案内の再生を確認できませんでした。聞き取りを再開します。"),12000);
+ let settled=false,retryCount=0,startWatchdog=null;
+ let fallbackTimer=setTimeout(()=>finish("開始案内の再生を確認できませんでした。聞き取りを再開します。"),9000);
  const finish=(message)=>{
-  if(settled)return;settled=true;clearTimeout(fallbackTimer);
+  if(settled)return;settled=true;clearTimeout(fallbackTimer);if(startWatchdog)clearTimeout(startWatchdog);
   speaking=false;finishMood();
   window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();
   if(message)$("searchStatus").textContent=message;
@@ -5035,6 +5035,7 @@ function startVoiceConversationGreeting(){
    if(selected)utterance.voice=selected;
    utterance.onstart=()=>{
     if(settled)return;
+    if(startWatchdog)clearTimeout(startWatchdog);startWatchdog=null;
     speaking=true;setMood("speaking");
     window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声会話を開始します。");
    };
@@ -5045,6 +5046,13 @@ function startVoiceConversationGreeting(){
     else finish("開始案内を再生できなかったため、音声認識を続けます。");
    };
    window.speechSynthesis.speak(utterance);
+   if(startWatchdog)clearTimeout(startWatchdog);
+   startWatchdog=setTimeout(()=>{
+    startWatchdog=null;
+    if(settled)return;
+    if(retryCount<1){retryCount++;try{window.speechSynthesis.cancel();}catch(error){};try{window.speechSynthesis.resume?.();}catch(error){};setTimeout(play,250);}
+    else finish("開始案内を再生できなかったため、聞き取りを再開します。");
+   },2600);
   }catch(error){
    if(retryCount<1){retryCount++;setTimeout(play,350);}
    else finish("開始案内を再生できなかったため、音声認識を続けます。");
@@ -5134,11 +5142,11 @@ function announceVoiceConversationExit(){
  voiceOn=true;syncVoiceOutputUI();
  if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined"){setVoiceConversationMode(false);return;}
  const generation=++nemuVoiceGeneration;
- let closed=false,retried=false,watchdog=null,finishDelay=null;
+ let closed=false,retried=false,watchdog=null,startWatchdog=null,finishDelay=null;
  const text="音声対話を終了します。";
  const close=(failed=false)=>{
   if(closed||generation!==nemuVoiceGeneration)return;
-  closed=true;if(watchdog)clearTimeout(watchdog);if(finishDelay)clearTimeout(finishDelay);
+  closed=true;if(watchdog)clearTimeout(watchdog);if(startWatchdog)clearTimeout(startWatchdog);if(finishDelay)clearTimeout(finishDelay);
   speaking=false;finishMood();voiceExitAnnouncementCompleted=!failed;window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();
   if(failed)$("searchStatus").textContent="終了案内を最後まで再生できなかったため、音声会話を終了しました。";
   /* iOS Safariのonend直後にcancelすると語尾が切れる場合があるため、再生完了後に余裕を置く。 */
@@ -5149,7 +5157,7 @@ function announceVoiceConversationExit(){
   utterance.lang="ja-JP";utterance.volume=1;utterance.rate=.82;
   const selected=voices.find(v=>v.voiceURI===voice.voiceURI)||voices.find(v=>/^ja/i.test(v.lang));
   if(selected)utterance.voice=selected;
-  utterance.onstart=()=>{if(generation!==nemuVoiceGeneration)return;speaking=true;setMood("speaking");window.NEMU_COMPANION_SHELL_4100?.speechStarted?.(text);};
+  utterance.onstart=()=>{if(generation!==nemuVoiceGeneration)return;if(startWatchdog)clearTimeout(startWatchdog);startWatchdog=null;speaking=true;setMood("speaking");window.NEMU_COMPANION_SHELL_4100?.speechStarted?.(text);};
   utterance.onend=()=>close(false);
   utterance.onerror=event=>{
    if(generation!==nemuVoiceGeneration||closed)return;
@@ -5158,8 +5166,16 @@ function announceVoiceConversationExit(){
     setTimeout(()=>{if(!closed&&generation===nemuVoiceGeneration)play();},350);
    }else close(true);
   };
-  try{window.speechSynthesis.speak(utterance);window.speechSynthesis.resume?.();}
-  catch(error){close(true);}
+  try{
+   window.speechSynthesis.speak(utterance);window.speechSynthesis.resume?.();
+   if(startWatchdog)clearTimeout(startWatchdog);
+   startWatchdog=setTimeout(()=>{
+    startWatchdog=null;
+    if(closed||generation!==nemuVoiceGeneration)return;
+    if(!retried){retried=true;try{window.speechSynthesis.cancel();}catch(error){};try{window.speechSynthesis.resume?.();}catch(error){};setTimeout(()=>{if(!closed&&generation===nemuVoiceGeneration)play();},250);}
+    else close(true);
+   },3000);
+  }catch(error){close(true);}
  };
  watchdog=setTimeout(()=>close(true),20000);
  /* iOS Safariではcancel()が後続の読み上げまで止めることがあるため、直接登録する。 */
