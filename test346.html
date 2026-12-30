@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1038</title>
+<title>NEMU TEST · 3.1039</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1038</footer>
+<footer>NEMU TEST · 3.1039</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1038";
+const VERSION="3.1039";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4859,8 +4859,29 @@ function classifyVoiceEmotion(phrase){
  if(/[？?]|(どうして|なぜ|本当|かな|でしょうか)/.test(t))return "curious";
  return "neutral";
 }
+/* 読み上げ専用の表記変換。画面表示・会話履歴の原文は変更しない。 */
+const NEMU_SPEECH_READING_RULES=Object.freeze([
+ ["フジテック","ふじてっく"],["Fujitec","ふじてっく"],["FUJITEC","ふじてっく"],
+ ["昇降機","しょうこうき"],["巻上機","まきあげき"],["綱車","こうしゃ"],["軸受","じくうけ"],
+ ["玉掛け","たまがけ"],["吊り荷","つりに"],["吊荷","つりに"],
+ ["尼崎市","あまがさきし"],["尼崎","あまがさき"],["兵庫県","ひょうごけん"],["大阪府","おおさかふ"],
+ ["軸方向","じくほうこう"],["径方向","けいほうこう"],["周方向","しゅうほうこう"],
+ ["曲げ応力","まげおうりょく"],["せん断応力","せんだんおうりょく"],["応力集中","おうりょくしゅうちゅう"],
+ ["許容応力","きょようおうりょく"],["降伏点","こうふくてん"],["疲労限度","ひろうげんど"],
+ ["軸受寿命","じくうけじゅみょう"],["転がり軸受","ころがりじくうけ"],
+ ["JIS","ジェイアイエス"],["ISO","アイエスオー"],["API","エーピーアイ"],
+ ["M42","エムよんじゅうに"],["N·mm","ニュートンミリメートル"],["N・mm","ニュートンミリメートル"],
+ ["N·m","ニュートンメートル"],["N・m","ニュートンメートル"],["mm²","平方ミリメートル"],["mm³","立方ミリメートル"],
+ ["kgf","キログラム重"],["kN","キロニュートン"],["MPa","メガパスカル"],["GPa","ギガパスカル"]
+]);
+function prepareNemuSpeechText(value){
+ let text=String(value||"").replace(/https?:\/\/\S+/g,"").replace(/\*\*/g,"").replace(/[#*_\x60]/g,"");
+ for(const [word,reading] of NEMU_SPEECH_READING_RULES)text=text.split(word).join(reading);
+ text=text.replace(/\r\n?/g,"\n").replace(/([^。！？!?\n])\n+/g,"$1。 ").replace(/\n+/g," ");
+ return text.replace(/[ \t]+/g," ").replace(/\s*([。！？!?])\s*/g,"$1 ").trim();
+}
 function splitNemuSpeech(value){
- const clean=String(value||"").replace(/https?:\/\/\S+/g,"").replace(/\*\*/g,"").replace(/[#*_\x60]/g,"").replace(/\s+/g," ").trim();
+ const clean=prepareNemuSpeechText(value);
  const sentences=clean.match(/[^。！？!?]+[。！？!?]?/g)||[];
  const output=[];
  sentences.forEach(sentence=>{
@@ -4871,10 +4892,10 @@ function splitNemuSpeech(value){
     const p=rest.lastIndexOf(mark,68);if(p>24){cut=p+1;break;}
    }
    if(cut<0)cut=68;
-   output.push({text:rest.slice(0,cut).trim(),pause:rest[cut-1]==="、"?105:165});
+   output.push({text:rest.slice(0,cut).trim(),pause:rest[cut-1]==="、"?190:260});
    rest=rest.slice(cut).trim();
   }
-  if(rest)output.push({text:rest,pause:/[。！？!?]$/.test(rest)?245:130});
+  if(rest)output.push({text:rest,pause:/[。！？!?]$/.test(rest)?420:240});
  });
  return output.slice(0,100);
 }
@@ -4894,9 +4915,9 @@ function speak(text){
  try{speechSynthesis.resume?.();}catch(error){}
  speaking=true;setMood("speaking");
  window.NEMU_COMPANION_SHELL_4100?.speechStarted?.(String(text));
- const selected=voices.find(v=>v.voiceURI===voice.voiceURI);
- const japanese=voices.find(v=>/^ja/i.test(v.lang));
- const selectedVoice=selected||japanese;
+ const selected=voices.find(v=>v.voiceURI===voice.voiceURI&&/^ja(?:-|$)/i.test(v.lang||""));
+ const japanese=voices.find(v=>/^ja(?:-|$)/i.test(v.lang||""));
+ const selectedVoice=selected||japanese||null;
  const parts=splitNemuSpeech(text);
  let index=0,finished=false;
  const finish=()=>{
@@ -5031,7 +5052,7 @@ function startVoiceConversationGreeting(){
    window.speechSynthesis.resume?.();
    const utterance=new SpeechSynthesisUtterance("音声会話を開始します。");
    utterance.lang="ja-JP";utterance.volume=1;
-   const selected=voices.find(v=>v.voiceURI===voice.voiceURI)||voices.find(v=>/^ja/i.test(v.lang));
+   const selected=voices.find(v=>v.voiceURI===voice.voiceURI&&/^ja(?:-|$)/i.test(v.lang||""))||voices.find(v=>/^ja(?:-|$)/i.test(v.lang||""));
    if(selected)utterance.voice=selected;
    utterance.onstart=()=>{
     if(settled)return;
