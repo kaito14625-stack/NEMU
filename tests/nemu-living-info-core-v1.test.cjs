@@ -91,7 +91,9 @@ assert.ok(html.includes("timeout:30000"));
 assert.ok(html.includes("weatherCurrentLocationButton"));
 assert.ok(html.includes('return lines.join("\\n")'), "weather reply should use compact line breaks");
 assert.ok(html.includes('locationLabel=result.requestedPlace==="現在地"?"現在地"'), "current location label should be concise");
-assert.ok(!html.includes('info.fetchBriefing({region:q,limit:6'), "generic fact research must not mix in unrelated news feeds");\nassert.ok(html.includes("if(!reply&&decision.research&&!sources.length)"), "unverified factual questions must not be answered from model memory alone");\nassert.ok(html.includes("sources[0]?.verification!==\"name-and-location-match\""), "facility existence must require a matched map record");
+assert.ok(!html.includes('info.fetchBriefing({region:q,limit:6'), "generic fact research must not mix in unrelated news feeds");
+assert.ok(html.includes("if(!reply&&decision.research&&!sources.length)"), "unverified factual questions must not be answered from model memory alone");
+assert.ok(html.includes('sources[0]?.verification!=="name-and-location-match"'), "facility existence must require a matched map record");
 assert.ok(html.includes("publishedAt:item.publishedAt||null"), "research should preserve article publication dates");
 assert.ok(html.includes("公開日："), "source context should distinguish publication dates");
 
