@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1015</title>
+<title>NEMU TEST · 3.1016</title>
 
 <style>
 *{box-sizing:border-box}
@@ -757,7 +757,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1015</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1016</p>
 </header>
 
 <section class="character-stage">
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1015</footer>
+<footer>NEMU TEST · 3.1016</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1015";
+const VERSION="3.1016";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -5037,6 +5037,10 @@ function scheduleWakeWordRecognition(delay=800){
  },delay);
 }
 
+function isVoiceConversationStartCommand(value){
+ const text=String(value||"").normalize("NFKC").replace(/[\\s　、。！？!?.,:：!！]/g,"");
+ return /^(?:音声会話(?:を)?(?:開始|始めて|スタート)(?:して|します|する)?|音声モード(?:を)?開始(?:して|します|する)?|音声会話開始して)$/.test(text);
+}
 function isVoiceConversationExitCommand(value){
  const text=String(value||"").normalize("NFKC").replace(/[\s　、。！？!?.,:：!！]/g,"");
  return /^(?:音声会話(?:を)?(?:終了|終わり)(?:して|します|する)?|音声モード(?:を)?終了(?:して|します|する)?|会話モード終了|チャットに戻って)$/.test(text);
@@ -5049,9 +5053,8 @@ function announceVoiceConversationExit(){
   try{
    nemuVoiceGeneration++;speechSynthesis.cancel();
    try{speechSynthesis.resume?.();}catch(error){}
-   speaking=true;setMood("speaking");
-   window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声会話を終了します。");
    const utterance=new SpeechSynthesisUtterance("音声会話を終了します。");
+   utterance.onstart=()=>{speaking=true;setMood("speaking");window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声会話を終了します。");};
    utterance.lang="ja-JP";utterance.volume=1;
    const selected=voices.find(v=>v.voiceURI===voice.voiceURI)||voices.find(v=>/^ja/i.test(v.lang));
    if(selected)utterance.voice=selected;
@@ -5140,13 +5143,26 @@ function setupMic(){
   const completedTranscript=finalTranscript.trim();
   if(completedTranscript)voiceSilenceCount=0;
   finalTranscript="";
+  /* 音声会話コマンドはウェイクワード待機中・通常の音声入力・会話中のどの経路でも
+     AIへの通常メッセージとして送らず、モード操作として処理する。 */
+  if(isVoiceConversationStartCommand(completedTranscript)){
+   wakeWordListening=false;
+   if(!voiceConversationMode){
+    $("searchStatus").textContent="音声会話を開始します。";
+    setVoiceConversationMode(true);
+   }else if(voiceSessionActive){
+    $("searchStatus").textContent="音声会話中です。";
+   }
+   return;
+  }
   if(wakeWordListening){
    wakeWordListening=false;
    const wake=parseWakeWordTranscript(completedTranscript);
    if(wake.detected){
     $("searchStatus").textContent="呼んでくれてありがとう。音声会話に切り替えるね。";
     setVoiceConversationMode(true);
-    if(wake.command){setTimeout(()=>{if(!$("input")?.value.trim()){$("input").value=wake.command;resizeChatInput();sendMessage();}},500);}
+    /* ウェイクワード後の続きだけを会話内容として扱う。開始指示自体は送信しない。 */
+    if(wake.command&&!isVoiceConversationStartCommand(wake.command)){setTimeout(()=>{if(!$("input")?.value.trim()){$("input").value=wake.command;resizeChatInput();sendMessage();}},500);}
    }else scheduleWakeWordRecognition(500);
    return;
   }
@@ -8300,7 +8316,12 @@ function init(){
   speak("こんにちは！ぼくはNEMUだよ。");
  });
 
- bind("voiceModeButton",()=>setVoiceConversationMode(!voiceConversationMode));
+ bind("voiceModeButton",()=>{
+  if(voiceConversationMode){
+   /* ボタン終了時も終了案内を再生してからチャットへ戻す。 */
+   announceVoiceConversationExit();
+  }else setVoiceConversationMode(true);
+ });
  bind("micButton",()=>{
   if(!recognition){
    $("searchStatus").textContent="このSafariでは音声認識APIを利用できません。キーボード入力と読み上げは引き続き利用できます。";
