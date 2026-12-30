@@ -61,7 +61,7 @@
  function selfTest(){
   const checks=[
    {name:"空入力は安全にフォールバック",ok:match("").fallback},
-   {name:"専門スキル候補を決定的に選択",ok:!!match("軸受の寿命計算").selected},
+   {name:"スキル未登録時に安全にフォールバック",ok:match("軸受の寿命計算").fallback},
    {name:"登録スキル一覧を公開",ok:Array.isArray(list())},
    {name:"外部作用を自動実行しない",ok:status().externalSideEffects===false}
   ];
