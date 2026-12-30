@@ -1,4 +1,4 @@
-/* NEMU LIVING INFORMATION CORE 1.1.0
+/* NEMU LIVING INFORMATION CORE 1.2.0
  * TEST-only life-information policy and RSS normalization.
  * No background polling, location access, notifications, or external calls unless invoked.
  */
@@ -6,8 +6,48 @@
  "use strict";
  const GLOBAL="NEMU_LIVING_INFO_1";
  if(window[GLOBAL])return;
- const VERSION="1.1.0";
- const FEEDS=Object.freeze([{id:"nhk-main",name:"NHKニュース・総合",url:"https://www3.nhk.or.jp/rss/news/cat0.xml",category:"general"}]);
+ const VERSION="1.2.0";
+ const FEEDS=Object.freeze([
+  {id:"nhk-main",name:"NHKニュース・総合",url:"https://news.web.nhk/n-data/conf/na/rss/cat0.xml",category:"general"},
+  {id:"nhk-fallback",name:"NHKニュース・総合（予備）",url:"https://www3.nhk.or.jp/rss/news/cat0.xml",category:"general"}
+ ]);
+ const EDITIONS=Object.freeze({
+  JP:{hl:"ja",gl:"JP",ceid:"JP:ja",label:"日本"},
+  US:{hl:"en-US",gl:"US",ceid:"US:en",label:"アメリカ"},
+  GB:{hl:"en-GB",gl:"GB",ceid:"GB:en",label:"イギリス"},
+  KR:{hl:"ko",gl:"KR",ceid:"KR:ko",label:"韓国"},
+  CN:{hl:"zh-CN",gl:"CN",ceid:"CN:zh-Hans",label:"中国"},
+  TW:{hl:"zh-TW",gl:"TW",ceid:"TW:zh-Hant",label:"台湾"},
+  DE:{hl:"de",gl:"DE",ceid:"DE:de",label:"ドイツ"},
+  FR:{hl:"fr",gl:"FR",ceid:"FR:fr",label:"フランス"},
+  CA:{hl:"en-CA",gl:"CA",ceid:"CA:en",label:"カナダ"},
+  AU:{hl:"en-AU",gl:"AU",ceid:"AU:en",label:"オーストラリア"},
+  SG:{hl:"en-SG",gl:"SG",ceid:"SG:en",label:"シンガポール"},
+  IN:{hl:"en-IN",gl:"IN",ceid:"IN:en",label:"インド"}
+ });
+ function editionFor(value){
+  const raw=String(value||"").trim().toUpperCase();
+  const aliases={日本:"JP",日本国内:"JP",国内:"JP",JAPAN:"JP",米国:"US",アメリカ:"US",アメリカ合衆国:"US",USA:"US",UNITEDSTATES:"US",英国:"GB",イギリス:"GB",UK:"GB",UNITEDKINGDOM:"GB",韓国:"KR",大韓民国:"KR",KOREA:"KR",中国:"CN",CHINA:"CN",台湾:"TW",TAIWAN:"TW",ドイツ:"DE",GERMANY:"DE",フランス:"FR",FRANCE:"FR",カナダ:"CA",CANADA:"CA",オーストラリア:"AU",AUSTRALIA:"AU",シンガポール:"SG",SINGAPORE:"SG",インド:"IN",INDIA:"IN"};
+  const key=aliases[raw.replace(/[\s　]/g,"")]||raw;
+  return EDITIONS[key]?{code:key,...EDITIONS[key]}:null;
+ }
+ function buildNewsFeeds(options={}){
+  const raw=clean(options.region||"",100);
+  const explicit=editionFor(options.countryCode||raw);
+  const edition=explicit||EDITIONS.JP;
+  const region=raw&&!explicit?raw:"";
+  const params=new URLSearchParams({hl:edition.hl,gl:edition.gl,ceid:edition.ceid});
+  const feeds=[];
+  if(region){
+   const query=new URLSearchParams({q:region,hl:edition.hl,gl:edition.gl,ceid:edition.ceid});
+   feeds.push({id:"google-region",name:"Google News · "+region,url:"https://news.google.com/rss/search?"+query.toString(),category:"general",edition:edition.code,region});
+   if(edition.code==="JP")feeds.push(...FEEDS);
+  }else{
+   feeds.push({id:"google-"+edition.code,name:"Google News · "+edition.label,url:"https://news.google.com/rss?"+params.toString(),category:"general",edition:edition.code});
+   if(edition.code==="JP")feeds.push(...FEEDS);
+  }
+  return feeds;
+ }
  const clean=(value,max=500)=>String(value??"").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,max);
  function decodePoint(value,radix=10){
   const point=Number.parseInt(value,radix);
@@ -109,14 +149,39 @@
  }
  async function fetchFeed(feed,options={}){
   if(typeof fetch!=="function")throw new Error("この環境ではニュース取得に対応していません");
-  const controller=new AbortController(),timeout=Math.max(3000,Number(options.timeoutMs)||10000);
-  const timer=setTimeout(()=>controller.abort(),timeout);
-  try{
-   const response=await fetch(feed.url,{signal:controller.signal,cache:"no-store",headers:{Accept:"application/rss+xml, application/xml, text/xml"}});
-   if(!response.ok)throw new Error("ニュース配信元がHTTP "+response.status+"を返しました");
-   const xml=await response.text();
-   return rankItems(parseRss(xml,feed.name),{limit:options.limit||8,now:options.now});
-  }finally{clearTimeout(timer);}
+  const timeout=Math.max(5000,Number(options.timeoutMs)||15000);
+  const attempts=[
+   {url:"https://proxy.cors.dev/"+feed.url,mode:"CORS中継",credentials:"omit"},
+   {url:feed.url,mode:"配信元へ直接接続",credentials:"omit"}
+  ];
+  const errors=[];
+  for(const attempt of attempts){
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
+   try{
+    const response=await fetch(attempt.url,{signal:controller.signal,cache:"no-store",credentials:attempt.credentials,headers:{Accept:"application/rss+xml, application/xml, text/xml"}});
+    if(!response.ok)throw new Error("HTTP "+response.status);
+    const xml=await response.text();
+    const parsed=parseRss(xml,feed.name);
+    if(!parsed.length)throw new Error("RSS内に有効な記事がありません");
+    return rankItems(parsed,{limit:options.limit||20,now:options.now});
+   }catch(error){
+    errors.push(attempt.mode+": "+String(error?.name==="AbortError"?"タイムアウト":error?.message||error));
+   }finally{clearTimeout(timer);}
+  }
+  throw new Error(feed.name+"の取得に失敗しました（"+errors.join(" / ")+"）。通信制限または配信元の仕様を確認してください。");
  }
- window[GLOBAL]=Object.freeze({version:VERSION,feeds:FEEDS,parseRss,rankItems,classify,maxAgeHours,shouldPresent,selectBriefing,filterByRegion,weatherAdvice,shouldRefresh,fetchFeed});
+ async function fetchBriefing(options={}){
+  const feeds=buildNewsFeeds(options);
+  const settled=await Promise.allSettled(feeds.map(feed=>fetchFeed(feed,{limit:30,timeoutMs:options.timeoutMs||15000,now:options.now})));
+  const items=[],failures=[];
+  settled.forEach((result,index)=>{
+   if(result.status==="fulfilled")items.push(...result.value);
+   else failures.push({feed:feeds[index].name,error:String(result.reason?.message||result.reason)});
+  });
+  const ranked=rankItems(items,{limit:60,now:options.now});
+  const selected=selectBriefing(ranked,{explicitRequest:true,limit:options.limit||12});
+  if(!selected.length)throw new Error("ニュース取得元すべてから記事を取得できませんでした。"+failures.map(x=>x.feed+": "+x.error).join(" / "));
+  return {items:selected,feedsUsed:feeds.filter((feed,index)=>settled[index].status==="fulfilled").map(x=>x.name),failures,edition:editionFor(options.countryCode||options.region)||EDITIONS.JP,region:clean(options.region||"",100),fetchedAt:new Date(Number(options.now)||Date.now()).toISOString()};
+ }
+ window[GLOBAL]=Object.freeze({version:VERSION,feeds:FEEDS,editions:EDITIONS,editionFor,buildNewsFeeds,parseRss,rankItems,classify,maxAgeHours,shouldPresent,selectBriefing,filterByRegion,weatherAdvice,shouldRefresh,fetchFeed,fetchBriefing});
 })();
