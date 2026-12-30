@@ -104,8 +104,8 @@ assert.doesNotMatch(html, /setTimeout\(\(\)=>\{if\(!closed&&voiceOn\)try\{speech
 assert.ok(!html.includes('bind("voiceModeButton",()=>setVoiceConversationMode(!voiceConversationMode));'), "voice button should not use a silent toggle");
 assert.ok(html.includes('announceVoiceConversationExit();')&&html.includes('else setVoiceConversationMode(true);'), "voice button should announce both entering and leaving voice mode");
 assert.ok(html.includes('utterance.onstart=()=>{if(generation!==nemuVoiceGeneration)return;speaking=true;setMood("speaking");window.NEMU_COMPANION_SHELL_4100?.speechStarted?.(text);};'), "exit lip-sync should start only when the exit utterance actually starts");
-assert.ok(html.includes("音声会話を終了します。"), "NEMU should announce voice-session exit");
-assert.match(html, /function announceVoiceConversationExit\(\)\{[\s\S]*?voiceOn=true;syncVoiceOutputUI\(\);[\s\S]*?const text="音声会話を終了します。"[\s\S]*?new SpeechSynthesisUtterance\(text\)/, "voice exit must force output ON and queue the spoken exit announcement even if voice was OFF");
+assert.ok(html.includes("音声対話を終了します。"), "NEMU should announce voice-session exit");
+assert.match(html, /function announceVoiceConversationExit\(\)\{[\s\S]*?voiceOn=true;syncVoiceOutputUI\(\);[\s\S]*?const text="音声対話を終了します。"[\s\S]*?new SpeechSynthesisUtterance\(text\)/, "voice exit must force output ON and queue the spoken exit announcement even if voice was OFF");
 assert.match(html, /utterance\.onend=\(\)=>close\(false\)/, "voice exit must wait for the exit utterance completion callback");
 assert.match(html, /utterance\.onend=\(\)=>close\(false\)/, "voice mode shutdown must be driven by the utterance completion callback");
 assert.match(html, /finishDelay=setTimeout\(\(\)=>\{if\(generation===nemuVoiceGeneration\)setVoiceConversationMode\(false\);\},700\)/, "voice mode shutdown must preserve a trailing-audio grace period");
