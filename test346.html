@@ -2135,7 +2135,7 @@ function responseAlignment(text,reply){
  const generic=/やっほー！今日も話しかけてくれてうれしいよ|今日はどんな感じ？|今日はどんな感じですか/.test(answer);
  if(generic&&!intent.greeting)return {ok:false,reason:"generic_greeting_for_non_greeting"};
  if(intent.farewell&&!/(おやすみ|またね|また明日|気をつけて|ゆっくり休|お疲れ|お元気で|話せて|いつでも)/.test(answer))return {ok:false,reason:"farewell_not_acknowledged"};
- if(intent.gratitude&&!/(どういたしまして|よかった|役に立|こちらこそ|うれしい)/.test(answer))return {ok:false,reason:"gratitude_not_acknowledged"};
+ if(intent.gratitude&&!/(どういたしまして|よかった|役に立|こちらこそ|うれし|嬉し|感謝|力になれて|助けになれて|頼って)/.test(answer))return {ok:false,reason:"gratitude_not_acknowledged"};
  if(intent.greeting&&!/(おはよう|こんにちは|こんばんは|やあ|どうも|お疲れ|来てくれて|話せて)/.test(answer))return {ok:false,reason:"greeting_not_acknowledged"};
  if(intent.emotional&&!/(そっか|それは|大変|辛い|つら|しんど|きつ|苦し|疲れ|悲し|不安|心配|嬉し|悔し|お疲れ|無理しない|話して|聞く|わかる)/.test(answer))return {ok:false,reason:"emotion_not_acknowledged"};
  if((intent.question||intent.task||intent.advice||intent.creative)&&generic)return {ok:false,reason:"request_not_addressed"};
@@ -7581,6 +7581,12 @@ function runTests(){
  });
  test("回答品質ゲート：質問への直接回答を受け入れる",()=>{
   assert(assessResponseQuality("明日の予定を整理して","まず予定を時刻順に並べて、移動時間も確認しよう。").ok);
+ });
+ test("回答品質ゲート：漢字の嬉しいを含む自然な感謝返答を受け入れる",()=>{
+  assert(assessResponseQuality("ありがとう","そう言ってもらえて嬉しいよ。いつでも頼ってね。").ok);
+ });
+ test("回答品質ゲート：感謝への別表現を受け入れる",()=>{
+  assert(assessResponseQuality("助かった、ありがとう","力になれてよかった。こちらこそありがとう。").ok);
  });
  test("回答品質ゲート：挨拶の誤返答を拒否",()=>{
   assert(!assessResponseQuality("おやすみ","こんにちは！今日は何を話そうか？").ok);
