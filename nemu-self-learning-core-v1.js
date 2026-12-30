@@ -1,4 +1,4 @@
-/* NEMU ADAPTIVE LEARNING CORE 1.0.0
+/* NEMU ADAPTIVE LEARNING CORE 1.2.0
  * Local, persistent online adaptation from explicit corrections and user ratings.
  * This learns response-policy preferences; it does NOT modify neural model weights.
  */
@@ -15,6 +15,8 @@
  }
  let state=read();
  function persist(){try{state.updatedAt=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(state));return true;}catch(_){return false;}}
+ function snapshot(){return JSON.stringify(state);}
+ function rollback(saved){state=JSON.parse(saved);}
  function features(answer){
   const t=String(answer||"");
   return {
@@ -29,22 +31,24 @@
   const good=input.good===true;
   const prompt=clean(input.prompt,240),answer=clean(input.answer,1200);
   if(!answer||!prompt)return {ok:false,reason:"missing-feedback-context"};
+  const saved=snapshot();
   const f=features(answer),signal=good?"good":"bad";
   state.feedbackCount++;if(good)state.positiveCount++;else state.negativeCount++;
   for(const [key,active] of Object.entries(f))if(active)state.style[key][signal]++;
-  persist();
+  if(!persist()){rollback(saved);return {ok:false,reason:"storage-unavailable"};}
   return {ok:true,feedbackCount:state.feedbackCount,features:f};
  }
  function learnCorrection(input={}){
   const prompt=clean(input.prompt,240),answer=clean(input.answer,360),correction=clean(input.correction,360);
   if(correction.length<4)return {ok:false,reason:"correction-too-short"};
+  const saved=snapshot();
   const key=norm(correction),promptKey=norm(prompt);
   const duplicate=state.corrections.find(x=>norm(x.correction)===key&&(!promptKey||norm(x.prompt)===promptKey));
   const now=new Date().toISOString();
   if(duplicate){
    duplicate.confirmations=(duplicate.confirmations||1)+1;
    duplicate.updatedAt=now;
-   persist();
+   if(!persist()){rollback(saved);return {ok:false,reason:"storage-unavailable"};}
    return {ok:true,duplicate:true,confirmations:duplicate.confirmations,revision:false};
   }
   /* 同一の質問に対する訂正が変わった場合は、古い訂正と併記せず最新版へ改訂する。
@@ -59,11 +63,12 @@
    prior.confirmations=1;
    prior.revisionCount=(prior.revisionCount||0)+1;
    prior.updatedAt=now;
-   persist();
+   if(!persist()){rollback(saved);return {ok:false,reason:"storage-unavailable"};}
    return {ok:true,duplicate:false,revision:true,revisionCount:prior.revisionCount};
   }
   state.corrections.push({prompt,answer,correction,confirmations:1,revisionCount:0,revisions:[],createdAt:now,updatedAt:now,source:"explicit-user-correction"});
-  state.corrections=state.corrections.slice(-120);persist();
+  state.corrections=state.corrections.slice(-120);
+  if(!persist()){rollback(saved);return {ok:false,reason:"storage-unavailable"};}
   return {ok:true,duplicate:false,revision:false,correctionCount:state.corrections.length};
  }
  function similarity(a,b){
@@ -101,7 +106,7 @@
  }
  function status(){
   const style={};for(const [k,v] of Object.entries(state.style))style[k]={good:v.good,bad:v.bad,confidence:Number((Math.abs(v.good-v.bad)/(v.good+v.bad)).toFixed(3))};
-  return Object.freeze({version:"1.1.0",feedbackCount:state.feedbackCount,positiveCount:state.positiveCount,negativeCount:state.negativeCount,correctionCount:state.corrections.length,style,persistence:"localStorage",updatesModelWeights:false});
+  return Object.freeze({version:"1.2.0",feedbackCount:state.feedbackCount,positiveCount:state.positiveCount,negativeCount:state.negativeCount,correctionCount:state.corrections.length,style,persistence:"localStorage",updatesModelWeights:false});
  }
  function selfTest(){
   const checks=[
@@ -113,5 +118,5 @@
   ];
   return Object.freeze({ok:checks.every(x=>x.ok),passed:checks.filter(x=>x.ok).length,total:checks.length,tests:checks});
  }
- window[GLOBAL]=Object.freeze({version:"1.1.0",observeFeedback,learnCorrection,buildContext,status,selfTest});
+ window[GLOBAL]=Object.freeze({version:"1.2.0",observeFeedback,learnCorrection,buildContext,status,selfTest});
 })();
