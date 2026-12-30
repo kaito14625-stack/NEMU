@@ -1,4 +1,4 @@
-/* NEMU LIVING MEMORY CORE 3.0.0
+/* NEMU LIVING MEMORY CORE 3.0.1
  * Unified, read-only retrieval facade over existing TEST memory stores.
  * Does not migrate, overwrite, or duplicate the user's persisted records.
  */
@@ -107,5 +107,5 @@
   ];
   return Object.freeze({ok:report.every(x=>x.ok),passed:report.filter(x=>x.ok).length,total:report.length,tests:report});
  }
- window[GLOBAL]=Object.freeze({version:"3.0.0",connect,retrieve,buildContext,status,selfTest});
+ window[GLOBAL]=Object.freeze({version:"3.0.1",connect,retrieve,buildContext,status,selfTest});
 })();
