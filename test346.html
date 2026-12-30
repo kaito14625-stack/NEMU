@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1027</title>
+<title>NEMU TEST · 3.1028</title>
 
 <style>
 *{box-sizing:border-box}
@@ -757,7 +757,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1027</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1028</p>
 </header>
 
 <section class="character-stage">
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1027</footer>
+<footer>NEMU TEST · 3.1028</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1027";
+const VERSION="3.1028";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4834,10 +4834,9 @@ function unlockNemuSpeechFromGesture(){
   utterance.lang="ja-JP";utterance.volume=0;utterance.rate=1;
   utterance.onend=()=>finishUnlock(false);
   utterance.onerror=()=>finishUnlock(true);
-  nemuSpeechUnlockTimer=setTimeout(()=>{
-   try{window.speechSynthesis.cancel();}catch(error){}
-   finishUnlock(true);
-  },3200);
+  /* 無音unlockのonendがiOSで返らなくても、watchdogから共有TTSキューをcancelしない。
+     初回の開始/終了案内を巻き添えで消す原因になるため、状態だけ解放する。 */
+  nemuSpeechUnlockTimer=setTimeout(()=>finishUnlock(true),3200);
   window.speechSynthesis.speak(utterance);
   try{window.speechSynthesis.resume?.();}catch(error){}
   return true;
@@ -5165,10 +5164,33 @@ function setupMic(){
  recognition.continuous=false;
  let finalTranscript="";
  let interimTranscript="";
+ let voiceCommandHandled=false;
+
+ const dispatchVoiceModeCommand=(candidate)=>{
+  const phrase=String(candidate||"").trim();
+  if(!phrase||voiceCommandHandled)return false;
+  if(isVoiceConversationStartCommand(phrase)){
+   voiceCommandHandled=true;
+   wakeWordListening=false;
+   $("searchStatus").textContent="音声会話を開始します。";
+   if(!voiceConversationMode)setVoiceConversationMode(true);
+   return true;
+  }
+  if(isVoiceConversationExitCommand(phrase)){
+   voiceCommandHandled=true;
+   wakeWordListening=false;
+   $("searchStatus").textContent="音声会話を終了します。";
+   try{if(listening&&recognition)recognition.stop();}catch(error){}
+   if(voiceConversationMode)announceVoiceConversationExit();
+   else $("searchStatus").textContent="現在はチャットモードです。";
+   return true;
+  }
+  return false;
+ };
 
  recognition.onstart=()=>{
   voiceRecognitionStarting=false;
-  finalTranscript="";interimTranscript="";
+  finalTranscript="";interimTranscript="";voiceCommandHandled=false;
   listening=true;
   setMood("listening");
   $("micButton").textContent="🔴";
@@ -5189,11 +5211,13 @@ function setupMic(){
 
   if(finalText){
    finalTranscript+=finalText;interimTranscript="";
+   if(dispatchVoiceModeCommand(finalTranscript))return;
    if(wakeWordListening){$("searchStatus").textContent="「Hey NEMU」を待っています…";}
    else if(!voiceConversationMode){$("input").value=finalTranscript;$("input").placeholder="認識しました。返答を準備しています…";}
    else $("searchStatus").textContent="聞き取ったよ："+finalTranscript;
   }else if(interim){
    interimTranscript=interim;
+   if(dispatchVoiceModeCommand(interimTranscript))return;
    if(wakeWordListening)$("searchStatus").textContent="ウェイクワード待機中…";
    else if(!voiceConversationMode)$("input").placeholder=interim;
    else $("searchStatus").textContent="聞き取り中："+interim;
@@ -5213,6 +5237,7 @@ function setupMic(){
 
  recognition.onend=()=>{
   listening=false;voiceRecognitionStarting=false;
+  if(voiceCommandHandled){finalTranscript="";interimTranscript="";return;}
   const completedTranscript=(finalTranscript.trim()||interimTranscript.trim());
   if(completedTranscript)voiceSilenceCount=0;
   finalTranscript="";
