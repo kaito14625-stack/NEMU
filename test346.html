@@ -3825,14 +3825,14 @@ async function sendMessage(){
     console.error("NEMU chat image request failed",imageError);
     const message="画像を生成できませんでした。原因："+String(imageError&&imageError.message||imageError);
     $("searchStatus").textContent=message;
-    addMessage(message,"bot");
-    history.push({role:"bot",text:message,date:date()});
+    addMessage(message,"bot",[],null,text);
+    history.push({role:"bot",text:message,prompt:text,date:date()});
     history=history.slice(-240);
     assistantCommitted=true;
     Core.persist();
     return;
    }
-   history.push({role:"bot",text:reply,date:date()});
+   history.push({role:"bot",text:reply,prompt:text,date:date()});
    history=history.slice(-240);
    assistantCommitted=true;
    const saved=Core.persist();
@@ -3914,7 +3914,7 @@ async function sendMessage(){
   if(isBadReply(reply))reply="ごめんね、うまく答えを作れなかったみたい。";
 
   /* 返信を確定した時点でフラグを立て、後続処理の失敗で二重返信しない */
-  addMessage(reply,"bot",sources);
+  addMessage(reply,"bot",sources,null,text);
   setMood("eureka");
   clearTimeout(window.nemuEurekaTimer);
   window.nemuEurekaTimer=setTimeout(()=>{
@@ -3951,7 +3951,7 @@ async function sendMessage(){
     ?(localReply(text)||"うん、聞いているよ。もう少し話してくれる？")
     :"ごめんね。今は確認処理がうまく進まなかったよ。質問を少し区切って、一緒に確認していこう。");
    addMessage(fallback,"bot");
-   history.push({role:"bot",text:fallback,date:date()});
+   history.push({role:"bot",text:fallback,prompt:text,date:date()});
    history=history.slice(-240);
    try{
     const fallbackSaved=Core.persist();
@@ -4333,7 +4333,7 @@ function updateAIHealthStrip(){
  }
 }
 
-function addMessage(text,role="bot",sources=[],target=null){
+function addMessage(text,role="bot",sources=[],target=null,feedbackPromptOverride=""){
  const box=target||$("messages");
  if(!box)return;
 
@@ -4375,7 +4375,7 @@ function addMessage(text,role="bot",sources=[],target=null){
   const actions=document.createElement("div");
   actions.className="feedback";
 
-  const feedbackPrompt=history.slice().reverse().find(item=>item?.role==="user")?.text||"";
+  const feedbackPrompt=String(feedbackPromptOverride||history.slice().reverse().find(item=>item?.role==="user")?.text||"");
   const good=document.createElement("button");
   good.type="button";
   good.textContent="👍";
@@ -4429,7 +4429,8 @@ function renderHistory(){
     item.text,
     item.role==="user"?"user":"bot",
     item.sources||[],
-    fragment
+    fragment,
+    item.prompt||""
    );
   }
   box.append(fragment);
