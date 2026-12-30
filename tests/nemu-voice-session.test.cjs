@@ -125,7 +125,7 @@ test("開始・終了案内は音声キューを自分でcancelせず、解錠�
 
 test("音声コマンドはiOSの誤認識・重複・言い換えでも終了操作として認識する", () => {
   const commands = html.slice(html.indexOf("function normalizeVoiceCommandText"), html.indexOf("function announceVoiceConversationExit"));
-  assert.match(commands, /音声(?:会話\|対話\|通話)/);
+  assert.ok(commands.includes("音声(?:会話|対話|通話)"), "voice command parser should accept conversation, dialogue, and call synonyms");
   assert.match(commands, /会話終了/);
   assert.match(commands, /normalize\("NFKC"\)/);
   assert.match(commands, /return \/\(\?:音声/);
