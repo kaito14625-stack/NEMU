@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.991</title>
+<title>NEMU TEST · 3.992</title>
 
 <style>
 *{box-sizing:border-box}
@@ -467,7 +467,7 @@ footer{
  .character.eureka .thought-mark,.character.eureka .body{animation:none!important}
 }
 .art-reference-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 14px}.art-reference-card{min-width:0;border:1px solid #ffffff2b;border-radius:12px;overflow:hidden;background:#0b173455}.art-reference-card img{display:block;width:100%;height:130px;object-fit:cover;background:#0b1734}.art-reference-meta{padding:8px;font-size:12px;line-height:1.45;overflow-wrap:anywhere}.art-reference-meta a{color:#9edcff;text-decoration:underline}.art-reference-title{font-weight:650;margin-bottom:5px}.art-reference-license{opacity:.85;margin:4px 0}.art-reference-use{display:block;margin-top:6px;padding:5px 7px;border-radius:8px;background:#ffffff16;color:#eaf5ff;text-align:center}@media(min-width:640px){.art-reference-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}\n
-/* NEMU 3.991 — チャット画面の可読性・操作領域を整理 */
+/* NEMU 3.992 — チャット画面の可読性・操作領域を整理 */
 .chat{max-width:720px;padding:5px 12px 0;gap:3px}
 .memory-label{font-size:10px;letter-spacing:.035em;color:#c8e2ff;margin:1px 0 4px}
 .llm-status{font-size:10px;padding:7px 10px;margin:2px 0 3px;border-color:#9bcfff55;background:linear-gradient(135deg,#183765dd,#102344dd);box-shadow:0 5px 18px #020b1d33}
@@ -495,7 +495,7 @@ footer{
 @media(prefers-reduced-motion:reduce){.message{box-shadow:none}}
 
 
-/* NEMU 3.991 — iPhone縦画面の上部情報・入力・会話領域を分離 */
+/* NEMU 3.992 — iPhone縦画面の上部情報・入力・会話領域を分離 */
 html,body{height:100%;height:100dvh}
 body{min-height:0;overflow:hidden;gap:0}
 #characterCaption{
@@ -638,7 +638,7 @@ footer{flex:0 0 auto;min-height:13px;padding:2px 0}
 }
 
 
-/* NEMU 3.991 — 必要最小限UI。表示を減らし、重なりを構造的に防ぐ */
+/* NEMU 3.992 — 必要最小限UI。表示を減らし、重なりを構造的に防ぐ */
 html,body{width:100%;height:100%;height:100dvh;min-height:0}
 body{
  position:fixed;inset:0;
@@ -744,7 +744,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.991</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.992</p>
 </header>
 
 <section class="character-stage">
@@ -802,7 +802,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 
 <main class="chat">
  <div class="chat-toolbar">
-  <div class="memory-label" id="memoryLabel">NEMU TEST 3.991 · LOCAL FIRST</div>
+  <div class="memory-label" id="memoryLabel">NEMU TEST 3.992 · LOCAL FIRST</div>
   <button id="resetChatButton" type="button" aria-label="会話履歴をリセット">会話リセット</button>
  </div>
 
@@ -848,7 +848,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · IMAGE STUDIO 3.991 · ANIME FINISH</footer>
+<footer>NEMU TEST · IMAGE STUDIO 3.992 · ANIME FINISH</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1507,7 +1507,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.991";
+const VERSION="3.992";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1691,6 +1691,7 @@ selfLearning.queue=Array.isArray(selfLearning.queue)?selfLearning.queue:[];
 selfLearning.logs=Array.isArray(selfLearning.logs)?selfLearning.logs:[];
 selfLearning.completed=selfLearning.completed&&typeof selfLearning.completed==="object"
  ?selfLearning.completed:{};
+if(typeof selfLearning.autoStart!=="boolean")selfLearning.autoStart=true;
 
 let engine=null;
 let activeModelId="";
@@ -3730,6 +3731,7 @@ function renderLearningCenter(){
 
 function toggleSelfLearning(){
  selfLearning.enabled=!selfLearning.enabled;
+ selfLearning.autoStart=selfLearning.enabled;
 
  if(selfLearning.enabled){
   updateLearningCandidates();
@@ -3746,6 +3748,7 @@ function toggleSelfLearning(){
 }
 
 async function manualSelfLearning(){
+ selfLearning.autoStart=true;
  if(!selfLearning.enabled){
   selfLearning.enabled=true;
   $("learningToggleButton").textContent="自律学習を OFF にする";
@@ -6541,8 +6544,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.991と画面表示の同期",()=>{
-  assert(VERSION==="3.991");
+ test("バージョン3.992と画面表示の同期",()=>{
+  assert(VERSION==="3.992");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -6552,8 +6555,8 @@ function runTests(){
   assert(styles.length>=1,"style要素が見つからない");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.991と画面表示の同期",()=>{
-  assert(VERSION==="3.991");
+ test("バージョン3.992と画面表示の同期",()=>{
+  assert(VERSION==="3.992");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -6882,6 +6885,11 @@ function runTests(){
   assert(feedback.toString().includes("observeFeedback"),"評価結果が学習されない");
   assert(captureExplicitCorrection.toString().includes("learnCorrection"),"明示訂正が学習されない");
   assert(core.status().updatesModelWeights===false,"モデル重み更新を誤表示している");
+ });
+
+ test("自己学習は初期状態で自動起動し、明示的なOFF設定を保持",()=>{
+  assert(selfLearning.autoStart===true,"自律学習の初期設定がONではない");
+  assert(toggleSelfLearning.toString().includes("selfLearning.autoStart=selfLearning.enabled"),"ユーザーのON/OFF設定が永続化されない");
  });
 
  test("学習候補配列",()=>{
@@ -8311,15 +8319,15 @@ function init(){
   speechSynthesis.onvoiceschanged=loadVoices;
  }
 
- /* 自律学習の初期準備：今回のユーザー指示を反映して初回のみ自動開始。
-    以後ユーザーがOFFにした設定は次回起動でも尊重する。 */
+ /* 自律学習は初期状態で有効。ユーザーがチャット機能としてOFFにした場合だけ次回起動でも停止する。
+    調査は画面表示中かつ会話・音声操作が90秒以上ないときだけ実行し、個人情報を候補から除外する。 */
  resetDailyLearningCount();
- /* 自律学習の自動起動・大量キュー登録を停止。設定は保持し、起動時は実行しない。 */
- clearTimeout(selfLearningTimer);
- selfLearningPaused=true;
+ selfLearning.enabled=selfLearning.autoStart!==false;
+ selfLearningPaused=!selfLearning.enabled;
  if(selfLearning.enabled){
-  selfLearning.enabled=false;
-  persistSelfLearning();
+  resumeSelfLearning();
+ }else{
+  clearTimeout(selfLearningTimer);
  }
 
  if(previousModelCrash){
