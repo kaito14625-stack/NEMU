@@ -122,3 +122,12 @@ assert.ok(html.includes("【かんたん確認①】"), "weather instructions sh
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
 assert.ok(html.includes("const VERSION=\"3.997\""), "NEMU TEST version should be synchronized");
+
+
+// Administrative-area weather resolution must be integrated into the chat weather path.
+assert.ok(html.includes('nemu-weather-location-core-v1.js?v=20261230-1'), "weather location core must load before the chat logic");
+assert.ok(html.includes("NEMU_WEATHER_LOCATION_CORE_1"), "chat weather resolver must use the location core");
+assert.ok(html.includes("const administrativeArea=locationCore?.resolveAdministrativeArea(raw)"), "prefectures and regions must resolve without city geocoding");
+assert.ok(html.includes("const prepared=locationCore?.prepareQuery(raw,context)"), "prefecture-qualified city names must be normalized before geocoding");
+assert.ok(html.includes("const core=window.NEMU_WEATHER_LOCATION_CORE_1;"), "chat place extraction must use the location core");
+assert.ok(html.includes('const VERSION="3.998"'), "NEMU TEST version should be synchronized after weather resolver changes");
