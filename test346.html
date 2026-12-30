@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1002</title>
+<title>NEMU TEST · 3.1003</title>
 
 <style>
 *{box-sizing:border-box}
@@ -1509,7 +1509,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1002";
+const VERSION="3.1003";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3188,24 +3188,7 @@ async function research(query){
    uniqueResults.push({...item,verification:"single_source",informationType:"reference"});
   }
 
-  /* 百科事典に加え、公開ニュース検索から現在の報道を補う。公開日と取得日を分離する。 */
-  try{
-   const info=window.NEMU_LIVING_INFO_1;
-   if(info?.fetchBriefing){
-    const briefing=await info.fetchBriefing({region:q,limit:6,timeoutMs:12000});
-    for(const item of briefing.items||[]){
-     const key=normalizeText(item.title);
-     if(!key||seen.has(key)||!item.summary)continue;
-     seen.add(key);
-     uniqueResults.push({
-      title:item.title,summary:item.summary,source:item.link,
-      sourceName:(item.source||"ニュース配信元")+"（公開記事）",
-      publishedAt:item.publishedAt||null,retrievedAt:briefing.fetchedAt||date(),
-      verification:"publication",informationType:"current-report"
-     });
-    }
-   }
-  }catch(newsError){console.warn("Supplemental public web search unavailable",newsError);}
+  /* 一般の事実調査へニュース一覧を混ぜない。ニュースは明示依頼専用ルートで取得する。 */
   if(!uniqueResults.length){
    $("searchStatus").textContent="関連する公開情報を確認できませんでした";
    return [];
@@ -4156,9 +4139,17 @@ async function sendMessage(){
    if(localKnowledge.length&&localKnowledge[0].score>=55)sources=localKnowledge.slice(0,3);
   }
 
-  if(!contextShare&&!directReply&&!memoryReply&&!sources.length){
+  if(!contextShare&&!directReply&&!memoryReply&&!sources.length&&!decision.research){
    if(!localKnowledge.length)localKnowledge=findKnowledge(text);
    if(localKnowledge.length&&localKnowledge[0].score>=30)sources=localKnowledge.slice(0,3);
+  }
+
+  /* 外部確認が必要な質問で資料が取れない場合、モデルの記憶だけで事実を補完しない。 */
+  if(!reply&&decision.research&&!sources.length){
+   reply="ごめんね。今回は確認できる資料を取得できなかったため、事実として断定できないよ。検索に成功したふりをせず、情報を確認できる状態になってから答えるね。";
+  }
+  if(!reply&&isFacilityExistenceQuestion(text)&&sources[0]?.verification!=="name-and-location-match"){
+   reply="その施設が指定された地名に実在することは、今の検索結果では確認できなかったよ。地図データに見つからないことは不存在の証明ではないけれど、「ある」とは断定できない。公式サイトや別表記も確認する必要があるよ。";
   }
 
   casualConversation=!!diagnosticReply||!!directReply||!!memoryReply||!!empathyReply||isCasualConversation(text,sources);
