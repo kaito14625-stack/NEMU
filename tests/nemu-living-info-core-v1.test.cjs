@@ -72,3 +72,12 @@ assert.ok(html.includes("const newsIntent="));
 assert.ok(html.includes("info.filterByRegion(items,region)"));
 assert.ok(html.includes("info.selectBriefing(fetched"));
 assert.ok(html.includes("weatherCurrentLocationButton"));
+
+const extendedAdvice = info.weatherAdvice({ daily: {
+ precipitation_probability_max: [10], temperature_2m_max: [22], temperature_2m_min: [12],
+ wind_speed_10m_max: [45], uv_index_max: [8], snowfall_sum: [4]
+} });
+assert.equal(extendedAdvice.length, 3);
+assert.ok(extendedAdvice.some(x => x.includes("風が強く")));
+assert.ok(extendedAdvice.some(x => x.includes("紫外線")));
+assert.ok(extendedAdvice.some(x => x.includes("雪が積もる")));
