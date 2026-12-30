@@ -6,8 +6,8 @@
  const KEY="nemu_knowledge_ledger_v1";
  const GLOBAL="NEMU_KNOWLEDGE_LEDGER_1";
  const CATEGORIES=["fact","preference","procedure","correction","hypothesis","time-sensitive"];
- const clean=(v,n=600)=>String(v??"").replace(/[\\u0000-\\u001f\\u007f]/g," ").replace(/\\s+/g," ").trim().slice(0,n);
- const norm=v=>clean(v,1200).toLocaleLowerCase("ja-JP").replace(/[\\s　。、．，・「」『』【】（）()［］!?！？:：;；]/g,"");
+ const clean=(v,n=600)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,n);
+ const norm=v=>clean(v,1200).toLocaleLowerCase("ja-JP").replace(/[\s　。、．，・「」『』【】（）()［］!?！？:：;；]/g,"");
  const defaults=()=>({schemaVersion:1,records:[],updatedAt:""});
  function read(){
   try{const x=JSON.parse(localStorage.getItem(KEY)||"null");if(!x||x.schemaVersion!==1)return defaults();return {...defaults(),...x,records:Array.isArray(x.records)?x.records.slice(-300):[]};}
@@ -81,7 +81,7 @@
    const stamp=x.updatedAt?x.updatedAt.slice(0,10):"日付不明";
    lines.push("- ["+x.category+"] "+x.topic+"： "+x.content+"（出所："+x.source+"／更新："+stamp+"／確信度目安："+Math.round((x.confidence||0)*100)+"%）。文脈が一致する場合のみ使用し、時点依存情報は最新性を確認する。");
   }
-  return lines.join("\\n");
+  return lines.join("\n");
  }
  function status(){
   const counts={};for(const c of CATEGORIES)counts[c]=0;
