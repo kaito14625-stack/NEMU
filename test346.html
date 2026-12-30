@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1035</title>
+<title>NEMU TEST · 3.1036</title>
 
 <style>
 *{box-sizing:border-box}
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1035";
+const VERSION="3.1036";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -5114,13 +5114,18 @@ function scheduleWakeWordRecognition(delay=800){
  },delay);
 }
 
+function normalizeVoiceCommandText(value){
+ return String(value||"").normalize("NFKC").toLowerCase().replace(/[\s　、。！？!?.,:：!！「」『』（）()]/g,"");
+}
 function isVoiceConversationStartCommand(value){
- const text=String(value||"").normalize("NFKC").replace(/[\s　、。！？!?.,:：!！]/g,"");
- return /^(?:音声(?:会話|対話)(?:を)?(?:開始|始めて|スタート)(?:してください|して|お願いします|ください|します|する)?|音声モード(?:を)?開始(?:してください|して|お願いします|ください|します|する)?)$/.test(text);
+ const text=normalizeVoiceCommandText(value);
+ /* iOS音声認識が語句を重複・付加して返しても開始命令を取りこぼさない。 */
+ return /(?:音声(?:会話|対話|通話)(?:を)?(?:開始|始めて|スタート)|音声モード(?:を)?開始)/.test(text);
 }
 function isVoiceConversationExitCommand(value){
- const text=String(value||"").normalize("NFKC").replace(/[\s　、。！？!?.,:：!！]/g,"");
- return /^(?:音声(?:会話|対話)(?:を)?(?:終了|終わり|終えて|やめて)(?:してください|して|お願いします|ください|します|する)?|音声モード(?:を)?終了(?:してください|して|お願いします|ください|します|する)?|会話モード終了|チャットに戻って)$/.test(text);
+ const text=normalizeVoiceCommandText(value);
+ /* 「音声通話を終了して」「会話終了」や認識結果の重複も終了命令として扱う。 */
+ return /(?:音声(?:会話|対話|通話)(?:を)?(?:終了|終わり|終えて|やめて)|音声モード(?:を)?終了|会話モード終了|会話終了|チャットに戻って)/.test(text);
 }
 function announceVoiceConversationExit(){
  if(!voiceConversationMode)return;
