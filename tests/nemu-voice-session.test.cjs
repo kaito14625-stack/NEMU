@@ -54,7 +54,7 @@ test("指定された初回開始から音声対話終了までの音声操作�
   const onend = mic.slice(mic.indexOf("recognition.onend=()=>"), mic.indexOf("};", mic.indexOf("recognition.onend=()=>")) + 2);
   const micButton = html.slice(html.indexOf('bind("micButton"'), html.indexOf('const voiceSelect=$("voiceSelect")'));
   assert.match(html, /音声(?:会話|対話).*開始/);
-  assert.match(html, /音声(?:会話|対話)(?:を)?(?:終了|終わり|終えて|やめて)/);
+  assert.match(html, /function isVoiceConversationExitCommand\(value\)/);
   assert.match(html, /const text="音声対話を終了します。"/);
   assert.match(dispatch, /pendingVoiceModeCommand="start"/);
   assert.match(dispatch, /pendingVoiceModeCommand="exit"/);
@@ -120,4 +120,13 @@ test("開始・終了案内は音声キューを自分でcancelせず、解錠�
   assert.match(exit, /音声対話を終了します。/);
   assert.match(exit, /speechSynthesis\.resume\?\.\(\);play\(\)/);
   assert.doesNotMatch(exit, /speechSynthesis\.cancel\(\)/);
+});
+
+
+test("音声コマンドはiOSの誤認識・重複・言い換えでも終了操作として認識する", () => {
+  const commands = html.slice(html.indexOf("function normalizeVoiceCommandText"), html.indexOf("function announceVoiceConversationExit"));
+  assert.match(commands, /音声(?:会話\|対話\|通話)/);
+  assert.match(commands, /会話終了/);
+  assert.match(commands, /normalize\("NFKC"\)/);
+  assert.match(commands, /return \/\(\?:音声/);
 });
