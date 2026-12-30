@@ -972,9 +972,17 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
   <div style="display:flex;gap:6px">
    <input id="weatherLocation" type="text" placeholder="例：尼崎市" style="flex:1;min-width:0">
    <button id="weatherFetchButton" type="button">天気を取得</button>
+   <button id="weatherCurrentLocationButton" type="button">現在地</button>
   </div>
   <div id="weatherStatus" class="panel-text" aria-live="polite"></div>
   <div id="weatherContent"></div>
+  <div style="margin-top:14px;border-top:1px solid #ffffff22;padding-top:12px">
+   <h3>📰 国内ニュース</h3>
+   <p class="panel-text">NHKニュースの見出しを取得します。記事の全文ではなく、見出し・概要・配信元へのリンクを表示します。</p>
+   <div class="panel-actions"><button id="newsFetchButton" type="button">ニュースを更新</button></div>
+   <div id="newsStatus" class="panel-text" aria-live="polite"></div>
+   <div id="newsContent"></div>
+  </div>
  </div>
 </section>
 
@@ -1486,6 +1494,7 @@ function calculateEngineeringFormula(id,values={}){
 }
 
 </script>
+<script src="./nemu-living-info-core-v1.js?v=20261230-1"></script>
 <script src="./nemu-living-core-v3.js?v=20261230-1"></script>
 <script src="./nemu-living-memory-core-v3.js?v=20261230-1"></script>
 <script src="./nemu-living-skill-core-v3.js?v=20261230-1"></script>
@@ -5034,6 +5043,65 @@ async function fetchWeather(){
  try{await fetchWeatherForPlace(place,"");}
  catch(error){console.warn("NEMU weather:",error);}
 }
+async function fetchWeatherAtCurrentLocation(){
+ const button=$("weatherCurrentLocationButton"),status=$("weatherStatus");
+ if(!navigator.geolocation){if(status)status.textContent="このブラウザでは現在地を取得できません。地域名を入力してください。";return;}
+ if(button)button.disabled=true;
+ if(status)status.textContent="現在地の利用許可を確認しています…";
+ try{
+  const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:false,timeout:12000,maximumAge:600000}));
+  const latitude=Number(position.coords.latitude),longitude=Number(position.coords.longitude);
+  if(!Number.isFinite(latitude)||!Number.isFinite(longitude))throw Error("現在地の座標を取得できませんでした");
+  const params=new URLSearchParams({
+   latitude:String(latitude),longitude:String(longitude),
+   daily:"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset",
+   current:"temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m",
+   timezone:"auto",forecast_days:"16"
+  });
+  const response=await fetchTimeout("https://api.open-meteo.com/v1/forecast?"+params.toString(),{headers:{Accept:"application/json"},cache:"no-store"});
+  if(!response.ok)throw Error("天気予報を取得できません（HTTP "+response.status+"）");
+  const data=await response.json();
+  if(!data.current||!data.daily?.time?.length)throw Error("予報データの形式が想定と異なります");
+  lastWeatherData={place:"現在地周辺",requestedPlace:"現在地",coordinates:{latitude,longitude},data,receivedAt:new Date().toISOString()};
+  renderWeather(lastWeatherData);
+  if(status)status.textContent="現在地周辺の予報を取得しました · "+new Date().toLocaleString("ja-JP")+"（座標は保存しません）";
+ }catch(error){
+  const reason=error?.code===1?"位置情報の利用が許可されませんでした":error?.code===2?"現在地を特定できませんでした":error?.code===3?"位置情報の取得がタイムアウトしました":String(error.message||error);
+  if(status)status.textContent="現在地の天気を取得できませんでした："+reason;
+ }finally{if(button)button.disabled=false;}
+}
+function renderNewsBriefing(items){
+ const box=$("newsContent");if(!box)return;
+ box.replaceChildren();
+ if(!Array.isArray(items)||!items.length){box.textContent="現在表示できるニュースはありません。";return;}
+ const info=window.NEMU_LIVING_INFO_1;
+ items.forEach(item=>{
+  const card=document.createElement("article");card.className="card-item";
+  const heading=document.createElement("strong");heading.textContent=item.title;
+  const meta=document.createElement("p");meta.className="panel-text";
+  const published=item.publishedAt?new Date(item.publishedAt).toLocaleString("ja-JP"):"配信時刻不明";
+  meta.textContent=(item.category==="safety"?"⚠️ 防災・安全":item.category==="transport"?"🚆 交通":item.category==="economy"?"📈 経済":item.category==="science"?"🔬 科学・技術":"📰 一般")+" · "+published;
+  card.append(heading,meta);
+  if(item.summary){const summary=document.createElement("p");summary.textContent=item.summary;card.append(summary);}
+  const link=document.createElement("a");link.href=item.link;link.target="_blank";link.rel="noopener noreferrer";link.textContent="配信元の記事を開く";link.style.color="#9ee3ff";link.style.fontSize="11px";card.append(link);
+  box.append(card);
+ });
+}
+async function fetchNewsBriefing(){
+ const button=$("newsFetchButton"),status=$("newsStatus");
+ if(button)button.disabled=true;
+ if(status)status.textContent="NHKニュースの配信情報を取得しています…";
+ try{
+  const info=window.NEMU_LIVING_INFO_1;
+  if(!info)throw Error("生活情報コアが読み込まれていません");
+  const items=await info.fetchFeed(info.feeds[0],{limit:8,timeoutMs:12000});
+  renderNewsBriefing(items);
+  if(status)status.textContent=items.length+"件 · NHKニュース・総合 · "+new Date().toLocaleString("ja-JP")+" に取得";
+ }catch(error){
+  if(status)status.textContent="ニュースを取得できませんでした："+String(error.message||error)+"。配信元サイトから直接確認できます。";
+  const box=$("newsContent");if(box){box.replaceChildren();const link=document.createElement("a");link.href="https://www3.nhk.or.jp/news/";link.target="_blank";link.rel="noopener noreferrer";link.textContent="NHKニュースを開く";link.style.color="#9ee3ff";box.append(link);}
+ }finally{if(button)button.disabled=false;}
+}
 
 function weatherConversationSummary(result,targetDate){
  const d=result.data.daily;
@@ -5155,6 +5223,11 @@ function renderWeather(result){
   p.textContent="最高 "+daily.temperature_2m_max[i]+"°C / 最低 "+daily.temperature_2m_min[i]+"°C · 降水確率 "+(daily.precipitation_probability_max?.[i]??"—")+"%";
   item.append(line,p);box.append(item);
  });
+ const info=window.NEMU_LIVING_INFO_1;
+ if(info&&typeof info.weatherAdvice==="function"){
+  const advice=info.weatherAdvice(data);
+  if(advice.length){const note=document.createElement("div");note.className="card-item";const label=document.createElement("strong");label.textContent="🌱 今日の生活アドバイス";note.append(label);advice.forEach(value=>{const p=document.createElement("p");p.textContent=value;note.append(p);});box.append(note);}
+ }
  const credit=document.createElement("small");
  credit.textContent="Weather data by Open-Meteo · 予報は更新される場合があります";
  box.append(credit);
@@ -7964,6 +8037,8 @@ function init(){
  bind("addTaskButton",addTask);
  bind("addAlarmButton",addAlarm);
  bind("weatherFetchButton",fetchWeather);
+ bind("weatherCurrentLocationButton",fetchWeatherAtCurrentLocation);
+ bind("newsFetchButton",fetchNewsBriefing);
  const savedWeatherLocation=safeRead(WEATHER_LOCATION_KEY,"");
  if($("weatherLocation"))$("weatherLocation").value=savedWeatherLocation||"";
  if($("alarmDate")){const now=new Date();$("alarmDate").value=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");}
