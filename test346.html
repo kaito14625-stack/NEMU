@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1039</title>
+<title>NEMU TEST · 3.1040</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1039</footer>
+<footer>NEMU TEST · 3.1040</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1039";
+const VERSION="3.1040";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2939,7 +2939,7 @@ function classifyIntent(text){
  const task=/(してほしい|してください|してくれる|手伝って|手伝えますか|協力して|サポートして|一緒に.{0,16}(?:考え|設計|作|進め)|設計したい|作りたい|進めたい|相談したい|計画して|作って|直して|修正して|まとめて|説明して|教えて|比較して|考えて|調べて|覚えておいて|記録して|予定|リマインド|タスク|やること|TODO)/.test(t);
  const creative=/(アイデア|案を出して|物語|文章を作って|ネーミング|創作|デザイン案|想像して)/.test(t);
  const freshness=/(最新情報|最新の|現在の|今日の天気|今日のニュース|今週のニュース|速報|株価|為替|相場|現在価格|営業時間|運行状況)/.test(t);
- const factual=isFacilityExistenceQuestion(t)||freshness||/(について教えて|について知りたい|とは何|とは？|とは|って何|って誰|ってどんな|誰ですか|何ですか|何者|どんな人|どんなもの|どういう仕組み|なぜ起き|どうして起き|いつ生まれ|いつ起き|何年に|何世紀|何歳|何人|いくら|何円|何キロ|何kg|何メートル|どこの国|どこにある|歴史を教えて|仕組みを教えて|根拠|出典)/.test(t);
+ const factual=isFacilityExistenceQuestion(t)||freshness||/(調べて|検索して|確認して|出典|根拠|JIS|ISO|規格|法令|基準|メーカー仕様|カタログ|定格|許容値|について教えて|について知りたい|とは何|とは？|とは|って何|って誰|ってどんな|誰ですか|何ですか|何者|どんな人|どんなもの|どういう仕組み|なぜ起き|どうして起き|いつ生まれ|いつ起き|何年に|何世紀|何歳|何人|いくら|何円|何キロ|何kg|何メートル|どこの国|どこにある|歴史を教えて|仕組みを教えて)/.test(t);
  const question=/[？?]$/.test(t)||/(教えて|知りたい|どう思う|なぜ|どうして|いつ|どこ|誰|何が|何を|どれ|どっち)/.test(t);
  const inheritedResearch=followup&&!!lastResearchTopic&&/(なぜ|どうして|詳しく|もっと|その後|いつ|どこ|誰|何)/.test(t);
  let type="conversation";
@@ -2968,7 +2968,7 @@ function classifyIntent(text){
  const actionableSignals=intentSignals.filter(x=>["technical","task","advice","creative","factual","question"].includes(x));
  const multiIntent=actionableSignals.length>=2;
  const confidence=t?Math.min(.96,.58+Math.min(4,intentSignals.length)*.08):0;
- return {type,research:(factual||inheritedResearch)&&!emotional&&!contextShare&&!technical,followup,emotional,contextShare,technical,advice,task,creative,greeting,farewell,gratitude,acknowledgement,question,intents:intentSignals,actionableIntents:actionableSignals,multiIntent,confidence};
+ return {type,research:(factual||inheritedResearch)&&!emotional&&!contextShare,followup,emotional,contextShare,technical,advice,task,creative,greeting,farewell,gratitude,acknowledgement,question,intents:intentSignals,actionableIntents:actionableSignals,multiIntent,confidence};
 }
 
 function isCasualConversation(text,sources=[]){
@@ -4865,10 +4865,10 @@ const NEMU_SPEECH_READING_RULES=Object.freeze([
  ["昇降機","しょうこうき"],["巻上機","まきあげき"],["綱車","こうしゃ"],["軸受","じくうけ"],
  ["玉掛け","たまがけ"],["吊り荷","つりに"],["吊荷","つりに"],
  ["尼崎市","あまがさきし"],["尼崎","あまがさき"],["兵庫県","ひょうごけん"],["大阪府","おおさかふ"],
+ ["軸受寿命","じくうけじゅみょう"],["転がり軸受","ころがりじくうけ"],
  ["軸方向","じくほうこう"],["径方向","けいほうこう"],["周方向","しゅうほうこう"],
  ["曲げ応力","まげおうりょく"],["せん断応力","せんだんおうりょく"],["応力集中","おうりょくしゅうちゅう"],
  ["許容応力","きょようおうりょく"],["降伏点","こうふくてん"],["疲労限度","ひろうげんど"],
- ["軸受寿命","じくうけじゅみょう"],["転がり軸受","ころがりじくうけ"],
  ["JIS","ジェイアイエス"],["ISO","アイエスオー"],["API","エーピーアイ"],
  ["M42","エムよんじゅうに"],["N·mm","ニュートンミリメートル"],["N・mm","ニュートンミリメートル"],
  ["N·m","ニュートンメートル"],["N・m","ニュートンメートル"],["mm²","平方ミリメートル"],["mm³","立方ミリメートル"],
