@@ -44,3 +44,10 @@ const duplicate = info.rankItems([
 assert.equal(duplicate.length,1);
 assert.equal(info.maxAgeHours("safety"),24);
 assert.equal(info.maxAgeHours("general"),72);
+
+const invalidEntity = info.parseRss('<rss><channel><item><title>異常文字 &#x110000; と &#99999999;</title><link>https://example.jp/entity</link><pubDate>Tue, 30 Dec 2026 09:00:00 +0900</pubDate></item></channel></rss>', "test");
+assert.equal(invalidEntity.length, 1);
+assert.match(invalidEntity[0].title, /�/);
+const atom = info.parseRss('<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Atomニュース</title><summary>要約</summary><link rel="alternate" href="https://example.jp/atom"/><updated>2026-12-30T09:00:00+09:00</updated></entry></feed>', "Atom");
+assert.equal(atom.length, 1);
+assert.equal(atom[0].link, "https://example.jp/atom");
