@@ -93,14 +93,14 @@
    actions:risk.requiresConfirmation?"外部への確定操作・破壊的操作は実行前に明示確認":"情報整理・計算・下書きまで。外部状態は勝手に変更しない",
    truth:"未実行の作業を完了と表現しない。根拠のない数値・規格・出典を作らない"
   };
-  return freeze({schema:"nemu.living.plan",schemaVersion:SCHEMA,coreVersion:VERSION,request:value,domain,complexity,confidence:domain==="general"?0.55:0.82,risk,steps,policy,createdAt:now()});
+  const category=domain==="engineering"?"academic":domain==="research"?"academic":domain;\n  return freeze({schema:"nemu.living.plan",schemaVersion:SCHEMA,coreVersion:VERSION,request:value,domain,category,complexity,confidence:domain==="general"?0.55:0.82,risk,steps,policy,createdAt:now()});
  }
  function renderPlan(plan) {
   if(!plan)return "";
   const steps=plan.steps.map((step,i)=>(i+1)+". "+step.label).join("\n");
   return [
    "【NEMU LIVING 3.0 実行方針】",
-   "担当領域："+plan.domain+"／依頼規模："+plan.complexity,
+   "担当領域："+plan.domain+"（大分類："+(plan.category||plan.domain)+"）／依頼規模："+plan.complexity,
    "処理順：\n"+steps,
    "安全・品質ルール："+plan.policy.truth,
    "記憶・プライバシー："+plan.policy.privacy,
@@ -130,7 +130,7 @@
   const d=makePlan("最新情報を調べて",{type:"task"});
   const tests=[
    {name:"雑談を会話領域へ分類",ok:a.domain==="conversation"},
-   {name:"機械設計を専門領域へ分類",ok:b.domain==="engineering"&&b.steps.some(x=>x.id==="calculate")},
+   {name:"機械設計を学術分野の専門領域へ分類",ok:b.domain==="engineering"&&b.category==="academic"&&b.steps.some(x=>x.id==="calculate")},
    {name:"破壊的操作に確認を要求",ok:c.risk.requiresConfirmation},
    {name:"調査依頼に検証工程を追加",ok:d.domain==="research"&&d.steps.some(x=>x.id==="verify")},
    {name:"既存データを自動移行しない",ok:b.policy.storage.includes("移行は明示的な検証なしに行わない")},
