@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1032</title>
+<title>NEMU TEST · 3.1033</title>
 
 <style>
 *{box-sizing:border-box}
@@ -4825,30 +4825,33 @@ function unlockNemuSpeechFromGesture(){
  if(nemuSpeechUnlockPending)return false;
  nemuSpeechUnlockPending=true;
  let completed=false;
- const finishUnlock=(failed=false)=>{
+ const finishUnlock=()=>{
   if(completed)return;
   completed=true;
   if(nemuSpeechUnlockTimer){clearTimeout(nemuSpeechUnlockTimer);nemuSpeechUnlockTimer=null;}
   nemuSpeechUnlockPending=false;
-  if(!failed)nemuSpeechGestureUnlocked=true;
-  speaking=false;finishMood();
-  window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();
+  nemuSpeechGestureUnlocked=true;
  };
  try{
-  /* 初回だけ発生する読み上げ解錠で「あ」を発声させると、マイク認識と音声セッションが競合する。
-     発音を伴わないゼロ幅文字のutteranceをタップ内でキュー登録し、音声認識へ音を混入させない。 */
-  const utterance=new SpeechSynthesisUtterance("\u200B");
+  /* iOS Safariではゼロ幅utteranceが完了せず、読み上げキューを塞ぐ場合がある。
+     空白utteranceを短時間だけ登録し、完了しない場合はタップ由来のキューを必ず破棄する。 */
+  const utterance=new SpeechSynthesisUtterance(" ");
   utterance.lang="ja-JP";utterance.volume=0;utterance.rate=1;
-  utterance.onend=()=>finishUnlock(false);
-  utterance.onerror=()=>finishUnlock(true);
-  nemuSpeechUnlockTimer=setTimeout(()=>finishUnlock(false),900);
+  utterance.onend=finishUnlock;
+  utterance.onerror=finishUnlock;
   window.speechSynthesis.speak(utterance);
-  /* speak()をユーザー操作内で受け付けた時点で解錠済みとして扱う。
-     iOSのonend未通知を待ち続けて開始案内が詰まることを防ぐ。 */
   nemuSpeechGestureUnlocked=true;
   try{window.speechSynthesis.resume?.();}catch(error){}
+  nemuSpeechUnlockTimer=setTimeout(()=>{
+   try{window.speechSynthesis.cancel();window.speechSynthesis.resume?.();}catch(error){}
+   finishUnlock();
+  },250);
   return true;
- }catch(error){finishUnlock(true);return false;}
+ }catch(error){
+  finishUnlock();
+  try{window.speechSynthesis.cancel();}catch(cancelError){}
+  return false;
+ }
 }
 function classifyVoiceEmotion(phrase){
  const t=String(phrase||"");
@@ -5025,6 +5028,9 @@ function startVoiceConversationGreeting(){
   if(voiceConversationMode&&voiceSessionActive)scheduleVoiceRecognitionRestart(350);
  };
  try{
+  /* 初回タップ時の解錠utteranceがiOSで残留しても、開始案内より前に必ず除去する。 */
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.resume?.();
   const utterance=new SpeechSynthesisUtterance("音声会話を開始します。");
   utterance.lang="ja-JP";utterance.volume=1;
   const selected=voices.find(v=>v.voiceURI===voice.voiceURI)||voices.find(v=>/^ja/i.test(v.lang));
