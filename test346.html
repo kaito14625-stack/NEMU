@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1014</title>
+<title>NEMU TEST · 3.1015</title>
 
 <style>
 *{box-sizing:border-box}
@@ -757,7 +757,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1014</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1015</p>
 </header>
 
 <section class="character-stage">
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1014</footer>
+<footer>NEMU TEST · 3.1015</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1014";
+const VERSION="3.1015";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4945,6 +4945,40 @@ function startVoiceRecognition(){
   return false;
  }
 }
+function startVoiceConversationGreeting(){
+ if(!voiceConversationMode||!voiceSessionActive)return false;
+ if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined"){
+  $("searchStatus").textContent="音声出力を利用できないため、音声認識を開始します。";
+  startVoiceRecognition();return false;
+ }
+ let settled=false;
+ const finish=(message)=>{
+  if(settled)return;settled=true;
+  speaking=false;finishMood();
+  window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();
+  if(message)$("searchStatus").textContent=message;
+  if(voiceConversationMode&&voiceSessionActive)scheduleVoiceRecognitionRestart(350);
+ };
+ try{
+  const utterance=new SpeechSynthesisUtterance("音声会話を開始します。");
+  utterance.lang="ja-JP";utterance.volume=1;
+  const selected=voices.find(v=>v.voiceURI===voice.voiceURI)||voices.find(v=>/^ja/i.test(v.lang));
+  if(selected)utterance.voice=selected;
+  utterance.onstart=()=>{
+   if(settled)return;
+   speaking=true;setMood("speaking");
+   window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声会話を開始します。");
+  };
+  utterance.onend=()=>finish();
+  utterance.onerror=()=>finish("音声出力を開始できなかったため、音声認識を続けます。");
+  /* 開始ボタンのユーザー操作ハンドラ内から同期的に実行する。 */
+  window.speechSynthesis.speak(utterance);
+  return true;
+ }catch(error){
+  finish("音声出力を開始できなかったため、音声認識を続けます。");
+  return false;
+ }
+}
 function setVoiceConversationMode(enabled){
  const next=!!enabled;
  if(next===voiceConversationMode)return;
@@ -4957,17 +4991,17 @@ function setVoiceConversationMode(enabled){
   voiceOn=true;
   voiceSilenceCount=0;
   syncVoiceOutputUI();
-  try{speechSynthesis?.cancel();speechSynthesis?.resume?.();}catch(error){}
   updateVoiceConversationUI();
   if(!recognition){
    voiceSessionActive=false;
-   $("searchStatus").textContent="このSafariでは音声認識APIが利用できません。チャットモードはそのまま利用できます。";
+   $("searchStatus").textContent="このSafariでは音声認識APIを利用できません。チャットモードはそのまま利用できます。";
    updateVoiceConversationUI();
    return;
   }
   $("searchStatus").textContent="音声会話に移行します。";
-  /* 起動フレーズをNEMU自身の声で返してから聞き取りを開始する。 */
-  if(window.speechSynthesis)speak("音声会話に移行します。");
+  /* iOS Safariでは開始操作のユーザー操作権限が残っている間に、単一の読み上げを直接キューへ登録する。
+     分割読み上げや先行cancel/resumeを挟まず、実際のonstart後にだけ口パクを開始する。 */
+  if(window.speechSynthesis)startVoiceConversationGreeting();
   else startVoiceRecognition();
  }else{
   voiceConversationMode=false;
