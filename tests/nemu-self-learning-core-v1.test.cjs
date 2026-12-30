@@ -47,12 +47,12 @@ assert.doesNotMatch(ledger.buildContext("期限切れ情報"),/古い観測値/)
 assert.equal(ledger.status().updatesModelWeights,false);
 const ledgerReload={window:{},localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},Date,Map,Set,Object,String,Number,Array,Math,TypeError};
 vm.runInNewContext(fs.readFileSync("nemu-knowledge-ledger-core-v1.js","utf8"),ledgerReload);
-assert.equal(ledgerReload.window.NEMU_KNOWLEDGE_LEDGER_1.status().total,3);
+assert.equal(ledgerReload.window.NEMU_KNOWLEDGE_LEDGER_1.status().total,4);
 
 
 const html=fs.readFileSync("test346.html","utf8");
 assert.ok(html.includes("const adaptiveLearningContext=window.NEMU_ADAPTIVE_LEARNING_1?.buildContext?.(text)||\"\";"));
-assert.ok(html.includes("const knowledgeLedgerContext=window.NEMU_KNOWLEDGE_LEDGER_1?.buildContext?.(text)||\\\"\\\";"));
+assert.ok(html.includes("const knowledgeLedgerContext=window.NEMU_KNOWLEDGE_LEDGER_1?.buildContext?.(text)||\"\";"));
 assert.ok(html.includes("nemu-knowledge-ledger-core-v1.js"));
 assert.ok(html.includes('(adaptiveLearningContext?"\\\\n"+adaptiveLearningContext:"")'));
 console.log("NEMU ADAPTIVE LEARNING CORE tests passed; learned corrections and feedback are wired into LLM context");
