@@ -68,6 +68,12 @@ assert.ok(html.includes("newsRegion"));
 assert.ok(html.includes("weatherCountryCode"));
 assert.ok(html.includes("timeout:30000"));
 assert.ok(html.includes("weatherCurrentLocationButton"));
+assert.ok(html.includes('return lines.join("\\n")'), "weather reply should use compact line breaks");
+assert.ok(html.includes('locationLabel=result.requestedPlace==="現在地"?"現在地"'), "current location label should be concise");
+assert.ok(html.includes('info.fetchBriefing({region:q,limit:6'), "general research should supplement encyclopedia sources with live web reports");
+assert.ok(html.includes("publishedAt:item.publishedAt||null"), "research should preserve article publication dates");
+assert.ok(html.includes("公開日："), "source context should distinguish publication dates");
+
 
 const extendedAdvice = info.weatherAdvice({ daily: {
  precipitation_probability_max: [10], temperature_2m_max: [22], temperature_2m_min: [12],
@@ -115,4 +121,4 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("const VERSION=\"3.992\""), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("const VERSION=\"3.993\""), "NEMU TEST version should be synchronized");
