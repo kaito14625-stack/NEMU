@@ -62,7 +62,16 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("const newsIntent="));
+assert.ok(html.includes("const newsIntent=isExplicitNewsRequest(text);"), "news routing requires an explicit request");
+const intentSandbox={window:{}};
+vm.runInNewContext("function isExplicitNewsRequest(value){\n const text=String(value||\"\").normalize(\"NFKC\").trim();\n if(!text)return false;\n const action=/(?:ニュース|今日の出来事|最新の出来事|地域のニュース|地元のニュース)\\s*(?:を|について)?\\s*(?:教えて|調べて|検索して|探して|見せて|まとめて|一覧にして|表示して|取得して|確認して)/;\n const request=/(?:今日|今週|最新|地域|地元)のニュース(?:は|が)?\\s*[？?]$/;\n return action.test(text)||request.test(text);\n}\\nfunction isFacilityExistenceQuestion(value){\n const text=String(value||\"\").normalize(\"NFKC\");\n return /(?:ホテル|旅館|宿泊施設|民宿|ホステル|hotel|inn|resort)/i.test(text)&&\n  /(?:ある|あります|存在|所在地|住所|どこ|どちら|にある|にあります|なの)/.test(text);\n}\\nfunction parseFacilityExistenceQuery(value){\n const text=String(value||\"\").normalize(\"NFKC\").trim();\n const nameMatch=text.match(/([^\\s、。？?「」『』]{2,40}?)(?:という)?(ホテル|旅館|宿泊施設|民宿|ホステル|hotel|inn|resort)/i);\n const name=nameMatch?(nameMatch[1].replace(/という$/,\"\")+nameMatch[2]).trim():\"\";\n let location=\"\";\n const after=text.match(/(?:ホテル|旅館|宿泊施設|民宿|ホステル)[^、。？?]{0,18}?(?:は|が)\\s*([^\\s、。？?]{2,24}?)(?:という(?:地名|場所|地域)|に(?:ある|あります|存在))/);\n if(after)location=after[1];\n return {name,location};\n}\\nwindow.news=isExplicitNewsRequest;window.facility=isFacilityExistenceQuestion;window.parse=parseFacilityExistenceQuery;",intentSandbox);
+assert.equal(intentSandbox.window.news("ニュースという単語の意味を話しているだけ"),false);
+assert.equal(intentSandbox.window.news("ニュースについて教えて"),true);
+assert.equal(intentSandbox.window.news("今日のニュースは？"),true);
+assert.equal(intentSandbox.window.news("今日はニュースの話題になった"),false);
+assert.equal(intentSandbox.window.facility("架空グランドホテルは青葉町という地名にある？"),true);
+assert.deepEqual(JSON.parse(JSON.stringify(intentSandbox.window.parse("架空グランドホテルは青葉町という地名にある？"))),{name:"架空グランドホテル",location:"青葉町"});
+\nassert.ok(html.includes("async function verifyFacilityExistence(query)"));\nassert.ok(html.includes("verification:\"not-confirmed\""));\nassert.ok(html.includes("【施設実在確認の厳格ルール】");
 assert.ok(html.includes("info.fetchBriefing({region"));
 assert.ok(html.includes("newsRegion"));
 assert.ok(html.includes("weatherCountryCode"));
@@ -121,7 +130,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("const VERSION=\"3.1001\""), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("const VERSION=\"3.1002\""), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
@@ -130,4 +139,4 @@ assert.ok(html.includes("NEMU_WEATHER_LOCATION_CORE_1"), "chat weather resolver 
 assert.ok(html.includes("const administrativeArea=locationCore?.resolveAdministrativeArea(raw)"), "prefectures and regions must resolve without city geocoding");
 assert.ok(html.includes("const prepared=locationCore?.prepareQuery(raw,context)"), "prefecture-qualified city names must be normalized before geocoding");
 assert.ok(html.includes("const core=window.NEMU_WEATHER_LOCATION_CORE_1;"), "chat place extraction must use the location core");
-assert.ok(html.includes('const VERSION="3.1001"'), "NEMU TEST version should be synchronized after weather resolver changes");
+assert.ok(html.includes('const VERSION="3.1002"'), "NEMU TEST version should be synchronized after weather resolver changes");
