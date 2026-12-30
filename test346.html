@@ -5179,6 +5179,34 @@ async function handleLifeCommand(message){
   }
  }
 
+ const newsIntent=/(ニュース|今日の出来事|最新の出来事|地域のニュース|地元のニュース)/.test(text);
+ if(newsIntent){
+  try{
+   const info=window.NEMU_LIVING_INFO_1;
+   if(!info)throw Error("生活情報コアが読み込まれていません");
+   const fetched=await info.fetchFeed(info.feeds[0],{limit:30,timeoutMs:12000});
+   let items=info.selectBriefing(fetched,{explicitRequest:true,limit:20});
+   const regionCandidates=weatherPlaceCandidates(text).filter(value=>!/(ニュース|出来事|地域情報|地元|今日|最新|教えて)/.test(value));
+   const region=regionCandidates[0]||safeRead(WEATHER_LOCATION_KEY,"");
+   if(region){
+    const local=info.filterByRegion(items,region);
+    if(!local.length)return "NHK総合ニュースの新しい見出しから「"+region+"」に関係する記事を見つけられなかったよ。地域の全ニュースを網羅する配信ではないので、地域局の情報も確認してね。NHK京都：https://www.nhk.or.jp/kyoto/";
+    items=local;
+   }
+   const category=info.classify(text);
+   if(category!=="general")items=items.filter(item=>item.category===category);
+   if(!items.length)return "指定した分野の新しいニュースは見つからなかったよ。別のキーワードでもう一度調べられるよ。";
+   const label=region||"全国";
+   const lines=items.slice(0,5).map((item,index)=>{
+    const published=item.publishedAt?new Date(item.publishedAt).toLocaleString("ja-JP"):"時刻不明";
+    return (index+1)+". "+item.title+"（"+published+"）\n"+item.link;
+   });
+   return "【"+label+"のニュース／NHK配信情報】\n"+lines.join("\n\n")+"\n取得："+new Date().toLocaleString("ja-JP")+"。地域ニュースを網羅するものではないため、必要に応じて自治体・地域局の公式情報も確認してね。";
+  }catch(error){
+   return "ニュースを取得できなかったよ："+String(error.message||error)+"。配信元のNHKニュースサイトからも確認できるよ：https://www3.nhk.or.jp/news/";
+  }
+ }
+
  const alarmIntent=/(アラーム|目覚まし|起こして|起床|リマインド)/.test(text);
  if(!alarmIntent)return null;
  if(/一覧|登録|設定|予定|確認|何件|何時|ある[？?]?\s*$/.test(text)&&!/(に設定|にして|セット|起こして)/.test(text)){
