@@ -4901,6 +4901,7 @@ function startVoiceRecognition(){
   return true;
  }catch(error){
   voiceRecognitionStarting=false;
+  voiceSessionActive=false;
   $("searchStatus").textContent="音声認識を再開できませんでした。マイクボタンを押して再開してください。";
   updateVoiceConversationUI();
   return false;
