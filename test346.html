@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1008</title>
+<title>NEMU TEST · 3.1009</title>
 
 <style>
 *{box-sizing:border-box}
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1008";
+const VERSION="3.1009";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4952,8 +4952,10 @@ function setVoiceConversationMode(enabled){
    updateVoiceConversationUI();
    return;
   }
-  $("searchStatus").textContent="NEMUとの音声会話を開始するよ。話しかけてね。";
-  startVoiceRecognition();
+  $("searchStatus").textContent="音声会話に移行します。";
+  /* 起動フレーズをNEMU自身の声で返してから聞き取りを開始する。 */
+  if(window.speechSynthesis)speak("音声会話に移行します。");
+  else startVoiceRecognition();
  }else{
   voiceConversationMode=false;
   voiceSessionActive=false;
@@ -4972,7 +4974,9 @@ function setVoiceConversationMode(enabled){
 
 function parseWakeWordTranscript(value){
  const text=String(value||"").normalize("NFKC").trim();
- const match=text.match(/^(?:hey[\s,、。!！-]*nemu|ヘイ[\s、。!！-]*ネム|ねえ[、。!！\s-]*ネム)[、。,:：!！\s-]*(.*)$/i);
+ const direct=text.match(/^音声会話(?:を)?開始(?:して|します|する)?[、。,:：!！\\s-]*(.*)$/);
+ if(direct)return {detected:true,command:String(direct[1]||"").trim()};
+ const match=text.match(/^(?:hey[\\s,、。!！-]*nemu|ヘイ[\\s、。!！-]*ネム|ねえ[、。!！\\s-]*ネム)[、。,:：!！\\s-]*(.*)$/i);
  return match?{detected:true,command:String(match[1]||"").trim()}:{detected:false,command:""};
 }
 function scheduleWakeWordRecognition(delay=800){
@@ -5443,7 +5447,9 @@ async function handleLifeCommand(message){
    const info=window.NEMU_LIVING_INFO_1;if(!info?.fetchBriefing)throw Error("生活情報コアが読み込まれていません");
     const region=extractNewsRegion(text)||"日本";
    const result=await info.fetchBriefing({region,limit:8,timeoutMs:16000});
-   const lines=result.items.slice(0,5).map((item,index)=>{const published=item.publishedAt?new Date(item.publishedAt).toLocaleString("ja-JP"):"時刻不明";return (index+1)+". "+item.title+"（"+published+"／"+item.source+"）\n"+item.link;});
+   const lines=result.items.slice(0,6).map((item,index)=>{const published=item.publishedAt?new Date(item.publishedAt).toLocaleString("ja-JP"):"配信時刻不明";const detail=String(item.summary||"").trim();
+     const usefulDetail=detail&&detail!==item.title?detail.slice(0,360):"配信元RSSに本文要約が含まれていません。記事本文は配信元で確認できます.";
+     return (index+1)+". "+item.title+"\n概要："+usefulDetail+"\n配信："+published+"／"+(item.source||"配信元不明")+"\n記事："+item.link;});
    safeWrite("nemu_news_last_fetch_at",new Date().toISOString());safeWrite("nemu_news_last_region",region);
    return "【"+region+"のニュース】\n"+lines.join("\n\n")+"\n取得元："+result.feedsUsed.join(" / ")+"。"+(result.failures.length?"一部の配信元は取得できず、取得可能なソースで補完したよ。":"");
   }catch(error){return "ニュースを取得できなかったよ："+String(error.message||error)+"。Google ニュースからも確認できるよ：https://news.google.com/";}
