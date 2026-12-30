@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1023</title>
+<title>NEMU TEST · 3.1024</title>
 
 <style>
 *{box-sizing:border-box}
@@ -757,7 +757,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1023</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1024</p>
 </header>
 
 <section class="character-stage">
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1023</footer>
+<footer>NEMU TEST · 3.1024</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1023";
+const VERSION="3.1024";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4795,6 +4795,19 @@ function loadVoices(){
 }
 
 let nemuVoiceGeneration=0;
+let nemuSpeechGestureUnlocked=false;
+function unlockNemuSpeechFromGesture(){
+ if(nemuSpeechGestureUnlocked||!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined")return nemuSpeechGestureUnlocked;
+ try{
+  const unlockUtterance=new SpeechSynthesisUtterance("NEMU");
+  unlockUtterance.lang="ja-JP";unlockUtterance.volume=0;unlockUtterance.rate=10;
+  unlockUtterance.onend=()=>{};unlockUtterance.onerror=()=>{};
+  window.speechSynthesis.speak(unlockUtterance);
+  window.speechSynthesis.resume?.();
+  nemuSpeechGestureUnlocked=true;
+  return true;
+ }catch(error){return false;}
+}
 function classifyVoiceEmotion(phrase){
  const t=String(phrase||"");
  if(/(危険|注意|警告|必ず|禁止|重大|安全|故障|異常)/.test(t))return "serious";
@@ -4952,7 +4965,7 @@ function startVoiceConversationGreeting(){
   startVoiceRecognition();return false;
  }
  let settled=false;
- let fallbackTimer=setTimeout(()=>finish("音声案内の完了を確認できなかったため、聞き取りを開始します。"),2200);
+ let fallbackTimer=setTimeout(()=>finish("音声案内の再生を確認できませんでした。聞き取りを再開します。"),10000);
  const finish=(message)=>{
   if(settled)return;settled=true;clearTimeout(fallbackTimer);
   speaking=false;finishMood();
@@ -5063,13 +5076,16 @@ function announceVoiceConversationExit(){
    const selected=voices.find(v=>v.voiceURI===voice.voiceURI)||voices.find(v=>/^ja/i.test(v.lang));
    if(selected)utterance.voice=selected;
    let closed=false;
-   let closeFallbackTimer=setTimeout(()=>close(),1800);
-   const close=()=>{if(closed)return;closed=true;clearTimeout(closeFallbackTimer);speaking=false;finishMood();window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();setVoiceConversationMode(false);};
+   let closeFallbackTimer=null;
+   const close=(watchdog=false)=>{if(closed)return;closed=true;if(closeFallbackTimer!==null)clearTimeout(closeFallbackTimer);speaking=false;finishMood();window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();if(watchdog)$("searchStatus").textContent="終了案内の再生を確認できなかったため、音声会話を終了しました。";setVoiceConversationMode(false);};
+   closeFallbackTimer=setTimeout(()=>close(true),10000);
    utterance.onend=close;utterance.onerror=close;
    speechSynthesis.speak(utterance);
   }catch(error){speaking=false;window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();setVoiceConversationMode(false);}
  }
 function armWakeWordFromGesture(event){
+ /* 初回のマイク許可タップを、iOS Safariの音声出力エンジンの解錠にも使う。 */
+ unlockNemuSpeechFromGesture();
  if(!wakeWordArmed||voiceConversationMode||!recognition||listening||voiceRecognitionStarting||speaking||sending)return;
  const target=event?.target;
  if(target?.closest?.("input,textarea,button,select,a,[contenteditable='true']"))return;
