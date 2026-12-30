@@ -3127,7 +3127,7 @@ function isExplicitNewsRequest(value){
  const text=String(value||"").normalize("NFKC").trim();
  if(!text)return false;
  const action=/(?:ニュース|今日の出来事|最新の出来事|地域のニュース|地元のニュース)\s*(?:一覧(?:を|に)?|を|について)?\s*(?:教えて|調べて|検索して|探して|見せて|まとめて|一覧にして|表示して|取得して|確認して|見たい)/;
- const request=/(?:今日|今週|最新|地域|地元)のニュース(?:は|が)?\s*[？?]?$/||/^[一-龯ぁ-んァ-ヶーA-Za-z0-9・ー-]{1,18}のニュース(?:は|が)?\s*[？?]?$/;
+ const request=/^(?:(?:今日|今週|最新|地域|地元)のニュース|[一-龯ぁ-んァ-ヶーA-Za-z0-9・ー-]{1,18}のニュース)(?:は|が)?\\s*[？?]?$/;
  return action.test(text)||request.test(text);
 }
 function isFacilityExistenceQuestion(value){
