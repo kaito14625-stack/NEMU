@@ -20,6 +20,11 @@ assert.equal(catalog.status().sideEffects, false);
   assert.equal(engineering.skill, "engineering");
   assert.match(engineering.value.promptContext, /単位/);
 
+  const academic = await core.invoke("線形代数の固有値と量子力学の基礎を説明して");
+  assert.equal(academic.ok, true);
+  assert.equal(academic.skill, "academic");
+  assert.match(academic.value.promptContext, /定義/);
+
   const research = await core.invoke("公式情報を調べて出典を確認して");
   assert.equal(research.ok, true);
   assert.equal(research.skill, "research");
