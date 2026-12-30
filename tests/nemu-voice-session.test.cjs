@@ -64,7 +64,8 @@ test("指定された初回開始から音声対話終了までの音声操作�
   assert.ok(onend.indexOf('command==="start"') < onend.indexOf("setVoiceConversationMode(true)"));
   assert.ok(onend.indexOf('command==="exit"') < onend.indexOf("announceVoiceConversationExit()"));
   assert.match(micButton, /wakeWordListening=false/);
-  assert.match(micButton, /unlockNemuSpeechFromGesture\(\)/);
+  assert.match(micButton, /initialVoiceCommandWaiting=true/);
+  assert.doesNotMatch(micButton, /unlockNemuSpeechFromGesture\(\)/);
   assert.match(micButton, /recognition\.start\(\)/);
 });
 
