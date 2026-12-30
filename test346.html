@@ -5147,7 +5147,7 @@ async function handleLifeCommand(message){
   try{
    const info=window.NEMU_LIVING_INFO_1;if(!info?.fetchBriefing)throw Error("生活情報コアが読み込まれていません");
    let region=text.replace(/今日の出来事|最新の出来事|地域のニュース|地元のニュース|ニュース|今日|最新|地域|地元|を教えて|教えて|調べて|見せて|知りたい|お願い|ください|について/g," ").replace(/[のはがを？?！!。、「」『』]/g," ").replace(/\s+/g," ").trim();
-   if(!region)region=safeRead("nemu_news_last_region","日本")||"日本";
+   if(!region)region=safeRead("nemu_news_last_region",safeRead(WEATHER_LOCATION_KEY,"日本"))||"日本";
    const result=await info.fetchBriefing({region,limit:8,timeoutMs:16000});
    const lines=result.items.slice(0,5).map((item,index)=>{const published=item.publishedAt?new Date(item.publishedAt).toLocaleString("ja-JP"):"時刻不明";return (index+1)+". "+item.title+"（"+published+"／"+item.source+"）\n"+item.link;});
    safeWrite("nemu_news_last_fetch_at",new Date().toISOString());safeWrite("nemu_news_last_region",region);
@@ -8033,7 +8033,7 @@ function init(){
  bind("weatherFetchButton",fetchWeather);
  bind("weatherCurrentLocationButton",fetchWeatherAtCurrentLocation);
  bind("newsFetchButton",fetchNewsBriefing);
- if($("newsRegion"))$("newsRegion").value=safeRead("nemu_news_last_region","日本");
+ if($("newsRegion"))$("newsRegion").value=safeRead("nemu_news_last_region",safeRead(WEATHER_LOCATION_KEY,"日本"));
  if($("newsRegion"))$("newsRegion").addEventListener("keydown",e=>{if(e.key==="Enter")fetchNewsBriefing();});
  const savedWeatherLocation=safeRead(WEATHER_LOCATION_KEY,"");
  if($("weatherLocation"))$("weatherLocation").value=savedWeatherLocation||"";
