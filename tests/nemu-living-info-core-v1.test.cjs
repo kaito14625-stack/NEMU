@@ -76,6 +76,9 @@ vm.runInNewContext([newsFn,facilityFn,parseFn,"window.news=isExplicitNewsRequest
 assert.equal(intentSandbox.window.news("ニュースという単語の意味を話しているだけ"),false);
 assert.equal(intentSandbox.window.news("ニュースについて教えて"),true);
 assert.equal(intentSandbox.window.news("今日のニュースは？"),true);
+assert.equal(intentSandbox.window.news("今日のニュース"),true);
+assert.equal(intentSandbox.window.news("ニュース一覧を表示して"),true);
+assert.equal(intentSandbox.window.news("ニュースという言葉について教えて"),false);
 assert.equal(intentSandbox.window.news("今日はニュースの話題になった"),false);
 assert.equal(intentSandbox.window.facility("架空グランドホテルは青葉町という地名にある？"),true);
 assert.deepEqual(JSON.parse(JSON.stringify(intentSandbox.window.parse("架空グランドホテルは青葉町という地名にある？"))),{name:"架空グランドホテル",location:"青葉町"});
