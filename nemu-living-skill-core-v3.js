@@ -52,7 +52,7 @@
   return Object.freeze({selected,matches:Object.freeze(matches.slice(0,5)),fallback:!selected,reason:selected?"matched":"no-skill-match"});
  }
  async function invoke(query,context={},options={}){
-  const result=match(query,options);
+  const result=match(query,{...options,intent:options.intent||context.intent,domain:options.domain||context.domain});
   if(!result.selected)return Object.freeze({ok:false,fallback:true,reason:result.reason,skill:null,value:null});
   const skill=skills.get(result.selected.id);
   if(!skill||!skill.handler)return Object.freeze({ok:false,fallback:true,reason:"handler-unavailable",skill:result.selected.id,value:null});
