@@ -103,11 +103,11 @@ assert.doesNotMatch(html.slice(html.indexOf("function announceVoiceConversationE
 assert.doesNotMatch(html, /setTimeout\(\(\)=>\{if\(!closed&&voiceOn\)try\{speechSynthesis\.resume/, "voice exit should not schedule a delayed speech queue resume");
 assert.ok(!html.includes('bind("voiceModeButton",()=>setVoiceConversationMode(!voiceConversationMode));'), "voice button should not use a silent toggle");
 assert.ok(html.includes('announceVoiceConversationExit();')&&html.includes('else setVoiceConversationMode(true);'), "voice button should announce both entering and leaving voice mode");
-assert.ok(html.includes('utterance.onstart=()=>{speaking=true;setMood("speaking");window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声会話を終了します。");};'), "exit lip-sync should start only when the exit utterance actually starts");
+assert.ok(html.includes('utterance.onstart=()=>{if(generation!==nemuVoiceGeneration)return;speaking=true;setMood("speaking");window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声会話を終了します。");};'), "exit lip-sync should start only when the exit utterance actually starts");
 assert.ok(html.includes("音声会話を終了します。"), "NEMU should announce voice-session exit");
 assert.match(html, /function announceVoiceConversationExit\(\)\{[\s\S]{0,220}voiceOn=true;syncVoiceOutputUI\(\);[\s\S]{0,500}new SpeechSynthesisUtterance\("音声会話を終了します。"\)/, "voice exit must force output ON and queue the spoken exit announcement even if voice was OFF");
-assert.match(html, /utterance\.onend=close;utterance\.onerror=close;/, "voice exit must wait for the exit utterance completion callback");
-assert.match(html, /const close=\(\)=>\{[\s\S]{0,240}setVoiceConversationMode\(false\);\};/, "voice mode must end and turn output OFF from the utterance completion callback");
+assert.match(html, /utterance\.onend=\(\)=>close\(false\)/, "voice exit must wait for the exit utterance completion callback");
+assert.match(html, /const close=\(failed=false\)=>\{[\s\S]{0,400}setVoiceConversationMode\(false\);/, "voice mode must end and turn output OFF from the utterance completion callback");
 assert.ok(html.includes('utterance.lang="ja-JP";utterance.volume=1;'), "voice exit announcement should use audible full volume");
 assert.match(html, /function startVoiceConversationGreeting\(\)[\s\S]*?new SpeechSynthesisUtterance\("音声会話を開始します。"\)[\s\S]*?speechSynthesis\.speak\(utterance\)/, "voice conversation start should queue a single direct greeting utterance");
 assert.ok(html.includes('window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声会話を開始します。")'), "avatar lip-sync should begin only after greeting playback actually starts");
