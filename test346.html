@@ -4986,7 +4986,7 @@ function scheduleWakeWordRecognition(delay=800){
  wakeWordTimer=setTimeout(()=>{
   if(!wakeWordArmed||voiceConversationMode||listening||voiceRecognitionStarting||speaking||sending||!recognition)return;
   try{wakeWordListening=true;voiceRecognitionStarting=true;recognition.start();}
-  catch(error){wakeWordListening=false;voiceRecognitionStarting=false;}
+  catch(error){wakeWordListening=false;voiceRecognitionStarting=false;const status=$("searchStatus");if(status)status.textContent="Safariが自動マイク再開を許可しませんでした。画面の空白部分を一度タップして「音声会話開始」と話してください。";}
  },delay);
 }
 
