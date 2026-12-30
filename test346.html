@@ -1851,7 +1851,7 @@ function captureExplicitCorrection(text){
  const value=String(text||"").trim();
  if(!/(?:正しくは|正確には|訂正すると|訂正：|訂正:|間違いで|誤りで|ではなくて|じゃなくて)/.test(value))return false;
  if(value.length<4||value.length>500)return false;
- const previous=experiences.length?experiences[experiences.length-1]:null;
+ const previous=experiences.length>1?experiences[experiences.length-2]:null;
  const correction={
   prompt:String(previous?.text||"").slice(0,240),
   answer:String(previous?.reply||"").slice(0,300),
@@ -2758,7 +2758,8 @@ const LLM={
 
   const cognitiveQualityContext=buildCognitiveQualityContext(text,conversationContext.intent||{});
   const feedbackLearningContext=buildFeedbackLearningContext(text);
-  const system=(casual?casualSystem:factualSystem)+(cognitiveQualityContext?"\\n"+cognitiveQualityContext:"")+(feedbackLearningContext?"\\n"+feedbackLearningContext:"")+(engineeringContext?"\\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\\n"+engineeringContext:"")+(structuredTaskContext?"\\n"+structuredTaskContext:"");
+  const responseSelfCheckContext=buildResponseSelfCheckContext(text,conversationContext.intent||{});
+  const system=(casual?casualSystem:factualSystem)+(cognitiveQualityContext?"\\n"+cognitiveQualityContext:"")+(feedbackLearningContext?"\\n"+feedbackLearningContext:"")+(responseSelfCheckContext?"\\n"+responseSelfCheckContext:"")+(engineeringContext?"\\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\\n"+engineeringContext:"")+(structuredTaskContext?"\\n"+structuredTaskContext:"");
   const messages=[
    {role:"system",content:system},
    ...recent,
@@ -3152,6 +3153,24 @@ function buildAdaptiveResponseBudget(text,intent={},casual=false){
  return 220;
 }
 
+/* 回答前の自己点検：複数条件・技術質問での抜けや断定を抑える軽量ルール。追加推論は行わない。 */
+function buildResponseSelfCheckContext(text,intent={}){
+ const value=String(text||"").trim();
+ if(!value||intent.greeting||intent.farewell||intent.gratitude||intent.acknowledgement||intent.emotional)return "";
+ const complex=!!intent.multiIntent||value.length>=100||/(すべて|全部|それぞれ|併せて|比較|手順|原因|対策|計算|設計|安全|規格|根拠|詳しく)/.test(value);
+ if(!complex)return "";
+ return [
+  "【最終回答の自己点検】",
+  "回答を出す直前に、質問に含まれる要求・条件を漏れなく満たしているか確認する。",
+  "複数の要求がある場合は各項目に対応し、未回答の項目を残さない。",
+  "数値・単位・固有名詞・規格・日付は、入力または確認済み資料にないものを作らない。",
+  "計算では式、単位、代入値、結果の整合を確認し、前提条件と推定値を明示する。",
+  "原因分析では確認済み事実と仮説を分け、未確認の原因を断定しない。",
+  "根拠が足りない箇所は確実な範囲に回答を限定し、必要な確認事項を示す。",
+  "内部の思考過程は出力せず、結論・必要な根拠・条件・未確認事項だけを自然な日本語で示す。"
+ ].join("\\n");
+}
+
 /* 明示的な評価履歴を、今回の質問に近い場合だけ回答方針へ反映する。
    否定評価の理由を勝手に推定せず、同じ回答を繰り返さないための弱い信号として扱う。 */
 function buildFeedbackLearningContext(text){
@@ -3170,7 +3189,7 @@ function buildFeedbackLearningContext(text){
   .filter(x=>x.score>=0.28&&x.item.text).sort((a,b)=>b.score-a.score).slice(0,2);
  const negatives=(learning.negativeExamples||[]).map(item=>({item,score:similarity(item)}))
   .filter(x=>x.score>=0.28&&x.item.text).sort((a,b)=>b.score-a.score).slice(0,1);
- const corrections=(learning.corrections||[]).map(item=>({item,score:similarity({prompt:item.prompt||item.correction||""})}))
+ const corrections=(learning.corrections||[]).map(item=>({item,score:Math.max(similarity({prompt:item.prompt||""}),similarity({prompt:item.correction||""}))}))
   .filter(x=>x.score>=0.22&&x.item.correction).sort((a,b)=>b.score-a.score).slice(0,2);
  if(!positives.length&&!negatives.length&&!corrections.length)return "";
  const lines=["【過去の明示的な回答評価・訂正からの参考情報】"];
@@ -3947,7 +3966,7 @@ async function sendMessage(){
   window.nemuEurekaTimer=setTimeout(()=>{
    if(!speaking&&!listening&&!thinking)setMood("idle");
   },1700);
-  history.push({role:"bot",text:reply,date:date()});
+  history.push({role:"bot",text:reply,prompt:text,date:date()});
   history=history.slice(-240);
   assistantCommitted=true;
 
