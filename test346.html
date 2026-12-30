@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1030</title>
+<title>NEMU TEST · 3.1031</title>
 
 <style>
 *{box-sizing:border-box}
@@ -5196,7 +5196,7 @@ function setupMic(){
   setMood("listening");
   $("micButton").textContent="🔴";
   updateVoiceConversationUI();
-  $("searchStatus").textContent=voiceConversationMode?"聞いているよ。話し終えるとNEMUが声で返事をするね。":wakeWordListening?"「Hey NEMU」と呼ぶと音声会話を始めるよ。":"聞いているよ…話し終えると自動で返事をするね。";
+  $("searchStatus").textContent=voiceConversationMode?"聞いているよ。話し終えるとNEMUが声で返事をするね。":wakeWordListening?"「音声会話開始」と話しかけてください。":"聞いているよ…話し終えると自動で返事をするね。";
   pauseSelfLearning();
  };
 
@@ -5213,9 +5213,14 @@ function setupMic(){
   if(finalText){
    finalTranscript+=finalText;interimTranscript="";
    if(dispatchVoiceModeCommand(finalTranscript))return;
-   if(wakeWordListening){$("searchStatus").textContent="「Hey NEMU」を待っています…";}
-   else if(!voiceConversationMode){$("input").value=finalTranscript;$("input").placeholder="認識しました。返答を準備しています…";}
-   else $("searchStatus").textContent="聞き取ったよ："+finalTranscript;
+   if(wakeWordListening){$("searchStatus").textContent="「音声会話開始」を待っています…";}
+   else{
+    /* 音声会話中も確定した音声を即座にトーク入力へ反映する。
+       送信はonendの共通処理に任せ、認識結果をステータス表示だけに閉じ込めない。 */
+    const input=$("input");
+    if(input){input.value=finalTranscript;input.placeholder=voiceConversationMode?"聞き取った内容を送信します…":"認識しました。返答を準備しています…";resizeChatInput();}
+    if(voiceConversationMode)$("searchStatus").textContent="聞き取ったよ："+finalTranscript;
+   }
   }else if(interim){
    interimTranscript=interim;
     if(wakeWordListening)$("searchStatus").textContent="ウェイクワード待機中…";
@@ -8462,12 +8467,14 @@ function init(){
    else{
     /* 初回のマイク許可もこのタップで行い、同じユーザー操作内で音声出力も解錠する。 */
     voiceOn=true;
-    wakeWordListening=true;
+    /* 初回だけウェイクワード待機に分岐させず、2回目以降と同じ通常認識経路で
+       「音声会話開始」を受け取り、共通の音声会話開始処理へ渡す。 */
+    wakeWordListening=false;
     syncVoiceOutputUI();
     unlockNemuSpeechFromGesture();
     voiceRecognitionStarting=true;
     recognition.start();
-    $("searchStatus").textContent="「音声会話開始」と話しかけてください。";
+    $("searchStatus").textContent="「音声会話開始」と話しかけてください。"
    }
   }catch(e){
    $("searchStatus").textContent="音声入力を開始できませんでした。もう一度マイクを押してください。";
