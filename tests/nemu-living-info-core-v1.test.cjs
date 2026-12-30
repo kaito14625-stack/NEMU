@@ -6,7 +6,7 @@ const sandbox = { window: {}, console, Date, Map, Set, Object, String, Number, A
 vm.runInNewContext(source, sandbox, { filename: "nemu-living-info-core-v1.js" });
 const info = sandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(info);
-assert.equal(info.version, "1.2.0");
+assert.equal(info.version, "1.3.0");
 const xml = '<?xml version="1.0"?><rss><channel>' +
 '<item><title>大雨警報 避難情報を確認</title><description>自治体が避難情報を発表</description><link>https://example.jp/a</link><pubDate>Tue, 30 Dec 2026 09:00:00 +0900</pubDate></item>' +
 '<item><title>新しい科学技術の研究</title><description><![CDATA[新技術の発表]]></description><link>https://example.jp/b</link><pubDate>Tue, 30 Dec 2026 08:00:00 +0900</pubDate></item>' +
@@ -118,7 +118,8 @@ assert.equal(info.editionFor("Brazil").code, "BR");
 const kyotoFeeds = info.buildNewsFeeds({ region: "京都市" });
 assert.ok(kyotoFeeds.some(feed => feed.id === "google-region" && decodeURIComponent(feed.url).includes("京都市")));
 assert.ok(kyotoFeeds.some(feed => feed.id === "google-geo" && decodeURIComponent(feed.url).includes("京都市")));
-assert.ok(kyotoFeeds.some(feed => feed.id === "nhk-main"));
+assert.ok(!kyotoFeeds.some(feed => feed.id === "nhk-main"), "regional feeds must not mix national NHK feeds");
+assert.equal(kyotoFeeds.length,2,"regional news should use only region-targeted feeds");
 const londonFeeds = info.buildNewsFeeds({ region: "London, UK" });
 assert.equal(londonFeeds[0].edition, "GB");
 assert.ok(londonFeeds[0].url.includes("London"));
@@ -126,6 +127,7 @@ const usFeeds = info.buildNewsFeeds({ region: "アメリカ" });
 assert.equal(usFeeds[0].edition, "US");
 const jpFeeds = info.buildNewsFeeds({ region: "日本" });
 assert.ok(jpFeeds.some(feed => feed.id === "google-JP"));
+assert.ok(jpFeeds.some(feed => feed.id === "nhk-main"), "national Japan news may include NHK national feed");
 
 const proxyCalls = [];
 const proxySandbox = {
@@ -148,7 +150,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("const VERSION=\"3.1007\""), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("const VERSION=\"3.1008\""), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
@@ -157,7 +159,7 @@ assert.ok(html.includes("NEMU_WEATHER_LOCATION_CORE_1"), "chat weather resolver 
 assert.ok(html.includes("const administrativeArea=locationCore?.resolveAdministrativeArea(raw)"), "prefectures and regions must resolve without city geocoding");
 assert.ok(html.includes("const prepared=locationCore?.prepareQuery(raw,context)"), "prefecture-qualified city names must be normalized before geocoding");
 assert.ok(html.includes("const core=window.NEMU_WEATHER_LOCATION_CORE_1;"), "chat place extraction must use the location core");
-assert.ok(html.includes('const VERSION="3.1007"'), "NEMU TEST version should be synchronized after weather resolver changes");
+assert.ok(html.includes('const VERSION="3.1008"'), "NEMU TEST version should be synchronized after weather resolver changes");
 
 assert.ok(html.includes('id="voiceModeButton"'), "chat and voice conversation modes must be selectable");
 assert.ok(html.includes("function setVoiceConversationMode(enabled)"), "voice mode switching must be implemented");
@@ -205,6 +207,10 @@ assert.ok(html.includes('class="chat-action-group"'),"voice and reset controls m
 assert.equal((html.match(/id="resetChatButton"/g)||[]).length,1,"reset button id must be unique");
 assert.equal((html.match(/id="voiceModeButton"/g)||[]).length,1,"voice mode button id must be unique");
 assert.ok(html.includes("function parseWakeWordTranscript(value)"),"Hey NEMU wake-word parser must exist");
+assert.ok(html.includes("function armWakeWordFromGesture(event){"),"startup wake listener must arm from first user gesture");
+assert.ok(html.includes("safeWrite(\"nemu_wake_word_armed\",true)"),"wake-word preference must be enabled by default");
+assert.ok(html.includes('const region=extractNewsRegion(text)||"日本";'),"generic today-news request must default to Japan");
+assert.ok(!html.includes('normalizeNewsRegion(safeRead(WEATHER_LOCATION_KEY,""))'),"news must not inherit weather location");
 assert.ok(html.includes("scheduleWakeWordRecognition(900)"),"wake-word listening should resume after leaving voice mode");
 assert.ok(html.includes("factualIntegrityContext"),"factual integrity policy must be injected into model prompts");
 const skillCatalog=fs.readFileSync("nemu-living-skill-catalog-v3.js","utf8");
