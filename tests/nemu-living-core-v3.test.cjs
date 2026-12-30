@@ -1,0 +1,44 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+
+const source = fs.readFileSync("nemu-living-core-v3.js", "utf8");
+const sandbox = { window: {}, console, Date, Map, Set, Object, String, Number, Array, Math, TypeError };
+vm.runInNewContext(source, sandbox, { filename: "nemu-living-core-v3.js" });
+const core = sandbox.window.NEMU_LIVING_CORE_3;
+assert.ok(core, "core global should be installed");
+assert.equal(core.version, "3.0.0");
+const report = core.selfTest();
+assert.equal(report.ok, true, JSON.stringify(report.tests));
+assert.equal(report.passed, report.total);
+
+const eng = core.plan("エレベーター巻上機の軸受寿命を計算したい", { type: "question" });
+assert.equal(eng.domain, "engineering");
+assert.ok(eng.steps.some(step => step.id === "calculate"));
+
+const destructive = core.plan("このデータを削除して", { task: true, type: "task" });
+assert.equal(destructive.risk.requiresConfirmation, true);
+
+const research = core.plan("今日の最新情報を調べて", { task: true, type: "task" });
+assert.equal(research.domain, "research");
+assert.ok(research.steps.some(step => step.id === "verify"));
+
+let seen = 0;
+const unsubscribe = core.subscribe("test:event", () => seen++);
+core.emit("test:event", { ok: true });
+unsubscribe();
+core.emit("test:event", { ok: true });
+assert.equal(seen, 1);
+
+let executed = false;
+core.registerCapability("external-test", { local: false, requiresConfirmation: true, run: () => { executed = true; return "ok"; } });
+(async () => {
+  const blocked = await core.executeCapability("external-test");
+  assert.equal(blocked.error, "confirmation-required");
+  assert.equal(executed, false);
+  const allowed = await core.executeCapability("external-test", {}, { confirmed: true });
+  assert.equal(allowed.ok, true);
+  assert.equal(executed, true);
+  assert.equal(core.status().externalActions, "blocked-by-default");
+  console.log("NEMU LIVING CORE 3.0 tests passed:", report.passed + "/" + report.total, "self-tests plus integration checks");
+})().catch(error => { console.error(error); process.exitCode = 1; });
