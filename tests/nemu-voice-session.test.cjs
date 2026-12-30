@@ -100,12 +100,13 @@ test("音声会話中の確定音声はトーク入力欄へ即時反映する",
 });
 
 
-test("初回の読み上げ解錠は発音を伴わず、マイク認識と音声出力を競合させない", () => {
+test("初回の読み上げ解錠は空白utteranceを短時間で破棄し、音声認識と競合させない", () => {
   const unlock = html.slice(html.indexOf("function unlockNemuSpeechFromGesture"), html.indexOf("function classifyVoiceEmotion"));
-  assert.match(unlock, /SpeechSynthesisUtterance\("\\u200B"\)/);
+  assert.match(unlock, /SpeechSynthesisUtterance\(" "\)/);
   assert.match(unlock, /utterance\.volume=0/);
   assert.match(unlock, /nemuSpeechGestureUnlocked=true/);
-  assert.doesNotMatch(unlock, /SpeechSynthesisUtterance\("あ"\)/);
+  assert.match(unlock, /speechSynthesis\.cancel\(\)/);
+  assert.doesNotMatch(unlock, /\\u200B|SpeechSynthesisUtterance\("あ"\)/);
 });
 
 test("返答生成中に受け取った音声発話は送信完了後にキューから送る", () => {
