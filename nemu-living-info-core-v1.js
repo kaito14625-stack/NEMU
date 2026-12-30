@@ -93,10 +93,14 @@
  function weatherAdvice(data){
   const daily=data?.daily||{},rain=Number(daily.precipitation_probability_max?.[0]);
   const max=Number(daily.temperature_2m_max?.[0]),min=Number(daily.temperature_2m_min?.[0]);
+  const wind=Number(daily.wind_speed_10m_max?.[0]),uv=Number(daily.uv_index_max?.[0]),snow=Number(daily.snowfall_sum?.[0]);
   const advice=[];
   if(Number.isFinite(rain)&&rain>=50)advice.push("降水確率が高めです。傘を持つと安心です。");
   if(Number.isFinite(max)&&max>=30)advice.push("暑さが予想されます。水分補給と暑さ対策を。");
   if(Number.isFinite(min)&&min<=5)advice.push("冷え込みが予想されます。暖かい服装を。");
+  if(Number.isFinite(wind)&&wind>=40)advice.push("風が強くなる可能性があります。自転車や屋外作業では風に注意してください。");
+  if(Number.isFinite(uv)&&uv>=7)advice.push("紫外線が強い予報です。日焼け止めや帽子などで対策を。");
+  if(Number.isFinite(snow)&&snow>=3)advice.push("雪が積もる可能性があります。路面凍結や交通への影響に注意してください。");
   return advice;
  }
  function shouldRefresh(lastFetchedAt,now=Date.now(),minimumMinutes=60){
