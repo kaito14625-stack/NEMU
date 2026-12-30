@@ -157,7 +157,7 @@ assert.ok(html.includes("NEMU_WEATHER_LOCATION_CORE_1"), "chat weather resolver 
 assert.ok(html.includes("const administrativeArea=locationCore?.resolveAdministrativeArea(raw)"), "prefectures and regions must resolve without city geocoding");
 assert.ok(html.includes("const prepared=locationCore?.prepareQuery(raw,context)"), "prefecture-qualified city names must be normalized before geocoding");
 assert.ok(html.includes("const core=window.NEMU_WEATHER_LOCATION_CORE_1;"), "chat place extraction must use the location core");
-assert.ok(html.includes('const VERSION="3.1006"'), "NEMU TEST version should be synchronized after weather resolver changes");
+assert.ok(html.includes('const VERSION="3.1007"'), "NEMU TEST version should be synchronized after weather resolver changes");
 
 assert.ok(html.includes('id="voiceModeButton"'), "chat and voice conversation modes must be selectable");
 assert.ok(html.includes("function setVoiceConversationMode(enabled)"), "voice mode switching must be implemented");
@@ -183,11 +183,14 @@ const newsRegionStart=html.indexOf("function extractNewsRegion(value){");
 const newsRegionEnd=html.indexOf("function isExplicitNewsRequest(value){",newsRegionStart);
 assert.ok(newsRegionStart>=0&&newsRegionEnd>newsRegionStart);
 const newsRegionSandbox={window:{}};
-vm.runInNewContext(html.slice(newsRegionStart,newsRegionEnd)+"window.extract=extractNewsRegion;",newsRegionSandbox);
+vm.runInNewContext(html.slice(newsRegionStart,newsRegionEnd)+"window.extract=extractNewsRegion;window.normalize=normalizeNewsRegion;",newsRegionSandbox);
 assert.equal(newsRegionSandbox.window.extract("今日のニュースについて"),"");
 assert.equal(newsRegionSandbox.window.extract("京都のニュースを教えて"),"京都");
 assert.equal(newsRegionSandbox.window.extract("今日のニュースについて聞くと、先ほどホテルアカオと言いましたよね"),"");
 assert.equal(newsRegionSandbox.window.extract("でも先ほどホテルアカオ白浜にあると言いましたよねのニュース"),"");
+assert.equal(newsRegionSandbox.window.normalize("でも先ほどホテルアカオ白浜にあると言いましたよね"),"");
+assert.equal(newsRegionSandbox.window.normalize("京都"),"京都");
+assert.equal(newsRegionSandbox.window.normalize("ホテルアカオ"),"");
 
 const voiceExitStart=html.indexOf("function isVoiceConversationExitCommand(value){");
 const voiceExitEnd=html.indexOf("function setupMic(){",voiceExitStart);
@@ -198,8 +201,22 @@ assert.equal(voiceExitSandbox.window.isExit("音声会話終了"),true);
 assert.equal(voiceExitSandbox.window.isExit("音声会話を終了して"),true);
 assert.equal(voiceExitSandbox.window.isExit("チャットに戻って"),true);
 assert.equal(voiceExitSandbox.window.isExit("今日のニュースを教えて"),false);
-assert.ok(html.includes('class="chat-action-menu"'),"voice and reset controls must be grouped in one compact menu");
+assert.ok(html.includes('class="chat-action-group"'),"voice and reset controls must remain visible together");
+assert.equal((html.match(/id="resetChatButton"/g)||[]).length,1,"reset button id must be unique");
+assert.equal((html.match(/id="voiceModeButton"/g)||[]).length,1,"voice mode button id must be unique");
+assert.ok(html.includes("function parseWakeWordTranscript(value)"),"Hey NEMU wake-word parser must exist");
+assert.ok(html.includes("scheduleWakeWordRecognition(900)"),"wake-word listening should resume after leaving voice mode");
 assert.ok(html.includes("factualIntegrityContext"),"factual integrity policy must be injected into model prompts");
 const skillCatalog=fs.readFileSync("nemu-living-skill-catalog-v3.js","utf8");
 assert.ok(skillCatalog.includes('id:"travel"'),"travel specialist skill must be registered");
 assert.ok(skillCatalog.includes("旅行・地域観光スペシャリスト"),"travel specialist profile must be available");
+
+const wakeStart=html.indexOf("function parseWakeWordTranscript(value){");
+const wakeEnd=html.indexOf("function scheduleWakeWordRecognition(",wakeStart);
+assert.ok(wakeStart>=0&&wakeEnd>wakeStart);
+const wakeSandbox={};
+vm.runInNewContext(html.slice(wakeStart,wakeEnd)+"this.parse=parseWakeWordTranscript;",wakeSandbox);
+assert.deepEqual(JSON.parse(JSON.stringify(wakeSandbox.parse("Hey NEMU"))),{detected:true,command:""});
+assert.deepEqual(JSON.parse(JSON.stringify(wakeSandbox.parse("Hey NEMU、明日の京都の天気を教えて"))),{detected:true,command:"明日の京都の天気を教えて"});
+assert.deepEqual(JSON.parse(JSON.stringify(wakeSandbox.parse("ヘイ ネム、ニュースを教えて"))),{detected:true,command:"ニュースを教えて"});
+assert.equal(wakeSandbox.parse("ねえ、別の話").detected,false);
