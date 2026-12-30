@@ -5,6 +5,10 @@ const store=new Map();
 const sandbox={window:{},localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},Date,Map,Set,Object,String,Number,Array,Math,TypeError};
 vm.runInNewContext(fs.readFileSync("nemu-self-learning-core-v1.js","utf8"),sandbox,{filename:"nemu-self-learning-core-v1.js"});
 const core=sandbox.window.NEMU_ADAPTIVE_LEARNING_1;
+vm.runInNewContext(fs.readFileSync("nemu-knowledge-ledger-core-v1.js","utf8"),sandbox,{filename:"nemu-knowledge-ledger-core-v1.js"});
+const ledger=sandbox.window.NEMU_KNOWLEDGE_LEDGER_1;
+assert.ok(ledger);
+assert.equal(ledger.selfTest().ok,true);
 assert.ok(core);
 assert.equal(core.version,"1.1.0");
 assert.equal(core.selfTest().ok,true);
@@ -28,7 +32,27 @@ assert.equal(restoredSandbox.window.NEMU_ADAPTIVE_LEARNING_1.status().feedbackCo
 assert.equal(restoredSandbox.window.NEMU_ADAPTIVE_LEARNING_1.status().correctionCount,1);
 assert.equal(restoredSandbox.window.NEMU_ADAPTIVE_LEARNING_1.status().updatesModelWeights,false);
 
+const first=ledger.record({category:"fact",topic:"NEMUの会話方針",content:"基本UIはチャットのみ",source:"explicit-user-correction",verified:true,confidence:0.95});
+assert.equal(first.ok,true);
+assert.match(ledger.buildContext("NEMUの会話方針"),/基本UIはチャットのみ/);
+const revised=ledger.record({category:"fact",topic:"NEMUの会話方針",content:"チャット画面だけを基本UIにする",source:"explicit-user-correction",verified:true,confidence:0.98});
+assert.equal(revised.superseded,1);
+assert.match(ledger.buildContext("NEMUの会話方針"),/チャット画面だけを基本UIにする/);
+assert.doesNotMatch(ledger.buildContext("NEMUの会話方針"),/基本UIはチャットのみ/);
+const unverified=ledger.record({category:"hypothesis",topic:"未確認の仮説",content:"まだ確認していない内容",source:"automatic-extraction",verified:false,confidence:0.2});
+assert.equal(unverified.status,"unverified");
+assert.doesNotMatch(ledger.buildContext("未確認の仮説"),/まだ確認していない内容/);
+const timed=ledger.record({category:"time-sensitive",topic:"期限切れ情報",content:"古い観測値",source:"test",verified:true,confidence:0.8,expiresAt:"2000-01-01T00:00:00.000Z"});
+assert.doesNotMatch(ledger.buildContext("期限切れ情報"),/古い観測値/);
+assert.equal(ledger.status().updatesModelWeights,false);
+const ledgerReload={window:{},localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},Date,Map,Set,Object,String,Number,Array,Math,TypeError};
+vm.runInNewContext(fs.readFileSync("nemu-knowledge-ledger-core-v1.js","utf8"),ledgerReload);
+assert.equal(ledgerReload.window.NEMU_KNOWLEDGE_LEDGER_1.status().total,3);
+
+
 const html=fs.readFileSync("test346.html","utf8");
 assert.ok(html.includes("const adaptiveLearningContext=window.NEMU_ADAPTIVE_LEARNING_1?.buildContext?.(text)||\"\";"));
+assert.ok(html.includes("const knowledgeLedgerContext=window.NEMU_KNOWLEDGE_LEDGER_1?.buildContext?.(text)||\\\"\\\";"));
+assert.ok(html.includes("nemu-knowledge-ledger-core-v1.js"));
 assert.ok(html.includes('(adaptiveLearningContext?"\\\\n"+adaptiveLearningContext:"")'));
 console.log("NEMU ADAPTIVE LEARNING CORE tests passed; learned corrections and feedback are wired into LLM context");
