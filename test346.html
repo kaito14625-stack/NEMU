@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1007</title>
+<title>NEMU TEST · 3.1008</title>
 
 <style>
 *{box-sizing:border-box}
@@ -757,7 +757,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1007</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1008</p>
 </header>
 
 <section class="character-stage">
@@ -815,7 +815,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 
 <main class="chat">
  <div class="chat-toolbar">
-  <div class="memory-label" id="memoryLabel">NEMU TEST 3.1007 · LOCAL FIRST</div>
+  <div class="memory-label" id="memoryLabel">NEMU TEST 3.1008 · LOCAL FIRST</div>
   <div class="chat-action-group" role="group" aria-label="会話操作">
    <button id="voiceModeButton" type="button" aria-pressed="false">🎧 音声会話</button>
    <button id="resetChatButton" type="button" aria-label="会話履歴をリセット">会話リセット</button>
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1007</footer>
+<footer>NEMU TEST · 3.1008</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1007";
+const VERSION="3.1008";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1732,7 +1732,7 @@ let voiceModePreviousVoiceOn=false;
 let voiceRestartTimer=null;
 let voiceRecognitionStarting=false;
 let voiceSilenceCount=0;
-let wakeWordArmed=!!safeRead("nemu_wake_word_armed",false);
+let wakeWordArmed=safeRead("nemu_wake_word_armed",true)!==false;
 let wakeWordListening=false;
 let wakeWordTimer=null;
 let lastReport=null;
@@ -4989,6 +4989,21 @@ function isVoiceConversationExitCommand(value){
  const text=String(value||"").normalize("NFKC").replace(/[\s　、。！？!?]/g,"");
  return /^(?:音声会話(?:を)?(?:終了|終わり)(?:して|します|する)?|音声モード(?:を)?終了(?:して)?|会話モード終了|チャットに戻って)$/.test(text);
 }
+function armWakeWordFromGesture(event){
+ if(!wakeWordArmed||voiceConversationMode||!recognition||listening||voiceRecognitionStarting||speaking||sending)return;
+ const target=event?.target;
+ if(target?.closest?.("input,textarea,button,select,a,[contenteditable='true']"))return;
+ clearTimeout(wakeWordTimer);
+ wakeWordListening=true;voiceRecognitionStarting=true;
+ try{
+  /* iOS Safari requires a user gesture for initial microphone permission. */
+  recognition.start();
+  $("searchStatus").textContent="「Hey NEMU」と呼びかけてね。音声会話の待機中です。";
+ }catch(error){
+  wakeWordListening=false;voiceRecognitionStarting=false;
+  $("searchStatus").textContent="音声待機を開始できませんでした。マイクの許可後、もう一度画面をタップしてください。";
+ }
+}
 function setupMic(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 
@@ -5039,7 +5054,11 @@ function setupMic(){
  recognition.onerror=e=>{
   finalTranscript="";voiceRecognitionStarting=false;
   $("searchStatus").textContent="音声入力エラー："+e.error;
-  if(voiceConversationMode&&voiceSessionActive&&e.error!=="not-allowed"&&e.error!=="service-not-allowed")scheduleVoiceRecognitionRestart(1200);
+  if(wakeWordListening){
+   wakeWordListening=false;
+   if(e.error==="not-allowed"||e.error==="service-not-allowed")$("searchStatus").textContent="マイクの許可が必要です。Safariのサイト設定でマイクを許可してください。";
+   else scheduleWakeWordRecognition(e.error==="no-speech"?700:1300);
+  }else if(voiceConversationMode&&voiceSessionActive&&e.error!=="not-allowed"&&e.error!=="service-not-allowed")scheduleVoiceRecognitionRestart(1200);
   else if(voiceConversationMode&&(e.error==="not-allowed"||e.error==="service-not-allowed")){voiceSessionActive=false;updateVoiceConversationUI();}
  };
 
@@ -5422,7 +5441,7 @@ async function handleLifeCommand(message){
  if(newsIntent){
   try{
    const info=window.NEMU_LIVING_INFO_1;if(!info?.fetchBriefing)throw Error("生活情報コアが読み込まれていません");
-    const region=extractNewsRegion(text)||normalizeNewsRegion(safeRead("nemu_news_last_region",""))||normalizeNewsRegion(safeRead(WEATHER_LOCATION_KEY,""))||"日本";
+    const region=extractNewsRegion(text)||"日本";
    const result=await info.fetchBriefing({region,limit:8,timeoutMs:16000});
    const lines=result.items.slice(0,5).map((item,index)=>{const published=item.publishedAt?new Date(item.publishedAt).toLocaleString("ja-JP"):"時刻不明";return (index+1)+". "+item.title+"（"+published+"／"+item.source+"）\n"+item.link;});
    safeWrite("nemu_news_last_fetch_at",new Date().toISOString());safeWrite("nemu_news_last_region",region);
@@ -8589,6 +8608,13 @@ function init(){
  }
 
  setupMic();
+ /* 起動時から呼びかけ待機を有効化。初回だけ画面の空白部分をタップしてマイク許可を与える。 */
+ safeWrite("nemu_wake_word_armed",true);
+ document.addEventListener("pointerdown",armWakeWordFromGesture,{passive:true});
+ document.addEventListener("keydown",event=>{
+  if((event.key==="Enter"||event.key===" ")&&!event.target?.closest?.("input,textarea,button,select,a,[contenteditable='true']"))armWakeWordFromGesture(event);
+ },{passive:true});
+ $("searchStatus").textContent="画面の空白部分を一度タップすると「Hey NEMU」の呼びかけ待機を開始します。";
 
  if(window.speechSynthesis){
   loadVoices();
