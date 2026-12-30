@@ -5,22 +5,35 @@ const path = require("node:path");
 
 const html = fs.readFileSync(path.join(__dirname, "..", "test346.html"), "utf8");
 
-test("音声会話開始コマンドは空白を除去して判定する", () => {
-  assert.match(html, /function isVoiceConversationStartCommand\(value\)[\s\S]*?replace\(\/\[\\s　、。！？!\?\.,:：!！\]\/g/);
+test("初回タップでiOS音声出力を可聴音声として一度だけ解錠する", () => {
+  assert.match(html, /let nemuSpeechUnlockPending=false/);
+  assert.match(html, /new SpeechSynthesisUtterance\("音声の準備ができたよ。"/);
+  assert.match(html, /unlockUtterance\.volume=1/);
+  assert.match(html, /if\(nemuSpeechUnlockPending\)return/);
 });
 
-test("初回の音声案内がイベント未発火でも音声認識へ進む", () => {
-  assert.match(html, /fallbackTimer=setTimeout\(\(\)=>finish\([\s\S]*?2200\)/);
-  assert.match(html, /clearTimeout\(fallbackTimer\)/);
+test("音声認識の再開失敗で音声会話を終了せず自動再試行する", () => {
+  const start = html.slice(html.indexOf("function startVoiceRecognition(){"), html.indexOf("function startVoiceConversationGreeting(){"));
+  assert.match(start, /voiceRecognitionRetryCount\+\+/);
+  assert.match(start, /startVoiceRecognition\(\);/);
+  assert.doesNotMatch(start, /voiceSessionActive=false/);
 });
 
-test("音声会話終了案内がイベント未発火でもチャットへ戻る", () => {
-  assert.match(html, /closeFallbackTimer=setTimeout\(\(\)=>close\(\),1800\)/);
-  assert.match(html, /clearTimeout\(closeFallbackTimer\)/);
+test("終了案内は一文のutteranceを最後まで再生し、割り込み時は再試行する", () => {
+  const exit = html.slice(html.indexOf("function announceVoiceConversationExit(){"), html.indexOf("function armWakeWordFromGesture(event){"));
+  assert.match(exit, /new SpeechSynthesisUtterance\("音声会話を終了します。"/);
+  assert.match(exit, /utterance\.onend=\(\)=>close\(false\)/);
+  assert.match(exit, /retried=true/);
+  assert.match(exit, /18000/);
 });
 
-test("初回の音声認識で確定結果が届かない場合も最終中間結果をコマンド判定する", () => {
-  assert.match(html, /let interimTranscript=""/);
-  assert.match(html, /interimTranscript=interim/);
-  assert.match(html, /finalTranscript\.trim\(\)\|\|interimTranscript\.trim\(\)/);
+test("一時的な音声認識エラーで確定済みテキストを破棄しない", () => {
+  const mic = html.slice(html.indexOf("function setupMic(){"), html.indexOf("DIARY / TASKS"));
+  const onerror = mic.slice(mic.indexOf("recognition.onerror=e=>"), mic.indexOf("recognition.onend=()=>"));
+  assert.doesNotMatch(onerror, /finalTranscript=""/);
+  assert.match(onerror, /scheduleVoiceRecognitionRestart\(e\.error==="no-speech"\?450:850\)/);
+});
+
+test("聞き取り終了後は短い間隔で音声認識を再開する", () => {
+  assert.match(html, /scheduleVoiceRecognitionRestart\(Math\.min\(900,350\+voiceSilenceCount\*80\)\)/);
 });
