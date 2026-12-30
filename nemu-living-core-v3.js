@@ -103,8 +103,8 @@
  function renderPlan(plan) {
   if(!plan)return "";
   const steps=plan.steps.map((step,i)=>(i+1)+". "+step.label).join("\n");
-  const domainLabels={engineering:"機械・エレベーター工学",academic:"一般学術・基礎科学",research:"調査・研究",planning:"計画・実装",memory:"記憶・継続性",conversation:"日常会話",creative:"創作",general:"一般"};
-  const categoryLabels={academic:"学術分野"};
+  const domainLabels={engineering:"機械・エレベーター工学",academic:"一般学術・基礎科学",life_information:"生活情報",research:"調査・研究",planning:"計画・実装",memory:"記憶・継続性",conversation:"日常会話",creative:"創作",general:"一般"};
+  const categoryLabels={academic:"学術分野",daily_life:"生活・地域"};
   return [
    "【NEMU LIVING 3.0 実行方針】",
    "担当領域："+(domainLabels[plan.domain]||plan.domain)+"（大分類："+(categoryLabels[plan.category]||plan.category||"一般")+")／依頼規模："+plan.complexity,
@@ -139,7 +139,7 @@
    {name:"雑談を会話領域へ分類",ok:a.domain==="conversation"},
    {name:"機械設計を学術分野の専門領域へ分類",ok:b.domain==="engineering"&&b.category==="academic"&&b.steps.some(x=>x.id==="calculate")},
    {name:"数学・自然科学を学術領域へ分類",ok:makePlan("線形代数と量子力学の基礎を説明して",{type:"question"}).domain==="academic"},
-   {name:"天気・ニュースを生活情報へ分類",ok:makePlan("今日の京都の天気とニュースを教えて",{type:"question"}).domain==="life_information"},
+   {name:"天気・ニュースを生活情報へ分類",ok:makePlan("今日の京都の天気とニュースを教えて",{type:"question"}).domain==="life_information"&&renderPlan(makePlan("今日の京都の天気",{type:"question"})).includes("生活情報")},
    {name:"破壊的操作に確認を要求",ok:c.risk.requiresConfirmation},
    {name:"調査依頼に検証工程を追加",ok:d.domain==="research"&&d.steps.some(x=>x.id==="verify")},
    {name:"既存データを自動移行しない",ok:b.policy.storage.includes("移行は明示的な検証なしに行わない")},
