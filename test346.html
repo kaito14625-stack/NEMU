@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1012</title>
+<title>NEMU TEST · 3.1013</title>
 
 <style>
 *{box-sizing:border-box}
@@ -757,7 +757,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1012</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1013</p>
 </header>
 
 <section class="character-stage">
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1012</footer>
+<footer>NEMU TEST · 3.1013</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1012";
+const VERSION="3.1013";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4831,6 +4831,8 @@ function stopNemuSpeech(){
  if(voiceConversationMode&&voiceSessionActive)scheduleVoiceRecognitionRestart(450);
 }
 function speak(text){
+ /* 音声会話中は出力を常時ONに固定し、途中の設定競合で無音にならないようにする。 */
+ if(voiceConversationMode&&voiceSessionActive&&!voiceOn){voiceOn=true;syncVoiceOutputUI();}
  if(!voiceOn||!window.speechSynthesis||!String(text||"").trim())return;
  const generation=++nemuVoiceGeneration;
  speechSynthesis.cancel();speaking=true;setMood("speaking");
@@ -4946,7 +4948,6 @@ function setVoiceConversationMode(enabled){
  const next=!!enabled;
  if(next===voiceConversationMode)return;
  if(next){
-  voiceModePreviousVoiceOn=voiceOn;
   wakeWordArmed=true;
   safeWrite("nemu_wake_word_armed",true);
   voiceConversationMode=true;
@@ -4971,7 +4972,7 @@ function setVoiceConversationMode(enabled){
   clearTimeout(voiceRestartTimer);voiceRestartTimer=null;
   try{if(listening&&recognition)recognition.stop();}catch(error){}
   stopNemuSpeech();
-  voiceOn=voiceModePreviousVoiceOn;
+  voiceOn=false;
   syncVoiceOutputUI();
   const input=$("input");if(input)input.placeholder="メッセージを入力…";
   updateVoiceConversationUI();
