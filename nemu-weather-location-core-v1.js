@@ -79,7 +79,7 @@
   "九州地方":{label:"九州地方（福岡市周辺）",lat:33.5902,lon:130.4017},
   "沖縄地方":{label:"沖縄地方（那覇市周辺）",lat:26.2124,lon:127.6809}
  });
- const REGION_ALIASES=Object.freeze({"関西圏":"関西","近畿圏":"近畿","関東圏":"関東","東海圏":"東海","北陸地方":"北陸地方","中国":"中国地方","四国地方":"四国","九州地方":"九州","北海道":"北海道地方"});
+ const REGION_ALIASES=Object.freeze({"関西圏":"関西","近畿圏":"近畿","関東圏":"関東","東海圏":"東海","北陸地方":"北陸地方","四国地方":"四国","九州地方":"九州","北海道":"北海道地方"});
  const normalize=value=>String(value||"").normalize("NFKC").replace(/[\\s　]/g,"").replace(/[、,]/g,"").trim();
  function resolveAdministrativeArea(value){
   const key=normalize(value);
@@ -110,7 +110,7 @@
    .replace(/天気予報|降水確率|降水量|気温|天候|天気|雨降る|雨が降る|雪降る|雪が降る|晴れる|晴れ|くもり|曇り|雨|雪|教えて|知りたい|調べて|見せて|お願い|ください|どうですか|どうかな|どうでしょう|ですか|です|ますか|について|予報|weather|forecast|temperature|rain|snow|today|tomorrow/gi," ")
    .replace(/[？?！!。、「」『』（）()]/g," ").replace(/\\s+/g," ").trim();
   const out=[];
-  const add=v=>{const x=String(v||"").replace(/^[のはがをへとで、\\s　]+|[のはがをへとで、\\s　]+$/g,"").trim();if(x.length>=2&&x.length<=40&&!out.includes(x))out.push(x);};
+  const add=v=>{const x=String(v||"").replace(/^[のはがをへとで、\\s　]+|[のはがをへとで、\\s　]+$/g,"").trim();if(x.length>=2&&x.length<=40&&!/^(?:現在地|今いる場所|ここ|近く|周辺)$/.test(x)&&!out.includes(x))out.push(x);};
   const admin=[...cleaned.matchAll(/[一-龯ぁ-んァ-ヶーA-Za-z]{1,18}?(?:都|道|府|県|市|区|町|村)/g)];
   admin.forEach(m=>add(m[0]));
   const regionNames=[...Object.keys(REGIONS),...Object.keys(REGION_ALIASES)].sort((a,b)=>b.length-a.length);
