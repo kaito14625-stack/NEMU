@@ -1,11 +1,11 @@
-/* NEMU WEATHER LOCATION CORE 1.1.0
+/* NEMU WEATHER LOCATION CORE 1.1.1
  * TEST-only deterministic Japanese administrative-area resolver and place query normalization.
  * Coordinates for prefectures/regions are representative forecast points, not area-wide averages.
  */
 (()=> {
  "use strict";
  const GLOBAL="NEMU_WEATHER_LOCATION_CORE_1";
- const VERSION="1.1.0";
+ const VERSION="1.1.1";
  if(window[GLOBAL])return;
  const PREFECTURES=Object.freeze({
   "北海道":{label:"北海道（札幌市周辺）",lat:43.0618,lon:141.3545,capital:"札幌市"},
@@ -89,7 +89,7 @@
   const key=normalize(value);
   const regionKey=REGION_ALIASES[key]||key;
   const municipality=Object.keys(MUNICIPALITIES).find(name=>{const p=MUNICIPALITIES[name];return key===normalize(name)||key===normalize(p.prefecture+name)||p.aliases.some(alias=>key===normalize(alias));});
-  if(municipality){const p=MUNICIPALITIES[municipality];return {kind:"municipality",query:key,label:p.label,latitude:p.lat,longitude:p.lon,id:"nemu-city-"+municipality,country:"日本",country_code:"JP",admin1:p.prefecture,representative:true};}
+  if(municipality){const p=MUNICIPALITIES[municipality];return {kind:"municipality",query:key,label:p.label,latitude:p.lat,longitude:p.lon,id:"nemu-city-"+municipality,country:"日本",country_code:"JP",prefecture:p.prefecture,representative:true};}
   if(REGIONS[regionKey])return {kind:"region",query:key,label:REGIONS[regionKey].label,latitude:REGIONS[regionKey].lat,longitude:REGIONS[regionKey].lon,id:"nemu-region-"+regionKey,country:"日本",country_code:"JP",representative:true};
   const prefKey=Object.keys(PREFECTURES).find(name=>normalize(name)===key);
   if(prefKey){const p=PREFECTURES[prefKey];return {kind:"prefecture",query:key,label:p.label,latitude:p.lat,longitude:p.lon,id:"nemu-pref-"+prefKey,country:"日本",country_code:"JP",representative:true};}
