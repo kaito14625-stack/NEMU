@@ -53,7 +53,7 @@
   return (Array.isArray(items)?items:[]).map(item=>{
    const title=clean(item?.title,180),summary=clean(item?.summary,500),link=clean(item?.link,1000);
    if(!title||!/^https?:\/\//i.test(link))return null;
-   const canonical=link.replace(/[?#].*$/,"").replace(/\\/$/,"").toLowerCase();
+   const canonical=link.replace(/[?#].*$/,"").replace(/\/+$/,"").toLowerCase();
    const key=canonical||title.toLowerCase();if(seen.has(key))return null;seen.add(key);
    const published=Date.parse(item.publishedAt||"");
    const ageHours=Number.isFinite(published)?Math.max(0,(now-published)/3600000):Infinity;
