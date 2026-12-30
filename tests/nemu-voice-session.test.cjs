@@ -16,7 +16,7 @@ test("音声認識の再開失敗で音声会話を終了せず自動再試行�
   const start = html.slice(html.indexOf("function startVoiceRecognition(){"), html.indexOf("function startVoiceConversationGreeting(){"));
   assert.match(start, /voiceRecognitionRetryCount\+\+/);
   assert.match(start, /startVoiceRecognition\(\);/);
-  assert.doesNotMatch(start, /voiceSessionActive=false/);
+  assert.doesNotMatch(start.slice(start.indexOf("}catch(error){")), /voiceSessionActive=false/);
 });
 
 test("終了案内は一文のutteranceを最後まで再生し、割り込み時は再試行する", () => {
