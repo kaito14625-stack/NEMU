@@ -30,6 +30,11 @@
   const q=normalize(query);
   if(!q)return {selected:null,matches:[],fallback:true,reason:"empty-query"};
   const words=tokenize(q);
+  const intentType=String(options.intent?.type||options.intentType||"");
+  const hintedDomain=String(options.domain||(
+   ["greeting","farewell","gratitude","acknowledgement","emotional","context_share","conversation"].includes(intentType)?"conversation":
+   ["task"].includes(intentType)?"planning":""
+  ));
   const minScore=Math.max(0,Math.min(1,Number(options.minScore)||0.08));
   const matches=[...skills.values()].map(s=>{
    let hits=0,exact=0;
@@ -39,7 +44,8 @@
     else if(words.some(w=>w===k||k.includes(w)||w.includes(k)))hits+=0.5;
    }
    const domainHits=s.domains.filter(d=>q.includes(normalize(d))).length;
-   const score=Math.min(1,(hits*0.16)+(exact*0.25)+(domainHits*0.18)+(s.priority/100*0.05));
+   const intentBoost=hintedDomain&&s.domains.includes(hintedDomain)?0.34:0;
+   const score=Math.min(1,(hits*0.16)+(exact*0.25)+(domainHits*0.18)+intentBoost+(s.priority/100*0.05));
    return {id:s.id,name:s.name,score:Number(score.toFixed(3)),available:!!s.handler};
   }).filter(x=>x.score>=minScore).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
   const selected=matches[0]||null;
