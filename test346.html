@@ -2758,8 +2758,8 @@ const LLM={
 
   const cognitiveQualityContext=buildCognitiveQualityContext(text,conversationContext.intent||{});
   const feedbackLearningContext=buildFeedbackLearningContext(text);
-  const responseSelfCheckContext=buildResponseSelfCheckContext(text,conversationContext.intent||{});
-  const system=(casual?casualSystem:factualSystem)+(cognitiveQualityContext?"\\n"+cognitiveQualityContext:"")+(feedbackLearningContext?"\\n"+feedbackLearningContext:"")+(responseSelfCheckContext?"\\n"+responseSelfCheckContext:"")+(engineeringContext?"\\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\\n"+engineeringContext:"")+(structuredTaskContext?"\\n"+structuredTaskContext:"");
+  const cognitivePlan=buildCognitiveExecutionPlan(text,conversationContext.intent||{},conversationContext);\n  const cognitivePlanContext=buildCognitivePlanContext(cognitivePlan);\n  const responseSelfCheckContext=buildResponseSelfCheckContext(text,conversationContext.intent||{});
+  const system=(casual?casualSystem:factualSystem)+(cognitivePlanContext?"\\n"+cognitivePlanContext:"")+(cognitiveQualityContext?"\\n"+cognitiveQualityContext:"")+(feedbackLearningContext?"\\n"+feedbackLearningContext:"")+(responseSelfCheckContext?"\\n"+responseSelfCheckContext:"")+(engineeringContext?"\\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\\n"+engineeringContext:"")+(structuredTaskContext?"\\n"+structuredTaskContext:"");
   const messages=[
    {role:"system",content:system},
    ...recent,
@@ -3139,6 +3139,79 @@ function buildCognitiveQualityContext(text,intent={}){
  if(typeof intent.confidence==="number"&&intent.confidence<.66)rules.push("依頼の意図が曖昧な場合は、断定的に決めつけず、会話履歴と文面から最も自然な解釈で進める。結論が変わる場合だけ確認する。");
  return rules.join("\n");
 }
+
+/* NEMU LIVING 2.0：認知オーケストレーター
+   既存の検索・計算・記憶機能を統括する軽量ルーティング層。
+   外部操作・削除・送信などの実行権限を自動付与しない。 */
+const NEMU_COGNITIVE_SKILLS=Object.freeze([
+ {id:"conversation",label:"自然会話",match:intent=>!!(intent.greeting||intent.farewell||intent.gratitude||intent.acknowledgement||intent.emotional)},
+ {id:"memory",label:"記憶・文脈",match:intent=>!!intent.followup||/(前に|以前|さっき|これまで|過去|覚えてる|記憶|続き|前回)/.test(intent.text||"")},
+ {id:"research",label:"調査・根拠確認",match:intent=>!!intent.research},
+ {id:"engineering",label:"工学・数値計算",match:intent=>!!intent.technical},
+ {id:"planning",label:"計画・問題解決",match:intent=>!!(intent.task||intent.advice||intent.multiIntent)},
+ {id:"creative",label:"発想・創作",match:intent=>!!intent.creative},
+ {id:"bounded_action",label:"許可範囲内の作業",match:intent=>!!intent.task}
+]);
+
+function buildCognitiveExecutionPlan(text,intent={},conversationContext={}){
+ const value=String(text||"").trim();
+ const enriched={...intent,text:value};
+ const skills=NEMU_COGNITIVE_SKILLS.filter(skill=>skill.match(enriched)).map(skill=>skill.id);
+ if(!skills.length)skills.push("conversation");
+ const asksRecall=/(前に|以前|さっき|これまで|過去|覚えてる|記憶|続き|前回)/.test(value);
+ const asksResearch=!!intent.research;
+ const technical=!!intent.technical;
+ const complex=!!intent.multiIntent||value.length>=120||/(すべて|全部|それぞれ|併せて|比較|手順|計画|原因|対策)/.test(value);
+ const actionRisk=/(削除|消去|購入|注文|予約|送信|公開|投稿|支払|変更を確定|契約)/.test(value);
+ const steps=["意図と制約を特定"];
+ if(intent.followup||asksRecall)steps.push("直近の会話・関連記憶を照合");
+ if(asksResearch)steps.push("必要な情報源を確認");
+ if(technical)steps.push("計算・単位・適用条件を検証");
+ if(intent.task||intent.advice||complex)steps.push("目的を小さな作業単位に分解");
+ steps.push("回答案の抜け・矛盾・不確実性を点検","自然な日本語で結果と未完了事項を提示");
+ const confidence=typeof intent.confidence==="number"?intent.confidence:0.55;
+ return {
+  version:"2.0.0",
+  mode:intent.greeting||intent.farewell||intent.gratitude||intent.acknowledgement||intent.emotional?"conversation":technical?"engineering":asksResearch?"research":intent.task||intent.advice?"problem_solving":"general",
+  skills,
+  steps,
+  complexity:complex?"high":technical||intent.task||intent.advice?"medium":"low",
+  confidence,
+  memoryMode:intent.followup||asksRecall?"retrieve_relevant_only":"recent_context_only",
+  actionPolicy:actionRisk?"explicit_confirmation_required":"no_external_action",
+  requiresConfirmation:actionRisk,
+  constraints:["ユーザーの明示条件を優先","未確認の事実・数値を創作しない","外部操作や不可逆操作は許可なく実行しない","実行していない作業を完了と報告しない"]
+ };
+}
+
+function buildCognitivePlanContext(plan){
+ if(!plan)return "";
+ const skillLabels=plan.skills.join("、");
+ return [
+  "【NEMU LIVING 2.0 認知実行計画】",
+  "処理モード："+plan.mode+"／複雑度："+plan.complexity+"／意図確度："+Math.round(plan.confidence*100)+"%",
+  "担当スキル："+skillLabels,
+  "処理順序："+plan.steps.join(" → "),
+  "記憶方針："+(plan.memoryMode==="retrieve_relevant_only"?"今回に関連する会話・記憶だけを照合する":"直近の会話を優先し、無関係な記憶を混ぜない"),
+  "実行境界："+(plan.requiresConfirmation?"外部操作・不可逆操作は実行前にユーザーの明示確認を得る":"外部操作は行わず、回答・計算・提案の範囲で処理する"),
+  "計画は既存機能を整理するためのルーティング情報であり、実際に未実行の操作を実行済みと表現しない。"
+ ].join("\n");
+}
+
+window.NEMU_COGNITIVE_CORE_2=Object.freeze({
+ version:"2.0.0",
+ plan:(text)=>{const intent=classifyIntent(text);return buildCognitiveExecutionPlan(text,intent,{});},
+ selfTest:()=>{
+  const cases=[
+   ["greeting", "こんにちは", x=>x.greeting===true],
+   ["engineering", "シーブの曲げ応力を計算したい", x=>x.technical===true],
+   ["research", "最新の情報を調べて", x=>x.research===true],
+   ["planning", "作業手順を計画して", x=>x.task===true],
+   ["memory", "前回の続き", x=>x.followup===true]
+  ];
+  return cases.map(([name,input,check])=>{const intent=classifyIntent(input);const plan=buildCognitiveExecutionPlan(input,intent,{});return {name,pass:check(intent)&&plan.steps.length>=3,mode:plan.mode,skills:plan.skills};});
+ }
+});
 
 /* 依頼の複雑さに応じて出力枠を配分する。単純な雑談は短く、複数条件・技術説明は不足なく回答できる枠を確保する。 */
 function buildAdaptiveResponseBudget(text,intent={},casual=false){
