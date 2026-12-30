@@ -26,6 +26,16 @@ assert.equal(catalog.status().sideEffects, false);
   assert.match(research.value.promptContext, /一次情報/);
 
   const planning = await core.invoke("NEMUの実装計画を作って");
+  const memory = await core.invoke("前回の続きから以前の決定を確認して");
+  assert.equal(memory.ok, true);
+  assert.equal(memory.skill, "memory");
+  const conversation = await core.invoke("こんにちは、ちょっと話を聞いて");
+  assert.equal(conversation.ok, true);
+  assert.equal(conversation.skill, "conversation");
+  const action = await core.invoke("アラームを設定して");
+  assert.equal(action.ok, true);
+  assert.equal(action.skill, "bounded-action");
+  assert.match(action.value.promptContext, /確認/);
   assert.equal(planning.ok, true);
   assert.equal(planning.skill, "planning");
 
