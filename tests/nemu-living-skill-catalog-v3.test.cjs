@@ -55,8 +55,10 @@ assert.equal(catalog.status().sideEffects, false);
   assert.equal(fallback.ok, false);
   assert.equal(fallback.fallback, true);
 
+  const lifeInfo = await core.invoke("明日の京都の天気と地域ニュースを教えて", { intent: { type: "question" } });
+  assert.equal(lifeInfo.ok, true);
+  assert.equal(lifeInfo.skill, "life-information");
+  assert.match(lifeInfo.value.promptContext, /更新時刻/);
+
   console.log("NEMU SKILL CATALOG 3.0 tests passed:", catalog.selfTest().passed + "/" + catalog.selfTest().total);
 })().catch(error => { console.error(error); process.exitCode = 1; });
-const lifeInfo = await core.invoke("明日の京都の天気と地域ニュースを教えて", { intent: { type: "question" } });
-assert.equal(lifeInfo.selected?.id, "life-information");
-assert.ok(lifeInfo.promptContext.includes("更新時刻"));
