@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.994</title>
+<title>NEMU TEST · 3.995</title>
 
 <style>
 *{box-sizing:border-box}
@@ -1502,12 +1502,13 @@ function calculateEngineeringFormula(id,values={}){
 <script src="./nemu-living-core-v3.js?v=20261230-1"></script>
 <script src="./nemu-living-memory-core-v3.js?v=20261230-1"></script>
 <script src="./nemu-self-learning-core-v1.js?v=20261230-2"></script>
+<script src="./nemu-knowledge-ledger-core-v1.js?v=20261230-1"></script>
 <script src="./nemu-living-skill-core-v3.js?v=20261230-1"></script>
 <script src="./nemu-living-skill-catalog-v3.js?v=20261230-1"></script>
 <script>
 "use strict";
 
-const VERSION="3.994";
+const VERSION="3.995";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1882,6 +1883,7 @@ function captureExplicitCorrection(text){
  if(learning.corrections.some(item=>normalizeText(item?.correction||"")===key))return false;
  learning.corrections.push(correction);
   window.NEMU_ADAPTIVE_LEARNING_1?.learnCorrection?.(correction);
+  window.NEMU_KNOWLEDGE_LEDGER_1?.record?.({category:"correction",topic:correction.prompt||"会話の訂正",content:correction.correction,source:"explicit-user-correction",verified:true,confidence:0.9});
  learning.corrections=learning.corrections.slice(-80);
  return true;
 }
@@ -2816,10 +2818,11 @@ const LLM={
   const cognitiveQualityContext=buildCognitiveQualityContext(text,conversationContext.intent||{});
   const feedbackLearningContext=buildFeedbackLearningContext(text);
    const adaptiveLearningContext=window.NEMU_ADAPTIVE_LEARNING_1?.buildContext?.(text)||"";
+   const knowledgeLedgerContext=window.NEMU_KNOWLEDGE_LEDGER_1?.buildContext?.(text)||"";
   const cognitivePlan=buildCognitiveExecutionPlan(text,conversationContext.intent||{},conversationContext);
   const cognitivePlanContext=buildCognitivePlanContext(cognitivePlan);
   const responseSelfCheckContext=buildResponseSelfCheckContext(text,conversationContext.intent||{});
-  const system=(casual?casualSystem:factualSystem)+(specialistSkillContext?"\\n"+specialistSkillContext:"")+(livingPlanContext?"\\n"+livingPlanContext:"")+(cognitivePlanContext?"\\n"+cognitivePlanContext:"")+(cognitiveQualityContext?"\\n"+cognitiveQualityContext:"")+(feedbackLearningContext?"\\n"+feedbackLearningContext:"")+(adaptiveLearningContext?"\\n"+adaptiveLearningContext:"")+(responseSelfCheckContext?"\\n"+responseSelfCheckContext:"")+(engineeringContext?"\\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\\n"+engineeringContext:"")+(structuredTaskContext?"\\n"+structuredTaskContext:"");
+  const system=(casual?casualSystem:factualSystem)+(specialistSkillContext?"\\n"+specialistSkillContext:"")+(livingPlanContext?"\\n"+livingPlanContext:"")+(cognitivePlanContext?"\\n"+cognitivePlanContext:"")+(cognitiveQualityContext?"\\n"+cognitiveQualityContext:"")+(feedbackLearningContext?"\\n"+feedbackLearningContext:"")+(adaptiveLearningContext?"\\n"+adaptiveLearningContext:"")+(knowledgeLedgerContext?"\\n"+knowledgeLedgerContext:"")+(responseSelfCheckContext?"\\n"+responseSelfCheckContext:"")+(engineeringContext?"\\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\\n"+engineeringContext:"")+(structuredTaskContext?"\\n"+structuredTaskContext:"");
   const messages=[
    {role:"system",content:system},
    ...recent,
