@@ -64,7 +64,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1010"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1011"), "TEST app version should be current");
 const voiceWakeParserSandbox={window:{},SpeechSynthesisUtterance:function(text){this.text=text;}};
 const wakeParserStart=html.indexOf("function parseWakeWordTranscript(value){");
 const wakeParserEnd=html.indexOf("function scheduleWakeWordRecognition",wakeParserStart);
@@ -169,7 +169,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("<title>NEMU TEST · 3.1010</title>")&&html.includes("<footer>NEMU TEST · 3.1010</footer>"), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("<title>NEMU TEST · 3.1011</title>")&&html.includes("<footer>NEMU TEST · 3.1011</footer>"), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
