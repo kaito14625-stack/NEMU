@@ -1,0 +1,97 @@
+/* NEMU LIVING INFORMATION CORE 1.0.0
+ * TEST-only life-information policy and RSS normalization.
+ * No background polling, location access, notifications, or external calls unless invoked.
+ */
+(()=> {
+ "use strict";
+ const GLOBAL="NEMU_LIVING_INFO_1";
+ if(window[GLOBAL])return;
+ const VERSION="1.0.0";
+ const FEEDS=Object.freeze([{id:"nhk-main",name:"NHKニュース・総合",url:"https://www3.nhk.or.jp/rss/news/cat0.xml",category:"general"}]);
+ const clean=(value,max=500)=>String(value??"").replace(/[\\u0000-\\u001f\\u007f]/g," ").replace(/\\s+/g," ").trim().slice(0,max);
+ function decodeXml(value){
+  return String(value||"").replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g,"$1")
+   .replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">")
+   .replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\\d+);/g,(_,n)=>String.fromCodePoint(Number(n)||0))
+   .replace(/&#x([\\da-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16)||0));
+ }
+ function stripMarkup(value){return clean(decodeXml(value).replace(/<[^>]*>/g," "),1000);}
+ function tagValue(block,name){
+  const match=block.match(new RegExp("<"+name+"(?:\\s[^>]*)?>([\\s\\S]*?)</"+name+">","i"));
+  return match?stripMarkup(match[1]):"";
+ }
+ function parseRss(xml,sourceName="ニュース"){
+  const text=String(xml||"");
+  if(!text||text.length>2000000)throw new Error("RSSデータが空、または上限を超えています");
+  const blocks=[...text.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi)].map(x=>x[1]);
+  const entries=blocks.length?blocks:[...text.matchAll(/<entry\\b[^>]*>([\\s\\S]*?)<\\/entry>/gi)].map(x=>x[1]);
+  return entries.map(block=>{
+   const title=tagValue(block,"title");
+   const summary=tagValue(block,"description")||tagValue(block,"summary")||tagValue(block,"content");
+   const dateText=tagValue(block,"pubDate")||tagValue(block,"published")||tagValue(block,"updated");
+   const linkMatch=block.match(/<link\\b[^>]*href=["']([^"']+)["'][^>]*\\/?\\s*>/i);
+   const link=tagValue(block,"link")||decodeXml(linkMatch?.[1]||"");
+   const timestamp=Date.parse(dateText);
+   return {title,summary,link,source:sourceName,publishedAt:Number.isFinite(timestamp)?new Date(timestamp).toISOString():null};
+  }).filter(x=>x.title&&/^https?:\\/\\//i.test(x.link)).slice(0,60);
+ }
+ function classify(text){
+  const t=String(text||"");
+  if(/地震|津波|台風|大雨|洪水|土砂災害|避難|警報|注意報|火災|事故/.test(t))return "safety";
+  if(/交通|運休|遅延|道路|通行止め|鉄道|電車|バス/.test(t))return "transport";
+  if(/経済|物価|金融|景気|企業|雇用/.test(t))return "economy";
+  if(/科学|技術|研究|宇宙|医療|教育/.test(t))return "science";
+  return "general";
+ }
+ function rankItems(items,options={}){
+  const now=Number(options.now)||Date.now(),seen=new Set();
+  return (Array.isArray(items)?items:[]).map(item=>{
+   const title=clean(item?.title,180),summary=clean(item?.summary,500),link=clean(item?.link,1000);
+   if(!title||!/^https?:\\/\\//i.test(link))return null;
+   const key=link||title;if(seen.has(key))return null;seen.add(key);
+   const published=Date.parse(item.publishedAt||"");
+   const ageHours=Number.isFinite(published)?Math.max(0,(now-published)/3600000):Infinity;
+   const category=classify(title+" "+summary);
+   const urgency=category==="safety"?1:category==="transport"?0.75:0.35;
+   const freshness=Number.isFinite(ageHours)?Math.max(0,1-ageHours/72):0.15;
+   const topic=String(options.topic||"");
+   const topicHit=topic&&((title+" "+summary).toLowerCase().includes(topic.toLowerCase()))?0.25:0;
+   return {...item,title,summary,link,category,ageHours,score:urgency*0.55+freshness*0.35+topicHit};
+  }).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,Number(options.limit)||8);
+ }
+ function shouldPresent(candidate,context={}){
+  if(!candidate||!candidate.title)return {show:false,reason:"invalid"};
+  if(context.intent==="conversation"||context.intent==="greeting"||context.intent==="emotional")return {show:false,reason:"conversation"};
+  if(context.userPaused===true)return {show:false,reason:"paused"};
+  const age=Number(candidate.ageHours);
+  if(Number.isFinite(age)&&age>72&&candidate.category!=="safety")return {show:false,reason:"stale"};
+  const score=Number(candidate.score)||0;
+  const threshold=context.explicitRequest?0.15:(candidate.category==="safety"?0.35:0.62);
+  return {show:score>=threshold,reason:score>=threshold?"relevant":"low-relevance"};
+ }
+ function weatherAdvice(data){
+  const daily=data?.daily||{},rain=Number(daily.precipitation_probability_max?.[0]);
+  const max=Number(daily.temperature_2m_max?.[0]),min=Number(daily.temperature_2m_min?.[0]);
+  const advice=[];
+  if(Number.isFinite(rain)&&rain>=50)advice.push("降水確率が高めです。傘を持つと安心です。");
+  if(Number.isFinite(max)&&max>=30)advice.push("暑さが予想されます。水分補給と暑さ対策を。");
+  if(Number.isFinite(min)&&min<=5)advice.push("冷え込みが予想されます。暖かい服装を。");
+  return advice;
+ }
+ function shouldRefresh(lastFetchedAt,now=Date.now(),minimumMinutes=60){
+  const last=Date.parse(lastFetchedAt||"");
+  return !Number.isFinite(last)||now-last>=Math.max(5,Number(minimumMinutes)||60)*60000;
+ }
+ async function fetchFeed(feed,options={}){
+  if(typeof fetch!=="function")throw new Error("この環境ではニュース取得に対応していません");
+  const controller=new AbortController(),timeout=Math.max(3000,Number(options.timeoutMs)||10000);
+  const timer=setTimeout(()=>controller.abort(),timeout);
+  try{
+   const response=await fetch(feed.url,{signal:controller.signal,cache:"no-store",headers:{Accept:"application/rss+xml, application/xml, text/xml"}});
+   if(!response.ok)throw new Error("ニュース配信元がHTTP "+response.status+"を返しました");
+   const xml=await response.text();
+   return rankItems(parseRss(xml,feed.name),{limit:options.limit||8,now:options.now});
+  }finally{clearTimeout(timer);}
+ }
+ window[GLOBAL]=Object.freeze({version:VERSION,feeds:FEEDS,parseRss,rankItems,classify,shouldPresent,weatherAdvice,shouldRefresh,fetchFeed});
+})();
