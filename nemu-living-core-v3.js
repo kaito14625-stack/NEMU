@@ -76,7 +76,7 @@
   return "general";
  }
  function makePlan(text,options={}) {
-  const value=clean(text,2000),intent=options.intent||{},domain=inferDomain(value,intent),risk=analyzeRisk(value);
+  const value=clean(text,2000),intent=options.intent||options||{},domain=inferDomain(value,intent),risk=analyzeRisk(value);
   const complexity=value.length>420||/[\n。].*[\n。]/.test(value)||/すべて|全体|詳細|比較|複数|一気に|根本/.test(value)?"high":value.length>100||/なぜ|どうして|方法|計算|設計|原因|比較/.test(value)?"medium":"low";
   const steps=[];
   steps.push({id:"understand",label:"依頼・目的・明示条件を整理"});
