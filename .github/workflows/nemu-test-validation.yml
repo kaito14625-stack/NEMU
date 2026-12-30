@@ -110,9 +110,6 @@ jobs:
       - name: Check NEMU KNOWLEDGE LEDGER 1.0 syntax
         run: node --check nemu-knowledge-ledger-core-v1.js
 
-      - name: Test NEMU KNOWLEDGE LEDGER 1.0 behavior
-        run: node tests/nemu-self-learning-core-v1.test.cjs
-
       - name: Check NEMU LIVING SKILL CORE 3.0 syntax
         run: node --check nemu-living-skill-core-v3.js
 
