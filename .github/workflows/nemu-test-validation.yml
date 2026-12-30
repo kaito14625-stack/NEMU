@@ -13,6 +13,8 @@ on:
       - "nemu-living-memory-core-v3.js"
       - "nemu-living-skill-core-v3.js"
       - "nemu-living-skill-catalog-v3.js"
+      - "nemu-living-info-core-v1.js"
+      - "tests/nemu-living-info-core-v1.test.cjs"
       - "tests/nemu-living-skill-catalog-v3.test.cjs"
       - "tests/nemu-living-skill-core-v3.test.cjs"
       - "tests/nemu-image-background-resume.test.cjs"
@@ -77,6 +79,12 @@ jobs:
 
       - name: Check NEMU core diagnostics syntax
         run: node --check nemu-core-diagnostics.js
+
+      - name: Check NEMU LIVING INFORMATION CORE 1.0 syntax
+        run: node --check nemu-living-info-core-v1.js
+
+      - name: Test NEMU LIVING INFORMATION CORE 1.0 behavior
+        run: node tests/nemu-living-info-core-v1.test.cjs
 
       - name: Check NEMU LIVING CORE 3.0 syntax
         run: node --check nemu-living-core-v3.js
