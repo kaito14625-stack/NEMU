@@ -130,3 +130,11 @@ test("音声コマンドはiOSの誤認識・重複・言い換えでも終了�
   assert.match(commands, /normalize\("NFKC"\)/);
   assert.match(commands, /return \/\(\?:音声/);
 });
+
+
+test("初回の音声出力解錠中にcancelでiOSの読み上げ許可を壊さない", () => {
+  const unlock = html.slice(html.indexOf("function unlockNemuSpeechFromGesture"), html.indexOf("function classifyVoiceEmotion"));
+  assert.match(unlock, /nemuSpeechUnlockTimer=setTimeout/);
+  assert.match(unlock, /1400/);
+  assert.doesNotMatch(unlock, /speechSynthesis\.cancel\(\)/);
+});
