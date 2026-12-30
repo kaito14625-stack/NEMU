@@ -4834,7 +4834,9 @@ function speak(text){
  if(voiceConversationMode&&voiceSessionActive&&!voiceOn){voiceOn=true;syncVoiceOutputUI();}
  if(!voiceOn||!window.speechSynthesis||!String(text||"").trim())return;
  const generation=++nemuVoiceGeneration;
- speechSynthesis.cancel();speaking=true;setMood("speaking");
+ speechSynthesis.cancel();
+ try{speechSynthesis.resume?.();}catch(error){}
+ speaking=true;setMood("speaking");
  window.NEMU_COMPANION_SHELL_4100?.speechStarted?.(String(text));
  const selected=voices.find(v=>v.voiceURI===voice.voiceURI);
  const japanese=voices.find(v=>/^ja/i.test(v.lang));
