@@ -25,6 +25,8 @@ assert.ok(core.extractCandidates("明日の京都府の天気を教えて").incl
 assert.ok(core.extractCandidates("大阪府堺市の明日の天気").some(x=>x.includes("堺市")));
 assert.ok(core.extractCandidates("関西の天気を教えて").includes("関西"));
 assert.equal(core.extractCandidates("現在地の天気").length,0);
+assert.equal(core.resolveAdministrativeArea("北海道").kind,"prefecture");
+assert.equal(core.resolveAdministrativeArea("中国"),null);
 const self=core.selfTest();
 assert.equal(self.filter(x=>x.ok).length,self.length,self.filter(x=>!x.ok).map(x=>x.name).join(", "));
 console.log("NEMU WEATHER LOCATION CORE 1.0 tests passed");
