@@ -6,7 +6,7 @@ const sandbox = { window: {}, Object, String, Number, Array, Math, RegExp };
 vm.runInNewContext(source, sandbox, { filename: "nemu-weather-location-core-v1.js" });
 const core = sandbox.window.NEMU_WEATHER_LOCATION_CORE_1;
 assert.ok(core);
-assert.equal(core.version, "1.0.0");
+assert.equal(core.version, "1.1.0");
 assert.equal(Object.keys(core.prefectures).length, 47);
 for (const name of ["北海道","青森県","東京都","京都府","大阪府","福岡県","沖縄県"]) {
  const area=core.resolveAdministrativeArea(name);
@@ -18,6 +18,16 @@ for (const name of ["関西","近畿","関東","東北","中部","東海","北�
  assert.equal(core.resolveAdministrativeArea(name).kind,"region");
 }
 assert.equal(core.resolveAdministrativeArea("京都市"),null);
+for (const name of ["岩出市","和歌山県岩出市","岩出","Iwade","Iwade City"]) {
+ const iwade=core.resolveAdministrativeArea(name);
+ assert.equal(iwade.kind,"municipality");
+ assert.equal(iwade.label,"和歌山県岩出市");
+ assert.equal(iwade.admin1,"和歌山県");
+ assert.ok(Math.abs(iwade.latitude-34.2559)<0.001);
+ assert.ok(Math.abs(iwade.longitude-135.3112)<0.001);
+}
+assert.ok(core.extractCandidates("和歌山県岩出市の天気は？").includes("和歌山県岩出市"));
+assert.ok(core.extractCandidates("岩出市の天気は？").includes("岩出市"));
 assert.equal(core.prepareQuery("京都府京都市","京都府").query,"京都市");
 assert.equal(core.prepareQuery("大阪府 堺市","大阪府").query,"堺市");
 assert.equal(core.prepareQuery("New York, USA","").query,"New York, USA");
@@ -29,4 +39,4 @@ assert.equal(core.resolveAdministrativeArea("北海道").kind,"prefecture");
 assert.equal(core.resolveAdministrativeArea("中国"),null);
 const self=core.selfTest();
 assert.equal(self.filter(x=>x.ok).length,self.length,self.filter(x=>!x.ok).map(x=>x.name).join(", "));
-console.log("NEMU WEATHER LOCATION CORE 1.0 tests passed");
+console.log("NEMU WEATHER LOCATION CORE 1.1 tests passed");
