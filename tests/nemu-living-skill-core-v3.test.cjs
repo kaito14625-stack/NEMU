@@ -22,9 +22,18 @@ core.register({
 core.register({
   id: "conversation",
   name: "Conversation",
+  domains: ["conversation"],
   keywords: ["こんにちは", "雑談", "ありがとう"],
   priority: 30,
   handler: async () => "conversation-result"
+});
+core.register({
+  id: "planning",
+  name: "Planning",
+  domains: ["planning"],
+  keywords: ["計画", "実装", "進めたい"],
+  priority: 70,
+  handler: async () => "planning-result"
 });
 
 const plan = core.match("エレベーター巻上機の軸受寿命計算");
@@ -49,7 +58,11 @@ assert.throws(() => core.register({ id: "Bad ID", name: "Invalid" }), /invalid/)
   assert.equal(emotional.value, "conversation-result");
 
   const taskIntent = core.match("この件を進めたい", { intent: { type: "task" } });
-  assert.equal(taskIntent.selected.id, "engineering" === taskIntent.selected.id ? "engineering" : "conversation", "intent routing returns a registered specialist");
+  assert.equal(taskIntent.selected.id, "planning");
+  const planningResult = await core.invoke("この件を進めたい", { intent: { type: "task" } });
+  assert.equal(planningResult.ok, true);
+  assert.equal(planningResult.skill, "planning");
+  assert.equal(planningResult.value, "planning-result");
 
   core.register({
     id: "test-error",
