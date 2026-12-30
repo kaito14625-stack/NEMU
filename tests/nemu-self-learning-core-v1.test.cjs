@@ -10,7 +10,7 @@ const ledger=sandbox.window.NEMU_KNOWLEDGE_LEDGER_1;
 assert.ok(ledger);
 assert.equal(ledger.selfTest().ok,true);
 assert.ok(core);
-assert.equal(core.version,"1.1.0");
+assert.equal(core.version,"1.2.0");
 assert.equal(core.selfTest().ok,true);
 assert.equal(core.learnCorrection({prompt:"軸受寿命",answer:"古い説明",correction:"玉軸受の基本定格寿命は指数3で計算する"}).ok,true);
 assert.match(core.buildContext("軸受寿命"),/指数3/);
@@ -31,6 +31,24 @@ vm.runInNewContext(fs.readFileSync("nemu-self-learning-core-v1.js","utf8"),resto
 assert.equal(restoredSandbox.window.NEMU_ADAPTIVE_LEARNING_1.status().feedbackCount,4);
 assert.equal(restoredSandbox.window.NEMU_ADAPTIVE_LEARNING_1.status().correctionCount,1);
 assert.equal(restoredSandbox.window.NEMU_ADAPTIVE_LEARNING_1.status().updatesModelWeights,false);
+
+const brokenAdaptive={window:{},localStorage:{getItem:()=>null,setItem:()=>{throw new Error("quota");}},Date,Map,Set,Object,String,Number,Array,Math,TypeError};
+vm.runInNewContext(fs.readFileSync("nemu-self-learning-core-v1.js","utf8"),brokenAdaptive);
+const brokenCore=brokenAdaptive.window.NEMU_ADAPTIVE_LEARNING_1;
+assert.equal(brokenCore.learnCorrection({prompt:"保存失敗",correction:"これは保存できない訂正です"}).reason,"storage-unavailable");
+assert.equal(brokenCore.status().correctionCount,0);
+assert.equal(brokenCore.observeFeedback({good:true,prompt:"保存失敗",answer:"具体例を含む回答です"}).reason,"storage-unavailable");
+assert.equal(brokenCore.status().feedbackCount,0);
+const goodStore=new Map();
+const goodAdaptive={window:{},localStorage:{getItem:k=>goodStore.get(k)||null,setItem:(k,v)=>goodStore.set(k,v)},Date,Map,Set,Object,String,Number,Array,Math,TypeError};
+vm.runInNewContext(fs.readFileSync("nemu-self-learning-core-v1.js","utf8"),goodAdaptive);
+const safeCore=goodAdaptive.window.NEMU_ADAPTIVE_LEARNING_1;
+assert.equal(safeCore.learnCorrection({prompt:"訂正改訂の保存",correction:"最初の訂正内容です"}).ok,true);
+const beforeRevision=safeCore.status().correctionCount;
+goodAdaptive.localStorage.setItem=()=>{throw new Error("quota");};
+assert.equal(safeCore.learnCorrection({prompt:"訂正改訂の保存",correction:"新しい訂正内容です"}).reason,"storage-unavailable");
+assert.equal(safeCore.status().correctionCount,beforeRevision);
+
 
 const first=ledger.record({category:"fact",topic:"NEMUの会話方針",content:"基本UIはチャットのみ",source:"explicit-user-statement",verified:true,confidence:0.95});
 assert.equal(first.ok,true);
