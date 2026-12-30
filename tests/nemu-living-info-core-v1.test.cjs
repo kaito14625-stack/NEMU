@@ -267,10 +267,12 @@ assert.equal((html.match(/id="resetChatButton"/g)||[]).length,1,"reset button id
 assert.equal((html.match(/id="voiceModeButton"/g)||[]).length,1,"voice mode button id must be unique");
 assert.ok(html.includes("function parseWakeWordTranscript(value)"),"Hey NEMU wake-word parser must exist");
 assert.ok(html.includes("function armWakeWordFromGesture(event){"),"startup wake listener must arm from first user gesture");
-assert.ok(html.includes("safeWrite(\"nemu_wake_word_armed\",true)"),"wake-word preference must be enabled by default");
+assert.ok(html.includes("let wakeWordArmed=false;"),"wake-word listening must be OFF by default");
 assert.ok(html.includes('const region=extractNewsRegion(text)||"日本";'),"generic today-news request must default to Japan");
 assert.ok(!html.includes('normalizeNewsRegion(safeRead(WEATHER_LOCATION_KEY,""))'),"news must not inherit weather location");
-assert.ok(html.includes("scheduleWakeWordRecognition(900)"),"wake-word listening should resume after leaving voice mode");
+const voiceModeBlock=html.slice(html.indexOf("function setVoiceConversationMode(enabled){"),html.indexOf("function parseWakeWordTranscript(value)"));
+assert.ok(voiceModeBlock.includes("wakeWordArmed=false;"),"leaving voice mode must disable wake-word listening");
+assert.ok(!voiceModeBlock.includes("scheduleWakeWordRecognition"),"leaving voice mode must not restart background listening");
 assert.ok(html.includes("factualIntegrityContext"),"factual integrity policy must be injected into model prompts");
 const skillCatalog=fs.readFileSync("nemu-living-skill-catalog-v3.js","utf8");
 assert.ok(skillCatalog.includes('id:"travel"'),"travel specialist skill must be registered");
