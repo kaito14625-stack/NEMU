@@ -1916,27 +1916,23 @@ function remember(text,reply){
  Core.label();
 }
 
-function feedback(good,text){
+function feedback(good,text,prompt=""){
+ const answer=String(text||"").replace(/\s+/g," ").trim().slice(0,300);
+ const question=String(prompt||"").replace(/\s+/g," ").trim().slice(0,240);
+ const record={text:answer,prompt:question,type:question?classifyIntent(question).type:"unknown",date:date()};
  if(good){
   learning.good++;
-  if(text){
-   learning.positiveExamples.push({
-    text:String(text).slice(0,300),
-    date:date()
-   });
+  if(answer){
+   learning.positiveExamples.push(record);
    learning.positiveExamples=learning.positiveExamples.slice(-80);
   }
  }else{
   learning.bad++;
-  if(text){
-   learning.negativeExamples.push({
-    text:String(text).slice(0,300),
-    date:date()
-   });
+  if(answer){
+   learning.negativeExamples.push(record);
    learning.negativeExamples=learning.negativeExamples.slice(-80);
   }
  }
-
  Core.persist();
 }
 
@@ -2740,7 +2736,8 @@ const LLM={
    (memoryContext?"\n"+memoryContext:"")+"\n"+focusContext+(sourceContext?"\n【今回確認できた資料】\n"+sourceContext+"\n資料にない固有名詞・数値・因果関係を補わないでください。":"");
 
   const cognitiveQualityContext=buildCognitiveQualityContext(text,conversationContext.intent||{});
-  const system=(casual?casualSystem:factualSystem)+(cognitiveQualityContext?"\\n"+cognitiveQualityContext:"")+(engineeringContext?"\\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\\n"+engineeringContext:"")+(structuredTaskContext?"\\n"+structuredTaskContext:"");
+  const feedbackLearningContext=buildFeedbackLearningContext(text);
+  const system=(casual?casualSystem:factualSystem)+(cognitiveQualityContext?"\\n"+cognitiveQualityContext:"")+(feedbackLearningContext?"\\n"+feedbackLearningContext:"")+(engineeringContext?"\\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\\n"+engineeringContext:"")+(structuredTaskContext?"\\n"+structuredTaskContext:"");
   const messages=[
    {role:"system",content:system},
    ...recent,
@@ -3132,6 +3129,38 @@ function buildAdaptiveResponseBudget(text,intent={},casual=false){
  if(task)return casual?200:260;
  if(casual)return value.length<28?144:176;
  return 220;
+}
+
+/* 明示的な評価履歴を、今回の質問に近い場合だけ回答方針へ反映する。
+   否定評価の理由を勝手に推定せず、同じ回答を繰り返さないための弱い信号として扱う。 */
+function buildFeedbackLearningContext(text){
+ const query=String(text||"").trim();
+ if(query.length<4)return "";
+ const grams=textGrams(query);
+ const similarity=record=>{
+  const prompt=String(record?.prompt||"").trim();
+  if(!prompt)return 0;
+  const other=textGrams(prompt);
+  let overlap=0;
+  for(const gram of grams)if(other.has(gram))overlap++;
+  return overlap/Math.max(1,grams.size);
+ };
+ const positives=(learning.positiveExamples||[]).map(item=>({item,score:similarity(item)}))
+  .filter(x=>x.score>=0.28&&x.item.text).sort((a,b)=>b.score-a.score).slice(0,2);
+ const negatives=(learning.negativeExamples||[]).map(item=>({item,score:similarity(item)}))
+  .filter(x=>x.score>=0.28&&x.item.text).sort((a,b)=>b.score-a.score).slice(0,1);
+ if(!positives.length&&!negatives.length)return "";
+ const lines=["【過去の明示的な回答評価からの参考情報】"];
+ if(positives.length){
+  lines.push("類似した質問でユーザーが良い評価を付けた回答例（文体・具体性の参考に限り、内容は今回の質問に合わせる）：");
+  positives.forEach((x,i)=>lines.push((i+1)+". "+String(x.item.text).slice(0,180)));
+ }
+ if(negatives.length){
+  lines.push("類似した質問で低評価だった回答例（低評価の理由は不明。内容を正しいと決めつけず、同じ表現・構成をそのまま繰り返さない）：");
+  negatives.forEach((x,i)=>lines.push((i+1)+". "+String(x.item.text).slice(0,160)));
+ }
+ lines.push("評価履歴は補助信号であり、正確性・安全性・今回の依頼を最優先する。");
+ return lines.join("\\n");
 }
 
 /* 複数条件を含む依頼では、回答前に課題の構造を整理する。
@@ -4346,11 +4375,12 @@ function addMessage(text,role="bot",sources=[],target=null){
   const actions=document.createElement("div");
   actions.className="feedback";
 
+  const feedbackPrompt=history.slice().reverse().find(item=>item?.role==="user")?.text||"";
   const good=document.createElement("button");
   good.type="button";
   good.textContent="👍";
   good.addEventListener("click",()=>{
-   feedback(true,text);
+   feedback(true,text,feedbackPrompt);
    good.textContent="✓";
    bad.disabled=true;
   });
@@ -4359,7 +4389,7 @@ function addMessage(text,role="bot",sources=[],target=null){
   bad.type="button";
   bad.textContent="👎";
   bad.addEventListener("click",()=>{
-   feedback(false,text);
+   feedback(false,text,feedbackPrompt);
    bad.textContent="✓";
    good.disabled=true;
   });
@@ -7119,6 +7149,14 @@ function runTests(){
  test("返答品質ゲート：入力の丸写しを拒否",()=>{
   const input="今日は仕事でとても疲れてしまって何もする気が起きないんだ";
   assert(!assessResponseQuality(input,input).ok);
+ });
+ test("明示的な回答評価を類似質問に限定して参照",()=>{
+  const prior=learning.positiveExamples.slice();
+  try{
+   learning.positiveExamples=[{prompt:"機械設計の応力計算を教えて",text:"式と単位を分けて説明した回答"}];
+   assert(buildFeedbackLearningContext("機械設計の応力計算を詳しく教えて").includes("良い評価"));
+   assert(buildFeedbackLearningContext("今日の天気は？")==="");
+  }finally{learning.positiveExamples=prior;}
  });
  test("返答品質ゲート：無関係な汎用挨拶を拒否",()=>{
   assert(!assessResponseQuality("この機械の仕組みを教えて","やっほー！今日はどんな感じ？").ok);
