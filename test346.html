@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1033</title>
+<title>NEMU TEST · 3.1034</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1033</footer>
+<footer>NEMU TEST · 3.1034</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1735,6 +1735,9 @@ let pendingVoiceTranscript="";
 let wakeWordArmed=safeRead("nemu_wake_word_armed",true)!==false;
 let wakeWordListening=false;
 let wakeWordTimer=null;
+let initialVoiceCommandWaiting=false;
+let initialVoiceCommandTimer=null;
+let initialVoiceCommandRetryCount=0;
 let lastReport=null;
 let currentAbort=null;
 let lastGenerationWasGpuFailure=false;
@@ -5164,6 +5167,22 @@ function armWakeWordFromGesture(event){
  beginWakeWordListeningFromGesture();
  if(!nemuSpeechGestureUnlocked)unlockNemuSpeechFromGesture();
 }
+function scheduleInitialVoiceCommandRecognition(delay=400){
+ clearTimeout(initialVoiceCommandTimer);
+ if(!initialVoiceCommandWaiting||voiceConversationMode||document.visibilityState==="hidden")return;
+ initialVoiceCommandTimer=setTimeout(()=>{
+  initialVoiceCommandTimer=null;
+  if(!initialVoiceCommandWaiting||voiceConversationMode||document.visibilityState==="hidden"||listening||voiceRecognitionStarting||!recognition)return;
+  try{
+   voiceRecognitionStarting=true;
+   recognition.start();
+  }catch(error){
+   voiceRecognitionStarting=false;
+   initialVoiceCommandRetryCount++;
+   scheduleInitialVoiceCommandRecognition(Math.min(1800,400+initialVoiceCommandRetryCount*250));
+  }
+ },delay);
+}
 function setupMic(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 
@@ -5188,6 +5207,8 @@ function setupMic(){
    voiceCommandHandled=true;
    pendingVoiceModeCommand="start";
    wakeWordListening=false;
+   initialVoiceCommandWaiting=false;
+   clearTimeout(initialVoiceCommandTimer);initialVoiceCommandTimer=null;
    $("searchStatus").textContent="音声会話を開始します。";
    /* final result後の自然なrecognition.onendを待ってからNEMUが発声する。 */
    return true;
@@ -5196,6 +5217,8 @@ function setupMic(){
    voiceCommandHandled=true;
    pendingVoiceModeCommand="exit";
    wakeWordListening=false;
+   initialVoiceCommandWaiting=false;
+   clearTimeout(initialVoiceCommandTimer);initialVoiceCommandTimer=null;
    $("searchStatus").textContent="音声対話を終了します。";
    /* final result後の自然なrecognition.onendを待ってから終了案内を発声する。 */
    return true;
@@ -5227,6 +5250,7 @@ function setupMic(){
   if(finalText){
    finalTranscript+=finalText;interimTranscript="";
    if(dispatchVoiceModeCommand(finalTranscript))return;
+   if(initialVoiceCommandWaiting){$("searchStatus").textContent="「音声会話開始」と話してください。";return;}
    if(wakeWordListening){$("searchStatus").textContent="「音声会話開始」を待っています…";}
    else{
     /* 音声会話中も確定した音声を即座にトーク入力へ反映する。
@@ -5246,7 +5270,12 @@ function setupMic(){
  recognition.onerror=e=>{
   voiceRecognitionStarting=false;
   $("searchStatus").textContent="音声入力エラー："+e.error;
-  if(wakeWordListening){
+  if(initialVoiceCommandWaiting){
+   if(e.error==="not-allowed"||e.error==="service-not-allowed"){
+    initialVoiceCommandWaiting=false;clearTimeout(initialVoiceCommandTimer);initialVoiceCommandTimer=null;
+    $("searchStatus").textContent="マイクの許可が必要です。Safariのサイト設定でマイクを許可してください。";
+   }else scheduleInitialVoiceCommandRecognition(e.error==="no-speech"?350:700);
+  }else if(wakeWordListening){
    wakeWordListening=false;
    if(e.error==="not-allowed"||e.error==="service-not-allowed")$("searchStatus").textContent="マイクの許可が必要です。Safariのサイト設定でマイクを許可してください。";
    else scheduleWakeWordRecognition(e.error==="no-speech"?500:900);
@@ -5269,6 +5298,12 @@ function setupMic(){
    return;
   }
   if(voiceCommandHandled){finalTranscript="";interimTranscript="";return;}
+  if(initialVoiceCommandWaiting){
+   finalTranscript="";interimTranscript="";
+   $("searchStatus").textContent="「音声会話開始」と話してください。";
+   scheduleInitialVoiceCommandRecognition(350);
+   return;
+  }
   const completedTranscript=(finalTranscript.trim()||interimTranscript.trim());
   if(completedTranscript)voiceSilenceCount=0;
   finalTranscript="";
@@ -8482,18 +8517,22 @@ function init(){
     updateVoiceConversationUI();
     return;
    }
-   if(listening)recognition.stop();
-   else{
-    /* 初回のマイク許可もこのタップで行い、同じユーザー操作内で音声出力も解錠する。 */
-    voiceOn=true;
-    /* 初回だけウェイクワード待機に分岐させず、2回目以降と同じ通常認識経路で
-       「音声会話開始」を受け取り、共通の音声会話開始処理へ渡す。 */
+   if(listening||initialVoiceCommandWaiting){
+    initialVoiceCommandWaiting=false;clearTimeout(initialVoiceCommandTimer);initialVoiceCommandTimer=null;
     wakeWordListening=false;
+    if(listening)recognition.stop();
+    $("searchStatus").textContent="音声入力を停止しました。マイクを押すと再開できます。";
+   }else{
+    /* マイク許可と開始コマンド待機だけを開始する。音声会話モードにはまだ入らない。 */
+    voiceOn=true;
+    wakeWordListening=false;
+    initialVoiceCommandWaiting=true;
+    initialVoiceCommandRetryCount=0;
     syncVoiceOutputUI();
-    unlockNemuSpeechFromGesture();
+    try{window.speechSynthesis?.resume?.();}catch(error){}
     voiceRecognitionStarting=true;
     recognition.start();
-    $("searchStatus").textContent="「音声会話開始」と話しかけてください。"
+    $("searchStatus").textContent="「音声会話開始」と話してください。";
    }
   }catch(e){
    $("searchStatus").textContent="音声入力を開始できませんでした。もう一度マイクを押してください。";
