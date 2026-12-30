@@ -62,6 +62,21 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
+assert.ok(html.includes("NEMU TEST · 3.1010"), "TEST app version should be current");
+const voiceSandbox={window:{},SpeechSynthesisUtterance:function(text){this.text=text;}};
+const wakeStart=html.indexOf("function parseWakeWordTranscript(value){");
+const wakeEnd=html.indexOf("function scheduleWakeWordRecognition",wakeStart);
+const exitStart=html.indexOf("function isVoiceConversationExitCommand(value){");
+const exitEnd=html.indexOf("function armWakeWordFromGesture",exitStart);
+assert.ok(wakeStart>=0&&wakeEnd>wakeStart&&exitStart>wakeEnd&&exitEnd>exitStart);
+vm.runInNewContext(html.slice(wakeStart,wakeEnd)+html.slice(exitStart,exitEnd)+"window.parseWake=parseWakeWordTranscript;window.exit=isVoiceConversationExitCommand;",voiceSandbox);
+assert.equal(voiceSandbox.window.parseWake("音声会話開始").detected,true);
+assert.equal(voiceSandbox.window.parseWake("音声会話を開始").detected,true);
+assert.equal(voiceSandbox.window.parseWake("Hey NEMU").detected,true);
+assert.equal(voiceSandbox.window.parseWake("ヘイ、ネム").detected,true);
+assert.equal(voiceSandbox.window.exit("音声会話終了"),true);
+assert.equal(voiceSandbox.window.exit("音声会話を終了します"),true);
+assert.ok(html.includes("音声会話を終了します。"), "NEMU should announce voice-session exit");
 assert.ok(html.includes("const newsIntent=isExplicitNewsRequest(text);"), "news routing requires an explicit request");
 const intentSandbox={window:{}};
 const newsStart=html.indexOf("function isExplicitNewsRequest(value){");
