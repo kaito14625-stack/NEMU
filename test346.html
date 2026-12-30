@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.989</title>
+<title>NEMU TEST · 3.990</title>
 
 <style>
 *{box-sizing:border-box}
@@ -467,7 +467,7 @@ footer{
  .character.eureka .thought-mark,.character.eureka .body{animation:none!important}
 }
 .art-reference-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 14px}.art-reference-card{min-width:0;border:1px solid #ffffff2b;border-radius:12px;overflow:hidden;background:#0b173455}.art-reference-card img{display:block;width:100%;height:130px;object-fit:cover;background:#0b1734}.art-reference-meta{padding:8px;font-size:12px;line-height:1.45;overflow-wrap:anywhere}.art-reference-meta a{color:#9edcff;text-decoration:underline}.art-reference-title{font-weight:650;margin-bottom:5px}.art-reference-license{opacity:.85;margin:4px 0}.art-reference-use{display:block;margin-top:6px;padding:5px 7px;border-radius:8px;background:#ffffff16;color:#eaf5ff;text-align:center}@media(min-width:640px){.art-reference-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}\n
-/* NEMU 3.989 — チャット画面の可読性・操作領域を整理 */
+/* NEMU 3.990 — チャット画面の可読性・操作領域を整理 */
 .chat{max-width:720px;padding:5px 12px 0;gap:3px}
 .memory-label{font-size:10px;letter-spacing:.035em;color:#c8e2ff;margin:1px 0 4px}
 .llm-status{font-size:10px;padding:7px 10px;margin:2px 0 3px;border-color:#9bcfff55;background:linear-gradient(135deg,#183765dd,#102344dd);box-shadow:0 5px 18px #020b1d33}
@@ -495,7 +495,7 @@ footer{
 @media(prefers-reduced-motion:reduce){.message{box-shadow:none}}
 
 
-/* NEMU 3.989 — iPhone縦画面の上部情報・入力・会話領域を分離 */
+/* NEMU 3.990 — iPhone縦画面の上部情報・入力・会話領域を分離 */
 html,body{height:100%;height:100dvh}
 body{min-height:0;overflow:hidden;gap:0}
 #characterCaption{
@@ -638,7 +638,7 @@ footer{flex:0 0 auto;min-height:13px;padding:2px 0}
 }
 
 
-/* NEMU 3.989 — 必要最小限UI。表示を減らし、重なりを構造的に防ぐ */
+/* NEMU 3.990 — 必要最小限UI。表示を減らし、重なりを構造的に防ぐ */
 html,body{width:100%;height:100%;height:100dvh;min-height:0}
 body{
  position:fixed;inset:0;
@@ -744,7 +744,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.989</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.990</p>
 </header>
 
 <section class="character-stage">
@@ -802,7 +802,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 
 <main class="chat">
  <div class="chat-toolbar">
-  <div class="memory-label" id="memoryLabel">NEMU TEST 3.989 · LOCAL FIRST</div>
+  <div class="memory-label" id="memoryLabel">NEMU TEST 3.990 · LOCAL FIRST</div>
   <button id="resetChatButton" type="button" aria-label="会話履歴をリセット">会話リセット</button>
  </div>
 
@@ -848,7 +848,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · IMAGE STUDIO 3.989 · ANIME FINISH</footer>
+<footer>NEMU TEST · IMAGE STUDIO 3.990 · ANIME FINISH</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -968,8 +968,9 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
   <div id="alarmContent"></div>
   <hr style="margin:18px 0;border-color:#ffffff22">
   <h3>🌤 世界の地域別天気</h3>
-  <p class="panel-text">日本・海外の都市名や「都市名, 国名」を入力して予報を取得できます。現在地ボタンはiPhoneの位置情報を明示的に取得します。座標は予報APIへの送信後、端末には保存しません。</p>
-  <p class="panel-text">この画面を開いたとき、保存済み地域の天気とニュースを60分以上更新していなければ自動更新します。現在地はボタンを押したときだけ取得します。</p>
+  <p class="panel-text">【かんたん確認①】「現在地」を押し、iPhoneの確認が出たら「許可」。現在地の天気と気温が表示されたら成功です。</p>
+  <p class="panel-text">別の場所を調べるときは、都市名を入力して「天気を取得」を押してください（例：京都市 / New York, USA）。</p>
+  <p class="panel-text">現在地の座標は天気予報の取得に使うだけで、端末には保存しません。保存した地域の情報は、60分以上経過したときに自動更新します。</p>
   <div style="display:flex;gap:6px">
    <input id="weatherLocation" type="text" placeholder="例：京都市 / New York, USA / Paris, France" style="flex:1;min-width:0">
    <button id="weatherFetchButton" type="button">天気を取得</button>
@@ -979,8 +980,9 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
   <div id="weatherContent"></div>
   <div style="margin-top:14px;border-top:1px solid #ffffff22;padding-top:12px">
    <h3>📰 地域・国別ニュース</h3>
-   <p class="panel-text">地域名・国名に応じてGoogle NewsとNHKなど複数の公開RSSを取得します。見出し・概要・配信元リンクを表示します。</p>
-   <input id="newsRegion" type="text" placeholder="地域・国（例：京都 / 日本 / アメリカ / Korea）" style="width:100%;margin:5px 0">
+   <p class="panel-text">【かんたん確認②】下の欄に「アメリカ」と入力して「ニュースを更新」。記事のタイトルが表示されたら成功です。</p>
+   <p class="panel-text">京都・大阪などの地域名や、海外の国名・都市名でも確認できます。記事を押すと配信元のページが開きます。</p>
+   <input id="newsRegion" type="text" placeholder="例：アメリカ / 京都市 / London, UK" style="width:100%;margin:5px 0">
     <div class="panel-actions"><button id="newsFetchButton" type="button">ニュースを更新</button></div>
    <div id="newsStatus" class="panel-text" aria-live="polite"></div>
    <div id="newsContent"></div>
@@ -1496,7 +1498,7 @@ function calculateEngineeringFormula(id,values={}){
 }
 
 </script>
-<script src="./nemu-living-info-core-v1.js?v=20261230-2"></script>
+<script src="./nemu-living-info-core-v1.js?v=20261230-3"></script>
 <script src="./nemu-living-core-v3.js?v=20261230-1"></script>
 <script src="./nemu-living-memory-core-v3.js?v=20261230-1"></script>
 <script src="./nemu-living-skill-core-v3.js?v=20261230-1"></script>
@@ -1504,7 +1506,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.989";
+const VERSION="3.990";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -6535,8 +6537,8 @@ function runTests(){
   assert(thinkingCSS.includes("nemuThinkingGaze131"),"思考中の視線移動がない");
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
- test("バージョン3.989と画面表示の同期",()=>{
-  assert(VERSION==="3.989");
+ test("バージョン3.990と画面表示の同期",()=>{
+  assert(VERSION==="3.990");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -6546,8 +6548,8 @@ function runTests(){
   assert(styles.length>=1,"style要素が見つからない");
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
- test("バージョン3.989と画面表示の同期",()=>{
-  assert(VERSION==="3.989");
+ test("バージョン3.990と画面表示の同期",()=>{
+  assert(VERSION==="3.990");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
