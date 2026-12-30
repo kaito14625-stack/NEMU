@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1031</title>
+<title>NEMU TEST · 3.1032</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1031</footer>
+<footer>NEMU TEST · 3.1032</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1731,6 +1731,7 @@ let voiceSessionActive=false;
 let voiceRestartTimer=null;
 let voiceRecognitionStarting=false;
 let voiceSilenceCount=0;
+let pendingVoiceTranscript="";
 let wakeWordArmed=safeRead("nemu_wake_word_armed",true)!==false;
 let wakeWordListening=false;
 let wakeWordTimer=null;
@@ -4294,7 +4295,14 @@ async function sendMessage(){
   try{if(voiceConversationMode&&voiceSessionActive)pauseSelfLearning();else resumeSelfLearning()}catch(e){console.error(e)}
   /* iOS Safariで入力欄を奪わない */
   try{mascotStartRoam()}catch(e){console.error(e)}
-  if(voiceConversationMode&&voiceSessionActive&&!speaking)scheduleVoiceRecognitionRestart(750);
+  if(pendingVoiceTranscript&&voiceConversationMode&&voiceSessionActive){
+   const queued=pendingVoiceTranscript;pendingVoiceTranscript="";
+   const input=$("input");
+   if(input){
+    input.value=queued;resizeChatInput();
+    setTimeout(()=>{if(!sending&&voiceConversationMode&&voiceSessionActive&&$("input")?.value.trim()===queued)sendMessage();},0);
+   }
+  }else if(voiceConversationMode&&voiceSessionActive&&!speaking)scheduleVoiceRecognitionRestart(750);
  }
 }
 
@@ -4825,19 +4833,19 @@ function unlockNemuSpeechFromGesture(){
   if(!failed)nemuSpeechGestureUnlocked=true;
   speaking=false;finishMood();
   window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();
-  if(wakeWordArmed&&!voiceConversationMode&&!listening)scheduleWakeWordRecognition(450);
  };
  try{
-  /* iOS Safariの読み上げ解錠はユーザー操作中に無音utteranceで行う。
-     マイク認識結果を捨てたり、認識終了を保留したりしない。 */
-  const utterance=new SpeechSynthesisUtterance("あ");
+  /* 初回だけ発生する読み上げ解錠で「あ」を発声させると、マイク認識と音声セッションが競合する。
+     発音を伴わないゼロ幅文字のutteranceをタップ内でキュー登録し、音声認識へ音を混入させない。 */
+  const utterance=new SpeechSynthesisUtterance("\u200B");
   utterance.lang="ja-JP";utterance.volume=0;utterance.rate=1;
   utterance.onend=()=>finishUnlock(false);
   utterance.onerror=()=>finishUnlock(true);
-  /* 無音unlockのonendがiOSで返らなくても、watchdogから共有TTSキューをcancelしない。
-     初回の開始/終了案内を巻き添えで消す原因になるため、状態だけ解放する。 */
-  nemuSpeechUnlockTimer=setTimeout(()=>finishUnlock(true),3200);
+  nemuSpeechUnlockTimer=setTimeout(()=>finishUnlock(false),900);
   window.speechSynthesis.speak(utterance);
+  /* speak()をユーザー操作内で受け付けた時点で解錠済みとして扱う。
+     iOSのonend未通知を待ち続けて開始案内が詰まることを防ぐ。 */
+  nemuSpeechGestureUnlocked=true;
   try{window.speechSynthesis.resume?.();}catch(error){}
   return true;
  }catch(error){finishUnlock(true);return false;}
@@ -5301,7 +5309,12 @@ function setupMic(){
     announceVoiceConversationExit();
     return;
    }
-   if(shouldAutoSubmitVoiceTranscript(completedTranscript,sending)){
+   if(completedTranscript&&voiceConversationMode&&voiceSessionActive&&sending){
+   /* 返答生成中に次の発話が確定しても捨てず、現在の送信完了後に順番に送る。 */
+   pendingVoiceTranscript=completedTranscript;
+   const input=$("input");if(input){input.value=completedTranscript;resizeChatInput();}
+   $("searchStatus").textContent="次の発話を受け取りました。今の返答後に続けます…";
+  }else if(shouldAutoSubmitVoiceTranscript(completedTranscript,sending)){
    const input=$("input");
    if(input){
     input.value=completedTranscript;
