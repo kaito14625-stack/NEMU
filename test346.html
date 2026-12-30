@@ -4843,10 +4843,11 @@ function unlockNemuSpeechFromGesture(onReady){
   utterance.onend=finishUnlock;utterance.onerror=finishUnlock;
   window.speechSynthesis.speak(utterance);
   try{window.speechSynthesis.resume?.();}catch(error){}
+  /* watchdogは解錠待ちを解除するだけ。cancel()はiOS Safariの音声出力許可まで壊すため呼ばない。 */
   nemuSpeechUnlockTimer=setTimeout(()=>{
-   try{window.speechSynthesis.cancel();window.speechSynthesis.resume?.();}catch(error){}
+   try{window.speechSynthesis.resume?.();}catch(error){}
    finishUnlock();
-  },500);
+  },1400);
   return true;
  }catch(error){finishUnlock();return false;}
 }
