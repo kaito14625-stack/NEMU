@@ -1487,6 +1487,7 @@ function calculateEngineeringFormula(id,values={}){
 
 </script>
 <script src="./nemu-living-core-v3.js?v=20261230-1"></script>
+<script src="./nemu-living-memory-core-v3.js?v=20261230-1"></script>
 <script>
 "use strict";
 
@@ -2699,15 +2700,26 @@ const LLM={
    content:trimContextText(x.text,MAX_CONTEXT_CHARS)
   }));
   /* プロフィール記憶をモデルへ渡す。未登録項目は送らず、端末内だけで利用 */
-  const profileParts=[];
-  if(memory.name)profileParts.push("呼び名："+memory.name);
-  profileParts.push(...findRelevantProfileMemories(text,5));
-  const recalled=findExperiences(text).slice(0,2).map((x,i)=>
+  const memoryCore=window.NEMU_LIVING_MEMORY_3||null;
+  if(memoryCore&& !memoryCore.status().connected){
+   memoryCore.connect(()=>({
+    profile:memory,
+    experiences,
+    knowledge,
+    learning
+   }));
+  }
+  const unifiedMemoryContext=memoryCore?memoryCore.buildContext(text,{limit:5}):"";
+  const legacyProfileParts=[];
+  if(memory.name)legacyProfileParts.push("呼び名："+memory.name);
+  legacyProfileParts.push(...findRelevantProfileMemories(text,5));
+  const legacyRecalled=findExperiences(text).slice(0,2).map((x,i)=>
    "過去の会話"+(i+1)+"："+String(x.text||"").slice(0,130)
   );
   const memoryContext=[
-   profileParts.length?"【ユーザーの保存プロフィール】\\n"+profileParts.join("\\n"):"",
-   recalled.length?"【関連する過去の会話】\\n"+recalled.join("\\n"):"",
+   unifiedMemoryContext,
+   legacyProfileParts.length?"【ユーザーの保存プロフィール】\\n"+legacyProfileParts.join("\\n"):"",
+   legacyRecalled.length?"【関連する過去の会話】\\n"+legacyRecalled.join("\\n"):"",
    conversationContext.intent?.followup?"【文脈の扱い】直近の会話を優先し、指示語や省略をその流れで解釈する。":"",
    conversationContext.intent?.followup&&conversationContext.anchor?"【継続中の話題】"+conversationContext.anchor+"。短い追質問はこの話題を前提に解釈する。":""
   ].filter(Boolean).join("\\n");
