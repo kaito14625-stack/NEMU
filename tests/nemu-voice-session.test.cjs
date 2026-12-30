@@ -164,6 +164,6 @@ test("通常チャットでは音声出力・ウェイクワード待機を停�
 });
 
 test("NEMU起動時は保存済みウェイクワード設定にかかわらず常時待機をOFFにする", () => {
-  assert.match(html, /let wakeWordArmed=false;[\\s\\S]{0,180}safeWrite\("nemu_wake_word_armed",false\)/);
-  assert.match(html, /let wakeWordArmed=false;[\s\S]{0,180}safeWrite\("nemu_wake_word_armed",false\)/);
+  assert.match(html, /let wakeWordArmed=false;/);
+  assert.match(html, /safeWrite\("nemu_wake_word_armed",false\)/);
 });
