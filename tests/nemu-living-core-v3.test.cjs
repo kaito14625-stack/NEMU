@@ -7,7 +7,7 @@ const sandbox = { window: {}, console, Date, Map, Set, Object, String, Number, A
 vm.runInNewContext(source, sandbox, { filename: "nemu-living-core-v3.js" });
 const core = sandbox.window.NEMU_LIVING_CORE_3;
 assert.ok(core, "core global should be installed");
-assert.equal(core.version, "3.1.0");
+assert.equal(core.version, "3.2.0");
 const report = core.selfTest();
 assert.equal(report.ok, true, JSON.stringify(report.tests));
 assert.equal(report.passed, report.total);
@@ -78,6 +78,10 @@ assert.ok(lifeInfoPlan.steps.some(step => step.id === "life_info"));
 
 const travelPlan = core.plan("京都の旅行プランを立てて", { intent: { type: "question" } });
 assert.equal(travelPlan.domain, "travel");
+const travelWeatherPlan = core.plan("京都旅行中の明日の天気を確認して", { intent: { type: "question" } });
+assert.equal(travelWeatherPlan.domain, "travel", "weather inside an explicit trip remains in travel planning context");
+const plainWeatherPlan = core.plan("明日の京都の天気を教えて", { intent: { type: "question" } });
+assert.equal(plainWeatherPlan.domain, "life_information", "standalone weather requests remain life information");
 assert.equal(travelPlan.category, "travel");
 for (const stepId of ["travel_constraints", "travel_verify", "travel_route"]) {
   assert.ok(travelPlan.steps.some(step => step.id === stepId), `travel plan includes ${stepId}`);
