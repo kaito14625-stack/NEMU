@@ -65,19 +65,19 @@ assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
 assert.ok(html.includes("NEMU TEST · 3.1010"), "TEST app version should be current");
-const voiceSandbox={window:{},SpeechSynthesisUtterance:function(text){this.text=text;}};
+const voiceCommandTestSandbox={window:{},SpeechSynthesisUtterance:function(text){this.text=text;}};
 const wakeStart=html.indexOf("function parseWakeWordTranscript(value){");
 const wakeEnd=html.indexOf("function scheduleWakeWordRecognition",wakeStart);
 const exitStart=html.indexOf("function isVoiceConversationExitCommand(value){");
 const exitEnd=html.indexOf("function armWakeWordFromGesture",exitStart);
 assert.ok(wakeStart>=0&&wakeEnd>wakeStart&&exitStart>wakeEnd&&exitEnd>exitStart);
-vm.runInNewContext(html.slice(wakeStart,wakeEnd)+html.slice(exitStart,exitEnd)+"window.parseWake=parseWakeWordTranscript;window.exit=isVoiceConversationExitCommand;",voiceSandbox);
-assert.equal(voiceSandbox.window.parseWake("音声会話開始").detected,true);
-assert.equal(voiceSandbox.window.parseWake("音声会話を開始").detected,true);
-assert.equal(voiceSandbox.window.parseWake("Hey NEMU").detected,true);
-assert.equal(voiceSandbox.window.parseWake("ヘイ、ネム").detected,true);
-assert.equal(voiceSandbox.window.exit("音声会話終了"),true);
-assert.equal(voiceSandbox.window.exit("音声会話を終了します"),true);
+vm.runInNewContext(html.slice(wakeStart,wakeEnd)+html.slice(exitStart,exitEnd)+"window.parseWake=parseWakeWordTranscript;window.exit=isVoiceConversationExitCommand;",voiceCommandTestSandbox);
+assert.equal(voiceCommandTestSandbox.window.parseWake("音声会話開始").detected,true);
+assert.equal(voiceCommandTestSandbox.window.parseWake("音声会話を開始").detected,true);
+assert.equal(voiceCommandTestSandbox.window.parseWake("Hey NEMU").detected,true);
+assert.equal(voiceCommandTestSandbox.window.parseWake("ヘイ、ネム").detected,true);
+assert.equal(voiceCommandTestSandbox.window.exit("音声会話終了"),true);
+assert.equal(voiceCommandTestSandbox.window.exit("音声会話を終了します"),true);
 assert.ok(html.includes("音声会話を終了します。"), "NEMU should announce voice-session exit");
 assert.ok(html.includes("const newsIntent=isExplicitNewsRequest(text);"), "news routing requires an explicit request");
 const intentSandbox={window:{}};
@@ -190,13 +190,13 @@ assert.ok(html.includes("if(voiceConversationMode&&voiceSessionActive)scheduleVo
 const voiceHelperStart=html.indexOf("function shouldRestartVoiceSession(");
 const voiceHelperEnd=html.indexOf("function updateVoiceConversationUI(",voiceHelperStart);
 assert.ok(voiceHelperStart>=0&&voiceHelperEnd>voiceHelperStart, "voice session restart policy must exist");
-const voiceSandbox={window:{}};
-vm.runInNewContext(html.slice(voiceHelperStart,voiceHelperEnd)+"window.check=shouldRestartVoiceSession;",voiceSandbox);
-assert.equal(voiceSandbox.window.check(true,true,false,false,false),true);
-assert.equal(voiceSandbox.window.check(false,true,false,false,false),false);
-assert.equal(voiceSandbox.window.check(true,true,true,false,false),false);
-assert.equal(voiceSandbox.window.check(true,true,false,true,false),false);
-assert.equal(voiceSandbox.window.check(true,true,false,false,true),false);
+const voiceCommandTestSandbox={window:{}};
+vm.runInNewContext(html.slice(voiceHelperStart,voiceHelperEnd)+"window.check=shouldRestartVoiceSession;",voiceCommandTestSandbox);
+assert.equal(voiceCommandTestSandbox.window.check(true,true,false,false,false),true);
+assert.equal(voiceCommandTestSandbox.window.check(false,true,false,false,false),false);
+assert.equal(voiceCommandTestSandbox.window.check(true,true,true,false,false),false);
+assert.equal(voiceCommandTestSandbox.window.check(true,true,false,true,false),false);
+assert.equal(voiceCommandTestSandbox.window.check(true,true,false,false,true),false);
 
 
 // Voice exit command, news-region parsing, and travel specialist regression coverage.
