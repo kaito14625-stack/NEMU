@@ -44,10 +44,26 @@ assert.equal(unverified.status,"unverified");
 assert.doesNotMatch(ledger.buildContext("未確認の仮説"),/まだ確認していない内容/);
 const timed=ledger.record({category:"time-sensitive",topic:"期限切れ情報",content:"古い観測値",source:"test",verified:true,confidence:0.8,expiresAt:"2000-01-01T00:00:00.000Z"});
 assert.doesNotMatch(ledger.buildContext("期限切れ情報"),/古い観測値/);
+
+const candidate=ledger.record({category:"fact",topic:"NEMUの会話方針",content:"未検証の候補情報",source:"automatic-extraction",verified:false,confidence:0.25});
+assert.equal(candidate.status,"unverified");
+assert.match(ledger.buildContext("NEMUの会話方針"),/チャット画面だけを基本UIにする/);
+assert.doesNotMatch(ledger.buildContext("NEMUの会話方針"),/未検証の候補情報/);
+assert.equal(ledger.resolve(candidate.id,"verify").status,"active");
+assert.match(ledger.buildContext("NEMUの会話方針"),/未検証の候補情報/);
+assert.doesNotMatch(ledger.buildContext("NEMUの会話方針"),/チャット画面だけを基本UIにする/);
+assert.equal(ledger.status().expired,1);
+
 assert.equal(ledger.status().updatesModelWeights,false);
 const ledgerReload={window:{},localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},Date,Map,Set,Object,String,Number,Array,Math,TypeError};
 vm.runInNewContext(fs.readFileSync("nemu-knowledge-ledger-core-v1.js","utf8"),ledgerReload);
-assert.equal(ledgerReload.window.NEMU_KNOWLEDGE_LEDGER_1.status().total,4);
+assert.equal(ledgerReload.window.NEMU_KNOWLEDGE_LEDGER_1.status().total,5);
+const failingStorage={window:{},localStorage:{getItem:()=>null,setItem:()=>{throw new Error("quota");}},Date,Map,Set,Object,String,Number,Array,Math,TypeError};
+vm.runInNewContext(fs.readFileSync("nemu-knowledge-ledger-core-v1.js","utf8"),failingStorage);
+const failedWrite=failingStorage.window.NEMU_KNOWLEDGE_LEDGER_1.record({category:"fact",topic:"保存失敗",content:"保存されない",verified:true});
+assert.equal(failedWrite.ok,false);
+assert.equal(failingStorage.window.NEMU_KNOWLEDGE_LEDGER_1.status().total,0);
+
 
 
 const html=fs.readFileSync("test346.html","utf8");
