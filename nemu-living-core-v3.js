@@ -99,9 +99,11 @@
  function renderPlan(plan) {
   if(!plan)return "";
   const steps=plan.steps.map((step,i)=>(i+1)+". "+step.label).join("\n");
+  const domainLabels={engineering:"機械・エレベーター工学",research:"調査・研究",planning:"計画・実装",memory:"記憶・継続性",conversation:"日常会話",creative:"創作",general:"一般"};
+  const categoryLabels={academic:"学術分野"};
   return [
    "【NEMU LIVING 3.0 実行方針】",
-   "担当領域："+plan.domain+"（大分類："+(plan.category||plan.domain)+"）／依頼規模："+plan.complexity,
+   "担当領域："+(domainLabels[plan.domain]||plan.domain)+"（大分類："+(categoryLabels[plan.category]||plan.category||"一般")+")／依頼規模："+plan.complexity,
    "処理順：\n"+steps,
    "安全・品質ルール："+plan.policy.truth,
    "記憶・プライバシー："+plan.policy.privacy,
