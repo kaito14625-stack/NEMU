@@ -54,11 +54,18 @@ test("聞き取り終了後は短い間隔で音声認識を再開する", () =>
 });
 
 
-test("開始・終了コマンドはonresultで即時処理し、onendの重複処理を防ぐ", () => {
+test("音声モード切替はマイク停止完了後に読み上げ、interim誤判定と二重処理を防ぐ", () => {
   const mic = html.slice(html.indexOf("function setupMic(){"), html.indexOf("DIARY / TASKS"));
-  assert.match(mic, /const dispatchVoiceModeCommand=\(candidate\)=>/);
-  assert.match(mic, /if\(dispatchVoiceModeCommand\(finalTranscript\)\)return/);
-  assert.match(mic, /if\(dispatchVoiceModeCommand\(interimTranscript\)\)return/);
-  assert.match(mic, /if\(voiceCommandHandled\)\{finalTranscript="";interimTranscript="";return;\}/);
-  assert.match(mic, /recognition\.stop\(\)/);
+  const dispatch = mic.slice(mic.indexOf("const dispatchVoiceModeCommand="), mic.indexOf("recognition.onstart="));
+  const onend = mic.slice(mic.indexOf("recognition.onend=()=>"), mic.indexOf("};", mic.indexOf("recognition.onend=()=>")) + 2);
+  assert.match(dispatch, /pendingVoiceModeCommand="start"/);
+  assert.match(dispatch, /pendingVoiceModeCommand="exit"/);
+  assert.match(dispatch, /recognition\\.stop\\(\\)/);
+  assert.doesNotMatch(dispatch, /setVoiceConversationMode\\(true\\)|announceVoiceConversationExit\\(\\)/);
+  assert.doesNotMatch(mic, /dispatchVoiceModeCommand\\(interimTranscript\\)/);
+  assert.match(onend, /if\\(pendingVoiceModeCommand\\)/);
+  assert.ok(onend.indexOf('command==="start"') < onend.indexOf("setVoiceConversationMode(true)"));
+  assert.ok(onend.indexOf("setVoiceConversationMode(true)") > onend.indexOf("listening=false"));
+  assert.match(onend, /command==="exit"[\\s\\S]*announceVoiceConversationExit\\(\\)/);
+  assert.match(onend, /if\\(voiceCommandHandled\\)\\{finalTranscript="";interimTranscript="";return;\\}/);
 });
