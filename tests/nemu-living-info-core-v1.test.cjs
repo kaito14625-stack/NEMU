@@ -112,7 +112,7 @@ assert.match(html, /finishDelay=setTimeout\(\(\)=>\{if\(generation===nemuVoiceGe
 assert.ok(html.includes('utterance.lang="ja-JP";utterance.volume=1;'), "voice exit announcement should use audible full volume");
 assert.match(html, /function startVoiceConversationGreeting\(\)[\s\S]*?new SpeechSynthesisUtterance\("音声会話を開始します。"\)[\s\S]*?speechSynthesis\.speak\(utterance\)/, "voice conversation start should queue a single direct greeting utterance");
 assert.ok(html.includes('window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声会話を開始します。")'), "avatar lip-sync should begin only after greeting playback actually starts");
-assert.match(html, /utterance\.onerror=\(\)=>finish\("音声出力を開始できなかったため、音声認識を続けます。"\)/, "voice recognition should recover if greeting playback fails");
+assert.match(html.slice(html.indexOf("function startVoiceConversationGreeting()"),html.indexOf("function setVoiceConversationMode(enabled)")), /retryCount<1[\s\S]*開始案内を再生できなかったため、音声認識を続けます。/, "voice greeting should retry once before recovering recognition");
 
 assert.ok(html.includes("const newsIntent=isExplicitNewsRequest(text);"), "news routing requires an explicit request");
 const intentSandbox={window:{}};
