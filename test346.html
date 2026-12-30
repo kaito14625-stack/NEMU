@@ -5167,7 +5167,6 @@ function setupMic(){
  let voiceCommandHandled=false;
 
  let pendingVoiceModeCommand="";
- let pendingVoiceModeCommand="";
  const dispatchVoiceModeCommand=(candidate)=>{
   const phrase=String(candidate||"").trim();
   if(!phrase||voiceCommandHandled)return false;
