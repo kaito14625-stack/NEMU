@@ -5009,7 +5009,9 @@ function announceVoiceConversationExit(){
  voiceSessionActive=false;clearTimeout(voiceRestartTimer);voiceRestartTimer=null;
  if(!window.speechSynthesis||!voiceOn){setVoiceConversationMode(false);return;}
  try{
-  nemuVoiceGeneration++;speechSynthesis.cancel();speaking=true;setMood("speaking");
+  nemuVoiceGeneration++;speechSynthesis.cancel();
+  try{speechSynthesis.resume?.();}catch(error){}
+  speaking=true;setMood("speaking");
   const utterance=new SpeechSynthesisUtterance("音声会話を終了します。");
   utterance.lang="ja-JP";
   const selected=voices.find(v=>v.voiceURI===voice.voiceURI)||voices.find(v=>/^ja/i.test(v.lang));
