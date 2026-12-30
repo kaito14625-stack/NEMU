@@ -14,11 +14,11 @@
   return Number.isInteger(point)&&point>0&&point<=0x10ffff&&!(point>=0xd800&&point<=0xdfff)?String.fromCodePoint(point):"�";
  }
  function decodeXml(value){
-  return String(value||"").replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g,"$1")
+  return String(value||"").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1")
    .replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">")
    .replace(/&quot;/g,'"').replace(/&apos;/g,"'")
-   .replace(/&#(\\d+);/g,(_,n)=>decodePoint(n,10))
-   .replace(/&#x([\\da-f]+);/gi,(_,n)=>decodePoint(n,16));
+   .replace(/&#(\d+);/g,(_,n)=>decodePoint(n,10))
+   .replace(/&#x([\da-f]+);/gi,(_,n)=>decodePoint(n,16));
  }
  function stripMarkup(value){return clean(decodeXml(value).replace(/<[^>]*>/g," "),1000);}
  function tagValue(block,name){
@@ -83,10 +83,10 @@
   return (Array.isArray(items)?items:[]).filter(item=>shouldPresent(item,context).show).slice(0,Math.max(1,Math.min(20,Number(context.limit)||8)));
  }
  function filterByRegion(items,region){
-  const key=String(region||"").normalize("NFKC").replace(/[\\s　]/g,"").replace(/(都|道|府|県|市|区|町|村)$/,"").toLowerCase();
+  const key=String(region||"").normalize("NFKC").replace(/[\s　]/g,"").replace(/(都|道|府|県|市|区|町|村)$/,"").toLowerCase();
   if(!key)return [];
   return (Array.isArray(items)?items:[]).filter(item=>{
-   const haystack=(String(item.title||"")+" "+String(item.summary||"")).normalize("NFKC").replace(/[\\s　]/g,"").toLowerCase();
+   const haystack=(String(item.title||"")+" "+String(item.summary||"")).normalize("NFKC").replace(/[\s　]/g,"").toLowerCase();
    return haystack.includes(key);
   });
  }
