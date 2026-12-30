@@ -14,6 +14,8 @@ test("初回音声解錠は無音で行い、認識結果を破棄しない", ()
   assert.match(unlock, /utterance\.onerror=\(\)=>finishUnlock\(true\)/);
   assert.match(unlock, /scheduleWakeWordRecognition\(450\)/);
   assert.match(unlock, /3200/);
+  assert.match(unlock, /setTimeout\(\(\)=>finishUnlock\(true\),3200\)/);
+  assert.doesNotMatch(unlock, /speechSynthesis\.cancel\(\)/);
 });
 
 test("音声解錠中も音声認識結果とonendを処理し、認識をstopしない", () => {
@@ -49,4 +51,14 @@ test("一時的な音声認識エラーで確定済みテキストを破棄し�
 
 test("聞き取り終了後は短い間隔で音声認識を再開する", () => {
   assert.match(html, /scheduleVoiceRecognitionRestart\(Math\.min\(900,350\+voiceSilenceCount\*80\)\)/);
+});
+
+
+test("開始・終了コマンドはonresultで即時処理し、onendの重複処理を防ぐ", () => {
+  const mic = html.slice(html.indexOf("function setupMic(){"), html.indexOf("DIARY / TASKS"));
+  assert.match(mic, /const dispatchVoiceModeCommand=\(candidate\)=>/);
+  assert.match(mic, /if\(dispatchVoiceModeCommand\(finalTranscript\)\)return/);
+  assert.match(mic, /if\(dispatchVoiceModeCommand\(interimTranscript\)\)return/);
+  assert.match(mic, /if\(voiceCommandHandled\)\{finalTranscript="";interimTranscript="";return;\}/);
+  assert.match(mic, /recognition\.stop\(\)/);
 });
