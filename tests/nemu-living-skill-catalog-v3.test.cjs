@@ -25,6 +25,12 @@ assert.equal(catalog.status().sideEffects, false);
   assert.equal(academic.skill, "academic");
   assert.match(academic.value.promptContext, /定義/);
 
+  const travel = await core.invoke("京都の旅行プランを立てて");
+  assert.equal(travel.ok, true);
+  assert.equal(travel.skill, "travel");
+  assert.match(travel.value.promptContext, /施設の実在・所在地/);
+  assert.match(travel.value.promptContext, /移動順/);
+
   const research = await core.invoke("公式情報を調べて出典を確認して");
   assert.equal(research.ok, true);
   assert.equal(research.skill, "research");
