@@ -35,7 +35,7 @@ test("音声認識の再開失敗で音声会話を終了せず自動再試行�
 
 test("終了案内は単一utteranceを再試行可能にし、終了前に700msの余裕を置く", () => {
   const exit = html.slice(html.indexOf("function announceVoiceConversationExit(){"), html.indexOf("function armWakeWordFromGesture(event){"));
-  assert.match(exit, /const text="音声会話を終了します。"/);
+  assert.match(exit, /const text="音声対話を終了します。"/);
   assert.match(exit, /utterance\.onend=\(\)=>close\(false\)/);
   assert.match(exit, /retried=true/);
   assert.match(exit, /finishDelay=setTimeout\(\(\)=>\{if\(generation===nemuVoiceGeneration\)setVoiceConversationMode\(false\);\},700\)/);
@@ -69,7 +69,25 @@ test("指定された初回開始から音声対話終了までの音声操作�
   assert.match(onend, /if\(pendingVoiceModeCommand\)/);
   assert.ok(onend.indexOf('command==="start"') < onend.indexOf("setVoiceConversationMode(true)"));
   assert.ok(onend.indexOf('command==="exit"') < onend.indexOf("announceVoiceConversationExit()"));
-  assert.match(micButton, /wakeWordListening=true/);
+  assert.match(micButton, /wakeWordListening=false/);
   assert.match(micButton, /unlockNemuSpeechFromGesture\(\)/);
   assert.match(micButton, /recognition\.start\(\)/);
+});
+
+
+test("初回の音声会話開始はHey NEMU待機に入らず通常認識経路を使う", () => {
+  const micButton = html.slice(html.indexOf('bind("micButton"'), html.indexOf('const voiceSelect=$("voiceSelect")'));
+  const onstart = html.slice(html.indexOf("recognition.onstart=()=>"), html.indexOf("recognition.onresult=e=>"));
+  assert.match(micButton, /wakeWordListening=false/);
+  assert.doesNotMatch(micButton, /wakeWordListening=true/);
+  assert.match(micButton, /recognition.start\(\)/);
+  assert.doesNotMatch(onstart, /Hey NEMU/);
+});
+
+test("音声会話中の確定音声はトーク入力欄へ即時反映する", () => {
+  const mic = html.slice(html.indexOf("function setupMic(){"), html.indexOf("DIARY / TASKS"));
+  const onresult = mic.slice(mic.indexOf("recognition.onresult=e=>"), mic.indexOf("recognition.onerror=e=>"));
+  assert.match(onresult, /input.value=finalTranscript/);
+  assert.match(onresult, /resizeChatInput\(\)/);
+  assert.match(onresult, /聞き取ったよ：/);
 });
