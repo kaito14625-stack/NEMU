@@ -8,12 +8,12 @@
  if(window[GLOBAL])return;
  const VERSION="1.0.0";
  const FEEDS=Object.freeze([{id:"nhk-main",name:"NHKニュース・総合",url:"https://www3.nhk.or.jp/rss/news/cat0.xml",category:"general"}]);
- const clean=(value,max=500)=>String(value??"").replace(/[\\u0000-\\u001f\\u007f]/g," ").replace(/\\s+/g," ").trim().slice(0,max);
+ const clean=(value,max=500)=>String(value??"").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,max);
  function decodeXml(value){
-  return String(value||"").replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g,"$1")
+  return String(value||"").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1")
    .replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">")
-   .replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\\d+);/g,(_,n)=>String.fromCodePoint(Number(n)||0))
-   .replace(/&#x([\\da-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16)||0));
+   .replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n)||0))
+   .replace(/&#x([\da-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16)||0));
  }
  function stripMarkup(value){return clean(decodeXml(value).replace(/<[^>]*>/g," "),1000);}
  function tagValue(block,name){
@@ -23,17 +23,17 @@
  function parseRss(xml,sourceName="ニュース"){
   const text=String(xml||"");
   if(!text||text.length>2000000)throw new Error("RSSデータが空、または上限を超えています");
-  const blocks=[...text.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi)].map(x=>x[1]);
-  const entries=blocks.length?blocks:[...text.matchAll(/<entry\\b[^>]*>([\\s\\S]*?)<\\/entry>/gi)].map(x=>x[1]);
+  const blocks=[...text.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].map(x=>x[1]);
+  const entries=blocks.length?blocks:[...text.matchAll(/<entry\b[^>]*>([\s\S]*?)<\/entry>/gi)].map(x=>x[1]);
   return entries.map(block=>{
    const title=tagValue(block,"title");
    const summary=tagValue(block,"description")||tagValue(block,"summary")||tagValue(block,"content");
    const dateText=tagValue(block,"pubDate")||tagValue(block,"published")||tagValue(block,"updated");
-   const linkMatch=block.match(/<link\\b[^>]*href=["']([^"']+)["'][^>]*\\/?\\s*>/i);
+   const linkMatch=block.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*\/?\s*>/i);
    const link=tagValue(block,"link")||decodeXml(linkMatch?.[1]||"");
    const timestamp=Date.parse(dateText);
    return {title,summary,link,source:sourceName,publishedAt:Number.isFinite(timestamp)?new Date(timestamp).toISOString():null};
-  }).filter(x=>x.title&&/^https?:\\/\\//i.test(x.link)).slice(0,60);
+  }).filter(x=>x.title&&/^https?:\/\//i.test(x.link)).slice(0,60);
  }
  function classify(text){
   const t=String(text||"");
@@ -47,7 +47,7 @@
   const now=Number(options.now)||Date.now(),seen=new Set();
   return (Array.isArray(items)?items:[]).map(item=>{
    const title=clean(item?.title,180),summary=clean(item?.summary,500),link=clean(item?.link,1000);
-   if(!title||!/^https?:\\/\\//i.test(link))return null;
+   if(!title||!/^https?:\/\//i.test(link))return null;
    const key=link||title;if(seen.has(key))return null;seen.add(key);
    const published=Date.parse(item.publishedAt||"");
    const ageHours=Number.isFinite(published)?Math.max(0,(now-published)/3600000):Infinity;
