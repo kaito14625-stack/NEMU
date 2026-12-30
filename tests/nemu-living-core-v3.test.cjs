@@ -7,7 +7,7 @@ const sandbox = { window: {}, console, Date, Map, Set, Object, String, Number, A
 vm.runInNewContext(source, sandbox, { filename: "nemu-living-core-v3.js" });
 const core = sandbox.window.NEMU_LIVING_CORE_3;
 assert.ok(core, "core global should be installed");
-assert.equal(core.version, "3.0.0");
+assert.equal(core.version, "3.1.0");
 const report = core.selfTest();
 assert.equal(report.ok, true, JSON.stringify(report.tests));
 assert.equal(report.passed, report.total);
@@ -75,3 +75,11 @@ const lifeInfoPlan = core.plan("明日の京都の天気と地域ニュースを
 assert.equal(lifeInfoPlan.domain, "life_information");
 assert.equal(lifeInfoPlan.category, "daily_life");
 assert.ok(lifeInfoPlan.steps.some(step => step.id === "life_info"));
+
+const travelPlan = core.plan("京都の旅行プランを立てて", { intent: { type: "question" } });
+assert.equal(travelPlan.domain, "travel");
+assert.equal(travelPlan.category, "travel");
+for (const stepId of ["travel_constraints", "travel_verify", "travel_route"]) {
+  assert.ok(travelPlan.steps.some(step => step.id === stepId), `travel plan includes ${stepId}`);
+}
+assert.match(core.renderPlan(travelPlan), /旅行・地域観光/);
