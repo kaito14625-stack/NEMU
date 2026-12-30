@@ -4925,7 +4925,7 @@ function weatherPlaceCandidates(message){
   .replace(/明後日|あさって|明日|今日|本日|今週末|週末|来週末|来週|今月|来月|今朝|今夜|今晩/g," ")
   .replace(/天気予報|降水確率|降水量|気温|天候|天気|雨降る|雨が降る|雪降る|雪が降る|晴れる|晴れ|くもり|曇り|雨|雪|weather|forecast|temperature|rain|snow|today|tomorrow/gi," ")
   .replace(/教えて|知りたい|調べて|見せて|お願い|ください|どうですか|どうかな|どうでしょう|どう|かな|でしょうか|ですか|です|ますか|について|予報/g," ")
-  .replace(/[？?！!。、「」『』（）()]/g," ").replace(/\s+/g," ").trim();
+  .replace(/[？?！!。、「」『』（）()]/g," ").replace(/\s+/g," ").trim().replace(/(?:,\s*|\s+)(?:日本|国内|japan|アメリカ合衆国|アメリカ|米国|usa|united states|英国|イギリス|uk|united kingdom|韓国|中国|台湾|ドイツ|フランス|カナダ|オーストラリア|シンガポール|インド|ニュージーランド|france|germany|canada|australia|singapore|india|south korea|china|taiwan)$/i,"").trim();
  const found=[],add=value=>{const v=String(value||"").replace(/^[のはがをへとで、\s　]+|[のはがをへとで、\s　]+$/g,"").trim();if(v&&v.length<=40&&!found.includes(v))found.push(v);};
  const adminPattern=/[一-龯ぁ-んァ-ヶーA-Za-z]{1,18}?(?:都|道|府|県|市|区|町|村)/g;let m;
  while((m=adminPattern.exec(cleaned))!==null)add(m[0]);
@@ -4992,7 +4992,8 @@ async function fetchWeatherForPlace(requestedPlace,contextMessage=""){
   if(status)status.textContent="取得完了 · "+resolvedPlace+" · "+new Date().toLocaleString("ja-JP");
   return lastWeatherData;
  }catch(error){
-  if(status)status.textContent="天気を取得できませんでした："+String(error.message||error);
+  const detail=error?.name==="AbortError"?"天気予報APIが時間内に応答しませんでした。通信環境を確認して再試行してください。":error?.name==="TypeError"?"天気予報APIへの通信に失敗しました。ネットワーク接続を確認してください。":String(error.message||error);
+  if(status)status.textContent="天気を取得できませんでした："+detail;
   throw error;
  }finally{if(button)button.disabled=false;}
 }
