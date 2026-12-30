@@ -1,4 +1,4 @@
-/* NEMU LIVING INFORMATION CORE 1.0.0
+/* NEMU LIVING INFORMATION CORE 1.1.0
  * TEST-only life-information policy and RSS normalization.
  * No background polling, location access, notifications, or external calls unless invoked.
  */
