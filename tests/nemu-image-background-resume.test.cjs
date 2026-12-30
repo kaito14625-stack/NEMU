@@ -12,6 +12,8 @@ const visibilityHandler = main.slice(start, end);
 assert.match(visibilityHandler, /画面復帰後の再開確認/);
 assert.match(visibilityHandler, /lastProgressAt=Date\.now\(\)/);
 assert.match(visibilityHandler, /armInactivity\(\)/);
+assert.match(visibilityHandler, /clearTimeout\(hardTimer\)/);
+assert.match(visibilityHandler, /hardTimer=setTimeout\(failTimeout,2700000\)/);
 assert.doesNotMatch(visibilityHandler, /NEMU_TINY_SD_CANCEL/);
 assert.doesNotMatch(visibilityHandler, /reject\(/);
 
