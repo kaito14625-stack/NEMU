@@ -969,6 +969,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
   <hr style="margin:18px 0;border-color:#ffffff22">
   <h3>🌤 地域の天気</h3>
   <p class="panel-text">市区町村名を入力して最新の予報を取得します。天気取得のため地域名のみをOpen-Meteoへ送信します。</p>
+  <p class="panel-text">この画面を開いたとき、保存済み地域の天気とニュースを60分以上更新していなければ自動更新します。現在地はボタンを押したときだけ取得します。</p>
   <div style="display:flex;gap:6px">
    <input id="weatherLocation" type="text" placeholder="例：尼崎市" style="flex:1;min-width:0">
    <button id="weatherFetchButton" type="button">天気を取得</button>
@@ -5028,6 +5029,7 @@ async function fetchWeatherForPlace(requestedPlace,contextMessage=""){
   const resolvedPlace=[loc.name,prefecture].filter(Boolean).join("・");
   lastWeatherData={place:resolvedPlace,requestedPlace:place,coordinates:{latitude:loc.latitude,longitude:loc.longitude},locationId:loc.id,data,receivedAt:new Date().toISOString()};
   safeWrite(WEATHER_LOCATION_KEY,place);
+  safeWrite("nemu_weather_last_fetch_at",lastWeatherData.receivedAt);
   if($("weatherLocation"))$("weatherLocation").value=place;
   renderWeather(lastWeatherData);
   if(status)status.textContent="取得完了 · "+resolvedPlace+" · "+new Date().toLocaleString("ja-JP");
@@ -5063,6 +5065,7 @@ async function fetchWeatherAtCurrentLocation(){
   const data=await response.json();
   if(!data.current||!data.daily?.time?.length)throw Error("予報データの形式が想定と異なります");
   lastWeatherData={place:"現在地周辺",requestedPlace:"現在地",coordinates:{latitude,longitude},data,receivedAt:new Date().toISOString()};
+  safeWrite("nemu_weather_last_fetch_at",lastWeatherData.receivedAt);
   renderWeather(lastWeatherData);
   if(status)status.textContent="現在地周辺の予報を取得しました · "+new Date().toLocaleString("ja-JP")+"（座標は保存しません）";
  }catch(error){
@@ -5096,11 +5099,25 @@ async function fetchNewsBriefing(){
   if(!info)throw Error("生活情報コアが読み込まれていません");
   const items=await info.fetchFeed(info.feeds[0],{limit:8,timeoutMs:12000});
   renderNewsBriefing(items);
+  safeWrite("nemu_news_last_fetch_at",new Date().toISOString());
   if(status)status.textContent=items.length+"件 · NHKニュース・総合 · "+new Date().toLocaleString("ja-JP")+" に取得";
  }catch(error){
   if(status)status.textContent="ニュースを取得できませんでした："+String(error.message||error)+"。配信元サイトから直接確認できます。";
   const box=$("newsContent");if(box){box.replaceChildren();const link=document.createElement("a");link.href="https://www3.nhk.or.jp/news/";link.target="_blank";link.rel="noopener noreferrer";link.textContent="NHKニュースを開く";link.style.color="#9ee3ff";box.append(link);}
  }finally{if(button)button.disabled=false;}
+}
+async function refreshLifeBriefingIfStale(){
+ const info=window.NEMU_LIVING_INFO_1;
+ if(!info)return;
+ const jobs=[];
+ const lastNews=safeRead("nemu_news_last_fetch_at","");
+ if(info.shouldRefresh(lastNews,Date.now(),60))jobs.push(fetchNewsBriefing());
+ const savedPlace=safeRead(WEATHER_LOCATION_KEY,"");
+ const lastWeather=safeRead("nemu_weather_last_fetch_at","");
+ if(savedPlace&&info.shouldRefresh(lastWeather,Date.now(),60))jobs.push(fetchWeatherForPlace(savedPlace,"").catch(error=>{
+  const status=$("weatherStatus");if(status)status.textContent="保存地域の天気を更新できませんでした："+String(error.message||error);
+ }));
+ if(jobs.length)await Promise.allSettled(jobs);
 }
 
 function weatherConversationSummary(result,targetDate){
@@ -8032,6 +8049,7 @@ function init(){
  bind("taskButton",()=>{
   openPanel("taskPanel");
   renderTasks();
+  refreshLifeBriefingIfStale();
  });
 
  bind("addTaskButton",addTask);
