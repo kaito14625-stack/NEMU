@@ -77,9 +77,7 @@
  }
  function makePlan(text,options={}) {
   const value=clean(text,2000),intent=options.intent||options||{},domain=inferDomain(value,intent),risk=analyzeRisk(value);
-  const complexity=value.length>420||/[
-。].*[
-。]/.test(value)||/すべて|全体|詳細|比較|複数|一気に|根本/.test(value)?"high":value.length>100||/なぜ|どうして|方法|計算|設計|原因|比較/.test(value)?"medium":"low";
+  const complexity=value.length>420||/[\n。].*[\n。]/.test(value)||/すべて|全体|詳細|比較|複数|一気に|根本/.test(value)?"high":value.length>100||/なぜ|どうして|方法|計算|設計|原因|比較/.test(value)?"medium":"low";
   const steps=[];
   steps.push({id:"understand",label:"依頼・目的・明示条件を整理"});
   if(domain!=="conversation")steps.push({id:"retrieve",label:"関連する会話文脈・保存情報を必要な範囲で参照"});
@@ -95,24 +93,21 @@
    actions:risk.requiresConfirmation?"外部への確定操作・破壊的操作は実行前に明示確認":"情報整理・計算・下書きまで。外部状態は勝手に変更しない",
    truth:"未実行の作業を完了と表現しない。根拠のない数値・規格・出典を作らない"
   };
-  const category=domain==="engineering"?"academic":domain==="research"?"academic":domain;
+  const category=domain==="engineering"||domain==="research"?"academic":domain;
   return freeze({schema:"nemu.living.plan",schemaVersion:SCHEMA,coreVersion:VERSION,request:value,domain,category,complexity,confidence:domain==="general"?0.55:0.82,risk,steps,policy,createdAt:now()});
  }
  function renderPlan(plan) {
   if(!plan)return "";
-  const steps=plan.steps.map((step,i)=>(i+1)+". "+step.label).join("
-");
+  const steps=plan.steps.map((step,i)=>(i+1)+". "+step.label).join("\n");
   return [
    "【NEMU LIVING 3.0 実行方針】",
    "担当領域："+plan.domain+"（大分類："+(plan.category||plan.domain)+"）／依頼規模："+plan.complexity,
-   "処理順：
-"+steps,
+   "処理順：\n"+steps,
    "安全・品質ルール："+plan.policy.truth,
    "記憶・プライバシー："+plan.policy.privacy,
    "操作制御："+plan.policy.actions,
    "必要な作業だけを実施し、未実施の工程・確認できていない事実は明確に区別する。"
-  ].join("
-");
+  ].join("\n");
  }
  async function executeCapability(name,input={},options={}) {
   const item=capabilities.get(String(name));
