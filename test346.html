@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1034</footer>
+<footer>NEMU TEST · 3.1035</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1727,6 +1727,7 @@ let speaking=false;
 let listening=false;
 let thinking=false;
 let voiceConversationMode=false;
+let voiceExitAnnouncementCompleted=false;
 let voiceSessionActive=false;
 let voiceRestartTimer=null;
 let voiceRecognitionStarting=false;
@@ -5014,8 +5015,8 @@ function startVoiceConversationGreeting(){
   $("searchStatus").textContent="音声出力を利用できないため、音声認識を開始します。";
   startVoiceRecognition();return false;
  }
- let settled=false;
- let fallbackTimer=setTimeout(()=>finish("音声案内の再生を確認できませんでした。聞き取りを再開します。"),10000);
+ let settled=false,retryCount=0;
+ let fallbackTimer=setTimeout(()=>finish("開始案内の再生を確認できませんでした。聞き取りを再開します。"),12000);
  const finish=(message)=>{
   if(settled)return;settled=true;clearTimeout(fallbackTimer);
   speaking=false;finishMood();
@@ -5023,27 +5024,33 @@ function startVoiceConversationGreeting(){
   if(message)$("searchStatus").textContent=message;
   if(voiceConversationMode&&voiceSessionActive)scheduleVoiceRecognitionRestart(350);
  };
- try{
-  /* 初回タップ時に解錠した音声キューをcancelで破棄しない。 */
-  window.speechSynthesis.resume?.();
-  const utterance=new SpeechSynthesisUtterance("音声会話を開始します。");
-  utterance.lang="ja-JP";utterance.volume=1;
-  const selected=voices.find(v=>v.voiceURI===voice.voiceURI)||voices.find(v=>/^ja/i.test(v.lang));
-  if(selected)utterance.voice=selected;
-  utterance.onstart=()=>{
-   if(settled)return;
-   speaking=true;setMood("speaking");
-   window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声会話を開始します。");
-  };
-  utterance.onend=()=>finish();
-  utterance.onerror=()=>finish("音声出力を開始できなかったため、音声認識を続けます。");
-  /* 開始ボタンのユーザー操作ハンドラ内から同期的に実行する。 */
-  window.speechSynthesis.speak(utterance);
-  return true;
- }catch(error){
-  finish("音声出力を開始できなかったため、音声認識を続けます。");
-  return false;
- }
+ const play=()=>{
+  if(settled||!voiceConversationMode||!voiceSessionActive)return;
+  try{
+   window.speechSynthesis.resume?.();
+   const utterance=new SpeechSynthesisUtterance("音声会話を開始します。");
+   utterance.lang="ja-JP";utterance.volume=1;
+   const selected=voices.find(v=>v.voiceURI===voice.voiceURI)||voices.find(v=>/^ja/i.test(v.lang));
+   if(selected)utterance.voice=selected;
+   utterance.onstart=()=>{
+    if(settled)return;
+    speaking=true;setMood("speaking");
+    window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声会話を開始します。");
+   };
+   utterance.onend=()=>finish();
+   utterance.onerror=()=>{
+    if(settled)return;
+    if(retryCount<1){retryCount++;setTimeout(play,350);}
+    else finish("開始案内を再生できなかったため、音声認識を続けます。");
+   };
+   window.speechSynthesis.speak(utterance);
+  }catch(error){
+   if(retryCount<1){retryCount++;setTimeout(play,350);}
+   else finish("開始案内を再生できなかったため、音声認識を続けます。");
+  }
+ };
+ play();
+ return true;
 }
 function setVoiceConversationMode(enabled){
  const next=!!enabled;
@@ -5074,7 +5081,8 @@ function setVoiceConversationMode(enabled){
   voiceSessionActive=false;
   clearTimeout(voiceRestartTimer);voiceRestartTimer=null;
   try{if(listening&&recognition)recognition.stop();}catch(error){}
-  stopNemuSpeech();
+  if(voiceExitAnnouncementCompleted)voiceExitAnnouncementCompleted=false;
+  else stopNemuSpeech();
   voiceOn=false;
   syncVoiceOutputUI();
   const input=$("input");if(input)input.placeholder="メッセージを入力…";
@@ -5125,7 +5133,7 @@ function announceVoiceConversationExit(){
  const close=(failed=false)=>{
   if(closed||generation!==nemuVoiceGeneration)return;
   closed=true;if(watchdog)clearTimeout(watchdog);if(finishDelay)clearTimeout(finishDelay);
-  speaking=false;finishMood();window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();
+  speaking=false;finishMood();voiceExitAnnouncementCompleted=!failed;window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();
   if(failed)$("searchStatus").textContent="終了案内を最後まで再生できなかったため、音声会話を終了しました。";
   /* iOS Safariのonend直後にcancelすると語尾が切れる場合があるため、再生完了後に余裕を置く。 */
   finishDelay=setTimeout(()=>{if(generation===nemuVoiceGeneration)setVoiceConversationMode(false);},700);
