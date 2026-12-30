@@ -20,6 +20,6 @@ assert.equal(restoredSandbox.window.NEMU_ADAPTIVE_LEARNING_1.status().correction
 assert.equal(restoredSandbox.window.NEMU_ADAPTIVE_LEARNING_1.status().updatesModelWeights,false);
 
 const html=fs.readFileSync("test346.html","utf8");
-assert.ok(html.includes("const adaptiveLearningContext=adaptiveLearningCore?.buildContext?.(text)||\"\";"));
-assert.ok(html.includes("   adaptiveLearningContext,"));
+assert.ok(html.includes("const adaptiveLearningContext=window.NEMU_ADAPTIVE_LEARNING_1?.buildContext?.(text)||\"\";"));
+assert.ok(html.includes('(adaptiveLearningContext?"\\\\n"+adaptiveLearningContext:"")'));
 console.log("NEMU ADAPTIVE LEARNING CORE tests passed; learned corrections and feedback are wired into LLM context");
