@@ -2758,7 +2758,8 @@ const LLM={
 
   const cognitiveQualityContext=buildCognitiveQualityContext(text,conversationContext.intent||{});
   const feedbackLearningContext=buildFeedbackLearningContext(text);
-  const cognitivePlan=buildCognitiveExecutionPlan(text,conversationContext.intent||{},conversationContext);\n  const cognitivePlanContext=buildCognitivePlanContext(cognitivePlan);\n  const responseSelfCheckContext=buildResponseSelfCheckContext(text,conversationContext.intent||{});
+  const cognitivePlan=buildCognitiveExecutionPlan(text,conversationContext.intent||{},conversationContext);
+  const cognitivePlanContext=buildCognitivePlanContext(cognitivePlan);\n  const responseSelfCheckContext=buildResponseSelfCheckContext(text,conversationContext.intent||{});
   const system=(casual?casualSystem:factualSystem)+(cognitivePlanContext?"\\n"+cognitivePlanContext:"")+(cognitiveQualityContext?"\\n"+cognitiveQualityContext:"")+(feedbackLearningContext?"\\n"+feedbackLearningContext:"")+(responseSelfCheckContext?"\\n"+responseSelfCheckContext:"")+(engineeringContext?"\\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\\n"+engineeringContext:"")+(structuredTaskContext?"\\n"+structuredTaskContext:"");
   const messages=[
    {role:"system",content:system},
