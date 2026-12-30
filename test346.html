@@ -3110,7 +3110,7 @@ async function wikiSummary(title){
 function normalizeNewsRegion(value){
  const candidate=String(value||"").normalize("NFKC").replace(/\s+/g," ").trim();
  if(!candidate||candidate.length>18||/\s/.test(candidate))return "";
- if(/(?:でも|先ほど|さっき|ホテル|旅館|宿泊|と言|ました|ですよね|あります|にある|について|聞く|修正|教えて|調べて|ニュース|の)$/.test(candidate))return "";
+ if(/ホテル|旅館|宿泊|(?:でも|先ほど|さっき|と言|ました|ですよね|あります|にある|について|聞く|修正|教えて|調べて|ニュース|の)$/.test(candidate))return "";
  if(!/^[一-龯ぁ-んァ-ヶーA-Za-z0-9・ー-]+$/.test(candidate))return "";
  return candidate;
 }
