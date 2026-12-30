@@ -77,21 +77,26 @@
    counts:{profile:profile.length,experiences:experiences.length,knowledge:knowledge.length,corrections:corrections.length}
   };
  }
+ function recordText(item,keys,max=180){
+  if(!item||typeof item!=="object")return "";
+  for(const key of keys){const value=clean(item[key],max);if(value)return value;}
+  return "";
+ }
  function buildContext(query,options={}){
   const result=retrieve(query,options);
   if(!result.connected)return "";
   const lines=[];
   if(result.profile.length)lines.push("【関連プロフィール記憶】\n"+result.profile.map(x=>x.text).join("\n"));
-  if(result.experiences.length)lines.push("【関連する過去の会話】\n"+result.experiences.slice(0,2).map((x,i)=>"会話"+(i+1)+"："+clean(x.item.text,130)).join("\n"));
-  if(result.knowledge.length)lines.push("【関連する保存知識】\n"+result.knowledge.slice(0,3).map(x=>clean(x.item.text||x.item.content||x.item.title,180)).filter(Boolean).join("\n"));
-  if(result.corrections.length)lines.push("【過去に明示された訂正】\n"+result.corrections.slice(0,2).map(x=>clean(x.item.correction,180)).filter(Boolean).join("\n"));
+  if(result.experiences.length)lines.push("【関連する過去の会話】\n"+result.experiences.slice(0,2).map((x,i)=>"会話"+(i+1)+"："+recordText(x.item,["text","prompt","content","title","reply"],130)).filter(x=>!x.endsWith("：")).join("\n"));
+  if(result.knowledge.length)lines.push("【関連する保存知識】\n"+result.knowledge.slice(0,3).map(x=>recordText(x.item,["text","content","title","prompt"],180)).filter(Boolean).join("\n"));
+  if(result.corrections.length)lines.push("【過去に明示された訂正】\n"+result.corrections.slice(0,2).map(x=>recordText(x.item,["correction","text","content","reply"],180)).filter(Boolean).join("\n"));
   if(result.positive?.length)lines.push("【関連する肯定評価例】\n"+result.positive.slice(0,1).map(x=>clean(x.item.text,140)).filter(Boolean).join("\n"));
   if(result.negative?.length)lines.push("【関連する否定評価例】\n"+result.negative.slice(0,1).map(x=>clean(x.item.text,140)).filter(Boolean).join("\n"));
   return lines.filter(x=>!x.endsWith("\n")).join("\n");
  }
  function status(){
   const s=snapshot();
-  return Object.freeze({version:"3.0.0",connected:s.connected,profileRecords:Object.keys(s.profile||{}).length,experienceRecords:s.experiences.length,knowledgeRecords:s.knowledge.length,correctionRecords:Array.isArray(s.learning.corrections)?s.learning.corrections.length:0,persistence:"existing-store-read-only",migration:"not-started"});
+  return Object.freeze({version:"3.0.1",connected:s.connected,profileRecords:Object.keys(s.profile||{}).length,experienceRecords:s.experiences.length,knowledgeRecords:s.knowledge.length,correctionRecords:Array.isArray(s.learning.corrections)?s.learning.corrections.length:0,persistence:"existing-store-read-only",migration:"not-started"});
  }
  function selfTest(){
   const report=[
