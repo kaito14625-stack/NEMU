@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1016</title>
+<title>NEMU TEST · 3.1017</title>
 
 <style>
 *{box-sizing:border-box}
@@ -757,7 +757,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1016</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1017</p>
 </header>
 
 <section class="character-stage">
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1016</footer>
+<footer>NEMU TEST · 3.1017</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1016";
+const VERSION="3.1017";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -5153,6 +5153,14 @@ function setupMic(){
    }else if(voiceSessionActive){
     $("searchStatus").textContent="音声会話中です。";
    }
+   return;
+  }
+  if(isVoiceConversationExitCommand(completedTranscript)){
+   wakeWordListening=false;
+   if(voiceConversationMode){
+    $("searchStatus").textContent="音声会話を終了します。";
+    announceVoiceConversationExit();
+   }else $("searchStatus").textContent="現在はチャットモードです。";
    return;
   }
   if(wakeWordListening){
