@@ -44,4 +44,4 @@ assert.equal(core.resolveAdministrativeArea("北海道").kind,"prefecture");
 assert.equal(core.resolveAdministrativeArea("中国"),null);
 const self=core.selfTest();
 assert.equal(self.filter(x=>x.ok).length,self.length,self.filter(x=>!x.ok).map(x=>x.name).join(", "));
-console.log("NEMU WEATHER LOCATION CORE 1.1 tests passed");
+console.log("NEMU WEATHER LOCATION CORE 1.2 tests passed");
