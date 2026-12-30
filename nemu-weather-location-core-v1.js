@@ -1,10 +1,11 @@
-/* NEMU WEATHER LOCATION CORE 1.0.0
+/* NEMU WEATHER LOCATION CORE 1.1.0
  * TEST-only deterministic Japanese administrative-area resolver and place query normalization.
  * Coordinates for prefectures/regions are representative forecast points, not area-wide averages.
  */
 (()=> {
  "use strict";
  const GLOBAL="NEMU_WEATHER_LOCATION_CORE_1";
+ const VERSION="1.1.0";
  if(window[GLOBAL])return;
  const PREFECTURES=Object.freeze({
   "北海道":{label:"北海道（札幌市周辺）",lat:43.0618,lon:141.3545,capital:"札幌市"},
@@ -79,11 +80,16 @@
   "九州地方":{label:"九州地方（福岡市周辺）",lat:33.5902,lon:130.4017},
   "沖縄地方":{label:"沖縄地方（那覇市周辺）",lat:26.2124,lon:127.6809}
  });
+ const MUNICIPALITIES=Object.freeze({
+  "岩出市":{label:"和歌山県岩出市",lat:34.2559,lon:135.3112,prefecture:"和歌山県",aliases:["岩出","Iwade","Iwade City"]}
+ });
  const REGION_ALIASES=Object.freeze({"関西圏":"関西","近畿圏":"近畿","関東圏":"関東","東海圏":"東海","北陸地方":"北陸地方","四国地方":"四国","九州地方":"九州"});
  const normalize=value=>String(value||"").normalize("NFKC").replace(/[\s　]/g,"").replace(/[、,]/g,"").trim();
  function resolveAdministrativeArea(value){
   const key=normalize(value);
   const regionKey=REGION_ALIASES[key]||key;
+  const municipality=Object.keys(MUNICIPALITIES).find(name=>{const p=MUNICIPALITIES[name];return key===normalize(name)||key===normalize(p.prefecture+name)||p.aliases.some(alias=>key===normalize(alias));});
+  if(municipality){const p=MUNICIPALITIES[municipality];return {kind:"municipality",query:key,label:p.label,latitude:p.lat,longitude:p.lon,id:"nemu-city-"+municipality,country:"日本",country_code:"JP",admin1:p.prefecture,representative:true};}
   if(REGIONS[regionKey])return {kind:"region",query:key,label:REGIONS[regionKey].label,latitude:REGIONS[regionKey].lat,longitude:REGIONS[regionKey].lon,id:"nemu-region-"+regionKey,country:"日本",country_code:"JP",representative:true};
   const prefKey=Object.keys(PREFECTURES).find(name=>normalize(name)===key);
   if(prefKey){const p=PREFECTURES[prefKey];return {kind:"prefecture",query:key,label:p.label,latitude:p.lat,longitude:p.lon,id:"nemu-pref-"+prefKey,country:"日本",country_code:"JP",representative:true};}
@@ -124,6 +130,10 @@
  function selfTest(){
   const checks=[
    ["全47都道府県を保持",Object.keys(PREFECTURES).length===47],
+   ["岩出市を市町村として解決",resolveAdministrativeArea("岩出市")?.kind==="municipality"],
+   ["和歌山県付き岩出市を解決",resolveAdministrativeArea("和歌山県岩出市")?.label==="和歌山県岩出市"],
+   ["岩出の別表記を解決",resolveAdministrativeArea("Iwade")?.kind==="municipality"],
+   ["岩出市の座標が妥当",Math.abs(resolveAdministrativeArea("岩出市")?.latitude-34.2559)<0.001&&Math.abs(resolveAdministrativeArea("岩出市")?.longitude-135.3112)<0.001],
    ["京都府を行政区域として解決",resolveAdministrativeArea("京都府")?.kind==="prefecture"],
    ["大阪府の代表地点を返す",resolveAdministrativeArea("大阪府")?.latitude===34.6937],
    ["関西を広域地域として解決",resolveAdministrativeArea("関西")?.kind==="region"],
@@ -135,5 +145,5 @@
   ];
   return checks.map(([name,ok])=>({name,ok:!!ok}));
  }
- window[GLOBAL]=Object.freeze({version:"1.0.0",prefectures:PREFECTURES,regions:REGIONS,normalize,resolveAdministrativeArea,prepareQuery,extractCandidates,selfTest});
+ window[GLOBAL]=Object.freeze({version:VERSION,prefectures:PREFECTURES,regions:REGIONS,municipalities:MUNICIPALITIES,normalize,resolveAdministrativeArea,prepareQuery,extractCandidates,selfTest});
 })();
