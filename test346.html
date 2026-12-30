@@ -4266,7 +4266,7 @@ async function sendMessage(){
   try{setThinking(false)}catch(e){console.error(e)}
   try{finishMood()}catch(e){console.error(e)}
   selfLearningLastInteraction=Date.now();
-  try{resumeSelfLearning()}catch(e){console.error(e)}
+  try{if(voiceConversationMode&&voiceSessionActive)pauseSelfLearning();else resumeSelfLearning()}catch(e){console.error(e)}
   /* iOS Safariで入力欄を奪わない */
   try{mascotStartRoam()}catch(e){console.error(e)}
   if(voiceConversationMode&&voiceSessionActive&&!speaking)scheduleVoiceRecognitionRestart(750);
@@ -4802,6 +4802,7 @@ function stopNemuSpeech(){
  if(window.speechSynthesis)window.speechSynthesis.cancel();
  speaking=false;finishMood();
  window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();
+ if(voiceConversationMode&&voiceSessionActive)scheduleVoiceRecognitionRestart(450);
 }
 function speak(text){
  if(!voiceOn||!window.speechSynthesis||!String(text||"").trim())return;
@@ -4878,6 +4879,7 @@ function updateVoiceConversationUI(){
   voiceToggle.disabled=voiceConversationMode;
   voiceToggle.textContent=voiceConversationMode?"🔊 音声会話中":"🔊 音声 "+(voiceOn?"ON":"OFF");
  }
+ const voiceTest=$("voiceTestButton");if(voiceTest)voiceTest.disabled=voiceConversationMode;
 }
 function scheduleVoiceRecognitionRestart(delay=650){
  clearTimeout(voiceRestartTimer);
@@ -4993,6 +4995,7 @@ function setupMic(){
  recognition.onend=()=>{
   listening=false;voiceRecognitionStarting=false;
   const completedTranscript=finalTranscript.trim();
+  if(completedTranscript)voiceSilenceCount=0;
   finalTranscript="";
   if(!voiceConversationMode)$("input").placeholder="NEMUに話しかけてみて...";
   updateVoiceConversationUI();
