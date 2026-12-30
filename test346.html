@@ -4799,12 +4799,12 @@ let nemuSpeechGestureUnlocked=false;
 let nemuSpeechUnlockPending=false;
 let nemuSpeechUnlockTimer=null;
 function beginWakeWordListeningFromGesture(){
- if(nemuSpeechUnlockTimer){clearTimeout(nemuSpeechUnlockTimer);nemuSpeechUnlockTimer=null;}
- nemuSpeechUnlockPending=false;
  if(!wakeWordArmed||voiceConversationMode||!recognition||listening||voiceRecognitionStarting||sending)return;
  clearTimeout(wakeWordTimer);
  wakeWordListening=true;voiceRecognitionStarting=true;
  try{
+  /* iOS Safariのマイク権限はユーザー操作中に要求する必要があるため、
+     この関数はpointerdownハンドラから同期的に呼び出す。 */
   recognition.start();
   $("searchStatus").textContent="「音声会話開始」または「Hey NEMU」と話しかけてね。";
  }catch(error){
@@ -4813,12 +4813,8 @@ function beginWakeWordListeningFromGesture(){
  }
 }
 function unlockNemuSpeechFromGesture(){
- if(nemuSpeechGestureUnlocked){beginWakeWordListeningFromGesture();return true;}
+ if(nemuSpeechGestureUnlocked||!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined")return nemuSpeechGestureUnlocked;
  if(nemuSpeechUnlockPending)return false;
- if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined"){
-  $("searchStatus").textContent="このSafariでは音声出力を利用できません。";
-  beginWakeWordListeningFromGesture();return false;
- }
  nemuSpeechUnlockPending=true;
  let completed=false;
  const finishUnlock=(failed=false)=>{
@@ -4829,11 +4825,11 @@ function unlockNemuSpeechFromGesture(){
   if(!failed)nemuSpeechGestureUnlocked=true;
   speaking=false;finishMood();
   window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();
-  beginWakeWordListeningFromGesture();
+  if(wakeWordArmed&&!voiceConversationMode&&!listening)scheduleWakeWordRecognition(450);
  };
  try{
-  /* iOS Safariの音声出力はユーザー操作中に一度speak()を呼んで解錠する。
-     認識を同時起動せず、音声終了/error/監視タイムアウト後にマイクを開始する。 */
+  /* 音声出力とマイク開始は、どちらも最初のpointerdownイベント内で同期的に要求する。
+     読み上げ中の認識結果は破棄するが、マイク自体はstopしない。 */
   const utterance=new SpeechSynthesisUtterance("音声機能を準備しています。");
   utterance.lang="ja-JP";utterance.volume=1;utterance.rate=1;
   utterance.onstart=()=>{speaking=true;setMood("speaking");window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声機能を準備しています。");};
@@ -4846,10 +4842,7 @@ function unlockNemuSpeechFromGesture(){
   window.speechSynthesis.speak(utterance);
   try{window.speechSynthesis.resume?.();}catch(error){}
   return true;
- }catch(error){
-  finishUnlock(true);
-  return false;
- }
+ }catch(error){finishUnlock(true);return false;}
 }
 function classifyVoiceEmotion(phrase){
  const t=String(phrase||"");
@@ -5155,8 +5148,9 @@ function armWakeWordFromGesture(event){
  const target=event?.target;
  if(target?.closest?.("input,textarea,button,select,a,[contenteditable='true']"))return;
  if(!wakeWordArmed||voiceConversationMode||!recognition||listening||voiceRecognitionStarting||sending)return;
- if(!nemuSpeechGestureUnlocked){unlockNemuSpeechFromGesture();return;}
+ /* マイクと音声出力の両方を、ユーザー操作の有効期間中に開始する。 */
  beginWakeWordListeningFromGesture();
+ if(!nemuSpeechGestureUnlocked)unlockNemuSpeechFromGesture();
 }
 function setupMic(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -5185,6 +5179,7 @@ function setupMic(){
  };
 
  recognition.onresult=e=>{
+  if(nemuSpeechUnlockPending)return;
   let finalText="";
   let interim="";
 
@@ -5220,6 +5215,7 @@ function setupMic(){
 
  recognition.onend=()=>{
   listening=false;voiceRecognitionStarting=false;
+  if(nemuSpeechUnlockPending)return;
   const completedTranscript=(finalTranscript.trim()||interimTranscript.trim());
   if(completedTranscript)voiceSilenceCount=0;
   finalTranscript="";
