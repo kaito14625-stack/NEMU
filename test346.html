@@ -741,6 +741,13 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 
 /* Hands-free voice conversation mode: same chat engine, voice-only controls. */
 #voiceModeButton{border:1px solid rgba(124,211,255,.55);border-radius:12px;padding:8px 10px;background:rgba(32,103,145,.28);color:#e8f7ff;font-size:12px;font-weight:700;white-space:nowrap}
+.chat-action-menu{position:relative;flex:0 0 auto}
+.chat-action-menu>summary{list-style:none;border:1px solid #b7d9ff55;border-radius:12px;padding:7px 11px;background:#8bbfff24;color:#e8f7ff;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+.chat-action-menu>summary::-webkit-details-marker{display:none}
+.chat-action-menu[open]>summary{border-color:#8bd5ff;background:#285e9d}
+.chat-action-items{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;gap:7px;padding:8px;border:1px solid #b7d9ff66;border-radius:13px;background:#14264bef;box-shadow:0 8px 24px #02081799;white-space:nowrap}
+.chat-action-items button{font-size:10px;min-height:32px}
+.chat-action-items #resetChatButton{margin:0}
 #voiceModeButton[aria-pressed="true"]{background:rgba(25,157,125,.28);border-color:#71e4bd;color:#d9fff1}
 .chat.voice-mode .input-area textarea,.chat.voice-mode #sendButton{display:none!important}
 .chat.voice-mode .input-area{justify-content:center;min-height:58px}
@@ -811,8 +818,14 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 
 <main class="chat">
  <div class="chat-toolbar">
-  <div class="memory-label" id="memoryLabel">NEMU TEST 3.993 · LOCAL FIRST</div>
-  <button id="voiceModeButton" type="button" aria-pressed="false">🎧 音声会話</button>
+  <div class="memory-label" id="memoryLabel">NEMU TEST 3.1006 · LOCAL FIRST</div>
+  <details class="chat-action-menu">
+   <summary>⚙ 操作</summary>
+   <div class="chat-action-items">
+    <button id="voiceModeButton" type="button" aria-pressed="false">🎧 音声会話</button>
+    <button id="resetChatButton" type="button" aria-label="会話履歴をリセット">会話リセット</button>
+   </div>
+  </details>
   <button id="resetChatButton" type="button" aria-label="会話履歴をリセット">会話リセット</button>
  </div>
 
@@ -1519,7 +1532,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1005";
+const VERSION="3.1006";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2847,7 +2860,8 @@ const LLM={
   const cognitivePlan=buildCognitiveExecutionPlan(text,conversationContext.intent||{},conversationContext);
   const cognitivePlanContext=buildCognitivePlanContext(cognitivePlan);
   const responseSelfCheckContext=buildResponseSelfCheckContext(text,conversationContext.intent||{});
-  const system=(casual?casualSystem:factualSystem)+(specialistSkillContext?"\\n"+specialistSkillContext:"")+(livingPlanContext?"\\n"+livingPlanContext:"")+(cognitivePlanContext?"\\n"+cognitivePlanContext:"")+(cognitiveQualityContext?"\\n"+cognitiveQualityContext:"")+(feedbackLearningContext?"\\n"+feedbackLearningContext:"")+(adaptiveLearningContext?"\\n"+adaptiveLearningContext:"")+(knowledgeLedgerContext?"\\n"+knowledgeLedgerContext:"")+(responseSelfCheckContext?"\\n"+responseSelfCheckContext:"")+(engineeringContext?"\\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\\n"+engineeringContext:"")+(structuredTaskContext?"\\n"+structuredTaskContext:"");
+   const factualIntegrityContext="【事実性・根拠の最優先ルール】実在・所在地・営業状況・料金・交通・時刻・制度・ニュースなど、現実世界の事実を回答する際は、会話履歴やモデルの記憶だけを根拠に新しい事実を作らない。取得した情報と推測を明確に分け、出典・確認時点・対象地域を保持する。確認できない場合は「確認できていない」と伝え、存在しない・存在すると断定しない。ユーザーの過去の発言は事実の証拠ではなく、誤りを指摘されたら防御せず訂正し、確認済みの根拠を優先する。旅行では施設名の取り違え、同名施設、地名の混同、古い営業時間・運賃・運行時刻を特に警戒する。";
+   const system=(casual?casualSystem:factualSystem)+"\\n"+factualIntegrityContext+
   const messages=[
    {role:"system",content:system},
    ...recent,
@@ -3097,6 +3111,16 @@ async function wikiSummary(title){
 }
 
 /* 「ニュース」という語の出現と、ニュース取得の依頼を分離する。 */
+function extractNewsRegion(value){
+ const text=String(value||"").normalize("NFKC").replace(/\s+/g," ").trim();
+ if(!text)return "";
+ const match=text.match(/^(?:(?:今日|最新|今週)の)?\s*([^、。！？!?]{1,24}?)\s*のニュース(?:を|は|について)?(?:教えて|調べて|検索して|見せて|まとめて|一覧にして|表示して|知りたい)?[。！？!?]*$/);
+ if(!match)return "";
+ const candidate=match[1].trim();
+ if(!candidate||/(先ほど|さっき|と言いました|と言った|について聞く|修正して|教えて|調べて|ニュース)/.test(candidate))return "";
+ if(candidate.length>20||/\s/.test(candidate))return "";
+ return candidate;
+}
 function isExplicitNewsRequest(value){
  const text=String(value||"").normalize("NFKC").trim();
  if(!text)return false;
@@ -4941,6 +4965,10 @@ function setVoiceConversationMode(enabled){
  }
 }
 
+function isVoiceConversationExitCommand(value){
+ const text=String(value||"").normalize("NFKC").replace(/[\s　、。！？!?]/g,"");
+ return /^(?:音声会話(?:を)?(?:終了|終わり)(?:して|します|する)?|音声モード(?:を)?終了(?:して)?|会話モード終了|チャットに戻って)$/.test(text);
+}
 function setupMic(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 
@@ -5004,7 +5032,13 @@ function setupMic(){
   selfLearningLastInteraction=Date.now();
   if(!voiceConversationMode)scheduleSelfLearning();
 
-  if(shouldAutoSubmitVoiceTranscript(completedTranscript,sending)){
+   if(voiceConversationMode&&isVoiceConversationExitCommand(completedTranscript)){
+    voiceSilenceCount=0;
+    setVoiceConversationMode(false);
+    $("searchStatus").textContent="音声会話を終了したよ。チャットに戻りました。";
+    return;
+   }
+   if(shouldAutoSubmitVoiceTranscript(completedTranscript,sending)){
    const input=$("input");
    if(input){
     input.value=completedTranscript;
@@ -5356,8 +5390,7 @@ async function handleLifeCommand(message){
  if(newsIntent){
   try{
    const info=window.NEMU_LIVING_INFO_1;if(!info?.fetchBriefing)throw Error("生活情報コアが読み込まれていません");
-   let region=text.replace(/今日の出来事|最新の出来事|地域のニュース|地元のニュース|ニュース|今日|最新|地域|地元|を教えて|教えて|調べて|見せて|知りたい|お願い|ください|について/g," ").replace(/[のはがを？?！!。、「」『』]/g," ").replace(/\s+/g," ").trim();
-   if(!region)region=safeRead("nemu_news_last_region",safeRead(WEATHER_LOCATION_KEY,"日本"))||"日本";
+    const region=extractNewsRegion(text)||safeRead("nemu_news_last_region",safeRead(WEATHER_LOCATION_KEY,"日本"))||"日本";
    const result=await info.fetchBriefing({region,limit:8,timeoutMs:16000});
    const lines=result.items.slice(0,5).map((item,index)=>{const published=item.publishedAt?new Date(item.publishedAt).toLocaleString("ja-JP"):"時刻不明";return (index+1)+". "+item.title+"（"+published+"／"+item.source+"）\n"+item.link;});
    safeWrite("nemu_news_last_fetch_at",new Date().toISOString());safeWrite("nemu_news_last_region",region);
