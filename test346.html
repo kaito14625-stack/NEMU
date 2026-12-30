@@ -1733,7 +1733,9 @@ let voiceRestartTimer=null;
 let voiceRecognitionStarting=false;
 let voiceSilenceCount=0;
 let pendingVoiceTranscript="";
-let wakeWordArmed=safeRead("nemu_wake_word_armed",false)===true;
+let wakeWordArmed=false;
+ /* 通常チャット起動時はウェイクワード常時待機を復元せず、明示的な音声会話開始までOFFにする。 */
+ safeWrite("nemu_wake_word_armed",false);
 let wakeWordListening=false;
 let wakeWordTimer=null;
 let initialVoiceCommandWaiting=false;
