@@ -3117,7 +3117,7 @@ function extractNewsRegion(value){
  const match=text.match(/^(?:(?:今日|最新|今週)の)?\s*([^、。！？!?]{0,24}?)\s*のニュース(?:を|は|について)?(?:教えて|調べて|検索して|見せて|まとめて|一覧にして|表示して|知りたい)?[。！？!?]*$/);
  if(!match)return "";
  const candidate=match[1].trim();
- if(!candidate||/(先ほど|さっき|と言いました|と言った|について聞く|修正して|教えて|調べて|ニュース)/.test(candidate))return "";
+ if(!candidate||["今日","最新","今週"].includes(candidate)||/(先ほど|さっき|と言いました|と言った|について聞く|修正して|教えて|調べて|ニュース)/.test(candidate))return "";
  if(candidate.length>20||/\s/.test(candidate))return "";
  return candidate;
 }
