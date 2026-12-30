@@ -980,7 +980,8 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
   <div style="margin-top:14px;border-top:1px solid #ffffff22;padding-top:12px">
    <h3>📰 国内ニュース</h3>
    <p class="panel-text">NHKニュースの見出しを取得します。記事の全文ではなく、見出し・概要・配信元へのリンクを表示します。</p>
-   <div class="panel-actions"><button id="newsFetchButton" type="button">ニュースを更新</button></div>
+   <input id="newsRegion" type="text" placeholder="地域・国（例：京都 / 日本 / アメリカ / Korea）" style="width:100%;margin:5px 0">
+    <div class="panel-actions"><button id="newsFetchButton" type="button">ニュースを更新</button></div>
    <div id="newsStatus" class="panel-text" aria-live="polite"></div>
    <div id="newsContent"></div>
   </div>
@@ -5046,21 +5047,21 @@ function renderNewsBriefing(items){
   box.append(card);
  });
 }
-async function fetchNewsBriefing(){
- const button=$("newsFetchButton"),status=$("newsStatus");
- if(button)button.disabled=true;
- if(status)status.textContent="NHKニュースの配信情報を取得しています…";
+async function fetchNewsBriefing(regionOverride=""){
+ const button=$("newsFetchButton"),status=$("newsStatus");if(button)button.disabled=true;
+ const region=String(regionOverride||$("newsRegion")?.value||"日本").trim()||"日本";
+ if(status)status.textContent="「"+region+"」のニュース配信元を複数確認しています…";
  try{
-  const info=window.NEMU_LIVING_INFO_1;
-  if(!info)throw Error("生活情報コアが読み込まれていません");
-  const fetched=await info.fetchFeed(info.feeds[0],{limit:24,timeoutMs:12000});
-  const items=info.selectBriefing(fetched,{explicitRequest:true,limit:8});
-  renderNewsBriefing(items);
-  safeWrite("nemu_news_last_fetch_at",new Date().toISOString());
-  if(status)status.textContent=items.length+"件表示（取得 "+fetched.length+"件・古い情報は除外） · NHKニュース・総合 · "+new Date().toLocaleString("ja-JP")+" に取得";
+  const info=window.NEMU_LIVING_INFO_1;if(!info?.fetchBriefing)throw Error("生活情報コアが読み込まれていません");
+  const result=await info.fetchBriefing({region,limit:10,timeoutMs:16000});
+  renderNewsBriefing(result.items);safeWrite("nemu_news_last_fetch_at",new Date().toISOString());safeWrite("nemu_news_last_region",region);
+  if($("newsRegion"))$("newsRegion").value=region;
+  const failureText=result.failures.length?" · 取得失敗 "+result.failures.length+"系統（他の配信元で補完）":"";
+  if(status)status.textContent=result.items.length+"件 · "+result.feedsUsed.join(" / ")+" · "+new Date().toLocaleString("ja-JP")+" に取得"+failureText;
+  return result;
  }catch(error){
-  if(status)status.textContent="ニュースを取得できませんでした："+String(error.message||error)+"。配信元サイトから直接確認できます。";
-  const box=$("newsContent");if(box){box.replaceChildren();const link=document.createElement("a");link.href="https://www3.nhk.or.jp/news/";link.target="_blank";link.rel="noopener noreferrer";link.textContent="NHKニュースを開く";link.style.color="#9ee3ff";box.append(link);}
+  if(status)status.textContent="ニュースを取得できませんでした："+String(error.message||error)+"。通信制限時は配信元サイトから確認してください。";
+  const box=$("newsContent");if(box){box.replaceChildren();const link=document.createElement("a");link.href="https://news.google.com/";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Google ニュースを開く";link.style.color="#9ee3ff";box.append(link);}return null;
  }finally{if(button)button.disabled=false;}
 }
 async function refreshLifeBriefingIfStale(){
@@ -5142,31 +5143,15 @@ async function handleLifeCommand(message){
  const newsIntent=/(ニュース|今日の出来事|最新の出来事|地域のニュース|地元のニュース)/.test(text);
  if(newsIntent){
   try{
-   const info=window.NEMU_LIVING_INFO_1;
-   if(!info)throw Error("生活情報コアが読み込まれていません");
-   const fetched=await info.fetchFeed(info.feeds[0],{limit:30,timeoutMs:12000});
-   let items=info.selectBriefing(fetched,{explicitRequest:true,limit:20});
-   const regionCandidates=weatherPlaceCandidates(text).filter(value=>!/(ニュース|出来事|地域情報|地元|今日|最新|教えて)/.test(value));
-   const region=regionCandidates[0]||safeRead(WEATHER_LOCATION_KEY,"");
-   if(region){
-    const local=info.filterByRegion(items,region);
-    if(!local.length)return "NHK総合ニュースの新しい見出しから「"+region+"」に関係する記事を見つけられなかったよ。地域の全ニュースを網羅する配信ではないので、地域局の情報も確認してね。NHK京都：https://www.nhk.or.jp/kyoto/";
-    items=local;
-   }
-   const category=info.classify(text);
-   if(category!=="general")items=items.filter(item=>item.category===category);
-   if(!items.length)return "指定した分野の新しいニュースは見つからなかったよ。別のキーワードでもう一度調べられるよ。";
-   const label=region||"全国";
-   const lines=items.slice(0,5).map((item,index)=>{
-    const published=item.publishedAt?new Date(item.publishedAt).toLocaleString("ja-JP"):"時刻不明";
-    return (index+1)+". "+item.title+"（"+published+"）\n"+item.link;
-   });
-   return "【"+label+"のニュース／NHK配信情報】\n"+lines.join("\n\n")+"\n取得："+new Date().toLocaleString("ja-JP")+"。地域ニュースを網羅するものではないため、必要に応じて自治体・地域局の公式情報も確認してね。";
-  }catch(error){
-   return "ニュースを取得できなかったよ："+String(error.message||error)+"。配信元のNHKニュースサイトからも確認できるよ：https://www3.nhk.or.jp/news/";
-  }
+   const info=window.NEMU_LIVING_INFO_1;if(!info?.fetchBriefing)throw Error("生活情報コアが読み込まれていません");
+   let region=text.replace(/今日の出来事|最新の出来事|地域のニュース|地元のニュース|ニュース|今日|最新|地域|地元|を教えて|教えて|調べて|見せて|知りたい|お願い|ください|について/g," ").replace(/[のはがを？?！!。、「」『』]/g," ").replace(/\s+/g," ").trim();
+   if(!region)region=safeRead("nemu_news_last_region","日本")||"日本";
+   const result=await info.fetchBriefing({region,limit:8,timeoutMs:16000});
+   const lines=result.items.slice(0,5).map((item,index)=>{const published=item.publishedAt?new Date(item.publishedAt).toLocaleString("ja-JP"):"時刻不明";return (index+1)+". "+item.title+"（"+published+"／"+item.source+"）\n"+item.link;});
+   safeWrite("nemu_news_last_fetch_at",new Date().toISOString());safeWrite("nemu_news_last_region",region);
+   return "【"+region+"のニュース】\n"+lines.join("\n\n")+"\n取得元："+result.feedsUsed.join(" / ")+"。"+(result.failures.length?"一部の配信元は取得できず、取得可能なソースで補完したよ。":"");
+  }catch(error){return "ニュースを取得できなかったよ："+String(error.message||error)+"。Google ニュースからも確認できるよ：https://news.google.com/";}
  }
-
  const alarmIntent=/(アラーム|目覚まし|起こして|起床|リマインド)/.test(text);
  if(!alarmIntent)return null;
  if(/一覧|登録|設定|予定|確認|何件|何時|ある[？?]?\s*$/.test(text)&&!/(に設定|にして|セット|起こして)/.test(text)){
@@ -8046,6 +8031,8 @@ function init(){
  bind("weatherFetchButton",fetchWeather);
  bind("weatherCurrentLocationButton",fetchWeatherAtCurrentLocation);
  bind("newsFetchButton",fetchNewsBriefing);
+ if($("newsRegion"))$("newsRegion").value=safeRead("nemu_news_last_region","日本");
+ if($("newsRegion"))$("newsRegion").addEventListener("keydown",e=>{if(e.key==="Enter")fetchNewsBriefing();});
  const savedWeatherLocation=safeRead(WEATHER_LOCATION_KEY,"");
  if($("weatherLocation"))$("weatherLocation").value=savedWeatherLocation||"";
  if($("alarmDate")){const now=new Date();$("alarmDate").value=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");}
