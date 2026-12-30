@@ -70,3 +70,8 @@ core.registerCapability("external-test", { local: false, requiresConfirmation: t
   assert.equal(core.status().externalActions, "blocked-by-default");
   console.log("NEMU LIVING CORE 3.0 tests passed:", report.passed + "/" + report.total, "self-tests plus academic routing and integration checks");
 })().catch(error => { console.error(error); process.exitCode = 1; });
+
+const lifeInfoPlan = core.plan("明日の京都の天気と地域ニュースを教えて", { intent: { type: "question" } });
+assert.equal(lifeInfoPlan.domain, "life_information");
+assert.equal(lifeInfoPlan.category, "daily_life");
+assert.ok(lifeInfoPlan.steps.some(step => step.id === "life_info"));
