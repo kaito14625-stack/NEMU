@@ -2909,7 +2909,7 @@ function classifyIntent(text){
  const task=/(してほしい|してください|してくれる|手伝って|手伝えますか|協力して|サポートして|一緒に.{0,16}(?:考え|設計|作|進め)|設計したい|作りたい|進めたい|相談したい|計画して|作って|直して|修正して|まとめて|説明して|教えて|比較して|考えて|調べて|覚えておいて|記録して|予定|リマインド|タスク|やること|TODO)/.test(t);
  const creative=/(アイデア|案を出して|物語|文章を作って|ネーミング|創作|デザイン案|想像して)/.test(t);
  const freshness=/(最新情報|最新の|現在の|今日の天気|今日のニュース|今週のニュース|速報|株価|為替|相場|現在価格|営業時間|運行状況)/.test(t);
- const factual=freshness||/(について教えて|について知りたい|とは何|とは？|とは|って何|って誰|ってどんな|誰ですか|何ですか|何者|どんな人|どんなもの|どういう仕組み|なぜ起き|どうして起き|いつ生まれ|いつ起き|何年に|何世紀|何歳|何人|いくら|何円|何キロ|何kg|何メートル|どこの国|どこにある|歴史を教えて|仕組みを教えて|根拠|出典)/.test(t);
+ const factual=isFacilityExistenceQuestion(t)||freshness||/(について教えて|について知りたい|とは何|とは？|とは|って何|って誰|ってどんな|誰ですか|何ですか|何者|どんな人|どんなもの|どういう仕組み|なぜ起き|どうして起き|いつ生まれ|いつ起き|何年に|何世紀|何歳|何人|いくら|何円|何キロ|何kg|何メートル|どこの国|どこにある|歴史を教えて|仕組みを教えて|根拠|出典)/.test(t);
  const question=/[？?]$/.test(t)||/(教えて|知りたい|どう思う|なぜ|どうして|いつ|どこ|誰|何が|何を|どれ|どっち)/.test(t);
  const inheritedResearch=followup&&!!lastResearchTopic&&/(なぜ|どうして|詳しく|もっと|その後|いつ|どこ|誰|何)/.test(t);
  let type="conversation";
@@ -3096,7 +3096,7 @@ function isFacilityExistenceQuestion(value){
 function parseFacilityExistenceQuery(value){
  const text=String(value||"").normalize("NFKC").trim();
  const nameMatch=text.match(/([^\s、。？?「」『』]{2,40}?)(?:という)?(ホテル|旅館|宿泊施設|民宿|ホステル|hotel|inn|resort)/i);
- const name=nameMatch?(nameMatch[1]+nameMatch[2]).trim():"";
+ const name=nameMatch?(nameMatch[1].replace(/という$/,"")+nameMatch[2]).trim():"";
  let location="";
  const after=text.match(/(?:ホテル|旅館|宿泊施設|民宿|ホステル)[^、。？?]{0,18}?(?:は|が)\s*([^\s、。？?]{2,24}?)(?:という(?:地名|場所|地域)|に(?:ある|あります|存在))/);
  if(after)location=after[1];
