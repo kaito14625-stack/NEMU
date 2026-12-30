@@ -81,6 +81,7 @@ assert.equal(intentSandbox.window.news("ニュース一覧を表示して"),true
 assert.equal(intentSandbox.window.news("ニュースという言葉について教えて"),false);
 assert.equal(intentSandbox.window.news("今日はニュースの話題になった"),false);
 assert.equal(intentSandbox.window.facility("架空グランドホテルは青葉町という地名にある？"),true);
+assert.equal(intentSandbox.window.facility("ホテルとは何？"),false);
 assert.deepEqual(JSON.parse(JSON.stringify(intentSandbox.window.parse("架空グランドホテルは青葉町という地名にある？"))),{name:"架空グランドホテル",location:"青葉町"});
 assert.ok(html.includes("async function verifyFacilityExistence(query)"));
 assert.ok(html.includes("1100-(Date.now()-lastFacilityLookupAt)"), "Nominatim requests must be rate-limited");
