@@ -148,3 +148,17 @@ test("通常チャットではマイク表示を赤い録音中状態にせず�
   assert.match(ui, /mic\.setAttribute\("aria-pressed","false"\)/);
   assert.doesNotMatch(mic, /micButton"\)\.textContent="🔴"/);
 });
+
+test("通常チャットでは音声出力・ウェイクワード待機を停止し、音声会話中だけ有効にする", () => {
+  const mode = html.slice(html.indexOf("function setVoiceConversationMode(enabled){"), html.indexOf("function parseWakeWordTranscript"));
+  const micButton = html.slice(html.indexOf('bind("micButton"'), html.indexOf('const voiceSelect=$("voiceSelect")'));
+  const exit = mode.slice(mode.indexOf("}else{"));
+  assert.match(mode, /voiceConversationMode=true;[\\s\\S]*?voiceOn=true;/);
+  assert.match(exit, /voiceOn=false;/);
+  assert.match(exit, /wakeWordArmed=false;/);
+  assert.match(exit, /wakeWordListening=false;/);
+  assert.match(exit, /safeWrite\("nemu_wake_word_armed",false\)/);
+  assert.doesNotMatch(exit, /scheduleWakeWordRecognition/);
+  assert.match(micButton, /通常チャットのマイク操作では読み上げ機能をONにしない/);
+  assert.match(micButton, /voiceOn=false;/);
+});
