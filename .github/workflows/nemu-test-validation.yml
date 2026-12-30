@@ -16,6 +16,8 @@ on:
       - "nemu-living-skill-core-v3.js"
       - "nemu-living-skill-catalog-v3.js"
       - "nemu-living-info-core-v1.js"
+      - "nemu-weather-location-core-v1.js"
+      - "tests/nemu-weather-location-core-v1.test.cjs"
       - "tests/nemu-living-info-core-v1.test.cjs"
       - "tests/nemu-living-skill-catalog-v3.test.cjs"
       - "tests/nemu-living-skill-core-v3.test.cjs"
@@ -82,6 +84,12 @@ jobs:
 
       - name: Check NEMU core diagnostics syntax
         run: node --check nemu-core-diagnostics.js
+
+      - name: Check NEMU WEATHER LOCATION CORE 1.0 syntax
+        run: node --check nemu-weather-location-core-v1.js
+
+      - name: Test NEMU WEATHER LOCATION CORE 1.0 behavior
+        run: node tests/nemu-weather-location-core-v1.test.cjs
 
       - name: Check NEMU LIVING INFORMATION CORE 1.0 syntax
         run: node --check nemu-living-info-core-v1.js
