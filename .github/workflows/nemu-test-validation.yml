@@ -69,6 +69,9 @@ jobs:
       - name: Check image engine syntax
         run: node --check /tmp/test346-image-engine.js
 
+      - name: Test image generation background-resume contract
+        run: node tests/nemu-image-background-resume.test.cjs
+
       - name: Check engineering module syntax
         run: node --check engineering.js
 
