@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.996</title>
+<title>NEMU TEST · 3.997</title>
 
 <style>
 *{box-sizing:border-box}
@@ -1502,13 +1502,13 @@ function calculateEngineeringFormula(id,values={}){
 <script src="./nemu-living-core-v3.js?v=20261230-1"></script>
 <script src="./nemu-living-memory-core-v3.js?v=20261230-1"></script>
 <script src="./nemu-self-learning-core-v1.js?v=20261230-2"></script>
-<script src="./nemu-knowledge-ledger-core-v1.js?v=20261230-2"></script>
+<script src="./nemu-knowledge-ledger-core-v1.js?v=20261230-3"></script>
 <script src="./nemu-living-skill-core-v3.js?v=20261230-1"></script>
 <script src="./nemu-living-skill-catalog-v3.js?v=20261230-1"></script>
 <script>
 "use strict";
 
-const VERSION="3.996";
+const VERSION="3.997";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1919,6 +1919,7 @@ function remember(text,reply){
 
  const corrected=applyExplicitMemoryCorrection(t);
  captureExplicitCorrection(t);
+ const learnedLedgerRecords=[];
  const patterns=[
   [/私の名前は(.+?)(?:です|だよ|だ)$/,"name"],
   [/名前は(.+?)(?:です|だよ|だ)$/,"name"],
@@ -1930,33 +1931,37 @@ function remember(text,reply){
   const m=t.match(re);
   if(m&&type==="name"&&!corrected){
    memory.name=m[1].trim().slice(0,40);
+   learnedLedgerRecords.push({category:"fact",topic:"ユーザーの呼び名",content:memory.name,source:"explicit-user-statement",verified:true,confidence:0.95});
   }
  }
 
  const like=t.match(/(?:好きなものは|好きなのは|好きなのが)(.+?)(?:です|だよ|だ|！|。|$)/);
  if(like&&!corrected){
   const v=like[1].trim();
-  if(v.length<50)memory.likes=mergeMemoryValues(memory.likes,v,50);
+  if(v.length<50){memory.likes=mergeMemoryValues(memory.likes,v,50);learnedLedgerRecords.push({category:"preference",topic:"ユーザーの好み："+v,content:v,source:"explicit-user-statement",verified:true,confidence:0.9});}
  }
 
  const hobby=t.match(/(?:趣味は|趣味が)(.+?)(?:です|だよ|だ|！|。|$)/);
  if(hobby&&!corrected){
   const v=hobby[1].trim();
-  if(v.length<50)memory.hobbies=mergeMemoryValues(memory.hobbies,v,50);
+  if(v.length<50){memory.hobbies=mergeMemoryValues(memory.hobbies,v,50);learnedLedgerRecords.push({category:"preference",topic:"ユーザーの趣味："+v,content:v,source:"explicit-user-statement",verified:true,confidence:0.9});}
  }
 
  const goal=t.match(/(?:私の目標は|目標は|目指しているのは)(.+?)(?:です|だよ|だ|！|。|$)/);
  if(goal&&!corrected){
   const v=goal[1].trim();
-  if(v.length<100)memory.goals=mergeMemoryValues(memory.goals,v,30);
+  if(v.length<100){memory.goals=mergeMemoryValues(memory.goals,v,30);learnedLedgerRecords.push({category:"preference",topic:"ユーザーの目標："+v,content:v,source:"explicit-user-statement",verified:true,confidence:0.9});}
  }
 
  const explicitFact=t.match(/(?:覚えておいて|記憶して|今後は覚えて)[:：、 ]*(.+)$/);
  if(explicitFact){
   const v=explicitFact[1].trim();
-  if(v.length>=2&&v.length<160)memory.facts=mergeMemoryValues(memory.facts,v,50);
+  if(v.length>=2&&v.length<160){memory.facts=mergeMemoryValues(memory.facts,v,50);learnedLedgerRecords.push({category:"fact",topic:"明示的に記憶を依頼された内容："+v,content:v,source:"explicit-user-statement",verified:true,confidence:0.95});}
  }
 
+ /* 明示的に述べられたプロフィール情報だけを知識台帳へ渡す。推測での属性抽出は行わない。 */
+ const knowledgeLedger=window.NEMU_KNOWLEDGE_LEDGER_1;
+ if(knowledgeLedger)for(const item of learnedLedgerRecords)knowledgeLedger.record(item);
  Core.persist();
  Core.label();
 }
