@@ -1,4 +1,4 @@
-/* NEMU LIVING INFORMATION CORE 1.2.0
+/* NEMU LIVING INFORMATION CORE 1.3.0
  * TEST-only life-information policy and RSS normalization.
  * No background polling, location access, notifications, or external calls unless invoked.
  */
@@ -6,7 +6,7 @@
  "use strict";
  const GLOBAL="NEMU_LIVING_INFO_1";
  if(window[GLOBAL])return;
- const VERSION="1.2.0";
+ const VERSION="1.3.0";
  const FEEDS=Object.freeze([
   {id:"nhk-main",name:"NHKニュース・総合",url:"https://news.web.nhk/n-data/conf/na/rss/cat0.xml",category:"general"},
   {id:"nhk-fallback",name:"NHKニュース・総合（予備）",url:"https://www3.nhk.or.jp/rss/news/cat0.xml",category:"general"}
@@ -54,7 +54,6 @@
    const query=new URLSearchParams({q:region,hl:edition.hl,gl:edition.gl,ceid:edition.ceid});
    feeds.push({id:"google-geo",name:"Google News 地域版 · "+region,url:"https://news.google.com/rss/headlines/section/geo/"+encodeURIComponent(region)+"?"+params.toString(),category:"general",edition:edition.code,region});
    feeds.push({id:"google-region",name:"Google News 検索 · "+region,url:"https://news.google.com/rss/search?"+query.toString(),category:"general",edition:edition.code,region});
-   if(edition.code==="JP")feeds.push(...FEEDS);
   }else{
    feeds.push({id:"google-"+edition.code,name:"Google News · "+edition.label,url:"https://news.google.com/rss?"+params.toString(),category:"general",edition:edition.code});
    if(edition.code==="JP")feeds.push(...FEEDS);
