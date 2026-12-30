@@ -77,6 +77,8 @@ assert.equal(intentSandbox.window.news("ニュースという単語の意味を�
 assert.equal(intentSandbox.window.news("ニュースについて教えて"),true);
 assert.equal(intentSandbox.window.news("今日のニュースは？"),true);
 assert.equal(intentSandbox.window.news("今日のニュース"),true);
+assert.equal(intentSandbox.window.news("京都のニュース"),true);
+assert.equal(intentSandbox.window.news("京都府のニュース"),true);
 assert.equal(intentSandbox.window.news("ニュース一覧を表示して"),true);
 assert.equal(intentSandbox.window.news("ニュースという言葉について教えて"),false);
 assert.equal(intentSandbox.window.news("今日はニュースの話題になった"),false);
