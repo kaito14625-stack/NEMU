@@ -1,4 +1,4 @@
-/* NEMU ADAPTIVE LEARNING CORE 1.2.0
+/* NEMU ADAPTIVE LEARNING CORE 1.3.0
  * Local, persistent online adaptation from explicit corrections and user ratings.
  * This learns response-policy preferences; it does NOT modify neural model weights.
  */
@@ -92,8 +92,7 @@
   if(matches.length){
    lines.push("【NEMUが過去の明示訂正から更新した知識】");
    for(const x of matches){
-    const reliability=Math.min(0.95,0.55+Math.max(0,(x.confirmations||1)-1)*0.08+Math.max(0,x.revisionCount||0)*0.04);
-    lines.push("- "+x.correction+"（同じ訂正の確認："+(x.confirmations||1)+"回／信頼度目安："+Math.round(reliability*100)+"%）。質問文脈が一致するときだけ適用する。");
+    lines.push("- "+x.correction+"（情報の出所：ユーザーによる明示訂正／同じ訂正の確認："+(x.confirmations||1)+"回）。これはユーザー提供情報であり、外部資料による独立検証済みの事実とは区別する。質問文脈が一致するときだけ適用し、時点依存の内容は最新情報を別途確認する。");
    }
   }
   if(state.feedbackCount>=3){
@@ -106,17 +105,18 @@
  }
  function status(){
   const style={};for(const [k,v] of Object.entries(state.style))style[k]={good:v.good,bad:v.bad,confidence:Number((Math.abs(v.good-v.bad)/(v.good+v.bad)).toFixed(3))};
-  return Object.freeze({version:"1.2.0",feedbackCount:state.feedbackCount,positiveCount:state.positiveCount,negativeCount:state.negativeCount,correctionCount:state.corrections.length,style,persistence:"localStorage",updatesModelWeights:false});
+  return Object.freeze({version:"1.3.0",feedbackCount:state.feedbackCount,positiveCount:state.positiveCount,negativeCount:state.negativeCount,correctionCount:state.corrections.length,style,persistence:"localStorage",updatesModelWeights:false,correctionProvenance:"explicit-user-correction; not independently verified"});
  }
  function selfTest(){
   const checks=[
    {name:"評価データから永続的な方針パラメータを更新",ok:typeof observeFeedback==="function"},
    {name:"明示訂正を独立して学習保存",ok:typeof learnCorrection==="function"},
+   {name:"ユーザー訂正を外部検証済み事実と誤認しない",ok:buildContext("検証") .includes("外部資料による独立検証済みの事実とは区別する")},
    {name:"訂正の改訂時に旧ルールを現行ルールから除外",ok:typeof learnCorrection==="function"},
    {name:"類似質問で訂正を再利用",ok:similarity("軸受寿命を計算","軸受寿命")>0.2},
    {name:"モデル重みを変更したと偽装しない",ok:status().updatesModelWeights===false}
   ];
   return Object.freeze({ok:checks.every(x=>x.ok),passed:checks.filter(x=>x.ok).length,total:checks.length,tests:checks});
  }
- window[GLOBAL]=Object.freeze({version:"1.2.0",observeFeedback,learnCorrection,buildContext,status,selfTest});
+ window[GLOBAL]=Object.freeze({version:"1.3.0",observeFeedback,learnCorrection,buildContext,status,selfTest});
 })();
