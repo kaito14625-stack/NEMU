@@ -2749,9 +2749,10 @@ const LLM={
 
   try{
    const taskRequest=!!conversationContext.intent?.task;
+   const responseBudget=buildAdaptiveResponseBudget(text,conversationContext.intent||{},casual);
    const draft=await this.generate(messages,casual
-    ?{temperature:taskRequest?0.55:0.7,top_p:0.82,max_tokens:taskRequest?160:112}
-    :{temperature:0.2,top_p:0.75,max_tokens:160}
+    ?{temperature:taskRequest?0.45:0.62,top_p:0.82,max_tokens:responseBudget}
+    :{temperature:0.18,top_p:0.72,max_tokens:responseBudget}
    );
    if(!draft)return null;
    let clean=sanitizeModelReply(draft);
@@ -3104,8 +3105,12 @@ function buildCognitiveQualityContext(text,intent={}){
   "質問には結論を先に答え、依頼には可能な作業を実行する。単なる言い換えや進捗の演出で終わらせない。",
   "会話履歴と保存済みの関連情報は、今回の話題に直接関係する場合だけ利用し、古い話題を無理に混ぜない。",
   "確認できた事実・推定・提案・未検証事項を区別し、存在しない機能、実行結果、出典、記憶を作らない。",
+  "知識が不確かな場合は、確実に言える範囲・不確かな点・確認方法を分ける。自信のない数値、固有名詞、規格番号、日付を埋め合わせで生成しない。",
+  "質問の前提に誤りがある場合は迎合せず、誤りの箇所と正しい情報を丁寧に説明する。質問文に含まれる誤った前提を事実として引き継がない。",
   "条件が不足していても合理的な仮定で進められる部分は進め、結論を左右する不足だけを簡潔に確認する。",
-  "複数の要求は項目ごとに対応し、重要な条件や制約を落とさず、実行できない項目は理由と代替策を示す。"
+  "複数の要求は項目ごとに対応し、重要な条件や制約を落とさず、実行できない項目は理由と代替策を示す。",
+  "計算・技術説明では、式・単位・代入・結果・適用条件を照合する。入力値が不足している場合は推定値を実測値のように扱わない。",
+  "最新性が重要な情報は、記憶だけで現在の事実を断定しない。検索できない場合は知識の基準時点や未確認であることを明示する。"
  ];
  if(asksForEvidence)rules.push("根拠を求められた場合は出典と確認時点を示し、未確認情報を確定事項として扱わない。");
  if(asksForDecision)rules.push("判断・提案では選択肢、判断基準、利点とリスク、推奨理由を簡潔に示す。");
@@ -3114,6 +3119,19 @@ function buildCognitiveQualityContext(text,intent={}){
  if(intent.multiIntent)rules.push("この依頼は複数の目的を含む。目的を分解し、相互依存・優先順位・共通条件を整理してから、各目的に対応する。主目的だけに偏らず、完了していない副目的も明示する。");
  if(typeof intent.confidence==="number"&&intent.confidence<.66)rules.push("依頼の意図が曖昧な場合は、断定的に決めつけず、会話履歴と文面から最も自然な解釈で進める。結論が変わる場合だけ確認する。");
  return rules.join("\n");
+}
+
+/* 依頼の複雑さに応じて出力枠を配分する。単純な雑談は短く、複数条件・技術説明は不足なく回答できる枠を確保する。 */
+function buildAdaptiveResponseBudget(text,intent={},casual=false){
+ const value=String(text||"").trim();
+ const multi=!!intent.multiIntent||value.length>=180||/(それぞれ|すべて|全部|同時に|併せて|比較して|手順も|理由も)/.test(value);
+ const technical=!!intent.technical||/(計算|設計|強度|応力|軸受|シーブ|ロープ|規格|法令|安全|故障|原因|仕組み|詳しく)/.test(value);
+ const task=!!intent.task||!!intent.advice||/(作って|修正して|改善して|計画して|提案して|判断して|比較して)/.test(value);
+ if(multi)return Math.min(360,casual?280:360);
+ if(technical)return casual?240:300;
+ if(task)return casual?200:260;
+ if(casual)return value.length<28?144:176;
+ return 220;
 }
 
 /* 複数条件を含む依頼では、回答前に課題の構造を整理する。
