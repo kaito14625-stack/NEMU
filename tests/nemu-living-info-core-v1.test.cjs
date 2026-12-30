@@ -62,12 +62,6 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.match(html, /const newsIntent=/);
-assert.match(html, /info\\.filterByRegion\\(items,region\\)/);
-assert.match(html, /info\\.selectBriefing\\(fetched/);
-assert.match(html, /weatherCurrentLocationButton/);
-
-const html = fs.readFileSync("test346.html", "utf8");
 assert.ok(html.includes("const newsIntent="));
 assert.ok(html.includes("info.filterByRegion(items,region)"));
 assert.ok(html.includes("info.selectBriefing(fetched"));
