@@ -1529,7 +1529,7 @@ const VERSION="3.1011";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
-/* 1.7Bは維持。KVキャッシュ用メモリを抑えるためコンテキストを768へ */
+/* 1.7Bは維持。KVキャッシュ用メモリを抑えるためコンテキストを512へ */
 const MODEL_CHAT_OPTIONS={context_window_size:512};
 const MAX_RENDERED_MESSAGES=60;
 const MAX_CONTEXT_TURNS=4;
