@@ -41,7 +41,7 @@ const alternate = {
   learning: { corrections: [{ prompt: "訂正対象", text: "単位を明記する" }] }
 };
 const disconnect = memory.connect(() => alternate);
-const alternateContext = memory.buildContext("過去の設計相談 シーブ溝 ロープ寿命 単位");
+const alternateContext = memory.buildContext("過去の設計相談 シーブ溝 ロープ寿命 訂正対象");
 assert.match(alternateContext, /過去の設計相談/);
 assert.match(alternateContext, /ロープ寿命の検討条件/);
 assert.match(alternateContext, /単位を明記する/);
