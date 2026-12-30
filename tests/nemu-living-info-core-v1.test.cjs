@@ -148,7 +148,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("const VERSION=\"3.1004\""), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("const VERSION=\"3.1005\""), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
@@ -157,4 +157,22 @@ assert.ok(html.includes("NEMU_WEATHER_LOCATION_CORE_1"), "chat weather resolver 
 assert.ok(html.includes("const administrativeArea=locationCore?.resolveAdministrativeArea(raw)"), "prefectures and regions must resolve without city geocoding");
 assert.ok(html.includes("const prepared=locationCore?.prepareQuery(raw,context)"), "prefecture-qualified city names must be normalized before geocoding");
 assert.ok(html.includes("const core=window.NEMU_WEATHER_LOCATION_CORE_1;"), "chat place extraction must use the location core");
-assert.ok(html.includes('const VERSION="3.1004"'), "NEMU TEST version should be synchronized after weather resolver changes");
+assert.ok(html.includes('const VERSION="3.1005"'), "NEMU TEST version should be synchronized after weather resolver changes");
+
+assert.ok(html.includes('id="voiceModeButton"'), "chat and voice conversation modes must be selectable");
+assert.ok(html.includes("function setVoiceConversationMode(enabled)"), "voice mode switching must be implemented");
+assert.ok(html.includes("function startVoiceRecognition()"), "voice recognition session start must be implemented");
+assert.ok(html.includes("scheduleVoiceRecognitionRestart(500)"), "voice recognition must restart after NEMU finishes speaking");
+assert.ok(html.includes('chat.classList.toggle("voice-mode",voiceConversationMode)'), "voice mode must hide text entry and send controls");
+assert.ok(html.includes('document.visibilityState==="hidden"'), "voice recognition must respect Safari background visibility");
+assert.ok(html.includes("if(voiceConversationMode&&voiceSessionActive)scheduleVoiceRecognitionRestart(450)"), "stopping speech must restore the listening loop when the session remains active");
+const voiceHelperStart=html.indexOf("function shouldRestartVoiceSession(");
+const voiceHelperEnd=html.indexOf("function updateVoiceConversationUI(",voiceHelperStart);
+assert.ok(voiceHelperStart>=0&&voiceHelperEnd>voiceHelperStart, "voice session restart policy must exist");
+const voiceSandbox={window:{}};
+vm.runInNewContext(html.slice(voiceHelperStart,voiceHelperEnd)+"window.check=shouldRestartVoiceSession;",voiceSandbox);
+assert.equal(voiceSandbox.window.check(true,true,false,false,false),true);
+assert.equal(voiceSandbox.window.check(false,true,false,false,false),false);
+assert.equal(voiceSandbox.window.check(true,true,true,false,false),false);
+assert.equal(voiceSandbox.window.check(true,true,false,true,false),false);
+assert.equal(voiceSandbox.window.check(true,true,false,false,true),false);
