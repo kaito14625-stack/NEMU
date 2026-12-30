@@ -71,7 +71,7 @@ assert.equal(intentSandbox.window.news("今日のニュースは？"),true);
 assert.equal(intentSandbox.window.news("今日はニュースの話題になった"),false);
 assert.equal(intentSandbox.window.facility("架空グランドホテルは青葉町という地名にある？"),true);
 assert.deepEqual(JSON.parse(JSON.stringify(intentSandbox.window.parse("架空グランドホテルは青葉町という地名にある？"))),{name:"架空グランドホテル",location:"青葉町"});
-\nassert.ok(html.includes("async function verifyFacilityExistence(query)"));\nassert.ok(html.includes("verification:\"not-confirmed\""));\nassert.ok(html.includes("【施設実在確認の厳格ルール】"));
+\nassert.ok(html.includes("async function verifyFacilityExistence(query)"));\nassert.ok(html.includes("1100-(Date.now()-lastFacilityLookupAt)"), "Nominatim requests must be rate-limited");\nassert.ok(html.includes("24*60*60*1000"), "facility lookup results should be cached for 24 hours");\nassert.ok(html.includes("verification:\"not-confirmed\""));\nassert.ok(html.includes("【施設実在確認の厳格ルール】"));
 assert.ok(html.includes("info.fetchBriefing({region"));
 assert.ok(html.includes("newsRegion"));
 assert.ok(html.includes("weatherCountryCode"));
