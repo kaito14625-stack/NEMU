@@ -4939,6 +4939,7 @@ function scheduleVoiceRecognitionRestart(delay=650){
   startVoiceRecognition();
  },delay);
 }
+let voiceRecognitionRetryCount=0;
 function startVoiceRecognition(){
  if(!shouldRestartVoiceSession(voiceConversationMode,voiceSessionActive,speaking,sending,document.visibilityState==="hidden"))return false;
  if(!recognition){
@@ -4949,12 +4950,20 @@ function startVoiceRecognition(){
  try{
   voiceRecognitionStarting=true;
   recognition.start();
+  voiceRecognitionRetryCount=0;
   return true;
  }catch(error){
   voiceRecognitionStarting=false;
-  voiceSessionActive=false;
-  $("searchStatus").textContent="音声認識を再開できませんでした。マイクボタンを押して再開してください。";
-  updateVoiceConversationUI();
+  if(voiceConversationMode&&voiceSessionActive&&document.visibilityState!=="hidden"){
+   voiceRecognitionRetryCount++;
+   const delay=Math.min(2400,350+voiceRecognitionRetryCount*250);
+   $("searchStatus").textContent="聞き取りを再開しています…";
+   clearTimeout(voiceRestartTimer);
+   voiceRestartTimer=setTimeout(()=>{voiceRestartTimer=null;startVoiceRecognition();},delay);
+  }else{
+   $("searchStatus").textContent="音声認識を再開できませんでした。画面を一度タップして再開してください。";
+   updateVoiceConversationUI();
+  }
   return false;
  }
 }
