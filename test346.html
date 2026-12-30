@@ -3869,6 +3869,10 @@ async function createChatImage(prompt){
      lastProgressAt=Date.now();
      lastProgress="画面復帰後の再開確認";
      armInactivity();
+     /* バックグラウンド滞在中に経過した時間で、復帰直後に全体上限へ到達しないよう再設定。
+        復帰後も最大45分のハード上限は維持する。 */
+     clearTimeout(hardTimer);
+     hardTimer=setTimeout(failTimeout,2700000);
      if(awayMs>=15000){
       $("searchStatus").textContent="NEMUに戻りました。画像生成エンジンの通信・推論再開を確認しています…";
      }
