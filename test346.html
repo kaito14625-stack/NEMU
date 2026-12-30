@@ -226,9 +226,19 @@ header p{color:#d0e4ff;font-size:7px;margin:1px}
  margin:0 auto;padding:2px 10px 0;
  display:flex;flex-direction:column;z-index:2
 }
+.chat-toolbar{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;
+ min-height:30px;margin:0 0 3px;padding:1px 2px;flex-shrink:0
+}
 .memory-label{
- color:#b7d4ff;font-size:8px;text-align:center;
- margin:0 0 2px;flex-shrink:0
+ color:#b7d4ff;font-size:8px;text-align:left;
+ margin:0;min-width:0;flex:1;overflow-wrap:anywhere
+}
+#resetChatButton{
+ flex:0 0 auto;min-height:27px;padding:4px 10px;
+ border:1px solid #ff9eaf88;border-radius:14px;
+ background:#9d405b66;color:#ffe8ee;font-size:9px;line-height:1.2;
+ white-space:nowrap
 }
 .llm-status{
  font-size:9px;color:#d7ecff;text-align:center;
@@ -791,7 +801,10 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 </details>
 
 <main class="chat">
- <div class="memory-label" id="memoryLabel">NEMU TEST 3.989 · LOCAL FIRST</div>
+ <div class="chat-toolbar">
+  <div class="memory-label" id="memoryLabel">NEMU TEST 3.989 · LOCAL FIRST</div>
+  <button id="resetChatButton" type="button" aria-label="会話履歴をリセット">会話リセット</button>
+ </div>
 
  <div class="llm-status">
   <div id="llmStatusText">LLM未起動 · モデルを読み込んでください</div>
@@ -827,7 +840,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
     <button id="memoryButton" type="button">記憶</button><button id="knowledgeButton" type="button">知識</button><button id="learningButton" type="button">自律学習</button><button id="diaryButton" type="button">日記</button><button id="taskButton" type="button">生活支援</button><button id="personaButton" type="button">NEMUのこと</button>
    </div></section>
    <section class="tool-category"><h3>🎨 創作・データ管理</h3><div class="tool-grid">
-    <button id="studioButton" type="button">創作</button><button id="exportButton" type="button">バックアップ</button><button id="importButton" type="button">復元</button><button id="resetChatButton" type="button">会話リセット</button>
+    <button id="studioButton" type="button">創作</button><button id="exportButton" type="button">バックアップ</button><button id="importButton" type="button">復元</button>
    </div></section>
   </div>
  </details>
@@ -7818,20 +7831,38 @@ function init(){
  const importFile=$("importFile");
  if(importFile)importFile.addEventListener("change",restore);
 
- /* 会話履歴だけを消去 */
+ /* 会話履歴だけを消去。プロフィール記憶・知識・学習データは保持する */
  bind("resetChatButton",()=>{
+  if(sending){
+   alert("NEMUが返信を生成中です。返信が終わってから会話をリセットしてください。");
+   return;
+  }
   if(!confirm(
-   "会話履歴だけをリセットしますか？プロフィール記憶と学習知識は残ります。"
+   "会話履歴をリセットしますか？プロフィール記憶・調査知識・学習データは残ります。"
   ))return;
 
   history=[];
-  /* TEST backupも同時に消去し、次回起動時に古い履歴が復活しないようにする */
+  historyRenderGeneration++;
   safeWrite(KEY.history,history);
-  try{localStorage.removeItem("nemu_history_backup_v1")}catch(storageError){console.warn("History backup reset failed",storageError)}
+  try{
+   localStorage.removeItem("nemu_history_backup_v1");
+   localStorage.removeItem(PENDING_TURN_KEY);
+  }catch(storageError){
+   console.warn("Conversation reset cleanup failed",storageError);
+  }
 
-  $("messages").innerHTML="";
+  const messages=$("messages");
+  if(messages)messages.replaceChildren();
+  const status=$("searchStatus");
+  if(status){status.textContent="";status.removeAttribute("data-state");}
+  const input=$("input");
+  if(input){input.value="";resizeChatInput();}
+  lastSubmittedText="";
+  lastSubmittedAt=0;
+
   addMessage("新しい会話を始めよう！また何でも話してね。");
-
+  Core.persist();
+  updateAIHealthStrip();
   Core.label();
  });
 
