@@ -111,3 +111,8 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
  assert.equal(proxyItems.length, 2);
  assert.ok(proxyCalls[0].startsWith("https://proxy.cors.dev/"));
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
+assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
+assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
+assert.ok(html.includes("const VERSION=\"3.990\""), "NEMU TEST version should be synchronized");
