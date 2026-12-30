@@ -64,7 +64,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1014"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1015"), "TEST app version should be current");
 assert.ok(html.includes("function syncVoiceOutputUI(){"), "voice output state should have one synchronized UI updater");
 assert.match(html, /voiceConversationMode=true;[\s\S]{0,180}voiceOn=true;[\s\S]{0,120}syncVoiceOutputUI\(\);/, "starting voice conversation should force voice output ON and synchronize its controls");
 assert.match(html, /voiceOn=false;\s*syncVoiceOutputUI\(\);/, "ending voice conversation should turn voice output OFF and synchronize its controls");
@@ -87,7 +87,9 @@ assert.match(html, /function announceVoiceConversationExit\(\)\{[\s\S]{0,220}voi
 assert.match(html, /utterance\.onend=close;utterance\.onerror=close;/, "voice exit must wait for the exit utterance completion callback");
 assert.match(html, /const close=\(\)=>\{[\s\S]{0,240}setVoiceConversationMode\(false\);\};/, "voice mode must end and turn output OFF from the utterance completion callback");
 assert.ok(html.includes('utterance.lang="ja-JP";utterance.volume=1;'), "voice exit announcement should use audible full volume");
-assert.ok(html.includes("speechSynthesis?.cancel();speechSynthesis?.resume?.();"), "voice conversation start should clear stale speech and resume speech synthesis");
+assert.match(html, /function startVoiceConversationGreeting\(\)[\s\S]*?new SpeechSynthesisUtterance\("音声会話を開始します。"\)[\s\S]*?speechSynthesis\.speak\(utterance\)/, "voice conversation start should queue a single direct greeting utterance");
+assert.match(html, /utterance\.onstart=\(\)=>\{[\s\S]{0,180}speechStarted\?\.\./, "avatar lip-sync should begin only after greeting playback actually starts");
+assert.match(html, /utterance\.onerror=\(\)=>finish\("音声出力を開始できなかったため、音声認識を続けます。"\)/, "voice recognition should recover if greeting playback fails");
 
 assert.ok(html.includes("const newsIntent=isExplicitNewsRequest(text);"), "news routing requires an explicit request");
 const intentSandbox={window:{}};
@@ -179,7 +181,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("<title>NEMU TEST · 3.1014</title>")&&html.includes("<footer>NEMU TEST · 3.1014</footer>"), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("<title>NEMU TEST · 3.1015</title>")&&html.includes("<footer>NEMU TEST · 3.1015</footer>"), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
