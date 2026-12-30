@@ -82,6 +82,14 @@
  function selectBriefing(items,context={}){
   return (Array.isArray(items)?items:[]).filter(item=>shouldPresent(item,context).show).slice(0,Math.max(1,Math.min(20,Number(context.limit)||8)));
  }
+ function filterByRegion(items,region){
+  const key=String(region||"").normalize("NFKC").replace(/[\\s　]/g,"").replace(/(都|道|府|県|市|区|町|村)$/,"").toLowerCase();
+  if(!key)return [];
+  return (Array.isArray(items)?items:[]).filter(item=>{
+   const haystack=(String(item.title||"")+" "+String(item.summary||"")).normalize("NFKC").replace(/[\\s　]/g,"").toLowerCase();
+   return haystack.includes(key);
+  });
+ }
  function weatherAdvice(data){
   const daily=data?.daily||{},rain=Number(daily.precipitation_probability_max?.[0]);
   const max=Number(daily.temperature_2m_max?.[0]),min=Number(daily.temperature_2m_min?.[0]);
@@ -106,5 +114,5 @@
    return rankItems(parseRss(xml,feed.name),{limit:options.limit||8,now:options.now});
   }finally{clearTimeout(timer);}
  }
- window[GLOBAL]=Object.freeze({version:VERSION,feeds:FEEDS,parseRss,rankItems,classify,maxAgeHours,shouldPresent,selectBriefing,weatherAdvice,shouldRefresh,fetchFeed});
+ window[GLOBAL]=Object.freeze({version:VERSION,feeds:FEEDS,parseRss,rankItems,classify,maxAgeHours,shouldPresent,selectBriefing,filterByRegion,weatherAdvice,shouldRefresh,fetchFeed});
 })();
