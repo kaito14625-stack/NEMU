@@ -51,3 +51,12 @@ assert.match(invalidEntity[0].title, /�/);
 const atom = info.parseRss('<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Atomニュース</title><summary>要約</summary><link rel="alternate" href="https://example.jp/atom"/><updated>2026-12-30T09:00:00+09:00</updated></entry></feed>', "Atom");
 assert.equal(atom.length, 1);
 assert.equal(atom[0].link, "https://example.jp/atom");
+
+const regionalItems = [
+ {title:"京都市で文化行事",summary:"京都府内の催し",link:"https://example.jp/kyoto"},
+ {title:"大阪の交通情報",summary:"大阪府内",link:"https://example.jp/osaka"},
+ {title:"全国の経済ニュース",summary:"物価",link:"https://example.jp/national"}
+];
+assert.equal(info.filterByRegion(regionalItems,"京都府").length,1);
+assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の交通情報");
+assert.equal(info.filterByRegion(regionalItems,"").length,0);
