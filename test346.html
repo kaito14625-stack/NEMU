@@ -8237,9 +8237,7 @@ function init(){
  /* 音声 */
  bind("voiceButton",()=>{
   voiceOn=!voiceOn;
-
-  $("voiceButton").textContent=
-   voiceOn?"🔊 音声 ON":"🔊 音声 OFF";
+  syncVoiceOutputUI();
 
   if(!voiceOn){
    stopNemuSpeech();
@@ -8254,7 +8252,7 @@ function init(){
 
  bind("voiceTestButton",()=>{
   voiceOn=true;
-  $("voiceButton").textContent="🔊 音声 ON";
+  syncVoiceOutputUI();
   speak("こんにちは！ぼくはNEMUだよ。");
  });
 
