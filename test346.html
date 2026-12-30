@@ -738,6 +738,15 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  #micButton,#sendButton{flex-basis:40px;width:40px;min-width:40px}
 }
 
+
+/* Hands-free voice conversation mode: same chat engine, voice-only controls. */
+#voiceModeButton{border:1px solid rgba(124,211,255,.55);border-radius:12px;padding:8px 10px;background:rgba(32,103,145,.28);color:#e8f7ff;font-size:12px;font-weight:700;white-space:nowrap}
+#voiceModeButton[aria-pressed="true"]{background:rgba(25,157,125,.28);border-color:#71e4bd;color:#d9fff1}
+.chat.voice-mode .input-area textarea,.chat.voice-mode #sendButton{display:none!important}
+.chat.voice-mode .input-area{justify-content:center;min-height:58px}
+.chat.voice-mode #micButton{flex:1;max-width:280px;min-height:48px;font-size:15px;border-radius:16px}
+.chat.voice-mode .chat-toolbar{gap:7px;flex-wrap:wrap}
+.chat.voice-mode .search-status{min-height:24px}
 </style>
 </head>
 
@@ -803,6 +812,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <main class="chat">
  <div class="chat-toolbar">
   <div class="memory-label" id="memoryLabel">NEMU TEST 3.993 · LOCAL FIRST</div>
+  <button id="voiceModeButton" type="button" aria-pressed="false">🎧 音声会話</button>
   <button id="resetChatButton" type="button" aria-label="会話履歴をリセット">会話リセット</button>
  </div>
 
@@ -848,7 +858,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · IMAGE STUDIO 3.993 · ANIME FINISH</footer>
+<footer>NEMU TEST · 3.1005</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1509,7 +1519,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1004";
+const VERSION="3.1005";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1710,6 +1720,12 @@ let voiceOn=false;
 let speaking=false;
 let listening=false;
 let thinking=false;
+let voiceConversationMode=false;
+let voiceSessionActive=false;
+let voiceModePreviousVoiceOn=false;
+let voiceRestartTimer=null;
+let voiceRecognitionStarting=false;
+let voiceSilenceCount=0;
 let lastReport=null;
 let currentAbort=null;
 let lastGenerationWasGpuFailure=false;
@@ -4253,6 +4269,7 @@ async function sendMessage(){
   try{resumeSelfLearning()}catch(e){console.error(e)}
   /* iOS Safariで入力欄を奪わない */
   try{mascotStartRoam()}catch(e){console.error(e)}
+  if(voiceConversationMode&&voiceSessionActive&&!speaking)scheduleVoiceRecognitionRestart(750);
  }
 }
 
@@ -4801,6 +4818,7 @@ function speak(text){
   finished=true;speaking=false;finishMood();
   window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();
   mascotStartRoam();
+  if(voiceConversationMode&&voiceSessionActive)scheduleVoiceRecognitionRestart(500);
  };
  function next(){
   if(generation!==nemuVoiceGeneration)return;
@@ -4838,6 +4856,88 @@ function shouldAutoSubmitVoiceTranscript(transcript,isSending){
  return typeof transcript==="string"&&transcript.trim().length>0&&!isSending;
 }
 
+function shouldRestartVoiceSession(mode,active,isSpeaking,isSending,isHidden){
+ return !!mode&&!!active&&!isSpeaking&&!isSending&&!isHidden;
+}
+function updateVoiceConversationUI(){
+ const chat=document.querySelector(".chat");
+ const button=$("voiceModeButton");
+ const mic=$("micButton");
+ const voiceToggle=$("voiceButton");
+ if(chat)chat.classList.toggle("voice-mode",voiceConversationMode);
+ if(button){
+  button.setAttribute("aria-pressed",voiceConversationMode?"true":"false");
+  button.textContent=voiceConversationMode?"音声会話を終了":"🎧 音声会話";
+  button.title=voiceConversationMode?"チャットモードに戻る":"文字を使わず声だけで会話する";
+ }
+ if(mic&&voiceConversationMode){
+  mic.textContent=listening?"🔴 聞き取り停止":voiceSessionActive?"🎙️ 音声待機中":"▶ 音声会話を再開";
+  mic.setAttribute("aria-label",listening?"音声認識を一時停止":"音声会話を再開");
+ }
+ if(voiceToggle){
+  voiceToggle.disabled=voiceConversationMode;
+  voiceToggle.textContent=voiceConversationMode?"🔊 音声会話中":"🔊 音声 "+(voiceOn?"ON":"OFF");
+ }
+}
+function scheduleVoiceRecognitionRestart(delay=650){
+ clearTimeout(voiceRestartTimer);
+ voiceRestartTimer=setTimeout(()=>{
+  voiceRestartTimer=null;
+  startVoiceRecognition();
+ },delay);
+}
+function startVoiceRecognition(){
+ if(!shouldRestartVoiceSession(voiceConversationMode,voiceSessionActive,speaking,sending,document.visibilityState==="hidden"))return false;
+ if(!recognition){
+  $("searchStatus").textContent="このSafariでは音声認識APIを利用できません。Safariの対応状況を確認する必要があります。";
+  voiceSessionActive=false;updateVoiceConversationUI();return false;
+ }
+ if(listening||voiceRecognitionStarting)return true;
+ try{
+  voiceRecognitionStarting=true;
+  recognition.start();
+  return true;
+ }catch(error){
+  voiceRecognitionStarting=false;
+  $("searchStatus").textContent="音声認識を再開できませんでした。マイクボタンを押して再開してください。";
+  updateVoiceConversationUI();
+  return false;
+ }
+}
+function setVoiceConversationMode(enabled){
+ const next=!!enabled;
+ if(next===voiceConversationMode)return;
+ if(next){
+  voiceModePreviousVoiceOn=voiceOn;
+  voiceConversationMode=true;
+  voiceSessionActive=true;
+  voiceOn=true;
+  voiceSilenceCount=0;
+  $("voiceButton").textContent="🔊 音声会話中";
+  updateVoiceConversationUI();
+  if(!recognition){
+   voiceSessionActive=false;
+   $("searchStatus").textContent="このSafariでは音声認識APIが利用できません。チャットモードはそのまま利用できます。";
+   updateVoiceConversationUI();
+   return;
+  }
+  $("searchStatus").textContent="NEMUとの音声会話を開始するよ。話しかけてね。";
+  startVoiceRecognition();
+ }else{
+  voiceConversationMode=false;
+  voiceSessionActive=false;
+  clearTimeout(voiceRestartTimer);voiceRestartTimer=null;
+  try{if(listening&&recognition)recognition.stop();}catch(error){}
+  stopNemuSpeech();
+  voiceOn=voiceModePreviousVoiceOn;
+  $("voiceButton").textContent="🔊 音声 "+(voiceOn?"ON":"OFF");
+  const input=$("input");if(input)input.placeholder="メッセージを入力…";
+  updateVoiceConversationUI();
+  $("searchStatus").textContent="チャットモードに戻りました。";
+  resumeSelfLearning();
+ }
+}
+
 function setupMic(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 
@@ -4853,11 +4953,13 @@ function setupMic(){
  let finalTranscript="";
 
  recognition.onstart=()=>{
+  voiceRecognitionStarting=false;
   finalTranscript="";
   listening=true;
   setMood("listening");
   $("micButton").textContent="🔴";
-  $("searchStatus").textContent="聞いているよ…話し終えると自動で返事をするね。";
+  updateVoiceConversationUI();
+  $("searchStatus").textContent=voiceConversationMode?"聞いているよ。話し終えるとNEMUが声で返事をするね。":"聞いているよ…話し終えると自動で返事をするね。";
   pauseSelfLearning();
  };
 
@@ -4873,32 +4975,31 @@ function setupMic(){
 
   if(finalText){
    finalTranscript+=finalText;
-   $("input").value=finalTranscript;
-   $("input").placeholder="認識しました。返答を準備しています…";
+   if(!voiceConversationMode){$("input").value=finalTranscript;$("input").placeholder="認識しました。返答を準備しています…";}
+   else $("searchStatus").textContent="聞き取ったよ："+finalTranscript;
   }else if(interim){
-   $("input").placeholder=interim;
+   if(!voiceConversationMode)$("input").placeholder=interim;
+   else $("searchStatus").textContent="聞き取り中："+interim;
   }
  };
 
  recognition.onerror=e=>{
-  finalTranscript="";
+  finalTranscript="";voiceRecognitionStarting=false;
   $("searchStatus").textContent="音声入力エラー："+e.error;
+  if(voiceConversationMode&&voiceSessionActive&&e.error!=="not-allowed"&&e.error!=="service-not-allowed")scheduleVoiceRecognitionRestart(1200);
+  else if(voiceConversationMode&&(e.error==="not-allowed"||e.error==="service-not-allowed")){voiceSessionActive=false;updateVoiceConversationUI();}
  };
 
  recognition.onend=()=>{
-  listening=false;
-  $("micButton").textContent="🎙️";
-  $("input").placeholder="NEMUに話しかけてみて...";
-
+  listening=false;voiceRecognitionStarting=false;
   const completedTranscript=finalTranscript.trim();
   finalTranscript="";
+  if(!voiceConversationMode)$("input").placeholder="NEMUに話しかけてみて...";
+  updateVoiceConversationUI();
   finishMood();
   selfLearningLastInteraction=Date.now();
-  scheduleSelfLearning();
+  if(!voiceConversationMode)scheduleSelfLearning();
 
-  // Turn a completed speech-recognition result into a real NEMU turn.
-  // The existing sendMessage path persists the conversation and speaks the reply
-  // when voiceOn is enabled. Never submit an empty or already-running turn.
   if(shouldAutoSubmitVoiceTranscript(completedTranscript,sending)){
    const input=$("input");
    if(input){
@@ -4909,6 +5010,10 @@ function setupMic(){
      if(!sending&&$("input")?.value.trim()===completedTranscript)sendMessage();
     },100);
    }
+  }else if(voiceConversationMode&&voiceSessionActive){
+   voiceSilenceCount++;
+   const backoff=Math.min(3200,700+voiceSilenceCount*450);
+   scheduleVoiceRecognitionRestart(backoff);
   }
  };
 }
@@ -8034,18 +8139,28 @@ function init(){
   speak("こんにちは！ぼくはNEMUだよ。");
  });
 
+ bind("voiceModeButton",()=>setVoiceConversationMode(!voiceConversationMode));
  bind("micButton",()=>{
   if(!recognition){
    $("searchStatus").textContent="このSafariでは音声認識APIを利用できません。キーボード入力と読み上げは引き続き利用できます。";
    return;
   }
-
   try{
-   if(listening){
-    recognition.stop();
-   }else{
-    // A microphone tap starts a complete voice conversation: listen, submit,
-    // generate, then read the answer aloud without requiring a second toggle.
+   if(voiceConversationMode){
+    if(voiceSessionActive){
+     voiceSessionActive=false;clearTimeout(voiceRestartTimer);voiceRestartTimer=null;
+     if(listening)recognition.stop();
+     else stopNemuSpeech();
+     $("searchStatus").textContent="音声会話を一時停止しました。再開ボタンで続けられます。";
+    }else{
+     voiceSessionActive=true;voiceOn=true;voiceSilenceCount=0;
+     startVoiceRecognition();
+    }
+    updateVoiceConversationUI();
+    return;
+   }
+   if(listening)recognition.stop();
+   else{
     voiceOn=true;
     $("voiceButton").textContent="🔊 音声 ON";
     const companionVoice=$("nemuCompanionVoice4100");
@@ -8498,7 +8613,9 @@ window.addEventListener("message",event=>{
 });
 
 document.addEventListener("visibilitychange",()=>{
- /* 復帰時も自動回帰テストを実行せず、UI応答性を優先する。 */
+ /* Safariがバックグラウンドの間はマイクを回し続けず、復帰後に再開する。 */
+ if(document.visibilityState==="hidden"&&voiceConversationMode&&listening){try{recognition?.stop();}catch(error){}}
+ if(document.visibilityState==="visible"&&voiceConversationMode&&voiceSessionActive&&!speaking&&!sending)scheduleVoiceRecognitionRestart(900);
 });
 
 const safeBoot=()=>{
