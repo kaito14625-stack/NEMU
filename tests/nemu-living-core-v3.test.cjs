@@ -13,7 +13,7 @@ assert.equal(report.ok, true, JSON.stringify(report.tests));
 assert.equal(report.passed, report.total);
 
 const eng = core.plan("エレベーター巻上機の軸受寿命を計算したい", { intent: { type: "question" } });
-assert.equal(eng.domain, "engineering");
+assert.equal(eng.domain, "engineering");\nassert.equal(eng.category, "academic", "mechanical and elevator engineering belongs to the academic category");
 assert.ok(eng.steps.some(step => step.id === "calculate"));
 
 const destructive = core.plan("このデータを削除して", { intent: { task: true, type: "task" } });
