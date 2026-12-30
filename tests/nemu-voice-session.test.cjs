@@ -5,11 +5,20 @@ const path = require("node:path");
 
 const html = fs.readFileSync(path.join(__dirname, "..", "test346.html"), "utf8");
 
-test("初回タップでiOS音声出力を可聴音声として一度だけ解錠する", () => {
-  assert.match(html, /let nemuSpeechUnlockPending=false/);
-  assert.match(html, /new SpeechSynthesisUtterance\("音声の準備ができたよ。"/);
-  assert.match(html, /unlockUtterance\.volume=1/);
-  assert.match(html, /if\(nemuSpeechUnlockPending\)return/);
+test("初回タップ後、音声解錠の完了/error/timeoutのいずれでもマイクを開始する", () => {
+  const unlock = html.slice(html.indexOf("function unlockNemuSpeechFromGesture"), html.indexOf("function classifyVoiceEmotion"));
+  assert.match(unlock, /nemuSpeechUnlockTimer=setTimeout/);
+  assert.match(unlock, /utterance\.onend=\(\)=>finishUnlock\(false\)/);
+  assert.match(unlock, /utterance\.onerror=\(\)=>finishUnlock\(true\)/);
+  assert.match(unlock, /beginWakeWordListeningFromGesture\(\)/);
+  assert.match(unlock, /3200/);
+});
+
+test("初回音声解錠とマイク認識を同時起動せず、認識開始時にstopしない", () => {
+  const mic = html.slice(html.indexOf("function setupMic(){"), html.indexOf("DIARY / TASKS"));
+  const onstart = mic.slice(mic.indexOf("recognition.onstart=()=>"), mic.indexOf("recognition.onresult=e=>"));
+  assert.doesNotMatch(onstart, /recognition\.stop\(\)/);
+  assert.doesNotMatch(onstart, /nemuSpeechUnlockPending/);
 });
 
 test("音声認識の再開失敗で音声会話を終了せず自動再試行する", () => {
@@ -19,12 +28,13 @@ test("音声認識の再開失敗で音声会話を終了せず自動再試行�
   assert.doesNotMatch(start.slice(start.indexOf("}catch(error){")), /voiceSessionActive=false/);
 });
 
-test("終了案内は一文のutteranceを最後まで再生し、割り込み時は再試行する", () => {
+test("終了案内は単一utteranceを再試行可能にし、終了前に700msの余裕を置く", () => {
   const exit = html.slice(html.indexOf("function announceVoiceConversationExit(){"), html.indexOf("function armWakeWordFromGesture(event){"));
-  assert.match(exit, /new SpeechSynthesisUtterance\("音声会話を終了します。"/);
+  assert.match(exit, /const text="音声会話を終了します。"/);
   assert.match(exit, /utterance\.onend=\(\)=>close\(false\)/);
   assert.match(exit, /retried=true/);
-  assert.match(exit, /18000/);
+  assert.match(exit, /finishDelay=setTimeout\(\(\)=>\{if\(generation===nemuVoiceGeneration\)setVoiceConversationMode\(false\);\},700\)/);
+  assert.match(exit, /watchdog=setTimeout\(\(\)=>close\(true\),20000\)/);
 });
 
 test("一時的な音声認識エラーで確定済みテキストを破棄しない", () => {
