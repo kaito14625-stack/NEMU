@@ -5128,18 +5128,19 @@ async function handleLifeCommand(message){
  if(weatherIntent){
   const targetDate=weatherDateFromMessage(text);
   if(!targetDate)return "日付を読み取れなかったよ。「明日の京都の天気」や「12月25日の大阪の天気」のように指定してね。";
-  const candidates=weatherPlaceCandidates(text);
-  let place=candidates[0]||"";
-  if(!place)place=safeRead(WEATHER_LOCATION_KEY,"");
-  if(!place)return "どこの天気を調べようか？「明日の京都は雨？」「大阪の気温は？」のように、地名を入れて話しかけてね。";
+  const wantsCurrent=/(現在地|今いる場所|ここ|近く|周辺)/.test(text)||safeRead("nemu_weather_use_current_location",false)===true&&!weatherPlaceCandidates(text).length;
+  let place=weatherPlaceCandidates(text).filter(value=>!/(現在地|今いる場所|近く|周辺|ここ)/.test(value))[0]||"";
   try{
-   const result=await fetchWeatherForPlace(place,text);
+   let result;
+   if(wantsCurrent){result=await fetchWeatherAtCurrentLocation();if(!result)throw Error($("weatherStatus")?.textContent||"現在地を取得できませんでした");}
+   else{
+    if(!place)place=safeRead(WEATHER_LOCATION_KEY,"");
+    if(!place)return "どこの天気を調べようか？「明日の京都は雨？」「大阪の気温は？」のように、地名を入れて話しかけてね。";
+    result=await fetchWeatherForPlace(place,text);
+   }
    return weatherConversationSummary(result,targetDate);
-  }catch(error){
-   return "ごめんね、「"+place+"」の地域を特定できなかったよ。市区町村名や都道府県名をもう少し詳しく教えてね。"+String(error.message||error);
-  }
+  }catch(error){return "ごめんね、天気を取得できなかったよ："+String(error.message||error);}
  }
-
  const newsIntent=/(ニュース|今日の出来事|最新の出来事|地域のニュース|地元のニュース)/.test(text);
  if(newsIntent){
   try{
