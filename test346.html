@@ -5017,7 +5017,7 @@ async function fetchWeatherForPlace(requestedPlace,contextMessage=""){
   const loc=await resolveWeatherLocation(place,contextMessage);
   const params=new URLSearchParams({
    latitude:String(loc.latitude),longitude:String(loc.longitude),
-   daily:"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset",
+   daily:"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,uv_index_max,snowfall_sum,sunrise,sunset",
    current:"temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m",
    timezone:"auto",forecast_days:"16"
   });
@@ -5056,7 +5056,7 @@ async function fetchWeatherAtCurrentLocation(){
   if(!Number.isFinite(latitude)||!Number.isFinite(longitude))throw Error("現在地の座標を取得できませんでした");
   const params=new URLSearchParams({
    latitude:String(latitude),longitude:String(longitude),
-   daily:"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset",
+   daily:"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,uv_index_max,snowfall_sum,sunrise,sunset",
    current:"temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m",
    timezone:"auto",forecast_days:"16"
   });
@@ -5266,7 +5266,7 @@ function renderWeather(result){
   const line=document.createElement("strong");
   line.textContent=d.toLocaleDateString("ja-JP",{month:"numeric",day:"numeric",weekday:"short"})+" · "+weatherCodeLabel(daily.weather_code[i]);
   const p=document.createElement("p");
-  p.textContent="最高 "+daily.temperature_2m_max[i]+"°C / 最低 "+daily.temperature_2m_min[i]+"°C · 降水確率 "+(daily.precipitation_probability_max?.[i]??"—")+"%";
+  p.textContent="最高 "+daily.temperature_2m_max[i]+"°C / 最低 "+daily.temperature_2m_min[i]+"°C · 降水確率 "+(daily.precipitation_probability_max?.[i]??"—")+"% · 最大風速 "+(daily.wind_speed_10m_max?.[i]??"—")+"km/h · UV "+(daily.uv_index_max?.[i]??"—")+" · 積雪 "+(daily.snowfall_sum?.[i]??"—")+"cm";
   item.append(line,p);box.append(item);
  });
  const info=window.NEMU_LIVING_INFO_1;
