@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1022</title>
+<title>NEMU TEST · 3.1023</title>
 
 <style>
 *{box-sizing:border-box}
@@ -757,7 +757,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1022</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1023</p>
 </header>
 
 <section class="character-stage">
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1022</footer>
+<footer>NEMU TEST · 3.1023</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1022";
+const VERSION="3.1023";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4952,8 +4952,9 @@ function startVoiceConversationGreeting(){
   startVoiceRecognition();return false;
  }
  let settled=false;
+ let fallbackTimer=setTimeout(()=>finish("音声案内の完了を確認できなかったため、聞き取りを開始します。"),2200);
  const finish=(message)=>{
-  if(settled)return;settled=true;
+  if(settled)return;settled=true;clearTimeout(fallbackTimer);
   speaking=false;finishMood();
   window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();
   if(message)$("searchStatus").textContent=message;
@@ -5041,7 +5042,7 @@ function scheduleWakeWordRecognition(delay=800){
 }
 
 function isVoiceConversationStartCommand(value){
- const text=String(value||"").normalize("NFKC").replace(/[\\s　、。！？!?.,:：!！]/g,"");
+ const text=String(value||"").normalize("NFKC").replace(/[\s　、。！？!?.,:：!！]/g,"");
  return /^(?:音声会話(?:を)?(?:開始|始めて|スタート)(?:してください|して|お願いします|ください|します|する)?|音声モード(?:を)?開始(?:してください|して|お願いします|ください|します|する)?)$/.test(text);
 }
 function isVoiceConversationExitCommand(value){
@@ -5062,7 +5063,8 @@ function announceVoiceConversationExit(){
    const selected=voices.find(v=>v.voiceURI===voice.voiceURI)||voices.find(v=>/^ja/i.test(v.lang));
    if(selected)utterance.voice=selected;
    let closed=false;
-   const close=()=>{if(closed)return;closed=true;speaking=false;finishMood();window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();setVoiceConversationMode(false);};
+   let closeFallbackTimer=setTimeout(()=>close(),1800);
+   const close=()=>{if(closed)return;closed=true;clearTimeout(closeFallbackTimer);speaking=false;finishMood();window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();setVoiceConversationMode(false);};
    utterance.onend=close;utterance.onerror=close;
    speechSynthesis.speak(utterance);
   }catch(error){speaking=false;window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();setVoiceConversationMode(false);}
@@ -5095,10 +5097,11 @@ function setupMic(){
  recognition.interimResults=true;
  recognition.continuous=false;
  let finalTranscript="";
+ let interimTranscript="";
 
  recognition.onstart=()=>{
   voiceRecognitionStarting=false;
-  finalTranscript="";
+  finalTranscript="";interimTranscript="";
   listening=true;
   setMood("listening");
   $("micButton").textContent="🔴";
@@ -5118,11 +5121,12 @@ function setupMic(){
   }
 
   if(finalText){
-   finalTranscript+=finalText;
+   finalTranscript+=finalText;interimTranscript="";
    if(wakeWordListening){$("searchStatus").textContent="「Hey NEMU」を待っています…";}
    else if(!voiceConversationMode){$("input").value=finalTranscript;$("input").placeholder="認識しました。返答を準備しています…";}
    else $("searchStatus").textContent="聞き取ったよ："+finalTranscript;
   }else if(interim){
+   interimTranscript=interim;
    if(wakeWordListening)$("searchStatus").textContent="ウェイクワード待機中…";
    else if(!voiceConversationMode)$("input").placeholder=interim;
    else $("searchStatus").textContent="聞き取り中："+interim;
@@ -5142,7 +5146,7 @@ function setupMic(){
 
  recognition.onend=()=>{
   listening=false;voiceRecognitionStarting=false;
-  const completedTranscript=finalTranscript.trim();
+  const completedTranscript=(finalTranscript.trim()||interimTranscript.trim());
   if(completedTranscript)voiceSilenceCount=0;
   finalTranscript="";
   /* 音声会話コマンドはウェイクワード待機中・通常の音声入力・会話中のどの経路でも
