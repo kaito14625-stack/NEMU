@@ -6,7 +6,7 @@
  "use strict";
  const GLOBAL="NEMU_LIVING_INFO_1";
  if(window[GLOBAL])return;
- const VERSION="1.0.0";
+ const VERSION="1.1.0";
  const FEEDS=Object.freeze([{id:"nhk-main",name:"NHKニュース・総合",url:"https://www3.nhk.or.jp/rss/news/cat0.xml",category:"general"}]);
  const clean=(value,max=500)=>String(value??"").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,max);
  function decodeXml(value){
@@ -48,26 +48,34 @@
   return (Array.isArray(items)?items:[]).map(item=>{
    const title=clean(item?.title,180),summary=clean(item?.summary,500),link=clean(item?.link,1000);
    if(!title||!/^https?:\/\//i.test(link))return null;
-   const key=link||title;if(seen.has(key))return null;seen.add(key);
+   const canonical=link.replace(/[?#].*$/,"").replace(/\\/$/,"").toLowerCase();
+   const key=canonical||title.toLowerCase();if(seen.has(key))return null;seen.add(key);
    const published=Date.parse(item.publishedAt||"");
    const ageHours=Number.isFinite(published)?Math.max(0,(now-published)/3600000):Infinity;
    const category=classify(title+" "+summary);
    const urgency=category==="safety"?1:category==="transport"?0.75:0.35;
-   const freshness=Number.isFinite(ageHours)?Math.max(0,1-ageHours/72):0.15;
+   const freshness=Number.isFinite(ageHours)?Math.max(0,1-ageHours/72):0;
    const topic=String(options.topic||"");
    const topicHit=topic&&((title+" "+summary).toLowerCase().includes(topic.toLowerCase()))?0.25:0;
-   return {...item,title,summary,link,category,ageHours,score:urgency*0.55+freshness*0.35+topicHit};
+   return {...item,title,summary,link,category,ageHours,hasPublishedAt:Number.isFinite(published),score:urgency*0.55+freshness*0.35+topicHit};
   }).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0,Number(options.limit)||8);
+ }
+ function maxAgeHours(category){
+  return category==="safety"?24:category==="transport"?24:72;
  }
  function shouldPresent(candidate,context={}){
   if(!candidate||!candidate.title)return {show:false,reason:"invalid"};
   if(context.intent==="conversation"||context.intent==="greeting"||context.intent==="emotional")return {show:false,reason:"conversation"};
   if(context.userPaused===true)return {show:false,reason:"paused"};
+  if(candidate.hasPublishedAt===false||!Number.isFinite(Number(candidate.ageHours)))return {show:false,reason:"unknown-published-time"};
   const age=Number(candidate.ageHours);
-  if(Number.isFinite(age)&&age>72&&candidate.category!=="safety")return {show:false,reason:"stale"};
+  if(age>maxAgeHours(candidate.category))return {show:false,reason:"stale"};
   const score=Number(candidate.score)||0;
-  const threshold=context.explicitRequest?0.15:(candidate.category==="safety"?0.35:0.62);
+  const threshold=context.explicitRequest?0.15:(candidate.category==="safety"?0.35:candidate.category==="transport"?0.42:0.45);
   return {show:score>=threshold,reason:score>=threshold?"relevant":"low-relevance"};
+ }
+ function selectBriefing(items,context={}){
+  return (Array.isArray(items)?items:[]).filter(item=>shouldPresent(item,context).show).slice(0,Math.max(1,Math.min(20,Number(context.limit)||8)));
  }
  function weatherAdvice(data){
   const daily=data?.daily||{},rain=Number(daily.precipitation_probability_max?.[0]);
@@ -93,5 +101,5 @@
    return rankItems(parseRss(xml,feed.name),{limit:options.limit||8,now:options.now});
   }finally{clearTimeout(timer);}
  }
- window[GLOBAL]=Object.freeze({version:VERSION,feeds:FEEDS,parseRss,rankItems,classify,shouldPresent,weatherAdvice,shouldRefresh,fetchFeed});
+ window[GLOBAL]=Object.freeze({version:VERSION,feeds:FEEDS,parseRss,rankItems,classify,maxAgeHours,shouldPresent,selectBriefing,weatherAdvice,shouldRefresh,fetchFeed});
 })();
