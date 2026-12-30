@@ -6,7 +6,7 @@
  "use strict";
  const GLOBAL="NEMU_LIVING_CORE_3";
  if(window[GLOBAL])return;
- const VERSION="3.1.0",SCHEMA=1;
+ const VERSION="3.2.0",SCHEMA=1;
  const listeners=new Map(),capabilities=new Map();
  let legacyAdapter=null,sequence=0;
  const now=()=>new Date().toISOString();
@@ -68,8 +68,8 @@
  function inferDomain(text,intent={}) {
   const t=String(text||"");
   if(/エレベーター|巻上|ロープ|シーブ|綱車|軸受|ベアリング|応力|荷重|トルク|モーター|JIS|強度|安全率|たわみ|歯車|軸径|吊り上げ|アイボルト|材料力学|機械力学|熱力学|流体力学|振動|疲労|有限要素|FEM|公差|幾何公差|機械加工|材料選定|伝熱|流体解析|構造解析|制御工学|機械設計|機構学|塑性加工|破壊力学|弾性力学/.test(t))return "engineering";
-  if(/天気|気温|降水確率|天候|天気予報|ニュース|交通情報|運行情報|道路情報|防災情報|避難情報|地域のお知らせ/.test(t))return "life_information";
   if(/旅行|旅程|観光|観光地|観光スポット|旅行先|宿泊|ホテル|旅館|温泉|周遊|モデルコース|日帰り旅行|旅行日程|旅行費用|旅行予算|観光ルート|移動手段|乗り換え/.test(t))return "travel";
+  if(/天気|気温|降水確率|天候|天気予報|ニュース|交通情報|運行情報|道路情報|防災情報|避難情報|地域のお知らせ/.test(t))return "life_information";
   if(/調べて|検索|最新|今日の|現在の|ニュース|公式サイト|出典/.test(t))return "research";
   if(/数学|算数|代数|幾何学|微分|積分|線形代数|確率|統計学|物理学|量子力学|電磁気学|化学|有機化学|無機化学|生物学|情報科学|情報工学|計算機科学|アルゴリズム|データ構造|電子工学|電気工学|回路理論|信号処理|材料科学|地学|天文学|学術|論文|研究手法/.test(t))return "academic";
   if(/画像|イラスト|描いて|絵を|デザイン案|キャラクター/.test(t))return "creative";
