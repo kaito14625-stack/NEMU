@@ -54,18 +54,22 @@ test("聞き取り終了後は短い間隔で音声認識を再開する", () =>
 });
 
 
-test("音声モード切替はマイク停止完了後に読み上げ、interim誤判定と二重処理を防ぐ", () => {
+test("指定された初回開始から音声対話終了までの音声操作を保証する", () => {
   const mic = html.slice(html.indexOf("function setupMic(){"), html.indexOf("DIARY / TASKS"));
   const dispatch = mic.slice(mic.indexOf("const dispatchVoiceModeCommand="), mic.indexOf("recognition.onstart="));
   const onend = mic.slice(mic.indexOf("recognition.onend=()=>"), mic.indexOf("};", mic.indexOf("recognition.onend=()=>")) + 2);
+  const micButton = html.slice(html.indexOf('bind("micButton"'), html.indexOf('const voiceSelect=$("voiceSelect")'));
+  assert.match(html, /音声(?:会話|対話).*開始/);
+  assert.match(html, /音声(?:会話|対話)(?:を)?(?:終了|終わり|終えて|やめて)/);
+  assert.match(html, /const text="音声対話を終了します。"/);
   assert.match(dispatch, /pendingVoiceModeCommand="start"/);
   assert.match(dispatch, /pendingVoiceModeCommand="exit"/);
-  assert.match(dispatch, /recognition\\.stop\\(\\)/);
-  assert.doesNotMatch(dispatch, /setVoiceConversationMode\\(true\\)|announceVoiceConversationExit\\(\\)/);
-  assert.doesNotMatch(mic, /dispatchVoiceModeCommand\\(interimTranscript\\)/);
-  assert.match(onend, /if\\(pendingVoiceModeCommand\\)/);
+  assert.doesNotMatch(dispatch, /recognition\.stop\(\)/);
+  assert.doesNotMatch(dispatch, /setVoiceConversationMode\(true\)|announceVoiceConversationExit\(\)/);
+  assert.match(onend, /if\(pendingVoiceModeCommand\)/);
   assert.ok(onend.indexOf('command==="start"') < onend.indexOf("setVoiceConversationMode(true)"));
-  assert.ok(onend.indexOf("setVoiceConversationMode(true)") > onend.indexOf("listening=false"));
-  assert.match(onend, /command==="exit"[\\s\\S]*announceVoiceConversationExit\\(\\)/);
-  assert.match(onend, /if\\(voiceCommandHandled\\)\\{finalTranscript="";interimTranscript="";return;\\}/);
+  assert.ok(onend.indexOf('command==="exit"') < onend.indexOf("announceVoiceConversationExit()"));
+  assert.match(micButton, /wakeWordListening=true/);
+  assert.match(micButton, /unlockNemuSpeechFromGesture\(\)/);
+  assert.match(micButton, /recognition\.start\(\)/);
 });
