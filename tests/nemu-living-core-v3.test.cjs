@@ -12,14 +12,14 @@ const report = core.selfTest();
 assert.equal(report.ok, true, JSON.stringify(report.tests));
 assert.equal(report.passed, report.total);
 
-const eng = core.plan("エレベーター巻上機の軸受寿命を計算したい", { type: "question" });
+const eng = core.plan("エレベーター巻上機の軸受寿命を計算したい", { intent: { type: "question" } });
 assert.equal(eng.domain, "engineering");
 assert.ok(eng.steps.some(step => step.id === "calculate"));
 
-const destructive = core.plan("このデータを削除して", { task: true, type: "task" });
+const destructive = core.plan("このデータを削除して", { intent: { task: true, type: "task" } });
 assert.equal(destructive.risk.requiresConfirmation, true);
 
-const research = core.plan("今日の最新情報を調べて", { task: true, type: "task" });
+const research = core.plan("今日の最新情報を調べて", { intent: { task: true, type: "task" } });
 assert.equal(research.domain, "research");
 assert.ok(research.steps.some(step => step.id === "verify"));
 
