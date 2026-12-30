@@ -8,13 +8,15 @@ const html = fs.readFileSync(path.join(__dirname, "..", "test346.html"), "utf8")
 test("初回音声解錠は無音で行い、認識結果を破棄しない", () => {
   const unlock = html.slice(html.indexOf("function unlockNemuSpeechFromGesture"), html.indexOf("function classifyVoiceEmotion"));
   assert.match(unlock, /nemuSpeechUnlockTimer=setTimeout/);
-  assert.match(unlock, /new SpeechSynthesisUtterance\("あ"\)/);
+  assert.match(unlock, /new SpeechSynthesisUtterance\("\\u200B"\)/);
   assert.match(unlock, /utterance\.volume=0/);
   assert.match(unlock, /utterance\.onend=\(\)=>finishUnlock\(false\)/);
   assert.match(unlock, /utterance\.onerror=\(\)=>finishUnlock\(true\)/);
+  assert.match(unlock, /nemuSpeechGestureUnlocked=true/);
+  assert.doesNotMatch(unlock, /SpeechSynthesisUtterance\("あ"\)/);
   assert.match(unlock, /scheduleWakeWordRecognition\(450\)/);
-  assert.match(unlock, /3200/);
-  assert.match(unlock, /setTimeout\(\(\)=>finishUnlock\(true\),3200\)/);
+  assert.match(unlock, /900/);
+  assert.match(unlock, /setTimeout\(\(\)=>finishUnlock\(false\),900\)/);
   assert.doesNotMatch(unlock, /speechSynthesis\.cancel\(\)/);
 });
 
@@ -90,4 +92,22 @@ test("音声会話中の確定音声はトーク入力欄へ即時反映する",
   assert.match(onresult, /input.value=finalTranscript/);
   assert.match(onresult, /resizeChatInput\(\)/);
   assert.match(onresult, /聞き取ったよ：/);
+});
+
+
+test("初回の読み上げ解錠は発音を伴わず、マイク認識と音声出力を競合させない", () => {
+  const unlock = html.slice(html.indexOf("function unlockNemuSpeechFromGesture"), html.indexOf("function classifyVoiceEmotion"));
+  assert.match(unlock, /SpeechSynthesisUtterance\("\\u200B"\)/);
+  assert.match(unlock, /utterance\.volume=0/);
+  assert.match(unlock, /nemuSpeechGestureUnlocked=true/);
+  assert.doesNotMatch(unlock, /SpeechSynthesisUtterance\("あ"\)/);
+});
+
+test("返答生成中に受け取った音声発話は送信完了後にキューから送る", () => {
+  const send = html.slice(html.indexOf("function sendMessage()"), html.indexOf("CHARACTER / EMOTION"));
+  const mic = html.slice(html.indexOf("function setupMic(){"), html.indexOf("DIARY / TASKS"));
+  assert.match(mic, /pendingVoiceTranscript=completedTranscript/);
+  assert.match(send, /if\(pendingVoiceTranscript&&voiceConversationMode&&voiceSessionActive\)/);
+  assert.match(send, /const queued=pendingVoiceTranscript;pendingVoiceTranscript=""/);
+  assert.match(send, /sendMessage\(\)/);
 });
