@@ -5233,7 +5233,7 @@ function setupMic(){
   setMood("listening");
   $("micButton").textContent="🔴";
   updateVoiceConversationUI();
-  $("searchStatus").textContent=voiceConversationMode?"聞いているよ。話し終えるとNEMUが声で返事をするね。":wakeWordListening?"「音声会話開始」と話しかけてください。":"聞いているよ…話し終えると自動で返事をするね。";
+  $("searchStatus").textContent=voiceConversationMode?"聞いているよ。話し終えるとNEMUが声で返事をするね。":initialVoiceCommandWaiting?"「音声会話開始」と話してください。":wakeWordListening?"「音声会話開始」と話しかけてください。":"聞いているよ…話し終えると自動で返事をするね。";
   pauseSelfLearning();
  };
 
@@ -8535,7 +8535,11 @@ function init(){
     $("searchStatus").textContent="「音声会話開始」と話してください。";
    }
   }catch(e){
-   $("searchStatus").textContent="音声入力を開始できませんでした。もう一度マイクを押してください。";
+   voiceRecognitionStarting=false;
+   if(initialVoiceCommandWaiting){
+    $("searchStatus").textContent="マイクの準備をやり直しています…";
+    scheduleInitialVoiceCommandRecognition(500);
+   }else $("searchStatus").textContent="音声入力を開始できませんでした。もう一度マイクを押してください。";
   }
  });
 
