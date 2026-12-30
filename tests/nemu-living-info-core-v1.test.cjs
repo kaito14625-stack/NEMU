@@ -91,7 +91,7 @@ assert.equal(voiceStartSandbox.window.isStart("音声会話開始"),true);
 assert.equal(voiceStartSandbox.window.isStart("音声会話を開始して"),true);
 assert.equal(voiceStartSandbox.window.isStart("普通に会話を始めたい"),false);
 assert.ok(html.includes('if(isVoiceConversationStartCommand(completedTranscript))'), "spoken start command must be intercepted before normal chat submission");
-assert.ok(html.includes('bind("voiceModeButton",()=>{')===false, "voice button handler should use explicit start/exit branching");
+assert.ok(!html.includes('bind("voiceModeButton",()=>setVoiceConversationMode(!voiceConversationMode));'), "voice button should not use a silent toggle");
 assert.ok(html.includes('announceVoiceConversationExit();')&&html.includes('else setVoiceConversationMode(true);'), "voice button should announce both entering and leaving voice mode");
 assert.ok(html.includes('utterance.onstart=()=>{speaking=true;setMood("speaking");window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声会話を終了します。");};'), "exit lip-sync should start only when the exit utterance actually starts");
 assert.ok(html.includes("音声会話を終了します。"), "NEMU should announce voice-session exit");
