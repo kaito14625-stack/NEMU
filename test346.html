@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1004</title>
+<title>NEMU TEST · 3.1007</title>
 
 <style>
 *{box-sizing:border-box}
@@ -741,13 +741,10 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 
 /* Hands-free voice conversation mode: same chat engine, voice-only controls. */
 #voiceModeButton{border:1px solid rgba(124,211,255,.55);border-radius:12px;padding:8px 10px;background:rgba(32,103,145,.28);color:#e8f7ff;font-size:12px;font-weight:700;white-space:nowrap}
-.chat-action-menu{position:relative;flex:0 0 auto}
-.chat-action-menu>summary{list-style:none;border:1px solid #b7d9ff55;border-radius:12px;padding:7px 11px;background:#8bbfff24;color:#e8f7ff;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
-.chat-action-menu>summary::-webkit-details-marker{display:none}
-.chat-action-menu[open]>summary{border-color:#8bd5ff;background:#285e9d}
-.chat-action-items{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;gap:7px;padding:8px;border:1px solid #b7d9ff66;border-radius:13px;background:#14264bef;box-shadow:0 8px 24px #02081799;white-space:nowrap}
-.chat-action-items button{font-size:10px;min-height:32px}
-.chat-action-items #resetChatButton{margin:0}
+.chat-action-group{display:flex;align-items:center;gap:6px;flex:0 0 auto;min-width:0}
+.chat-action-group button{min-height:34px;padding:6px 9px;font-size:10px;white-space:nowrap}
+.chat-action-group #resetChatButton{margin:0}
+@media(max-width:380px){.chat-toolbar{gap:4px}.chat-action-group{gap:4px}.chat-action-group button{padding:5px 7px;font-size:9px}}
 #voiceModeButton[aria-pressed="true"]{background:rgba(25,157,125,.28);border-color:#71e4bd;color:#d9fff1}
 .chat.voice-mode .input-area textarea,.chat.voice-mode #sendButton{display:none!important}
 .chat.voice-mode .input-area{justify-content:center;min-height:58px}
@@ -760,7 +757,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1006</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1007</p>
 </header>
 
 <section class="character-stage">
@@ -818,15 +815,11 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 
 <main class="chat">
  <div class="chat-toolbar">
-  <div class="memory-label" id="memoryLabel">NEMU TEST 3.1006 · LOCAL FIRST</div>
-  <details class="chat-action-menu">
-   <summary>⚙ 操作</summary>
-   <div class="chat-action-items">
-    <button id="voiceModeButton" type="button" aria-pressed="false">🎧 音声会話</button>
-    <button id="resetChatButton" type="button" aria-label="会話履歴をリセット">会話リセット</button>
-   </div>
-  </details>
-  <button id="resetChatButton" type="button" aria-label="会話履歴をリセット">会話リセット</button>
+  <div class="memory-label" id="memoryLabel">NEMU TEST 3.1007 · LOCAL FIRST</div>
+  <div class="chat-action-group" role="group" aria-label="会話操作">
+   <button id="voiceModeButton" type="button" aria-pressed="false">🎧 音声会話</button>
+   <button id="resetChatButton" type="button" aria-label="会話履歴をリセット">会話リセット</button>
+  </div>
  </div>
 
  <div class="llm-status">
@@ -1532,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1006";
+const VERSION="3.1007";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1739,6 +1732,9 @@ let voiceModePreviousVoiceOn=false;
 let voiceRestartTimer=null;
 let voiceRecognitionStarting=false;
 let voiceSilenceCount=0;
+let wakeWordArmed=!!safeRead("nemu_wake_word_armed",false);
+let wakeWordListening=false;
+let wakeWordTimer=null;
 let lastReport=null;
 let currentAbort=null;
 let lastGenerationWasGpuFailure=false;
@@ -3111,15 +3107,21 @@ async function wikiSummary(title){
 }
 
 /* 「ニュース」という語の出現と、ニュース取得の依頼を分離する。 */
+function normalizeNewsRegion(value){
+ const candidate=String(value||"").normalize("NFKC").replace(/\s+/g," ").trim();
+ if(!candidate||candidate.length>18||/\s/.test(candidate))return "";
+ if(/(?:でも|先ほど|さっき|ホテル|旅館|宿泊|と言|ました|ですよね|あります|にある|について|聞く|修正|教えて|調べて|ニュース|の)$/.test(candidate))return "";
+ if(!/^[一-龯ぁ-んァ-ヶーA-Za-z0-9・ー-]+$/.test(candidate))return "";
+ return candidate;
+}
 function extractNewsRegion(value){
  const text=String(value||"").normalize("NFKC").replace(/\s+/g," ").trim();
  if(!text)return "";
  const match=text.match(/^(?:(?:今日|最新|今週)の)?\s*([^、。！？!?]{0,24}?)\s*のニュース(?:を|は|について)?(?:教えて|調べて|検索して|見せて|まとめて|一覧にして|表示して|知りたい)?[。！？!?]*$/);
  if(!match)return "";
  const candidate=match[1].trim();
- if(!candidate||["今日","最新","今週"].includes(candidate)||/(先ほど|さっき|と言いました|と言った|について聞く|修正して|教えて|調べて|ニュース)/.test(candidate))return "";
- if(candidate.length>20||/\s/.test(candidate))return "";
- return candidate;
+ if(["今日","最新","今週"].includes(candidate))return "";
+ return normalizeNewsRegion(candidate);
 }
 function isExplicitNewsRequest(value){
  const text=String(value||"").normalize("NFKC").trim();
@@ -4936,6 +4938,8 @@ function setVoiceConversationMode(enabled){
  if(next===voiceConversationMode)return;
  if(next){
   voiceModePreviousVoiceOn=voiceOn;
+  wakeWordArmed=true;
+  safeWrite("nemu_wake_word_armed",true);
   voiceConversationMode=true;
   voiceSessionActive=true;
   voiceOn=true;
@@ -4962,7 +4966,23 @@ function setVoiceConversationMode(enabled){
   updateVoiceConversationUI();
   $("searchStatus").textContent="チャットモードに戻りました。";
   resumeSelfLearning();
+  if(wakeWordArmed)scheduleWakeWordRecognition(900);
  }
+}
+
+function parseWakeWordTranscript(value){
+ const text=String(value||"").normalize("NFKC").trim();
+ const match=text.match(/^(?:hey[\\s,、。!！-]*nemu|ヘイ[\\s、。!！-]*ネム|ねえ[、。!！\\s-]*ネム)[、。,:：!！\\s-]*(.*)$/i);
+ return match?{detected:true,command:String(match[1]||"").trim()}:{detected:false,command:""};
+}
+function scheduleWakeWordRecognition(delay=800){
+ clearTimeout(wakeWordTimer);
+ if(!wakeWordArmed||voiceConversationMode||document.visibilityState==="hidden")return;
+ wakeWordTimer=setTimeout(()=>{
+  if(!wakeWordArmed||voiceConversationMode||listening||voiceRecognitionStarting||speaking||sending||!recognition)return;
+  try{wakeWordListening=true;voiceRecognitionStarting=true;recognition.start();}
+  catch(error){wakeWordListening=false;voiceRecognitionStarting=false;}
+ },delay);
 }
 
 function isVoiceConversationExitCommand(value){
@@ -4990,7 +5010,7 @@ function setupMic(){
   setMood("listening");
   $("micButton").textContent="🔴";
   updateVoiceConversationUI();
-  $("searchStatus").textContent=voiceConversationMode?"聞いているよ。話し終えるとNEMUが声で返事をするね。":"聞いているよ…話し終えると自動で返事をするね。";
+  $("searchStatus").textContent=voiceConversationMode?"聞いているよ。話し終えるとNEMUが声で返事をするね。":wakeWordListening?"「Hey NEMU」と呼ぶと音声会話を始めるよ。":"聞いているよ…話し終えると自動で返事をするね。";
   pauseSelfLearning();
  };
 
@@ -5006,10 +5026,12 @@ function setupMic(){
 
   if(finalText){
    finalTranscript+=finalText;
-   if(!voiceConversationMode){$("input").value=finalTranscript;$("input").placeholder="認識しました。返答を準備しています…";}
+   if(wakeWordListening){$("searchStatus").textContent="「Hey NEMU」を待っています…";}
+   else if(!voiceConversationMode){$("input").value=finalTranscript;$("input").placeholder="認識しました。返答を準備しています…";}
    else $("searchStatus").textContent="聞き取ったよ："+finalTranscript;
   }else if(interim){
-   if(!voiceConversationMode)$("input").placeholder=interim;
+   if(wakeWordListening)$("searchStatus").textContent="ウェイクワード待機中…";
+   else if(!voiceConversationMode)$("input").placeholder=interim;
    else $("searchStatus").textContent="聞き取り中："+interim;
   }
  };
@@ -5026,6 +5048,16 @@ function setupMic(){
   const completedTranscript=finalTranscript.trim();
   if(completedTranscript)voiceSilenceCount=0;
   finalTranscript="";
+  if(wakeWordListening){
+   wakeWordListening=false;
+   const wake=parseWakeWordTranscript(completedTranscript);
+   if(wake.detected){
+    $("searchStatus").textContent="呼んでくれてありがとう。音声会話に切り替えるね。";
+    setVoiceConversationMode(true);
+    if(wake.command){setTimeout(()=>{if(!$("input")?.value.trim()){$("input").value=wake.command;resizeChatInput();sendMessage();}},500);}
+   }else scheduleWakeWordRecognition(500);
+   return;
+  }
   if(!voiceConversationMode)$("input").placeholder="NEMUに話しかけてみて...";
   updateVoiceConversationUI();
   finishMood();
@@ -5390,7 +5422,7 @@ async function handleLifeCommand(message){
  if(newsIntent){
   try{
    const info=window.NEMU_LIVING_INFO_1;if(!info?.fetchBriefing)throw Error("生活情報コアが読み込まれていません");
-    const region=extractNewsRegion(text)||safeRead("nemu_news_last_region",safeRead(WEATHER_LOCATION_KEY,"日本"))||"日本";
+    const region=extractNewsRegion(text)||normalizeNewsRegion(safeRead("nemu_news_last_region",""))||normalizeNewsRegion(safeRead(WEATHER_LOCATION_KEY,""))||"日本";
    const result=await info.fetchBriefing({region,limit:8,timeoutMs:16000});
    const lines=result.items.slice(0,5).map((item,index)=>{const published=item.publishedAt?new Date(item.publishedAt).toLocaleString("ja-JP"):"時刻不明";return (index+1)+". "+item.title+"（"+published+"／"+item.source+"）\n"+item.link;});
    safeWrite("nemu_news_last_fetch_at",new Date().toISOString());safeWrite("nemu_news_last_region",region);
