@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1013</title>
+<title>NEMU TEST · 3.1014</title>
 
 <style>
 *{box-sizing:border-box}
@@ -757,7 +757,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1013</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1014</p>
 </header>
 
 <section class="character-stage">
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1013</footer>
+<footer>NEMU TEST · 3.1014</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1013";
+const VERSION="3.1014";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4953,9 +4953,11 @@ function setVoiceConversationMode(enabled){
   safeWrite("nemu_wake_word_armed",true);
   voiceConversationMode=true;
   voiceSessionActive=true;
+  /* 音声OFF状態からの開始でも、音声出力をONにしてSafariの読み上げキューを再開する。 */
   voiceOn=true;
   voiceSilenceCount=0;
   syncVoiceOutputUI();
+  try{speechSynthesis?.cancel();speechSynthesis?.resume?.();}catch(error){}
   updateVoiceConversationUI();
   if(!recognition){
    voiceSessionActive=false;
@@ -5006,22 +5008,26 @@ function isVoiceConversationExitCommand(value){
  return /^(?:音声会話(?:を)?(?:終了|終わり)(?:して|します|する)?|音声モード(?:を)?終了(?:して|します|する)?|会話モード終了|チャットに戻って)$/.test(text);
 }
 function announceVoiceConversationExit(){
- voiceSessionActive=false;clearTimeout(voiceRestartTimer);voiceRestartTimer=null;
- if(!window.speechSynthesis||!voiceOn){setVoiceConversationMode(false);return;}
- try{
-  nemuVoiceGeneration++;speechSynthesis.cancel();
-  try{speechSynthesis.resume?.();}catch(error){}
-  speaking=true;setMood("speaking");
-  const utterance=new SpeechSynthesisUtterance("音声会話を終了します。");
-  utterance.lang="ja-JP";
-  const selected=voices.find(v=>v.voiceURI===voice.voiceURI)||voices.find(v=>/^ja/i.test(v.lang));
-  if(selected)utterance.voice=selected;
-  let closed=false;
-  const close=()=>{if(closed)return;closed=true;speaking=false;finishMood();setVoiceConversationMode(false);};
-  utterance.onend=close;utterance.onerror=close;
-  speechSynthesis.speak(utterance);
- }catch(error){speaking=false;setVoiceConversationMode(false);}
-}
+  voiceSessionActive=false;clearTimeout(voiceRestartTimer);voiceRestartTimer=null;
+  /* 終了案内を発声するため、終了処理の直前だけ音声出力をONにする。 */
+  voiceOn=true;syncVoiceOutputUI();
+  if(!window.speechSynthesis){setVoiceConversationMode(false);return;}
+  try{
+   nemuVoiceGeneration++;speechSynthesis.cancel();
+   try{speechSynthesis.resume?.();}catch(error){}
+   speaking=true;setMood("speaking");
+   window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声会話を終了します。");
+   const utterance=new SpeechSynthesisUtterance("音声会話を終了します。");
+   utterance.lang="ja-JP";utterance.volume=1;
+   const selected=voices.find(v=>v.voiceURI===voice.voiceURI)||voices.find(v=>/^ja/i.test(v.lang));
+   if(selected)utterance.voice=selected;
+   let closed=false;
+   const close=()=>{if(closed)return;closed=true;speaking=false;finishMood();window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();setVoiceConversationMode(false);};
+   utterance.onend=close;utterance.onerror=close;
+   speechSynthesis.speak(utterance);
+   try{speechSynthesis.resume?.();}catch(error){}
+  }catch(error){speaking=false;window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();setVoiceConversationMode(false);}
+ }
 function armWakeWordFromGesture(event){
  if(!wakeWordArmed||voiceConversationMode||!recognition||listening||voiceRecognitionStarting||speaking||sending)return;
  const target=event?.target;
