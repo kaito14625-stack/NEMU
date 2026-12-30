@@ -148,7 +148,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("const VERSION=\"3.1005\""), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("const VERSION=\"3.1006\""), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
@@ -157,7 +157,7 @@ assert.ok(html.includes("NEMU_WEATHER_LOCATION_CORE_1"), "chat weather resolver 
 assert.ok(html.includes("const administrativeArea=locationCore?.resolveAdministrativeArea(raw)"), "prefectures and regions must resolve without city geocoding");
 assert.ok(html.includes("const prepared=locationCore?.prepareQuery(raw,context)"), "prefecture-qualified city names must be normalized before geocoding");
 assert.ok(html.includes("const core=window.NEMU_WEATHER_LOCATION_CORE_1;"), "chat place extraction must use the location core");
-assert.ok(html.includes('const VERSION="3.1005"'), "NEMU TEST version should be synchronized after weather resolver changes");
+assert.ok(html.includes('const VERSION="3.1006"'), "NEMU TEST version should be synchronized after weather resolver changes");
 
 assert.ok(html.includes('id="voiceModeButton"'), "chat and voice conversation modes must be selectable");
 assert.ok(html.includes("function setVoiceConversationMode(enabled)"), "voice mode switching must be implemented");
@@ -176,3 +176,30 @@ assert.equal(voiceSandbox.window.check(false,true,false,false,false),false);
 assert.equal(voiceSandbox.window.check(true,true,true,false,false),false);
 assert.equal(voiceSandbox.window.check(true,true,false,true,false),false);
 assert.equal(voiceSandbox.window.check(true,true,false,false,true),false);
+
+
+// Voice exit command, news-region parsing, and travel specialist regression coverage.
+const newsRegionStart=html.indexOf("function extractNewsRegion(value){");
+const newsRegionEnd=html.indexOf("function isExplicitNewsRequest(value){",newsRegionStart);
+assert.ok(newsRegionStart>=0&&newsRegionEnd>newsRegionStart);
+const newsRegionSandbox={window:{}};
+vm.runInNewContext(html.slice(newsRegionStart,newsRegionEnd)+"window.extract=extractNewsRegion;",newsRegionSandbox);
+assert.equal(newsRegionSandbox.window.extract("今日のニュースについて"),"");
+assert.equal(newsRegionSandbox.window.extract("京都のニュースを教えて"),"京都");
+assert.equal(newsRegionSandbox.window.extract("今日のニュースについて聞くと、先ほどホテルアカオと言いましたよね"),"");
+assert.equal(newsRegionSandbox.window.extract("でも先ほどホテルアカオ白浜にあると言いましたよねのニュース"),"");
+
+const voiceExitStart=html.indexOf("function isVoiceConversationExitCommand(value){");
+const voiceExitEnd=html.indexOf("function setupMic(){",voiceExitStart);
+assert.ok(voiceExitStart>=0&&voiceExitEnd>voiceExitStart);
+const voiceExitSandbox={window:{}};
+vm.runInNewContext(html.slice(voiceExitStart,voiceExitEnd)+"window.isExit=isVoiceConversationExitCommand;",voiceExitSandbox);
+assert.equal(voiceExitSandbox.window.isExit("音声会話終了"),true);
+assert.equal(voiceExitSandbox.window.isExit("音声会話を終了して"),true);
+assert.equal(voiceExitSandbox.window.isExit("チャットに戻って"),true);
+assert.equal(voiceExitSandbox.window.isExit("今日のニュースを教えて"),false);
+assert.ok(html.includes('class="chat-action-menu"'),"voice and reset controls must be grouped in one compact menu");
+assert.ok(html.includes("factualIntegrityContext"),"factual integrity policy must be injected into model prompts");
+const skillCatalog=fs.readFileSync("nemu-living-skill-catalog-v3.js","utf8");
+assert.ok(skillCatalog.includes('id:"travel"'),"travel specialist skill must be registered");
+assert.ok(skillCatalog.includes("旅行・地域観光スペシャリスト"),"travel specialist profile must be available");
