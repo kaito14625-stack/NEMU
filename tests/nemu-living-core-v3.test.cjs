@@ -17,6 +17,19 @@ assert.equal(eng.domain, "engineering");
 assert.equal(eng.category, "academic", "mechanical and elevator engineering belongs to the academic category");
 assert.ok(eng.steps.some(step => step.id === "calculate"));
 
+const academicCases = [
+  "材料力学の曲げ応力を計算したい",
+  "流体力学のベルヌーイの定理を説明して",
+  "有限要素法 FEM の構造解析について教えて",
+  "熱力学の熱効率を求めたい"
+];
+for (const query of academicCases) {
+  const plan = core.plan(query, { intent: { type: "question" } });
+  assert.equal(plan.domain, "engineering", `academic specialist routing: ${query}`);
+  assert.equal(plan.category, "academic", `academic top-level category: ${query}`);
+  assert.ok(plan.steps.some(step => step.id === "calculate"));
+}
+
 const destructive = core.plan("このデータを削除して", { intent: { task: true, type: "task" } });
 assert.equal(destructive.risk.requiresConfirmation, true);
 
