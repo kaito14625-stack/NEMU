@@ -22,4 +22,14 @@ assert.match(engine, /const retryRead=async\(reason\)=>/);
 assert.match(engine, /retryAttempt>=2/);
 assert.match(engine, /onnx-component-stream-read:/);
 
-console.log("NEMU image background-resume contract: PASS");
+/* iOS Safari must use WASM even when navigator.gpu is exposed. */
+assert.match(engine, /if\(isIOSWebKit\)options=\{\.\.\.options,forceWasm:true\}/);
+assert.match(engine, /preferred=isIOSWebKit\?'wasm'/);
+assert.match(engine, /executionProviders:\[candidate\.provider\]/);
+
+/* Synthetic ORT fixtures must never satisfy the learned-weight image acceptance gate. */
+assert.match(engine, /result\.modelWeightsUsed!==true/);
+assert.match(engine, /result\.syntheticOrRealSessions!=='verified-learned-onnx-sessions'/);
+assert.match(engine, /source:'learned-onnx-model'/);
+
+console.log("NEMU image background-resume and real-inference safety contract: PASS");
