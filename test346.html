@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1006</footer>
+<footer>NEMU TEST · 3.1007</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1328,7 +1328,7 @@ function formatEngineeringCalculationResponse(calculation,sourceText){
    if(calculation.status==="missing")return "複合応力の計算には、My・Mz・T・材料の降伏強さSyと、軸径d（中実／中空円形）を教えてください。I・J・cは軸径と断面形状から自動計算します。断面特性が既知ならI・J・cを直接指定しても構いません。不足："+calculation.missing.join("、")+"。";
   if(calculation.status==="error")return "複合応力の計算を中止しました。"+calculation.message;
   const r=calculation.result,fmt=x=>Number(x).toLocaleString("en-US",{maximumSignificantDigits:8});
-   return "軸の曲げ＋ねじり複合応力を計算しました。\n\n【式の導出】\n$M_b=\\sqrt{M_y^2+M_z^2}$（直交2方向の曲げモーメントを合成）\n$\\sigma_b=\\frac{M_b c}{I},\\quad \\tau=\\frac{Tc}{J}$（曲げ・ねじりの弾性応力）\n$\\sigma_{VM}=\\sqrt{\\sigma_b^2+3\\tau^2},\\quad n=\\frac{S_y}{\\sigma_{VM}}$（ミーゼス相当応力と降伏強さの比）\n"+(calculation.derived?.length?"\n【断面特性の自動導出】\n"+calculation.derived.join("\n")+"\n":"")+"\n【数値代入】\nMb=√("+fmt(calculation.values.My)+"²+"+fmt(calculation.values.Mz)+"²) = "+fmt(r.Mb)+" N·m\nσb=Mb×c/I = "+fmt(r.sigmaB)+" Pa\nτ=T×c/J = "+fmt(r.tau)+" Pa\nσVM=√(σb²+3τ²) = "+fmt(r.sigmaVM)+" Pa\nn=Sy/σVM = "+fmt(r.safetyFactor)+"\n\n【計算結果】\n合成曲げモーメント："+fmt(r.Mb)+" N·m\n曲げ応力："+fmt(r.sigmaB/1e6)+" MPa\nねじりせん断応力："+fmt(r.tau/1e6)+" MPa\nミーゼス相当応力："+fmt(r.sigmaVM/1e6)+" MPa\n安全率（Sy/σVM）："+fmt(r.safetyFactor)+"\n\n【確認事項】応力集中、疲労、軸力、たわみ、荷重組合せの設計基準は含めていません。断面形状が円形以外の場合は適用できません。";
+   return "軸の曲げ＋ねじり複合応力を計算しました。\n\n【式の導出】\n$M_b=\sqrt{M_y^2+M_z^2}$（直交2方向の曲げモーメントを合成）\n$\sigma_b=\\frac{M_b c}{I},\\quad \\tau=\\frac{Tc}{J}$（曲げ・ねじりの弾性応力）\n$\sigma_{VM}=\sqrt{\sigma_b^2+3\\tau^2},\\quad n=\\frac{S_y}{\sigma_{VM}}$（ミーゼス相当応力と降伏強さの比）\n"+(calculation.derived?.length?"\n【断面特性の自動導出】\n"+calculation.derived.join("\n")+"\n":"")+"\n【数値代入】\nMb=√("+fmt(calculation.values.My)+"²+"+fmt(calculation.values.Mz)+"²) = "+fmt(r.Mb)+" N·m\nσb=Mb×c/I = "+fmt(r.sigmaB)+" Pa\nτ=T×c/J = "+fmt(r.tau)+" Pa\nσVM=√(σb²+3τ²) = "+fmt(r.sigmaVM)+" Pa\nn=Sy/σVM = "+fmt(r.safetyFactor)+"\n\n【計算結果】\n合成曲げモーメント："+fmt(r.Mb)+" N·m\n曲げ応力："+fmt(r.sigmaB/1e6)+" MPa\nねじりせん断応力："+fmt(r.tau/1e6)+" MPa\nミーゼス相当応力："+fmt(r.sigmaVM/1e6)+" MPa\n安全率（Sy/σVM）："+fmt(r.safetyFactor)+"\n\n【確認事項】応力集中、疲労、軸力、たわみ、荷重組合せの設計基準は含めていません。断面形状が円形以外の場合は適用できません。";
  }
  if(calculation.customType==="beam"){
   if(calculation.status==="missing")return "単純支持はりの計算にはP（荷重）、L（支点間距離）、a（左支点から荷重点までの距離）が必要です。不足値："+calculation.missing.join("、")+"。";
@@ -1364,20 +1364,20 @@ function formatEngineeringCalculationResponse(calculation,sourceText){
    "曲げ応力を計算しました。",
    "【入力条件】\nM = "+fmt(M.value)+" "+M.unit+"\ny = "+fmt(y.value)+" "+y.unit+"\nI = "+fmt(I.value)+" "+I.unit,
    "【使用する公式】",
-   "$$\\sigma=\\frac{My}{I}$$",
+   "$$\sigma=\\frac{My}{I}$$",
    "【SI単位への換算】",
    "$$M="+fmt(mSI)+"\\ \\mathrm{N\\cdot m}$$",
    "$$y="+fmt(ySI)+"\\ \\mathrm{m}$$",
    "$$I="+expFmt(iSI)+"\\ \\mathrm{m^4}$$",
    "【数値の代入】",
-   "$$\\sigma=\\frac{"+fmt(mSI)+"\\times"+fmt(ySI)+"}{"+expFmt(iSI)+"}$$",
+   "$$\sigma=\\frac{"+fmt(mSI)+"\\times"+fmt(ySI)+"}{"+expFmt(iSI)+"}$$",
    "【計算結果】",
-   "$$\\boxed{\\sigma="+fmt(pa)+"\\ \\mathrm{Pa}="+fmt(mpa)+"\\ \\mathrm{MPa}}$$",
+   "$$\\boxed{\sigma="+fmt(pa)+"\\ \\mathrm{Pa}="+fmt(mpa)+"\\ \\mathrm{MPa}}$$",
    "※この結果は、入力された断面二次モーメント I と中立軸からの距離 y に基づく弾性曲げ応力です。断面形状・荷重条件・応力集中などを含む設計上の安全判定は別途必要です。"
   ].join("\n\n");
  }
  const latex={
-  normal_stress:"\\sigma=\\frac{F}{A}",
+  normal_stress:"\sigma=\\frac{F}{A}",
   shear_stress:"\\tau=\\frac{V}{A}",
   torsion_stress:"\\tau=\\frac{Tr}{J}",
   torsion_angle:"\\theta=\\frac{TL}{GJ}",
@@ -4972,7 +4972,7 @@ function setVoiceConversationMode(enabled){
 
 function parseWakeWordTranscript(value){
  const text=String(value||"").normalize("NFKC").trim();
- const match=text.match(/^(?:hey[\\s,、。!！-]*nemu|ヘイ[\\s、。!！-]*ネム|ねえ[、。!！\\s-]*ネム)[、。,:：!！\\s-]*(.*)$/i);
+ const match=text.match(/^(?:hey[\s,、。!！-]*nemu|ヘイ[\s、。!！-]*ネム|ねえ[、。!！\s-]*ネム)[、。,:：!！\s-]*(.*)$/i);
  return match?{detected:true,command:String(match[1]||"").trim()}:{detected:false,command:""};
 }
 function scheduleWakeWordRecognition(delay=800){
@@ -5618,7 +5618,7 @@ function suggestArtworkIdea(){
  return idea;
 }
 function cleanCommonsText(value){
- const box=document.createElement("div");box.innerHTML=String(value||"");return (box.textContent||box.innerText||"").replace(/\\s+/g," ").trim().slice(0,260);
+ const box=document.createElement("div");box.innerHTML=String(value||"");return (box.textContent||box.innerText||"").replace(/\s+/g," ").trim().slice(0,260);
 }
 function renderArtworkReferences(items){
  const root=$("artReferenceResults");if(!root)return;root.replaceChildren();
@@ -8683,8 +8683,9 @@ window.addEventListener("message",event=>{
 
 document.addEventListener("visibilitychange",()=>{
  /* Safariがバックグラウンドの間はマイクを回し続けず、復帰後に再開する。 */
- if(document.visibilityState==="hidden"&&voiceConversationMode&&listening){try{recognition?.stop();}catch(error){}}
+ if(document.visibilityState==="hidden"&&(voiceConversationMode||wakeWordListening)&&listening){wakeWordListening=false;try{recognition?.stop();}catch(error){}}
  if(document.visibilityState==="visible"&&voiceConversationMode&&voiceSessionActive&&!speaking&&!sending)scheduleVoiceRecognitionRestart(900);
+ else if(document.visibilityState==="visible"&&wakeWordArmed&&!voiceConversationMode)scheduleWakeWordRecognition(1100);
 });
 
 const safeBoot=()=>{
@@ -9335,7 +9336,7 @@ function convert(value,unit,mode,key){
 function parse(text,mode,values){
  const source=String(text);
  const unitPattern="kN·m|N·cm|N·mm|N\\*mm|N·m|km/h|m/min|mm/s²|mm/s\\^2|m/s²|m/s\\^2|mm/s|m/s|MPa|GPa|kPa|bar|Pa|rpm|μm|cm|mm|m|kg|deg|°|rad|%|kN|N";
- const re=new RegExp("([A-Za-z][A-Za-z0-9]*|[^\\s:=,，、]+)\\s*[:=]\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?)\\s*("+unitPattern+")?","g");
+ const re=new RegExp("([A-Za-z][A-Za-z0-9]*|[^\s:=,，、]+)\s*[:=]\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?)\s*("+unitPattern+")?","g");
  const findKey=raw=>{
   if(fieldUnits[mode]?.[raw])return raw;
   const normalized=String(raw).replace(/[＿_]/g,"").toLowerCase();
@@ -9353,7 +9354,7 @@ function parse(text,mode,values){
   catch(e){throw Error(labels[mode][key]+"： "+e.message);}
  }
  if(count===0){
-  const single=new RegExp("^\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?)\\s*("+unitPattern+")?\\s*$").exec(source);
+  const single=new RegExp("^\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?)\s*("+unitPattern+")?\s*$").exec(source);
   if(single){
    const next=engine().specs[mode].fields.map(x=>x[0]).find(k=>!Object.prototype.hasOwnProperty.call(values,k));
    if(next){
