@@ -2718,8 +2718,8 @@ const LLM={
   );
   const memoryContext=[
    unifiedMemoryContext,
-   legacyProfileParts.length?"【ユーザーの保存プロフィール】\\n"+legacyProfileParts.join("\\n"):"",
-   legacyRecalled.length?"【関連する過去の会話】\\n"+legacyRecalled.join("\\n"):"",
+   !unifiedMemoryContext&&legacyProfileParts.length?"【ユーザーの保存プロフィール】\\n"+legacyProfileParts.join("\\n"):"",
+   !unifiedMemoryContext&&legacyRecalled.length?"【関連する過去の会話】\\n"+legacyRecalled.join("\\n"):"",
    conversationContext.intent?.followup?"【文脈の扱い】直近の会話を優先し、指示語や省略をその流れで解釈する。":"",
    conversationContext.intent?.followup&&conversationContext.anchor?"【継続中の話題】"+conversationContext.anchor+"。短い追質問はこの話題を前提に解釈する。":""
   ].filter(Boolean).join("\\n");
