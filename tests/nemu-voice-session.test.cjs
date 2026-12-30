@@ -5,32 +5,19 @@ const path = require("node:path");
 
 const html = fs.readFileSync(path.join(__dirname, "..", "test346.html"), "utf8");
 
-test("初回音声解錠の仮utteranceを短時間で破棄し、iOSの読み上げキューを塞がない", () => {
-  const unlock = html.slice(html.indexOf("function unlockNemuSpeechFromGesture"), html.indexOf("function classifyVoiceEmotion"));
-  assert.match(unlock, /new SpeechSynthesisUtterance\(" "\)/);
-  assert.match(unlock, /utterance\.volume=0/);
-  assert.match(unlock, /utterance\.onend=finishUnlock/);
-  assert.match(unlock, /utterance\.onerror=finishUnlock/);
-  assert.match(unlock, /nemuSpeechGestureUnlocked=true/);
-  assert.match(unlock, /setTimeout\(\(\)=>\{/);
-  assert.match(unlock, /speechSynthesis\.cancel\(\)/);
-  assert.match(unlock, /\},250\)/);
-  assert.doesNotMatch(unlock, /\\u200B/);
-  assert.doesNotMatch(unlock, /speaking=false|finishMood\(\)/);
-});
-
-test("初回開始案内の前に残留した解錠音声キューを破棄して再開する", () => {
-  const greeting = html.slice(html.indexOf("function startVoiceConversationGreeting(){"), html.indexOf("function setVoiceConversationMode("));
-  assert.ok(greeting.indexOf("speechSynthesis.cancel()") < greeting.indexOf('new SpeechSynthesisUtterance("音声会話を開始します。")'));
-  assert.ok(greeting.indexOf("speechSynthesis.resume") < greeting.indexOf('new SpeechSynthesisUtterance("音声会話を開始します。")'));
-});
-
-test("音声解錠中も音声認識結果とonendを処理し、認識をstopしない", () => {
+test("初回の開始コマンド待機は無音・途中終了・一時エラー後も自動で聞き取りを再開する", () => {
+  const helper = html.slice(html.indexOf("function scheduleInitialVoiceCommandRecognition"), html.indexOf("function setupMic(){"));
   const mic = html.slice(html.indexOf("function setupMic(){"), html.indexOf("DIARY / TASKS"));
-  const onstart = mic.slice(mic.indexOf("recognition.onstart=()=>"), mic.indexOf("recognition.onresult=e=>"));
-  assert.doesNotMatch(onstart, /recognition\.stop\(\)/);
-  assert.doesNotMatch(onstart, /nemuSpeechUnlockPending/);
-  assert.doesNotMatch(mic, /if\(nemuSpeechUnlockPending\)return/);
+  const onerror = mic.slice(mic.indexOf("recognition.onerror=e=>"), mic.indexOf("recognition.onend=()=>"));
+  const onend = mic.slice(mic.indexOf("recognition.onend=()=>"), mic.indexOf("};", mic.indexOf("recognition.onend=()=>")) + 2);
+  assert.match(helper, /initialVoiceCommandWaiting/);
+  assert.match(helper, /recognition\.start\(\)/);
+  assert.match(helper, /initialVoiceCommandRetryCount/);
+  assert.match(onerror, /if\(initialVoiceCommandWaiting\)/);
+  assert.match(onerror, /scheduleInitialVoiceCommandRecognition/);
+  assert.match(onend, /if\(initialVoiceCommandWaiting\)/);
+  assert.match(onend, /scheduleInitialVoiceCommandRecognition\(350\)/);
+  assert.match(onend, /pendingVoiceModeCommand/);
 });
 
 test("音声認識の再開失敗で音声会話を終了せず自動再試行する", () => {
@@ -82,12 +69,14 @@ test("指定された初回開始から音声対話終了までの音声操作�
 });
 
 
-test("初回の音声会話開始はHey NEMU待機に入らず通常認識経路を使う", () => {
+test("初回の音声会話開始はHey NEMU待機に入らず、開始コマンド待機を維持する", () => {
   const micButton = html.slice(html.indexOf('bind("micButton"'), html.indexOf('const voiceSelect=$("voiceSelect")'));
   const onstart = html.slice(html.indexOf("recognition.onstart=()=>"), html.indexOf("recognition.onresult=e=>"));
   assert.match(micButton, /wakeWordListening=false/);
   assert.doesNotMatch(micButton, /wakeWordListening=true/);
+  assert.match(micButton, /initialVoiceCommandWaiting=true/);
   assert.match(micButton, /recognition.start\(\)/);
+  assert.doesNotMatch(micButton, /unlockNemuSpeechFromGesture\(\)/);
   assert.doesNotMatch(onstart, /Hey NEMU/);
 });
 
