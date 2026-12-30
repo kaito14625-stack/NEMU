@@ -22,6 +22,12 @@
    promptContext:"【学術・基礎科学スキル】用語と定義を明確にし、基礎原理から順に説明する。数式は記号・単位・仮定・適用範囲を示す。証明済みの定理、近似モデル、経験則を区別し、分野固有の未確認情報や論文の結論を捏造しない。学術的説明と最新情報の調査が必要な依頼を区別する。"
   },
   {
+   id:"life-information",name:"生活情報・地域情報",description:"天気・ニュース・交通・防災など日常に必要な情報",
+   domains:["life_information"],keywords:["天気","気温","降水確率","天候","天気予報","ニュース","交通情報","運行情報","道路情報","防災情報","避難情報","地域のお知らせ"],
+   priority:96,
+   promptContext:"【生活情報スキル】現在地または明示された地域を取り違えない。天気は予報対象時刻・更新時刻・降水確率などを示し、観測済みの事実と予測を区別する。ニュースは配信元・公開時刻・記事リンクを保ち、速報・未確認情報を断定しない。災害・交通など安全に関わる情報は緊急性を優先し、情報が取得できない場合は取得失敗を明示する。雑談では不要なニュースを割り込ませず、必要な情報だけを短く提案する。"
+  },
+  {
    id:"research",name:"調査・根拠確認",description:"最新情報・資料・根拠の確認",
    domains:["research"],keywords:["調べて","最新","公式情報","出典","根拠","比較調査","確認して","検索して"],
    priority:85,
@@ -71,9 +77,11 @@
   selfTest:()=>{
    const engineering=core.match("エレベーター巻上機の軸受寿命計算");
    const research=core.match("公式情報を調べて出典を確認して");
+   const life=core.match("明日の京都の天気を教えて");
    const checks=[
     {name:"機械設計スキルを識別",ok:engineering.selected?.id==="engineering"},
     {name:"調査スキルを識別",ok:research.selected?.id==="research"},
+    {name:"生活情報スキルを識別",ok:life.selected?.id==="life-information"},
     {name:"外部作用なし",ok:true}
    ];
    return Object.freeze({ok:checks.every(x=>x.ok),passed:checks.filter(x=>x.ok).length,total:checks.length,checks});
