@@ -84,7 +84,7 @@
   const entries=blocks.length?blocks:[...text.matchAll(/<entry\b[^>]*>([\s\S]*?)<\/entry>/gi)].map(x=>x[1]);
   return entries.map(block=>{
    const title=tagValue(block,"title");
-   const summary=tagValue(block,"description")||tagValue(block,"summary")||tagValue(block,"content");
+   const summary=tagValue(block,"description")||tagValue(block,"content:encoded")||tagValue(block,"summary")||tagValue(block,"content")||tagValue(block,"media:description");
    const dateText=tagValue(block,"pubDate")||tagValue(block,"published")||tagValue(block,"updated");
    const linkMatch=block.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*\/?\s*>/i);
    const link=tagValue(block,"link")||decodeXml(linkMatch?.[1]||"");
