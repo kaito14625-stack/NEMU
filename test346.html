@@ -4974,7 +4974,7 @@ function setVoiceConversationMode(enabled){
 
 function parseWakeWordTranscript(value){
  const text=String(value||"").normalize("NFKC").trim();
- const normalized=text.replace(/[\\s　、。！？!?.,:：!！]/g,"").toLowerCase();
+ const normalized=text.replace(/[\s　、。！？!?.,:：!！]/g,"").toLowerCase();
  const direct=normalized.match(/^(?:音声会話を?開始)(.*)$/);
  if(direct)return {detected:true,command:String(direct[1]||"").trim()};
  const match=normalized.match(/^(?:heynemu|ヘイネム|ねえネム)(.*)$/i);
@@ -4991,7 +4991,7 @@ function scheduleWakeWordRecognition(delay=800){
 }
 
 function isVoiceConversationExitCommand(value){
- const text=String(value||"").normalize("NFKC").replace(/[\\s　、。！？!?.,:：!！]/g,"");
+ const text=String(value||"").normalize("NFKC").replace(/[\s　、。！？!?.,:：!！]/g,"");
  return /^(?:音声会話(?:を)?(?:終了|終わり)(?:して|します|する)?|音声モード(?:を)?終了(?:して|します|する)?|会話モード終了|チャットに戻って)$/.test(text);
 }
 function announceVoiceConversationExit(){
