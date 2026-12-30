@@ -1728,7 +1728,6 @@ let listening=false;
 let thinking=false;
 let voiceConversationMode=false;
 let voiceSessionActive=false;
-let voiceModePreviousVoiceOn=false;
 let voiceRestartTimer=null;
 let voiceRecognitionStarting=false;
 let voiceSilenceCount=0;
@@ -8280,9 +8279,7 @@ function init(){
    if(listening)recognition.stop();
    else{
     voiceOn=true;
-    $("voiceButton").textContent="🔊 音声 ON";
-    const companionVoice=$("nemuCompanionVoice4100");
-    if(companionVoice)companionVoice.textContent="🔊";
+    syncVoiceOutputUI();
     recognition.start();
    }
   }catch(e){
