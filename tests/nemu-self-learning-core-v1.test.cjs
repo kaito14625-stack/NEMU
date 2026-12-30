@@ -91,6 +91,7 @@ const html=fs.readFileSync("test346.html","utf8");
 assert.ok(html.includes("const adaptiveLearningContext=window.NEMU_ADAPTIVE_LEARNING_1?.buildContext?.(text)||\"\";"));
 assert.ok(html.includes("const knowledgeLedgerContext=window.NEMU_KNOWLEDGE_LEDGER_1?.buildContext?.(text)||\"\";"));
 assert.ok(html.includes("nemu-knowledge-ledger-core-v1.js"));
+assert.ok(html.includes('nemu-self-learning-core-v1.js?v=20261230-3'));
 assert.ok(html.includes("const alreadyLearned=learning.corrections.some"));
 assert.ok(html.includes("const learnedLedgerRecords=[];"));
 assert.ok(html.includes('source:"explicit-user-statement",verified:true'));
