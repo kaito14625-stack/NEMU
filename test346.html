@@ -1501,6 +1501,7 @@ function calculateEngineeringFormula(id,values={}){
 <script src="./nemu-living-info-core-v1.js?v=20261230-3"></script>
 <script src="./nemu-living-core-v3.js?v=20261230-1"></script>
 <script src="./nemu-living-memory-core-v3.js?v=20261230-1"></script>
+<script src="./nemu-self-learning-core-v1.js?v=20261230-1"></script>
 <script src="./nemu-living-skill-core-v3.js?v=20261230-1"></script>
 <script src="./nemu-living-skill-catalog-v3.js?v=20261230-1"></script>
 <script>
@@ -1879,6 +1880,7 @@ function captureExplicitCorrection(text){
  const key=normalizeText(correction.correction);
  if(learning.corrections.some(item=>normalizeText(item?.correction||"")===key))return false;
  learning.corrections.push(correction);
+  window.NEMU_ADAPTIVE_LEARNING_1?.learnCorrection?.(correction);
  learning.corrections=learning.corrections.slice(-80);
  return true;
 }
@@ -1958,6 +1960,7 @@ function feedback(good,text,prompt=""){
  const answer=String(text||"").replace(/\s+/g," ").trim().slice(0,300);
  const question=String(prompt||"").replace(/\s+/g," ").trim().slice(0,240);
  const record={text:answer,prompt:question,type:question?classifyIntent(question).type:"unknown",date:date()};
+ window.NEMU_ADAPTIVE_LEARNING_1?.observeFeedback?.({good,prompt:question,answer});
  if(good){
   learning.good++;
   if(answer){
@@ -2811,10 +2814,11 @@ const LLM={
    ?skillDispatch.value.promptContext:"";
   const cognitiveQualityContext=buildCognitiveQualityContext(text,conversationContext.intent||{});
   const feedbackLearningContext=buildFeedbackLearningContext(text);
+   const adaptiveLearningContext=window.NEMU_ADAPTIVE_LEARNING_1?.buildContext?.(text)||"";
   const cognitivePlan=buildCognitiveExecutionPlan(text,conversationContext.intent||{},conversationContext);
   const cognitivePlanContext=buildCognitivePlanContext(cognitivePlan);
   const responseSelfCheckContext=buildResponseSelfCheckContext(text,conversationContext.intent||{});
-  const system=(casual?casualSystem:factualSystem)+(specialistSkillContext?"\\n"+specialistSkillContext:"")+(livingPlanContext?"\\n"+livingPlanContext:"")+(cognitivePlanContext?"\\n"+cognitivePlanContext:"")+(cognitiveQualityContext?"\\n"+cognitiveQualityContext:"")+(feedbackLearningContext?"\\n"+feedbackLearningContext:"")+(responseSelfCheckContext?"\\n"+responseSelfCheckContext:"")+(engineeringContext?"\\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\\n"+engineeringContext:"")+(structuredTaskContext?"\\n"+structuredTaskContext:"");
+  const system=(casual?casualSystem:factualSystem)+(specialistSkillContext?"\\n"+specialistSkillContext:"")+(livingPlanContext?"\\n"+livingPlanContext:"")+(cognitivePlanContext?"\\n"+cognitivePlanContext:"")+(cognitiveQualityContext?"\\n"+cognitiveQualityContext:"")+(feedbackLearningContext?"\\n"+feedbackLearningContext:"")+(adaptiveLearningContext?"\\n"+adaptiveLearningContext:"")+(responseSelfCheckContext?"\\n"+responseSelfCheckContext:"")+(engineeringContext?"\\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\\n"+engineeringContext:"")+(structuredTaskContext?"\\n"+structuredTaskContext:"");
   const messages=[
    {role:"system",content:system},
    ...recent,
