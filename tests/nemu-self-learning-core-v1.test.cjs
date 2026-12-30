@@ -18,4 +18,8 @@ vm.runInNewContext(fs.readFileSync("nemu-self-learning-core-v1.js","utf8"),resto
 assert.equal(restoredSandbox.window.NEMU_ADAPTIVE_LEARNING_1.status().feedbackCount,4);
 assert.equal(restoredSandbox.window.NEMU_ADAPTIVE_LEARNING_1.status().correctionCount,1);
 assert.equal(restoredSandbox.window.NEMU_ADAPTIVE_LEARNING_1.status().updatesModelWeights,false);
-console.log("NEMU ADAPTIVE LEARNING CORE tests passed");
+
+const html=fs.readFileSync("test346.html","utf8");
+assert.ok(html.includes("const adaptiveLearningContext=adaptiveLearningCore?.buildContext?.(text)||\"\";"));
+assert.ok(html.includes("   adaptiveLearningContext,"));
+console.log("NEMU ADAPTIVE LEARNING CORE tests passed; learned corrections and feedback are wired into LLM context");
