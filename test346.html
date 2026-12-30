@@ -2658,7 +2658,7 @@ const LLM={
   $("searchStatus").textContent="生成を停止しました";
  },
 
- async reply(text,sources=[]){
+ async reply(text,sources=[],precomputedCalculation){
   if(!llmReady)return null;
 
   const casual=isCasualConversation(text,sources);
@@ -2682,7 +2682,7 @@ const LLM={
   ].filter(Boolean).join("\\n");
   const focusContext="【今回の発言意図】"+conversationContext.focus;
   const structuredTaskContext=buildStructuredTaskContext(text);
-  const autoEngineeringCalculation=tryAutoEngineeringCalculation(text);
+  const autoEngineeringCalculation=precomputedCalculation!==undefined?precomputedCalculation:tryAutoEngineeringCalculation(text);
   const autoCalculationContext=autoEngineeringCalculation
    ?autoEngineeringCalculation.status==="calculated"
     ?"\\n【端末内の数値計算エンジンによる結果】\\n公式："+autoEngineeringCalculation.result.equation+"\\n代入："+(autoEngineeringCalculation.result.substitution||"入力値を公式へ代入")+"\\n計算結果："+autoEngineeringCalculation.result.value+" "+autoEngineeringCalculation.result.unit+"\\n適用条件："+autoEngineeringCalculation.result.conditions+"\\nこの結果をそのまま鵜呑みにせず、入力値のSI単位・符号・成立条件を確認したうえで、計算過程を説明する。"
@@ -3133,9 +3133,8 @@ function buildStructuredTaskContext(text){
 
 function buildConversationContext(text){
  const intent=classifyIntent(text);
- /* 直近の会話を最優先。過去の別話題を直近文脈へ混ぜない */
- const recent=history.slice(0,-1).slice(-8).map(x=>(x.role==="user"?"ユーザー：":"NEMU：")+trimContextText(x.text,220));
- const recalled=findExperiences(text).map(x=>"関連する過去："+String(x.text||"").slice(0,120)+" / 返答："+String(x.reply||"").slice(0,120));
+ /* recent/recalledは旧実装で返却していたが、呼び出し側で未使用だったため生成を廃止。
+    実際にLLMへ渡す履歴・関連経験はLLM.reply側で一度だけ構築する。 */
  const focusByType={
   greeting:"挨拶には自然に挨拶を返す。会話を無理に質問で引き延ばさない。",
   farewell:"別れ・就寝の意思を受け止め、自然に見送る。雑談や別話題に切り替えない。",
@@ -3151,7 +3150,7 @@ function buildConversationContext(text){
   context_share:"自己紹介や仕事・趣味などの背景共有として受け止める。検索資料を持ち出さず、まず自然な会話として反応する。明示的に質問・調査を頼まれた場合だけ知識回答や検索へ進む。",
   conversation:"発言の意味と会話の流れを読み取り、相手が今伝えたいことに直接反応する。"
  };
- return {intent,focus:focusByType[intent.type]||focusByType.conversation,recent:recent.join("\n"),recalled:recalled.join("\n"),anchor:intent.followup?findConversationAnchor(history):""};
+ return {intent,focus:focusByType[intent.type]||focusByType.conversation,anchor:intent.followup?findConversationAnchor(history):""};
 }
 
 /* =========================================
@@ -3749,6 +3748,7 @@ async function sendMessage(){
 
     let reply="";
   let sources=[];
+  let localKnowledge=[];
   const contextShare=isContextSharingStatement(text);
   const decision=contextShare?{research:false,reason:"context_sharing",intent:"context_share"}:decideResearch(text);
 
@@ -3805,13 +3805,13 @@ async function sendMessage(){
   }else if(decision.research){
    sources=await research(resolveFollowup(text));
   }else if(!contextShare){
-   const local=findKnowledge(text);
-   if(local.length&&local[0].score>=55)sources=local.slice(0,3);
+   localKnowledge=findKnowledge(text);
+   if(localKnowledge.length&&localKnowledge[0].score>=55)sources=localKnowledge.slice(0,3);
   }
 
   if(!contextShare&&!directReply&&!memoryReply&&!sources.length){
-   const local=findKnowledge(text);
-   if(local.length&&local[0].score>=30)sources=local.slice(0,3);
+   if(!localKnowledge.length)localKnowledge=findKnowledge(text);
+   if(localKnowledge.length&&localKnowledge[0].score>=30)sources=localKnowledge.slice(0,3);
   }
 
   casualConversation=!!diagnosticReply||!!directReply||!!memoryReply||!!empathyReply||isCasualConversation(text,sources);
@@ -3823,7 +3823,7 @@ async function sendMessage(){
    const ready=await LLM.load();
    if(!ready)throw Error("会話モデルを起動できませんでした："+(lastLLMError||"原因不明"));
   }
-  if(!reply&&llmReady)reply=await LLM.reply(text,sources);
+  if(!reply&&llmReady)reply=await LLM.reply(text,sources,engineeringCalculation);
 
   /* 複雑なプロンプトで空応答になった場合、短い会話用プロンプトで一度だけ再試行 */
   if(!reply&&llmReady&&!lastGenerationWasGpuFailure){
