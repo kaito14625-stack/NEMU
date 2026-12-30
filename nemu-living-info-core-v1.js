@@ -9,11 +9,16 @@
  const VERSION="1.1.0";
  const FEEDS=Object.freeze([{id:"nhk-main",name:"NHKニュース・総合",url:"https://www3.nhk.or.jp/rss/news/cat0.xml",category:"general"}]);
  const clean=(value,max=500)=>String(value??"").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,max);
+ function decodePoint(value,radix=10){
+  const point=Number.parseInt(value,radix);
+  return Number.isInteger(point)&&point>0&&point<=0x10ffff&&!(point>=0xd800&&point<=0xdfff)?String.fromCodePoint(point):"�";
+ }
  function decodeXml(value){
-  return String(value||"").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1")
+  return String(value||"").replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g,"$1")
    .replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">")
-   .replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n)||0))
-   .replace(/&#x([\da-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16)||0));
+   .replace(/&quot;/g,'"').replace(/&apos;/g,"'")
+   .replace(/&#(\\d+);/g,(_,n)=>decodePoint(n,10))
+   .replace(/&#x([\\da-f]+);/gi,(_,n)=>decodePoint(n,16));
  }
  function stripMarkup(value){return clean(decodeXml(value).replace(/<[^>]*>/g," "),1000);}
  function tagValue(block,name){
