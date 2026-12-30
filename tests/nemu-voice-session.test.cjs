@@ -65,7 +65,8 @@ test("指定された初回開始から音声対話終了までの音声操作�
   assert.ok(onend.indexOf('command==="exit"') < onend.indexOf("announceVoiceConversationExit()"));
   assert.match(micButton, /wakeWordListening=false/);
   assert.match(micButton, /initialVoiceCommandWaiting=true/);
-  assert.doesNotMatch(micButton, /unlockNemuSpeechFromGesture\(\)/);
+  assert.match(micButton, /unlockNemuSpeechFromGesture\(beginInitialListening\)/);
+  assert.match(micButton, /const beginInitialListening=\(\)=>/);
   assert.match(micButton, /recognition\.start\(\)/);
 });
 
@@ -77,7 +78,7 @@ test("初回の音声会話開始はHey NEMU待機に入らず、開始コマン
   assert.doesNotMatch(micButton, /wakeWordListening=true/);
   assert.match(micButton, /initialVoiceCommandWaiting=true/);
   assert.match(micButton, /recognition.start\(\)/);
-  assert.doesNotMatch(micButton, /unlockNemuSpeechFromGesture\(\)/);
+  assert.match(micButton, /unlockNemuSpeechFromGesture\(beginInitialListening\)/);
   assert.doesNotMatch(onstart, /Hey NEMU/);
 });
 
@@ -95,7 +96,8 @@ test("初回の読み上げ解錠は空白utteranceを短時間で破棄し、�
   assert.match(unlock, /SpeechSynthesisUtterance\(" "\)/);
   assert.match(unlock, /utterance\.volume=0/);
   assert.match(unlock, /nemuSpeechGestureUnlocked=true/);
-  assert.match(unlock, /speechSynthesis\.cancel\(\)/);
+  assert.match(unlock, /onReady\(\)/);
+  assert.match(unlock, /nemuSpeechUnlockTimer=setTimeout/);
   assert.doesNotMatch(unlock, /\\u200B|SpeechSynthesisUtterance\("あ"\)/);
 });
 
@@ -106,4 +108,16 @@ test("返答生成中に受け取った音声発話は送信完了後にキュ�
   assert.match(send, /if\(pendingVoiceTranscript&&voiceConversationMode&&voiceSessionActive\)/);
   assert.match(send, /const queued=pendingVoiceTranscript;pendingVoiceTranscript=""/);
   assert.match(send, /sendMessage\(\)/);
+});
+
+
+test("開始・終了案内は音声キューを自分でcancelせず、解錠済み出力を使う", () => {
+  const greeting = html.slice(html.indexOf("function startVoiceConversationGreeting(){"), html.indexOf("function setVoiceConversationMode(enabled){"));
+  const exit = html.slice(html.indexOf("function announceVoiceConversationExit(){"), html.indexOf("function armWakeWordFromGesture(event){"));
+  assert.match(greeting, /音声会話を開始します。/);
+  assert.match(greeting, /speechSynthesis\.speak\(utterance\)/);
+  assert.doesNotMatch(greeting, /speechSynthesis\.cancel\(\)/);
+  assert.match(exit, /音声対話を終了します。/);
+  assert.match(exit, /speechSynthesis\.resume\?\.\(\);play\(\)/);
+  assert.doesNotMatch(exit, /speechSynthesis\.cancel\(\)/);
 });
