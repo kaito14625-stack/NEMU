@@ -760,7 +760,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.993</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1006</p>
 </header>
 
 <section class="character-stage">
@@ -871,7 +871,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1005</footer>
+<footer>NEMU TEST · 3.1006</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -6779,7 +6779,7 @@ function runTests(){
   assert(document.querySelector("#mascot .thought-mark span")?.textContent==="?","思考マークが疑問符ではない");
  });
  test("バージョン3.993と画面表示の同期",()=>{
-  assert(VERSION==="3.993");
+  assert(VERSION==="3.1006");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
@@ -6790,7 +6790,7 @@ function runTests(){
   assert(styles.every(el=>!el.textContent.includes("<style")),"style要素が入れ子になっている");
  });
  test("バージョン3.993と画面表示の同期",()=>{
-  assert(VERSION==="3.993");
+  assert(VERSION==="3.1006");
   assert(document.querySelector("header p").textContent.includes(VERSION),"ヘッダー表示が不一致");
   assert($("memoryLabel").textContent.includes(VERSION),"チャット画面のバージョン表示が不一致");
   assert(document.querySelector("footer").textContent.includes(VERSION),"画面下部のバージョン表示が不一致");
