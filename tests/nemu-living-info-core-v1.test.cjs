@@ -27,7 +27,7 @@ assert.deepEqual(Array.from(info.weatherAdvice({ daily: { precipitation_probabil
 ]);
 assert.equal(info.shouldRefresh(new Date(Date.now()-61*60000).toISOString()), true);
 assert.equal(info.shouldRefresh(new Date().toISOString()), false);
-console.log("NEMU LIVING INFORMATION CORE 1.0 tests passed");
+console.log("NEMU LIVING INFORMATION CORE 1.1 tests passed");
 
 const now = Date.parse("2026-12-30T02:00:00Z");
 const safetyFresh = info.rankItems([{title:"大雨警報",summary:"避難情報",link:"https://example.jp/alert",publishedAt:new Date(now-2*3600000).toISOString()}],{now})[0];
@@ -60,3 +60,9 @@ const regionalItems = [
 assert.equal(info.filterByRegion(regionalItems,"京都府").length,1);
 assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の交通情報");
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
+
+const html = fs.readFileSync("test346.html", "utf8");
+assert.match(html, /const newsIntent=/);
+assert.match(html, /info\\.filterByRegion\\(items,region\\)/);
+assert.match(html, /info\\.selectBriefing\\(fetched/);
+assert.match(html, /weatherCurrentLocationButton/);
