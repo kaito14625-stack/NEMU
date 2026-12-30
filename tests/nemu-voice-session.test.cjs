@@ -162,3 +162,7 @@ test("通常チャットでは音声出力・ウェイクワード待機を停�
   assert.match(micButton, /通常チャットのマイク操作では読み上げ機能をONにしない/);
   assert.match(micButton, /voiceOn=false;/);
 });
+
+test("NEMU起動時は保存済みウェイクワード設定にかかわらず常時待機をOFFにする", () => {
+  assert.match(html, /let wakeWordArmed=false;[\\s\\S]{0,180}safeWrite\("nemu_wake_word_armed",false\)/);
+});
