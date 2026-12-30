@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1034</title>
+<title>NEMU TEST · 3.1035</title>
 
 <style>
 *{box-sizing:border-box}
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1034";
+const VERSION="3.1035";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4823,38 +4823,31 @@ function beginWakeWordListeningFromGesture(){
   $("searchStatus").textContent="マイクを開始できませんでした。もう一度画面をタップしてください。";
  }
 }
-function unlockNemuSpeechFromGesture(){
- if(nemuSpeechGestureUnlocked||!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined")return nemuSpeechGestureUnlocked;
+function unlockNemuSpeechFromGesture(onReady){
+ if(nemuSpeechGestureUnlocked){if(typeof onReady==="function")onReady();return true;}
+ if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined"){if(typeof onReady==="function")onReady();return false;}
  if(nemuSpeechUnlockPending)return false;
  nemuSpeechUnlockPending=true;
  let completed=false;
  const finishUnlock=()=>{
-  if(completed)return;
-  completed=true;
+  if(completed)return;completed=true;
   if(nemuSpeechUnlockTimer){clearTimeout(nemuSpeechUnlockTimer);nemuSpeechUnlockTimer=null;}
-  nemuSpeechUnlockPending=false;
-  nemuSpeechGestureUnlocked=true;
+  nemuSpeechUnlockPending=false;nemuSpeechGestureUnlocked=true;
+  if(typeof onReady==="function")onReady();
  };
  try{
-  /* iOS Safariではゼロ幅utteranceが完了せず、読み上げキューを塞ぐ場合がある。
-     空白utteranceを短時間だけ登録し、完了しない場合はタップ由来のキューを必ず破棄する。 */
+  /* iOS Safariの音声出力を最初のタップ内で解錠し、完了後に聞き取りを開始する。 */
   const utterance=new SpeechSynthesisUtterance(" ");
   utterance.lang="ja-JP";utterance.volume=0;utterance.rate=1;
-  utterance.onend=finishUnlock;
-  utterance.onerror=finishUnlock;
+  utterance.onend=finishUnlock;utterance.onerror=finishUnlock;
   window.speechSynthesis.speak(utterance);
-  nemuSpeechGestureUnlocked=true;
   try{window.speechSynthesis.resume?.();}catch(error){}
   nemuSpeechUnlockTimer=setTimeout(()=>{
    try{window.speechSynthesis.cancel();window.speechSynthesis.resume?.();}catch(error){}
    finishUnlock();
-  },250);
+  },500);
   return true;
- }catch(error){
-  finishUnlock();
-  try{window.speechSynthesis.cancel();}catch(cancelError){}
-  return false;
- }
+ }catch(error){finishUnlock();return false;}
 }
 function classifyVoiceEmotion(phrase){
  const t=String(phrase||"");
@@ -5031,8 +5024,7 @@ function startVoiceConversationGreeting(){
   if(voiceConversationMode&&voiceSessionActive)scheduleVoiceRecognitionRestart(350);
  };
  try{
-  /* 初回タップ時の解錠utteranceがiOSで残留しても、開始案内より前に必ず除去する。 */
-  window.speechSynthesis.cancel();
+  /* 初回タップ時に解錠した音声キューをcancelで破棄しない。 */
   window.speechSynthesis.resume?.();
   const utterance=new SpeechSynthesisUtterance("音声会話を開始します。");
   utterance.lang="ja-JP";utterance.volume=1;
@@ -5156,7 +5148,8 @@ function announceVoiceConversationExit(){
   catch(error){close(true);}
  };
  watchdog=setTimeout(()=>close(true),20000);
- try{window.speechSynthesis.cancel();setTimeout(()=>{if(generation===nemuVoiceGeneration)play();},180);}
+ /* iOS Safariではcancel()が後続の読み上げまで止めることがあるため、直接登録する。 */
+ try{window.speechSynthesis.resume?.();play();}
  catch(error){close(true);}
 }
 function armWakeWordFromGesture(event){
@@ -8529,10 +8522,19 @@ function init(){
     initialVoiceCommandWaiting=true;
     initialVoiceCommandRetryCount=0;
     syncVoiceOutputUI();
-    try{window.speechSynthesis?.resume?.();}catch(error){}
-    voiceRecognitionStarting=true;
-    recognition.start();
-    $("searchStatus").textContent="「音声会話開始」と話してください。";
+    const beginInitialListening=()=>{
+     if(!initialVoiceCommandWaiting||voiceConversationMode)return;
+     try{
+      voiceRecognitionStarting=true;
+      recognition.start();
+      $("searchStatus").textContent="「音声会話開始」と話してください。";
+     }catch(error){
+      voiceRecognitionStarting=false;
+      $("searchStatus").textContent="マイクの準備をやり直しています…";
+      scheduleInitialVoiceCommandRecognition(500);
+     }
+    };
+    unlockNemuSpeechFromGesture(beginInitialListening);
    }
   }catch(e){
    voiceRecognitionStarting=false;
