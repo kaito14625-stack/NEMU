@@ -5024,7 +5024,7 @@ async function fetchWeatherAtCurrentLocation(){
   if(status)status.textContent="現在地の天気を取得しました · 精度約"+(lastWeatherData.accuracyMeters?Math.round(lastWeatherData.accuracyMeters)+"m":"不明")+" · "+new Date().toLocaleString("ja-JP")+"（座標は保存しません）";
   return lastWeatherData;
  }catch(error){
-  let reason=String(error?.message||error);
+  let reason=error?.name==="AbortError"?"天気予報APIが時間内に応答しませんでした。通信環境を確認して再試行してください。":error?.name==="TypeError"?"天気予報APIへの通信に失敗しました。ネットワーク接続を確認してください。":String(error?.message||error);
   if(error?.code===1)reason="位置情報の利用が拒否されています。iPhoneの「設定」→「アプリ」→「Safari」→「位置情報」を「確認」または「許可」にし、SafariでNEMU TESTのページメニュー→「Webサイトの設定」→「位置情報」も「許可」にしてください。さらに「設定」→「プライバシーとセキュリティ」→「位置情報サービス」がオンか確認してください。";
   else if(error?.code===2)reason="iPhoneが現在地を特定できませんでした。位置情報サービスをオンにし、Wi‑Fiまたはモバイル通信を有効にして再試行してください。";
   else if(error?.code===3)reason="iPhoneから位置情報が返らず、2回の取得がタイムアウトしました。位置情報サービスとSafariのWebサイト許可を確認してください。";
