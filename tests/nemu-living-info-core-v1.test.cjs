@@ -103,6 +103,8 @@ const proxySandbox = {
 };
 vm.runInNewContext(source, proxySandbox, { filename: "nemu-living-info-core-v1.js" });
 const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
-const proxyItems = await proxyInfo.fetchFeed({name:"Mock feed",url:"https://feed.example/rss"},{limit:5,timeoutMs:5000});
-assert.equal(proxyItems.length, 2);
-assert.ok(proxyCalls[0].startsWith("https://proxy.cors.dev/"));
+(async()=>{
+ const proxyItems = await proxyInfo.fetchFeed({name:"Mock feed",url:"https://feed.example/rss"},{limit:5,timeoutMs:5000});
+ assert.equal(proxyItems.length, 2);
+ assert.ok(proxyCalls[0].startsWith("https://proxy.cors.dev/"));
+})().catch(error=>{console.error(error);process.exitCode=1;});
