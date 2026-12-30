@@ -22,6 +22,7 @@ assert.equal(destructive.risk.requiresConfirmation, true);
 
 const research = core.plan("今日の最新情報を調べて", { intent: { task: true, type: "task" } });
 assert.equal(research.domain, "research");
+assert.equal(research.category, "academic", "research and technical study belong to the academic category");
 assert.ok(research.steps.some(step => step.id === "verify"));
 
 let seen = 0;
