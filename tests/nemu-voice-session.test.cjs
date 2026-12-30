@@ -10,7 +10,7 @@ test("初回タップ後、音声解錠の完了/error/timeoutのいずれでも
   assert.match(unlock, /nemuSpeechUnlockTimer=setTimeout/);
   assert.match(unlock, /utterance\.onend=\(\)=>finishUnlock\(false\)/);
   assert.match(unlock, /utterance\.onerror=\(\)=>finishUnlock\(true\)/);
-  assert.match(unlock, /beginWakeWordListeningFromGesture\(\)/);
+  assert.match(unlock, /scheduleWakeWordRecognition\(450\)/);
   assert.match(unlock, /3200/);
 });
 
@@ -19,6 +19,7 @@ test("初回音声解錠とマイク認識を同時起動せず、認識開始�
   const onstart = mic.slice(mic.indexOf("recognition.onstart=()=>"), mic.indexOf("recognition.onresult=e=>"));
   assert.doesNotMatch(onstart, /recognition\.stop\(\)/);
   assert.doesNotMatch(onstart, /nemuSpeechUnlockPending/);
+  assert.match(mic, /if\(nemuSpeechUnlockPending\)return/);
 });
 
 test("音声認識の再開失敗で音声会話を終了せず自動再試行する", () => {
