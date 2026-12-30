@@ -64,7 +64,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1016"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1017"), "TEST app version should be current");
 assert.ok(html.includes("function syncVoiceOutputUI(){"), "voice output state should have one synchronized UI updater");
 assert.match(html, /voiceConversationMode=true;[\s\S]{0,180}voiceOn=true;[\s\S]{0,120}syncVoiceOutputUI\(\);/, "starting voice conversation should force voice output ON and synchronize its controls");
 assert.match(html, /voiceOn=false;\s*syncVoiceOutputUI\(\);/, "ending voice conversation should turn voice output OFF and synchronize its controls");
@@ -91,6 +91,7 @@ assert.equal(voiceStartSandbox.window.isStart("音声会話開始"),true);
 assert.equal(voiceStartSandbox.window.isStart("音声会話を開始して"),true);
 assert.equal(voiceStartSandbox.window.isStart("普通に会話を始めたい"),false);
 assert.ok(html.includes('if(isVoiceConversationStartCommand(completedTranscript))'), "spoken start command must be intercepted before normal chat submission");
+assert.ok(html.includes('if(isVoiceConversationExitCommand(completedTranscript))'), "spoken exit command must be intercepted before normal chat submission");
 assert.ok(!html.includes('bind("voiceModeButton",()=>setVoiceConversationMode(!voiceConversationMode));'), "voice button should not use a silent toggle");
 assert.ok(html.includes('announceVoiceConversationExit();')&&html.includes('else setVoiceConversationMode(true);'), "voice button should announce both entering and leaving voice mode");
 assert.ok(html.includes('utterance.onstart=()=>{speaking=true;setMood("speaking");window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声会話を終了します。");};'), "exit lip-sync should start only when the exit utterance actually starts");
@@ -193,7 +194,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("<title>NEMU TEST · 3.1016</title>")&&html.includes("<footer>NEMU TEST · 3.1016</footer>"), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("<title>NEMU TEST · 3.1017</title>")&&html.includes("<footer>NEMU TEST · 3.1017</footer>"), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
