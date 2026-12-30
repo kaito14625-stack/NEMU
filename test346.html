@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.995</title>
+<title>NEMU TEST · 3.996</title>
 
 <style>
 *{box-sizing:border-box}
@@ -1502,13 +1502,13 @@ function calculateEngineeringFormula(id,values={}){
 <script src="./nemu-living-core-v3.js?v=20261230-1"></script>
 <script src="./nemu-living-memory-core-v3.js?v=20261230-1"></script>
 <script src="./nemu-self-learning-core-v1.js?v=20261230-2"></script>
-<script src="./nemu-knowledge-ledger-core-v1.js?v=20261230-1"></script>
+<script src="./nemu-knowledge-ledger-core-v1.js?v=20261230-2"></script>
 <script src="./nemu-living-skill-core-v3.js?v=20261230-1"></script>
 <script src="./nemu-living-skill-catalog-v3.js?v=20261230-1"></script>
 <script>
 "use strict";
 
-const VERSION="3.995";
+const VERSION="3.996";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1880,10 +1880,12 @@ function captureExplicitCorrection(text){
  };
  if(!Array.isArray(learning.corrections))learning.corrections=[];
  const key=normalizeText(correction.correction);
- if(learning.corrections.some(item=>normalizeText(item?.correction||"")===key))return false;
+ const alreadyLearned=learning.corrections.some(item=>normalizeText(item?.correction||"")===key);
+ /* 同じ訂正の再提示も学習コアへ渡し、確認回数を更新する。 */
+ window.NEMU_ADAPTIVE_LEARNING_1?.learnCorrection?.(correction);
+ window.NEMU_KNOWLEDGE_LEDGER_1?.record?.({category:"correction",topic:correction.prompt||correction.correction.slice(0,100)||"会話の訂正",content:correction.correction,source:"explicit-user-correction",verified:true,confidence:0.9});
+ if(alreadyLearned)return false;
  learning.corrections.push(correction);
-  window.NEMU_ADAPTIVE_LEARNING_1?.learnCorrection?.(correction);
-  window.NEMU_KNOWLEDGE_LEDGER_1?.record?.({category:"correction",topic:correction.prompt||"会話の訂正",content:correction.correction,source:"explicit-user-correction",verified:true,confidence:0.9});
  learning.corrections=learning.corrections.slice(-80);
  return true;
 }
