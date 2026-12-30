@@ -23,11 +23,22 @@
   CA:{hl:"en-CA",gl:"CA",ceid:"CA:en",label:"カナダ"},
   AU:{hl:"en-AU",gl:"AU",ceid:"AU:en",label:"オーストラリア"},
   SG:{hl:"en-SG",gl:"SG",ceid:"SG:en",label:"シンガポール"},
-  IN:{hl:"en-IN",gl:"IN",ceid:"IN:en",label:"インド"}
+  IN:{hl:"en-IN",gl:"IN",ceid:"IN:en",label:"インド"},
+  IE:{hl:"en-IE",gl:"IE",ceid:"IE:en",label:"アイルランド"},
+  NZ:{hl:"en-NZ",gl:"NZ",ceid:"NZ:en",label:"ニュージーランド"},
+  PH:{hl:"en-PH",gl:"PH",ceid:"PH:en",label:"フィリピン"},
+  NG:{hl:"en-NG",gl:"NG",ceid:"NG:en",label:"ナイジェリア"},
+  ZA:{hl:"en-ZA",gl:"ZA",ceid:"ZA:en",label:"南アフリカ"},
+  MX:{hl:"es-419",gl:"MX",ceid:"MX:es-419",label:"メキシコ"},
+  BR:{hl:"pt-BR",gl:"BR",ceid:"BR:pt-419",label:"ブラジル"},
+  IT:{hl:"it",gl:"IT",ceid:"IT:it",label:"イタリア"},
+  ES:{hl:"es",gl:"ES",ceid:"ES:es",label:"スペイン"},
+  NL:{hl:"nl",gl:"NL",ceid:"NL:nl",label:"オランダ"},
+  SE:{hl:"sv",gl:"SE",ceid:"SE:sv",label:"スウェーデン"}
  });
  function editionFor(value){
   const raw=String(value||"").trim().toUpperCase();
-  const aliases={日本:"JP",日本国内:"JP",国内:"JP",JAPAN:"JP",米国:"US",アメリカ:"US",アメリカ合衆国:"US",USA:"US",UNITEDSTATES:"US",英国:"GB",イギリス:"GB",UK:"GB",UNITEDKINGDOM:"GB",韓国:"KR",大韓民国:"KR",KOREA:"KR",中国:"CN",CHINA:"CN",台湾:"TW",TAIWAN:"TW",ドイツ:"DE",GERMANY:"DE",フランス:"FR",FRANCE:"FR",カナダ:"CA",CANADA:"CA",オーストラリア:"AU",AUSTRALIA:"AU",シンガポール:"SG",SINGAPORE:"SG",インド:"IN",INDIA:"IN"};
+  const aliases={日本:"JP",日本国内:"JP",国内:"JP",JAPAN:"JP",米国:"US",アメリカ:"US",アメリカ合衆国:"US",USA:"US",UNITEDSTATES:"US",英国:"GB",イギリス:"GB",UK:"GB",UNITEDKINGDOM:"GB",韓国:"KR",大韓民国:"KR",KOREA:"KR",中国:"CN",CHINA:"CN",台湾:"TW",TAIWAN:"TW",ドイツ:"DE",GERMANY:"DE",フランス:"FR",FRANCE:"FR",カナダ:"CA",CANADA:"CA",オーストラリア:"AU",AUSTRALIA:"AU",シンガポール:"SG",SINGAPORE:"SG",インド:"IN",INDIA:"IN",アイルランド:"IE",IRELAND:"IE",ニュージーランド:"NZ",NEWZEALAND:"NZ",フィリピン:"PH",PHILIPPINES:"PH",ナイジェリア:"NG",NIGERIA:"NG",南アフリカ:"ZA",SOUTHAFRICA:"ZA",メキシコ:"MX",MEXICO:"MX",ブラジル:"BR",BRAZIL:"BR",イタリア:"IT",ITALY:"IT",スペイン:"ES",SPAIN:"ES",オランダ:"NL",NETHERLANDS:"NL",スウェーデン:"SE",SWEDEN:"SE"};
   const key=aliases[raw.replace(/[\s　]/g,"")]||raw;
   return EDITIONS[key]?{code:key,...EDITIONS[key]}:null;
  }
