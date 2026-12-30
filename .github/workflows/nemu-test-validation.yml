@@ -10,7 +10,9 @@ on:
       - "engineering.js"
       - "nemu-core-diagnostics.js"
       - "nemu-living-core-v3.js"
-      - "nemu-living-memory-core-v3.js"\n      - "nemu-living-skill-core-v3.js"\n      - "tests/nemu-living-skill-core-v3.test.cjs"
+      - "nemu-living-memory-core-v3.js"
+      - "nemu-living-skill-core-v3.js"
+      - "tests/nemu-living-skill-core-v3.test.cjs"
       - "tests/nemu-living-memory-core-v3.test.cjs"
       - "tests/nemu-living-core-v3.test.cjs"
       - "nemu-companion-shell.js"
@@ -82,7 +84,13 @@ jobs:
       - name: Test NEMU LIVING MEMORY CORE 3.0 behavior
         run: node tests/nemu-living-memory-core-v3.test.cjs
 
-      - name: Check NEMU LIVING SKILL CORE 3.0 syntax\n        run: node --check nemu-living-skill-core-v3.js\n\n      - name: Test NEMU LIVING SKILL CORE 3.0 behavior\n        run: node tests/nemu-living-skill-core-v3.test.cjs\n\n      - name: Check NEMU companion shell syntax
+      - name: Check NEMU LIVING SKILL CORE 3.0 syntax
+        run: node --check nemu-living-skill-core-v3.js
+
+      - name: Test NEMU LIVING SKILL CORE 3.0 behavior
+        run: node tests/nemu-living-skill-core-v3.test.cjs
+
+      - name: Check NEMU companion shell syntax
         run: node --check nemu-companion-shell.js
 
       - name: Check NEMU Watch bridge syntax
