@@ -6,7 +6,7 @@ const sandbox = { window: {}, console, Date, Map, Set, Object, String, Number, A
 vm.runInNewContext(source, sandbox, { filename: "nemu-living-info-core-v1.js" });
 const info = sandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(info);
-assert.equal(info.version, "1.1.0");
+assert.equal(info.version, "1.2.0");
 const xml = '<?xml version="1.0"?><rss><channel>' +
 '<item><title>大雨警報 避難情報を確認</title><description>自治体が避難情報を発表</description><link>https://example.jp/a</link><pubDate>Tue, 30 Dec 2026 09:00:00 +0900</pubDate></item>' +
 '<item><title>新しい科学技術の研究</title><description><![CDATA[新技術の発表]]></description><link>https://example.jp/b</link><pubDate>Tue, 30 Dec 2026 08:00:00 +0900</pubDate></item>' +
@@ -27,7 +27,7 @@ assert.deepEqual(Array.from(info.weatherAdvice({ daily: { precipitation_probabil
 ]);
 assert.equal(info.shouldRefresh(new Date(Date.now()-61*60000).toISOString()), true);
 assert.equal(info.shouldRefresh(new Date().toISOString()), false);
-console.log("NEMU LIVING INFORMATION CORE 1.1 tests passed");
+console.log("NEMU LIVING INFORMATION CORE 1.2 tests passed");
 
 const now = Date.parse("2026-12-30T02:00:00Z");
 const safetyFresh = info.rankItems([{title:"大雨警報",summary:"避難情報",link:"https://example.jp/alert",publishedAt:new Date(now-2*3600000).toISOString()}],{now})[0];
@@ -63,8 +63,10 @@ assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
 assert.ok(html.includes("const newsIntent="));
-assert.ok(html.includes("info.filterByRegion(items,region)"));
-assert.ok(html.includes("info.selectBriefing(fetched"));
+assert.ok(html.includes("info.fetchBriefing({region"));
+assert.ok(html.includes("newsRegion"));
+assert.ok(html.includes("weatherCountryCode"));
+assert.ok(html.includes("timeout:30000"));
 assert.ok(html.includes("weatherCurrentLocationButton"));
 
 const extendedAdvice = info.weatherAdvice({ daily: {
@@ -75,3 +77,32 @@ assert.equal(extendedAdvice.length, 3);
 assert.ok(extendedAdvice.some(x => x.includes("風が強く")));
 assert.ok(extendedAdvice.some(x => x.includes("紫外線")));
 assert.ok(extendedAdvice.some(x => x.includes("雪が積もる")));
+
+assert.equal(info.editionFor("アメリカ").code, "US");
+assert.equal(info.editionFor("JP").label, "日本");
+const kyotoFeeds = info.buildNewsFeeds({ region: "京都市" });
+assert.ok(kyotoFeeds.some(feed => feed.id === "google-region" && feed.url.includes("京都市")));
+assert.ok(kyotoFeeds.some(feed => feed.id === "nhk-main"));
+const londonFeeds = info.buildNewsFeeds({ region: "London, UK" });
+assert.equal(londonFeeds[0].edition, "GB");
+assert.ok(londonFeeds[0].url.includes("London"));
+const usFeeds = info.buildNewsFeeds({ region: "アメリカ" });
+assert.equal(usFeeds[0].edition, "US");
+const jpFeeds = info.buildNewsFeeds({ region: "日本" });
+assert.ok(jpFeeds.some(feed => feed.id === "google-JP"));
+
+const proxyCalls = [];
+const proxySandbox = {
+ window: {}, console, Date, Map, Set, Object, String, Number, Array, Math, RegExp, Error,
+ AbortController, setTimeout, clearTimeout,
+ fetch: async (url) => {
+  proxyCalls.push(url);
+  if (url.startsWith("https://proxy.cors.dev/")) return { ok: true, text: async () => xml };
+  throw new Error("direct feed blocked");
+ }
+};
+vm.runInNewContext(source, proxySandbox, { filename: "nemu-living-info-core-v1.js" });
+const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
+const proxyItems = await proxyInfo.fetchFeed({name:"Mock feed",url:"https://feed.example/rss"},{limit:5,timeoutMs:5000});
+assert.equal(proxyItems.length, 2);
+assert.ok(proxyCalls[0].startsWith("https://proxy.cors.dev/"));
