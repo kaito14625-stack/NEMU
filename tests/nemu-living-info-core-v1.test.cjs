@@ -84,6 +84,7 @@ assert.equal(info.editionFor("フィリピン").code, "PH");
 assert.equal(info.editionFor("Brazil").code, "BR");
 const kyotoFeeds = info.buildNewsFeeds({ region: "京都市" });
 assert.ok(kyotoFeeds.some(feed => feed.id === "google-region" && decodeURIComponent(feed.url).includes("京都市")));
+assert.ok(kyotoFeeds.some(feed => feed.id === "google-geo" && decodeURIComponent(feed.url).includes("京都市")));
 assert.ok(kyotoFeeds.some(feed => feed.id === "nhk-main"));
 const londonFeeds = info.buildNewsFeeds({ region: "London, UK" });
 assert.equal(londonFeeds[0].edition, "GB");
