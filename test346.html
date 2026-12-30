@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1029</title>
+<title>NEMU TEST · 3.1030</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1029</footer>
+<footer>NEMU TEST · 3.1030</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -5099,11 +5099,11 @@ function scheduleWakeWordRecognition(delay=800){
 
 function isVoiceConversationStartCommand(value){
  const text=String(value||"").normalize("NFKC").replace(/[\s　、。！？!?.,:：!！]/g,"");
- return /^(?:音声会話(?:を)?(?:開始|始めて|スタート)(?:してください|して|お願いします|ください|します|する)?|音声モード(?:を)?開始(?:してください|して|お願いします|ください|します|する)?)$/.test(text);
+ return /^(?:音声(?:会話|対話)(?:を)?(?:開始|始めて|スタート)(?:してください|して|お願いします|ください|します|する)?|音声モード(?:を)?開始(?:してください|して|お願いします|ください|します|する)?)$/.test(text);
 }
 function isVoiceConversationExitCommand(value){
  const text=String(value||"").normalize("NFKC").replace(/[\s　、。！？!?.,:：!！]/g,"");
- return /^(?:音声会話(?:を)?(?:終了|終わり|終えて|やめて)(?:してください|して|お願いします|ください|します|する)?|音声モード(?:を)?終了(?:してください|して|お願いします|ください|します|する)?|会話モード終了|チャットに戻って)$/.test(text);
+ return /^(?:音声(?:会話|対話)(?:を)?(?:終了|終わり|終えて|やめて)(?:してください|して|お願いします|ください|します|する)?|音声モード(?:を)?終了(?:してください|して|お願いします|ください|します|する)?|会話モード終了|チャットに戻って)$/.test(text);
 }
 function announceVoiceConversationExit(){
  if(!voiceConversationMode)return;
@@ -5112,7 +5112,7 @@ function announceVoiceConversationExit(){
  if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined"){setVoiceConversationMode(false);return;}
  const generation=++nemuVoiceGeneration;
  let closed=false,retried=false,watchdog=null,finishDelay=null;
- const text="音声会話を終了します。";
+ const text="音声対話を終了します。";
  const close=(failed=false)=>{
   if(closed||generation!==nemuVoiceGeneration)return;
   closed=true;if(watchdog)clearTimeout(watchdog);if(finishDelay)clearTimeout(finishDelay);
@@ -5167,6 +5167,7 @@ function setupMic(){
  let voiceCommandHandled=false;
 
  let pendingVoiceModeCommand="";
+ let pendingVoiceModeCommand="";
  const dispatchVoiceModeCommand=(candidate)=>{
   const phrase=String(candidate||"").trim();
   if(!phrase||voiceCommandHandled)return false;
@@ -5175,15 +5176,15 @@ function setupMic(){
    pendingVoiceModeCommand="start";
    wakeWordListening=false;
    $("searchStatus").textContent="音声会話を開始します。";
-   try{if(listening&&recognition)recognition.stop();}catch(error){pendingVoiceModeCommand="";}
+   /* final result後の自然なrecognition.onendを待ってからNEMUが発声する。 */
    return true;
   }
   if(isVoiceConversationExitCommand(phrase)){
    voiceCommandHandled=true;
    pendingVoiceModeCommand="exit";
    wakeWordListening=false;
-   $("searchStatus").textContent="音声会話を終了します。";
-   try{if(listening&&recognition)recognition.stop();}catch(error){pendingVoiceModeCommand="";}
+   $("searchStatus").textContent="音声対話を終了します。";
+   /* final result後の自然なrecognition.onendを待ってから終了案内を発声する。 */
    return true;
   }
   return false;
@@ -8460,9 +8461,14 @@ function init(){
    }
    if(listening)recognition.stop();
    else{
+    /* 初回のマイク許可もこのタップで行い、同じユーザー操作内で音声出力も解錠する。 */
     voiceOn=true;
+    wakeWordListening=true;
     syncVoiceOutputUI();
+    unlockNemuSpeechFromGesture();
+    voiceRecognitionStarting=true;
     recognition.start();
+    $("searchStatus").textContent="「音声会話開始」と話しかけてください。";
    }
   }catch(e){
    $("searchStatus").textContent="音声入力を開始できませんでした。もう一度マイクを押してください。";
