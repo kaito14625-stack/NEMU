@@ -3091,7 +3091,7 @@ function isExplicitNewsRequest(value){
 function isFacilityExistenceQuestion(value){
  const text=String(value||"").normalize("NFKC");
  return /(?:ホテル|旅館|宿泊施設|民宿|ホステル|hotel|inn|resort)/i.test(text)&&
-  /(?:ある|あります|存在|所在地|住所|どこ|どちら|にある|にあります|なの)/.test(text);
+  /(?:ある|あります|存在|所在地|住所|どこ|どちら|にある|にあります)/.test(text);
 }
 function parseFacilityExistenceQuery(value){
  const text=String(value||"").normalize("NFKC").trim();
