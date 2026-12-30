@@ -179,7 +179,7 @@ assert.equal(voiceSandbox.window.check(true,true,false,false,true),false);
 
 
 // Voice exit command, news-region parsing, and travel specialist regression coverage.
-const newsRegionStart=html.indexOf("function extractNewsRegion(value){");
+const newsRegionStart=html.indexOf("function normalizeNewsRegion(value){");
 const newsRegionEnd=html.indexOf("function isExplicitNewsRequest(value){",newsRegionStart);
 assert.ok(newsRegionStart>=0&&newsRegionEnd>newsRegionStart);
 const newsRegionSandbox={window:{}};
