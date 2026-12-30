@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1026</title>
+<title>NEMU TEST · 3.1027</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1026</footer>
+<footer>NEMU TEST · 3.1027</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -4828,11 +4828,10 @@ function unlockNemuSpeechFromGesture(){
   if(wakeWordArmed&&!voiceConversationMode&&!listening)scheduleWakeWordRecognition(450);
  };
  try{
-  /* 音声出力とマイク開始は、どちらも最初のpointerdownイベント内で同期的に要求する。
-     読み上げ中の認識結果は破棄するが、マイク自体はstopしない。 */
-  const utterance=new SpeechSynthesisUtterance("音声機能を準備しています。");
-  utterance.lang="ja-JP";utterance.volume=1;utterance.rate=1;
-  utterance.onstart=()=>{speaking=true;setMood("speaking");window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声機能を準備しています。");};
+  /* iOS Safariの読み上げ解錠はユーザー操作中に無音utteranceで行う。
+     マイク認識結果を捨てたり、認識終了を保留したりしない。 */
+  const utterance=new SpeechSynthesisUtterance("あ");
+  utterance.lang="ja-JP";utterance.volume=0;utterance.rate=1;
   utterance.onend=()=>finishUnlock(false);
   utterance.onerror=()=>finishUnlock(true);
   nemuSpeechUnlockTimer=setTimeout(()=>{
@@ -5179,7 +5178,6 @@ function setupMic(){
  };
 
  recognition.onresult=e=>{
-  if(nemuSpeechUnlockPending)return;
   let finalText="";
   let interim="";
 
@@ -5215,7 +5213,6 @@ function setupMic(){
 
  recognition.onend=()=>{
   listening=false;voiceRecognitionStarting=false;
-  if(nemuSpeechUnlockPending)return;
   const completedTranscript=(finalTranscript.trim()||interimTranscript.trim());
   if(completedTranscript)voiceSilenceCount=0;
   finalTranscript="";
