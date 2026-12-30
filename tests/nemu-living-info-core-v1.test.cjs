@@ -66,3 +66,9 @@ assert.match(html, /const newsIntent=/);
 assert.match(html, /info\\.filterByRegion\\(items,region\\)/);
 assert.match(html, /info\\.selectBriefing\\(fetched/);
 assert.match(html, /weatherCurrentLocationButton/);
+
+const html = fs.readFileSync("test346.html", "utf8");
+assert.ok(html.includes("const newsIntent="));
+assert.ok(html.includes("info.filterByRegion(items,region)"));
+assert.ok(html.includes("info.selectBriefing(fetched"));
+assert.ok(html.includes("weatherCurrentLocationButton"));
