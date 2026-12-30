@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1042</title>
+<title>NEMU TEST · 3.1043</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1042</footer>
+<footer>NEMU TEST · 3.1043</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1042";
+const VERSION="3.1043";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -5121,13 +5121,16 @@ function setVoiceConversationMode(enabled){
   try{if(listening&&recognition)recognition.stop();}catch(error){}
   if(voiceExitAnnouncementCompleted)voiceExitAnnouncementCompleted=false;
   else stopNemuSpeech();
+  /* 通常チャットへ戻ったら音声出力・常時待機をともにOFFにする。 */
   voiceOn=false;
+  wakeWordArmed=false;
+  wakeWordListening=false;
+  safeWrite("nemu_wake_word_armed",false);
   syncVoiceOutputUI();
   const input=$("input");if(input)input.placeholder="メッセージを入力…";
   updateVoiceConversationUI();
   $("searchStatus").textContent="チャットモードに戻りました。";
   resumeSelfLearning();
-  if(wakeWordArmed)scheduleWakeWordRecognition(900);
  }
 }
 
@@ -8575,7 +8578,8 @@ function init(){
     $("searchStatus").textContent="音声入力を停止しました。マイクを押すと再開できます。";
    }else{
     /* マイク許可と開始コマンド待機だけを開始する。音声会話モードにはまだ入らない。 */
-    voiceOn=true;
+    /* 通常チャットのマイク操作では読み上げ機能をONにしない。 */
+    voiceOn=false;
     wakeWordListening=false;
     initialVoiceCommandWaiting=true;
     initialVoiceCommandRetryCount=0;
