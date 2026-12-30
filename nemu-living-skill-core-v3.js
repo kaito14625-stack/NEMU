@@ -67,5 +67,5 @@
   ];
   return Object.freeze({ok:checks.every(x=>x.ok),passed:checks.filter(x=>x.ok).length,total:checks.length,tests:checks});
  }
- window[GLOBAL]=Object.freeze({register,unregister,list,match,invoke,status,selfTest});
+ window[GLOBAL]=Object.freeze({version:"3.0.0",register,unregister,list,match,invoke,status,selfTest});
 })();
