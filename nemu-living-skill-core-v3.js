@@ -7,9 +7,9 @@
  const GLOBAL="NEMU_LIVING_SKILL_3";
  if(window[GLOBAL])return;
  const skills=new Map();
- const clean=(v,n=180)=>String(v??"").replace(/[\\u0000-\\u001f\\u007f]/g," ").replace(/\\s+/g," ").trim().slice(0,n);
+ const clean=(v,n=180)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().slice(0,n);
  const normalize=v=>clean(v,1200).toLocaleLowerCase("ja-JP");
- const tokenize=v=>normalize(v).split(/[\\s　。、．，・「」『』【】（）()［］!?！？:：;；]+/).filter(x=>x.length>1);
+ const tokenize=v=>normalize(v).split(/[\s　。、．，・「」『』【】（）()［］!?！？:：;；]+/).filter(x=>x.length>1);
  function register(definition){
   if(!definition||typeof definition!=="object")throw new TypeError("skill definition required");
   const id=clean(definition.id,64);
