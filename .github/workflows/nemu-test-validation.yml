@@ -9,6 +9,8 @@ on:
       - "test346-image-engine.html"
       - "engineering.js"
       - "nemu-core-diagnostics.js"
+      - "nemu-living-core-v3.js"
+      - "tests/nemu-living-core-v3.test.cjs"
       - "nemu-companion-shell.js"
       - "nemu-watch-bridge.js"
       - "nemu-home-presence.js"
@@ -65,6 +67,12 @@ jobs:
 
       - name: Check NEMU core diagnostics syntax
         run: node --check nemu-core-diagnostics.js
+
+      - name: Check NEMU LIVING CORE 3.0 syntax
+        run: node --check nemu-living-core-v3.js
+
+      - name: Test NEMU LIVING CORE 3.0 behavior
+        run: node tests/nemu-living-core-v3.test.cjs
 
       - name: Check NEMU companion shell syntax
         run: node --check nemu-companion-shell.js
