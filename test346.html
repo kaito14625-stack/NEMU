@@ -5072,26 +5072,37 @@ function isVoiceConversationExitCommand(value){
  return /^(?:音声会話(?:を)?(?:終了|終わり|終えて|やめて)(?:してください|して|お願いします|ください|します|する)?|音声モード(?:を)?終了(?:してください|して|お願いします|ください|します|する)?|会話モード終了|チャットに戻って)$/.test(text);
 }
 function announceVoiceConversationExit(){
-  voiceSessionActive=false;clearTimeout(voiceRestartTimer);voiceRestartTimer=null;
-  /* 終了案内を発声するため、終了処理の直前だけ音声出力をONにする。 */
-  voiceOn=true;syncVoiceOutputUI();
-  if(!window.speechSynthesis){setVoiceConversationMode(false);return;}
-  try{
-   nemuVoiceGeneration++;speechSynthesis.cancel();
-   try{speechSynthesis.resume?.();}catch(error){}
-   const utterance=new SpeechSynthesisUtterance("音声会話を終了します。");
-   utterance.onstart=()=>{speaking=true;setMood("speaking");window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声会話を終了します。");};
-   utterance.lang="ja-JP";utterance.volume=1;
-   const selected=voices.find(v=>v.voiceURI===voice.voiceURI)||voices.find(v=>/^ja/i.test(v.lang));
-   if(selected)utterance.voice=selected;
-   let closed=false;
-   let closeFallbackTimer=null;
-   const close=(watchdog=false)=>{if(closed)return;closed=true;if(closeFallbackTimer!==null)clearTimeout(closeFallbackTimer);speaking=false;finishMood();window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();if(watchdog)$("searchStatus").textContent="終了案内の再生を確認できなかったため、音声会話を終了しました。";setVoiceConversationMode(false);};
-   closeFallbackTimer=setTimeout(()=>close(true),10000);
-   utterance.onend=close;utterance.onerror=close;
-   speechSynthesis.speak(utterance);
-  }catch(error){speaking=false;window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();setVoiceConversationMode(false);}
- }
+ if(!voiceConversationMode)return;
+ voiceSessionActive=false;clearTimeout(voiceRestartTimer);voiceRestartTimer=null;
+ voiceOn=true;syncVoiceOutputUI();
+ if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined"){setVoiceConversationMode(false);return;}
+ const generation=++nemuVoiceGeneration;
+ let closed=false,retried=false,watchdog=null;
+ const utterance=new SpeechSynthesisUtterance("音声会話を終了します。");
+ utterance.lang="ja-JP";utterance.volume=1;utterance.rate=.88;
+ const selected=voices.find(v=>v.voiceURI===voice.voiceURI)||voices.find(v=>/^ja/i.test(v.lang));
+ if(selected)utterance.voice=selected;
+ const close=(failed=false)=>{
+  if(closed||generation!==nemuVoiceGeneration)return;
+  closed=true;if(watchdog)clearTimeout(watchdog);
+  speaking=false;finishMood();window.NEMU_COMPANION_SHELL_4100?.speechFinished?.();
+  if(failed)$("searchStatus").textContent="終了案内を最後まで再生できなかったため、音声会話を終了しました。";
+  setVoiceConversationMode(false);
+ };
+ utterance.onstart=()=>{if(generation!==nemuVoiceGeneration)return;speaking=true;setMood("speaking");window.NEMU_COMPANION_SHELL_4100?.speechStarted?.("音声会話を終了します。");};
+ utterance.onend=()=>close(false);
+ utterance.onerror=event=>{
+  if(generation!==nemuVoiceGeneration||closed)return;
+  if(!retried&&(!event?.error||event.error==="interrupted"||event.error==="canceled")){
+   retried=true;
+   try{speechSynthesis.cancel();setTimeout(()=>{if(!closed&&generation===nemuVoiceGeneration){try{speechSynthesis.resume?.();speechSynthesis.speak(utterance);}catch(error){close(true);}}},220);return;}catch(error){}
+  }
+  close(true);
+ };
+ watchdog=setTimeout(()=>close(true),18000);
+ try{try{speechSynthesis.resume?.();}catch(error){}speechSynthesis.speak(utterance);}
+ catch(error){close(true);}
+}
 function armWakeWordFromGesture(event){
  /* 初回のマイク許可タップを、iOS Safariの音声出力エンジンの解錠にも使う。 */
  unlockNemuSpeechFromGesture();
