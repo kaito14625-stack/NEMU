@@ -15,6 +15,7 @@ on:
       - "nemu-living-skill-catalog-v3.js"
       - "tests/nemu-living-skill-catalog-v3.test.cjs"
       - "tests/nemu-living-skill-core-v3.test.cjs"
+      - "tests/nemu-image-background-resume.test.cjs"
       - "tests/nemu-living-memory-core-v3.test.cjs"
       - "tests/nemu-living-core-v3.test.cjs"
       - "nemu-companion-shell.js"
