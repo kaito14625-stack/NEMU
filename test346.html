@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1011</title>
+<title>NEMU TEST · 3.1012</title>
 
 <style>
 *{box-sizing:border-box}
@@ -757,7 +757,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 <body>
 <header>
  <h1>NEMU TEST</h1>
- <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1011</p>
+ <p>TEST BUILD · YOUR LITTLE AI FRIEND · LIVING 3.1012</p>
 </header>
 
 <section class="character-stage">
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1011</footer>
+<footer>NEMU TEST · 3.1012</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1011";
+const VERSION="3.1012";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4886,6 +4886,15 @@ function shouldAutoSubmitVoiceTranscript(transcript,isSending){
 function shouldRestartVoiceSession(mode,active,isSpeaking,isSending,isHidden){
  return !!mode&&!!active&&!isSpeaking&&!isSending&&!isHidden;
 }
+function syncVoiceOutputUI(){
+ const button=$("voiceButton");
+ if(button){
+  button.textContent=voiceConversationMode?"🔊 音声会話中":"🔊 音声 "+(voiceOn?"ON":"OFF");
+  button.setAttribute("aria-pressed",voiceOn?"true":"false");
+ }
+ const companionVoice=$("nemuCompanionVoice4100");
+ if(companionVoice)companionVoice.textContent=voiceOn?"🔊":"🔇";
+}
 function updateVoiceConversationUI(){
  const chat=document.querySelector(".chat");
  const button=$("voiceModeButton");
@@ -4944,7 +4953,7 @@ function setVoiceConversationMode(enabled){
   voiceSessionActive=true;
   voiceOn=true;
   voiceSilenceCount=0;
-  $("voiceButton").textContent="🔊 音声会話中";
+  syncVoiceOutputUI();
   updateVoiceConversationUI();
   if(!recognition){
    voiceSessionActive=false;
@@ -4963,7 +4972,7 @@ function setVoiceConversationMode(enabled){
   try{if(listening&&recognition)recognition.stop();}catch(error){}
   stopNemuSpeech();
   voiceOn=voiceModePreviousVoiceOn;
-  $("voiceButton").textContent="🔊 音声 "+(voiceOn?"ON":"OFF");
+  syncVoiceOutputUI();
   const input=$("input");if(input)input.placeholder="メッセージを入力…";
   updateVoiceConversationUI();
   $("searchStatus").textContent="チャットモードに戻りました。";
