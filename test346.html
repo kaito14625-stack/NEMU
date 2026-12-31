@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1050</title>
+<title>NEMU TEST · 3.1051</title>
 
 <style>
 *{box-sizing:border-box}
@@ -2426,14 +2426,22 @@ function saveKnowledge(item){
   }catch(e){}
  }
  const verification=String(item.verification||"");
- const evidenceCount=Math.max(0,Math.min(20,Math.floor(Number(item.evidenceCount)||0)));
+ /* 複数出典扱いは、異なるホストのHTTPS出典URLが2件以上ある場合だけ許可する。
+    呼び出し元が渡した verification/evidenceCount の自己申告だけでは昇格させない。 */
+ const evidenceSources=Array.isArray(item.evidenceSources)?item.evidenceSources:[];
+ const evidenceHosts=new Set();
+ evidenceSources.slice(0,20).forEach(value=>{
+  try{const u=new URL(String(value));if(u.protocol==="https:")evidenceHosts.add(u.hostname.toLowerCase());}catch(e){}
+ });
+ const evidenceCount=evidenceHosts.size;
+ const independentlyVerified=verification==="multi_source_verified"&&evidenceCount>=2;
  const record={
   title:String(item.title).trim().slice(0,120),
   summary:String(item.summary).trim().slice(0,3000),
   keywords:String(item.keywords||item.title).slice(0,500),
   source:safeSource,
   sourceName:String(item.sourceName||"").slice(0,100),
-  verification:verification==="multi_source_verified"&&evidenceCount>=2
+  verification:independentlyVerified
    ?"multi_source_verified"
    :verification==="single_source"?"single_source"
    :verification==="user_supplied"?"user_supplied":"unverified",
