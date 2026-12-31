@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1061</title>
+<title>NEMU TEST · 3.1062</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1061</footer>
+<footer>NEMU TEST · 3.1062</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1061";
+const VERSION="3.1062";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3101,6 +3101,58 @@ async function wikiSearch(query){
  }));
 }
 
+/* 学術・技術調査では百科事典だけに依存せず、OpenAlexの文献索引も補助取得する。 */
+function isScholarlyResearchQuery(value){
+ const text=String(value||"").normalize("NFKC");
+ return /論文|研究|学術|実験|材料|機械|工学|ベアリング|軸受|疲労|応力|振動|熱伝達|流体|溶接|歯車|シーブ|ロープ|エレベーター|エレベータ|AI|人工知能|アルゴリズム|統計|医学|薬理|生物|化学|物理|数学|気候変動|発電|電池|半導体/i.test(text);
+}
+function reconstructOpenAlexAbstract(index){
+ if(!index||typeof index!=="object"||Array.isArray(index))return "";
+ const words=[];
+ for(const [word,positions] of Object.entries(index)){
+  if(!Array.isArray(positions))continue;
+  for(const position of positions){
+   if(Number.isInteger(position)&&position>=0&&position<20000)words.push([position,word]);
+  }
+ }
+ words.sort((a,b)=>a[0]-b[0]);
+ const unique=[];
+ let last=-1;
+ for(const [position,word] of words){
+  if(position===last)continue;
+  unique.push(word);last=position;
+ }
+ return unique.join(" ").slice(0,3000);
+}
+async function openAlexSearch(query){
+ const url="https://api.openalex.org/works?"+new URLSearchParams({
+  search:String(query||"").slice(0,180),
+  "per-page":"8",
+  "select":"id,doi,title,publication_year,authorships,primary_location,abstract_inverted_index"
+ });
+ const res=await fetchTimeout(url,{},10000);
+ if(!res.ok)throw Error("OpenAlex文献検索に失敗しました");
+ const data=await res.json();
+ return (data.results||[]).map(item=>{
+  const title=String(item.title||"").trim();
+  const summary=reconstructOpenAlexAbstract(item.abstract_inverted_index);
+  const doi=String(item.doi||"").trim();
+  const workId=String(item.id||"").trim();
+  const authors=(item.authorships||[]).slice(0,3).map(x=>x.author?.display_name).filter(Boolean).join("、");
+  const year=Number(item.publication_year);
+  return {
+   title,summary,
+   source:/^https:\/\/doi\.org\//i.test(doi)?doi:workId,
+   sourceName:"OpenAlex（学術文献索引）",
+   publicationYear:Number.isInteger(year)&&year>=1800&&year<=new Date().getFullYear()+1?year:null,
+   authors,
+   retrievedAt:date(),
+   verification:"single_source",
+   informationType:"scholarly-abstract"
+  };
+ }).filter(item=>item.title&&item.summary&&/^https:\/\//i.test(item.source));
+}
+
 async function wikidataSearch(query){
  const url=
   "https://www.wikidata.org/w/api.php?"+
@@ -3261,7 +3313,10 @@ async function researchUncached(query){
 
   /* Wikipedia検索とWikidataのエンティティ検索を並列化。
      Wikidataは補助索引であり、単独結果を独立検証済みとは扱わない。 */
-  const settled=await Promise.allSettled([wikiSearch(q),wikidataSearch(q)]);
+  const scholarlyRequested=isScholarlyResearchQuery(q);
+  const searchTasks=[wikiSearch(q),wikidataSearch(q)];
+  if(scholarlyRequested)searchTasks.push(openAlexSearch(q));
+  const settled=await Promise.allSettled(searchTasks);
   const wikiResults=settled[0].status==="fulfilled"?settled[0].value:[];
   const wikiFailure=settled[0].status==="rejected";
   const ranked=wikiResults.map(item=>({
@@ -3294,6 +3349,27 @@ async function researchUncached(query){
    if(!key||seen.has(key)||!item.summary)continue;
    seen.add(key);
    uniqueResults.push({...item,verification:"single_source",informationType:"reference"});
+  }
+
+  /* 技術・学術系の質問では、OpenAlexの抄録付き文献を別系統の参考資料として追加。
+     文献索引の収録情報であり、原著本文を読んだ・独立検証済みとは扱わない。 */
+  const openAlexItems=settled[2]?.status==="fulfilled"?settled[2].value:[];
+  const rankedOpenAlex=openAlexItems.map(item=>({
+   ...item,
+   relevance:researchTitleScore(q,item.title,item.summary)
+  })).filter(item=>item.relevance>=0.18)
+    .sort((a,b)=>b.relevance-a.relevance).slice(0,3);
+  for(const item of rankedOpenAlex){
+   const key=normalizeText(item.title);
+   if(!key||seen.has(key))continue;
+   seen.add(key);
+   const yearLabel=item.publicationYear?("（出版年："+item.publicationYear+"年）"):"";
+   const authorLabel=item.authors?("著者："+item.authors+"。"):"";
+   uniqueResults.push({
+    ...item,
+    summary:(yearLabel+authorLabel+item.summary).slice(0,3000),
+    keywords:q+" "+item.title
+   });
   }
 
   /* Wikipediaが利用できない、または関連本文が得られない場合のみWikidataを補助候補にする。
