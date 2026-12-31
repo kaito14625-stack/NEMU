@@ -64,7 +64,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1051"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1052"), "TEST app version should be current");
 const knowledgeMergeStart=html.indexOf("function saveKnowledge(item){");
 const knowledgeMergeEnd=html.indexOf("\nfunction renderKnowledge()",knowledgeMergeStart);
 assert.ok(knowledgeMergeStart>=0&&knowledgeMergeEnd>knowledgeMergeStart,"knowledge persistence implementation should exist");
@@ -179,6 +179,10 @@ assert.ok(sourceAnswer.includes("複数出典で照合済み"),"source context s
 assert.ok(sourceAnswer.includes("単一出典・独立照合なし"),"source context should label single-source information accurately");
 assert.ok(sourceAnswer.includes('parsed.protocol==="https:"'),"source URLs must be restricted to HTTPS");
 assert.ok(sourceAnswer.includes("取得日時："),"source context should include retrieval timestamps");
+assert.ok(html.includes("function researchFreshnessLabel(value,now=Date.now())"),"research source freshness must be classified from retrieval time");
+assert.ok(sourceAnswer.includes("researchFreshnessLabel(x.retrievedAt)"),"AI source context must receive freshness warnings");
+assert.ok(html.includes("取得日時が未来・時刻要確認"),"future retrieval timestamps must not be treated as fresh");
+assert.ok(html.includes("古い情報の可能性"),"older research results must be marked as potentially stale");
 
 // Factual research should use Wikidata only as a clearly-labeled fallback,
 // never present its short entity description as independently verified fact.
@@ -241,7 +245,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("<title>NEMU TEST · 3.1051</title>")&&html.includes("<footer>NEMU TEST · 3.1051</footer>"), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("<title>NEMU TEST · 3.1052</title>")&&html.includes("<footer>NEMU TEST · 3.1052</footer>"), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
