@@ -3124,6 +3124,58 @@ function reconstructOpenAlexAbstract(index){
  }
  return unique.join(" ").slice(0,3000);
 }
+/* Crossrefを独立した書誌索引として照合する。論文本文の正しさを検証するものではない。 */
+async function crossrefSearch(query){
+ const url="https://api.crossref.org/works?"+new URLSearchParams({
+  "query.bibliographic":String(query||"").slice(0,180),
+  rows:"8",
+  select:"DOI,title,published,publisher,container-title,author,URL,type"
+ });
+ const res=await fetchTimeout(url,{},10000);
+ if(!res.ok)throw Error("Crossref文献検索に失敗しました");
+ const data=await res.json();
+ return (data.message?.items||[]).map(item=>{
+  const title=String(item.title?.[0]||"").trim();
+  const doi=String(item.DOI||"").trim().toLowerCase();
+  const dateParts=item.published?.["date-parts"]?.[0]||[];
+  const year=Number(dateParts[0]);
+  const month=Number(dateParts[1]||1);
+  const day=Number(dateParts[2]||1);
+  const publishedAt=Number.isInteger(year)&&year>=1800&&year<=new Date().getFullYear()+1
+   ?String(year).padStart(4,"0")+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0"):"";
+  return {
+   title,doi,
+   source:doi?"https://doi.org/"+doi:String(item.URL||""),
+   publisher:String(item.publisher||"").trim(),
+   venue:String(item["container-title"]?.[0]||"").trim(),
+   authors:(item.author||[]).slice(0,3).map(x=>[x.given,x.family].filter(Boolean).join(" ")).filter(Boolean).join("、"),
+   publishedAt,
+   sourceName:"Crossref（書誌メタデータ索引）",
+   verification:"single_source",
+   informationType:"scholarly-metadata"
+  };
+ }).filter(item=>item.title&&item.doi&&/^https:\/\//i.test(item.source));
+}
+function compareScholarlyMetadata(openAlex,crossref){
+ const a=String(openAlex?.doi||"").toLowerCase().replace(/^https?:\/\/doi\.org\//,"").trim();
+ if(!a)return {...openAlex,metadataCrossCheck:"doi-unavailable"};
+ const match=(Array.isArray(crossref)?crossref:[]).find(item=>String(item.doi||"").toLowerCase().replace(/^https?:\/\/doi\.org\//,"").trim()===a);
+ if(!match)return {...openAlex,metadataCrossCheck:"crossref-no-match"};
+ const titleA=String(openAlex.title||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"");
+ const titleB=String(match.title||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"");
+ const yearA=Number(openAlex.publicationYear||0);
+ const yearB=Number(String(match.publishedAt||"").slice(0,4));
+ const titleMatch=!!titleA&&!!titleB&&titleA===titleB;
+ const yearComparable=!!yearA&&!!yearB;
+ const yearMatch=!yearComparable||yearA===yearB;
+ return {
+  ...openAlex,
+  crossrefPublisher:match.publisher||"",
+  crossrefVenue:match.venue||"",
+  metadataCrossCheck:titleMatch&&yearMatch?"bibliographic-match":"bibliographic-difference",
+  metadataCrossCheckDetails:{titleMatch,yearComparable,yearMatch,doiMatch:true}
+ };
+}
 async function openAlexSearch(query){
  const url="https://api.openalex.org/works?"+new URLSearchParams({
   search:String(query||"").slice(0,180),
@@ -3335,7 +3387,7 @@ async function researchUncached(query){
      Wikidataは補助索引であり、単独結果を独立検証済みとは扱わない。 */
   const scholarlyRequested=isScholarlyResearchQuery(q);
   const searchTasks=[wikiSearch(q),wikidataSearch(q)];
-  if(scholarlyRequested)searchTasks.push(openAlexSearch(q));
+  if(scholarlyRequested)searchTasks.push(openAlexSearch(q),crossrefSearch(q));
   const settled=await Promise.allSettled(searchTasks);
   const wikiResults=settled[0].status==="fulfilled"?settled[0].value:[];
   const wikiFailure=settled[0].status==="rejected";
@@ -3374,7 +3426,8 @@ async function researchUncached(query){
   /* 技術・学術系の質問では、OpenAlexの抄録付き文献を別系統の参考資料として追加。
      文献索引の収録情報であり、原著本文を読んだ・独立検証済みとは扱わない。 */
   const openAlexItems=settled[2]?.status==="fulfilled"?settled[2].value:[];
-  const rankedOpenAlex=openAlexItems.map(item=>({
+  const crossrefItems=settled[3]?.status==="fulfilled"?settled[3].value:[];
+  const rankedOpenAlex=openAlexItems.map(item=>compareScholarlyMetadata(item,crossrefItems)).map(item=>({
    ...item,
    relevance:researchTitleScore(q,item.title,item.summary)
   })).filter(item=>item.relevance>=0.18)
