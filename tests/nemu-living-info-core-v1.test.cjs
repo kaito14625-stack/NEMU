@@ -64,11 +64,14 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1057"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1058"), "TEST app version should be current");
 assert.ok(html.includes("const researchResultCache=new Map();"), "research results should use a bounded in-memory cache");
 assert.ok(html.includes("const RESEARCH_CACHE_TTL=5*60*1000;"), "research cache must have a short five-minute TTL");
 assert.ok(html.includes("const RESEARCH_CACHE_MAX=40;"), "research cache must have a bounded entry count");
 assert.ok(html.includes('return cached.items.map(item=>({...item}));'), "cached results should be returned as copies");
+assert.ok(html.includes("const cacheAge=cached?Date.now()-cached.at:NaN;"), "cache age must be validated against clock rollback");
+assert.ok(html.includes("cacheAge>=0&&cacheAge<RESEARCH_CACHE_TTL"), "future-dated cache entries must not be treated as fresh");
+assert.ok(html.includes("researchResultCache.delete(cacheKey);\n  researchResultCache.set(cacheKey,cached);"), "cache hits should refresh recency for least-recently-used eviction");
 assert.ok(html.includes('researchResultCache.set(cacheKey,{at:Date.now(),items:uniqueResults.map(item=>({...item}))});'), "only successful research results should be cached with their original provenance");
 assert.ok(html.includes('while(researchResultCache.size>RESEARCH_CACHE_MAX){'), "oldest cached results should be evicted at the configured limit");
 
