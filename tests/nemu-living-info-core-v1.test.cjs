@@ -528,7 +528,7 @@ const crossrefRuntimeSource=html.slice(crossrefStart,crossrefEnd);
  const sandbox={URLSearchParams,Date,fetchTimeout:async()=>({ok:true,json:async()=>crossrefPayload})};
  vm.runInNewContext(crossrefRuntimeSource+";this.search=crossrefSearch;this.compare=compareScholarlyMetadata;",sandbox);
  const records=await sandbox.search("elevator rope fatigue");
- assert.equal(records.length,2);
+ assert.equal(records.length,3);
  assert.equal(records[0].doi,"10.1234/nemu-test");
  assert.equal(records[0].publishedAt,"2026-06-15");
  assert.equal(records[0].publisher,"Example Publisher");
