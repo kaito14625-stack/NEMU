@@ -270,9 +270,9 @@ assert.ok(researchUncachedSource.includes("const searchTasks=[wikiSearch(q),wiki
 assert.ok(researchUncachedSource.includes("if(scholarlyRequested)searchTasks.push(openAlexSearch(q))"),"technical queries should also query the scholarly index");
 assert.ok(researchUncachedSource.includes("settled[2]?.status"),"OpenAlex failures must not block other research sources");
 assert.ok(researchUncachedSource.includes("OpenAlex（学術文献索引）"),"scholarly records must be clearly labeled");
-assert.ok(researchUncachedSource.includes("verification:\\"single_source\\""),"scholarly metadata must not be mislabeled independently verified");
+assert.ok(researchUncachedSource.includes('verification:"single_source"'),"scholarly metadata must not be mislabeled independently verified");
 const scholarlyStart=html.indexOf("function isScholarlyResearchQuery(value){");
-const scholarlyEnd=html.indexOf("\\nasync function wikidataSearch(query)",scholarlyStart);
+const scholarlyEnd=html.indexOf("\nasync function wikidataSearch(query)",scholarlyStart);
 assert.ok(scholarlyStart>=0&&scholarlyEnd>scholarlyStart,"scholarly helpers should exist");
 const scholarlySandbox={URLSearchParams,Date};
 vm.runInNewContext(html.slice(scholarlyStart,scholarlyEnd)+";this.isTechnical=isScholarlyResearchQuery;this.reconstruct=reconstructOpenAlexAbstract;",scholarlySandbox);
