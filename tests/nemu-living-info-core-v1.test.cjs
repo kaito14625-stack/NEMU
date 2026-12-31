@@ -430,7 +430,9 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("<title>NEMU TEST · 3.1072</title>")&&html.includes("<footer>NEMU TEST · 3.1072</footer>"), "NEMU TEST version should be synchronized");
+const testVersion = html.match(/const VERSION="([^"]+)"/)?.[1];
+assert.ok(testVersion, "NEMU TEST version constant should exist");
+assert.ok(html.includes(`<title>NEMU TEST · ${testVersion}</title>`)&&html.includes(`<footer>NEMU TEST · ${testVersion}</footer>`), "NEMU TEST title and footer should match the current version constant");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
