@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1054</title>
+<title>NEMU TEST · 3.1055</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1054</footer>
+<footer>NEMU TEST · 3.1055</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -3347,10 +3347,11 @@ function researchPublicationLabel(value,now=Date.now()){
 
 function researchSourceDifferenceLabel(items){
  if(!Array.isArray(items)||items.length<2)return "";
+ const normalizeEvidenceText=value=>String(value??"").normalize("NFKC").replace(/[\\s\\u3000]+/g," ").trim().toLowerCase();
  const groups=new Map();
  for(const item of items){
-  const title=normalizeText(item?.title||"");
-  const summary=normalizeText(item?.summary||"");
+  const title=normalizeEvidenceText(item?.title||"");
+  const summary=normalizeEvidenceText(item?.summary||"");
   let host="";
   try{const url=new URL(String(item?.source||""));if(url.protocol==="https:")host=url.hostname.toLowerCase();}catch(e){}
   if(!title||!summary||!host)continue;
