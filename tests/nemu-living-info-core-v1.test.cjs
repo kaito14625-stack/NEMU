@@ -64,7 +64,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1049"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1050"), "TEST app version should be current");
 const knowledgeMergeStart=html.indexOf("function saveKnowledge(item){");
 const knowledgeMergeEnd=html.indexOf("\nfunction renderKnowledge()",knowledgeMergeStart);
 assert.ok(knowledgeMergeStart>=0&&knowledgeMergeEnd>knowledgeMergeStart,"knowledge persistence implementation should exist");
@@ -167,6 +167,15 @@ assert.ok(html.includes("if(!reply&&decision.research&&!sources.length)"), "unve
 assert.ok(html.includes('sources[0]?.verification!=="name-and-location-match"'), "facility existence must require a matched map record");
 assert.ok(!html.includes("publishedAt:item.publishedAt||null"), "generic research must not import live news article records");
 assert.ok(html.includes("公開日："), "source context should distinguish publication dates");
+const sourceAnswerStart=html.indexOf("function answerWithSources(items){");
+const sourceAnswerEnd=html.indexOf("\nfunction resolveFollowup(text)",sourceAnswerStart);
+assert.ok(sourceAnswerStart>=0&&sourceAnswerEnd>sourceAnswerStart,"source answer formatter should exist");
+const sourceAnswer=html.slice(sourceAnswerStart,sourceAnswerEnd);
+assert.ok(sourceAnswer.includes("出典URL："),"factual context should expose a clickable source URL to the model");
+assert.ok(sourceAnswer.includes("複数出典で照合済み"),"source context should distinguish multi-source verified information");
+assert.ok(sourceAnswer.includes("単一出典・独立照合なし"),"source context should label single-source information accurately");
+assert.ok(sourceAnswer.includes('parsed.protocol==="https:"'),"source URLs must be restricted to HTTPS");
+assert.ok(sourceAnswer.includes("取得日時："),"source context should include retrieval timestamps");
 
 // Factual research should use Wikidata only as a clearly-labeled fallback,
 // never present its short entity description as independently verified fact.
@@ -229,7 +238,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("<title>NEMU TEST · 3.1049</title>")&&html.includes("<footer>NEMU TEST · 3.1049</footer>"), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("<title>NEMU TEST · 3.1050</title>")&&html.includes("<footer>NEMU TEST · 3.1050</footer>"), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
