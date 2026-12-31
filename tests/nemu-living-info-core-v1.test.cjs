@@ -271,7 +271,7 @@ assert.ok(researchUncachedSource.includes("if(scholarlyRequested)searchTasks.pus
 assert.ok(researchUncachedSource.includes("settled[2]?.status"),"OpenAlex failures must not block other research sources");
 assert.ok(html.includes("OpenAlex（学術文献索引）"),"scholarly records must be clearly labeled");
 const openAlexStart=html.indexOf("async function openAlexSearch(query){");
-const openAlexEnd=html.indexOf("\\nfunction prioritizeScholarlyEvidence",openAlexStart);
+const openAlexEnd=html.indexOf("\nfunction prioritizeScholarlyEvidence",openAlexStart);
 assert.ok(openAlexStart>=0&&openAlexEnd>openAlexStart,"OpenAlex source adapter should exist");
 const openAlexSource=html.slice(openAlexStart,openAlexEnd);
 assert.ok(openAlexSource.includes("publication_date"),"OpenAlex should request publication dates");
