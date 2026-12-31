@@ -181,6 +181,18 @@ assert.ok(sourceAnswer.includes('parsed.protocol==="https:"'),"source URLs must 
 assert.ok(sourceAnswer.includes("取得日時："),"source context should include retrieval timestamps");
 assert.ok(html.includes("function researchFreshnessLabel(value,now=Date.now())"),"research source freshness must be classified from retrieval time");
 assert.ok(sourceAnswer.includes("researchFreshnessLabel(x.retrievedAt)"),"AI source context must receive freshness warnings");
+assert.ok(html.includes("function researchPublicationLabel(value,now=Date.now())"),"publication date validation must be separate from retrieval freshness");
+assert.ok(sourceAnswer.includes("researchPublicationLabel(x.publishedAt)"),"AI context must receive validated publication-date labels");
+const publicationStart=html.indexOf("function researchPublicationLabel(value,now=Date.now()){");
+const publicationEnd=html.indexOf("\nfunction answerWithSources(items)",publicationStart);
+assert.ok(publicationStart>=0&&publicationEnd>publicationStart);
+const publicationSandbox={window:{},Date};
+vm.runInNewContext(html.slice(publicationStart,publicationEnd)+"window.label=researchPublicationLabel;",publicationSandbox);
+assert.equal(publicationSandbox.window.label("",Date.UTC(2026,0,1)),"公開日不明");
+assert.equal(publicationSandbox.window.label("not-a-date",Date.UTC(2026,0,1)),"公開日不正・確認不能");
+assert.equal(publicationSandbox.window.label("2027-01-01",Date.UTC(2026,0,1)),"公開日が未来・要確認");
+assert.ok(publicationSandbox.window.label("2025-12-31",Date.UTC(2026,0,1)).startsWith("公開日："));
+
 assert.ok(html.includes("取得日時が未来・時刻要確認"),"future retrieval timestamps must not be treated as fresh");
 assert.ok(html.includes("古い情報の可能性"),"older research results must be marked as potentially stale");
 
