@@ -64,7 +64,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1060"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1061"), "TEST app version should be current");
 assert.ok(html.includes("const researchResultCache=new Map();"), "research results should use a bounded in-memory cache");
 assert.ok(html.includes("const RESEARCH_CACHE_TTL=5*60*1000;"), "research cache must have a short five-minute TTL");
 assert.ok(html.includes("const RESEARCH_CACHE_MAX=40;"), "research cache must have a bounded entry count");
@@ -222,6 +222,14 @@ assert.equal(differenceSandbox.window.label([
  {title:"同じ資料",summary:"内容はAです",source:"https://one.example/a"},
  {title:"同じ資料",summary:"内容はBです",source:"https://www.one.example/b"}
 ]),"","www aliases of the same host must not be counted as independent sources");
+assert.equal(differenceSandbox.window.label([
+ {title:"同じ資料",summary:"内容はAです",source:"https://one.example/a"},
+ {title:"同じ資料",summary:"内容はBです",source:"https://one.example./b"}
+]),"","trailing-dot aliases must not be counted as independent sources");
+assert.equal(differenceSandbox.window.label([
+ {title:"同じ資料",summary:"内容はAです",source:"https://one.example/a"},
+ {title:"別の資料",summary:"内容はBです",source:"https://two.example/b"}
+]),"","different titles must not trigger a same-title discrepancy warning");
 assert.ok(html.includes("出典間の確認："),"AI source context must include conservative source-difference warnings");
 assert.ok(html.includes("function researchFreshnessLabel(value,now=Date.now())"),"research source freshness must be classified from retrieval time");
 assert.ok(sourceAnswer.includes("researchFreshnessLabel(x.retrievedAt)"),"AI source context must receive freshness warnings");
@@ -333,7 +341,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("<title>NEMU TEST · 3.1060</title>")&&html.includes("<footer>NEMU TEST · 3.1060</footer>"), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("<title>NEMU TEST · 3.1061</title>")&&html.includes("<footer>NEMU TEST · 3.1061</footer>"), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
