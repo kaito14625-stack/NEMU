@@ -84,7 +84,7 @@ assert.ok(knowledgeMergeSource.includes("if(oldStrength>newStrength)"),"weaker e
 assert.ok(knowledgeMergeSource.includes("...old," )&&knowledgeMergeSource.includes("keywords:record.keywords||old.keywords"),"stronger saved knowledge content and source must be retained");
 assert.ok(knowledgeMergeSource.includes("Math.max(record.evidenceCount,oldEvidence)"),"evidence counts must not decrease on equal-or-stronger updates");
 assert.ok(knowledgeMergeSource.includes("const evidenceSources=Array.isArray(item.evidenceSources)?item.evidenceSources:[]"),"multi-source verification must require explicit evidence URLs");
-assert.ok(knowledgeMergeSource.includes("evidenceHosts.add(u.hostname.toLowerCase())"),"multi-source verification must count distinct HTTPS hosts, not duplicate URLs");
+assert.ok(knowledgeMergeSource.includes("const host=normalizeEvidenceHost(value);"),"multi-source verification must count canonical distinct HTTPS hosts, not duplicate URLs");
 assert.ok(knowledgeMergeSource.includes("const independentlyVerified=verification===\"multi_source_verified\"&&evidenceCount>=2"),"self-reported evidence counts must not grant multi-source status");
 const evidenceHostStart=html.indexOf("function normalizeEvidenceHost(value){");
 const evidenceHostEnd=html.indexOf("\\nfunction saveKnowledge(item){",evidenceHostStart);
