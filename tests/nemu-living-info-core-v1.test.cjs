@@ -204,11 +204,11 @@ assert.ok(html.includes("function researchSourceDifferenceLabel(items)"),"source
 const differenceStart=html.indexOf("function researchSourceDifferenceLabel(items){");
 const differenceEnd=html.indexOf("\nfunction answerWithSources(items)",differenceStart);
 assert.ok(differenceStart>=0&&differenceEnd>differenceStart);
-const evidenceHostStart=html.indexOf("function normalizeEvidenceHost(value){");
-const evidenceHostEnd=html.indexOf("\\nfunction saveKnowledge(item){",evidenceHostStart);
-assert.ok(evidenceHostStart>=0&&evidenceHostEnd>evidenceHostStart,"evidence host normalizer should exist");
+const differenceHostStart=html.indexOf("function normalizeEvidenceHost(value){");
+const differenceHostEnd=html.indexOf("\nfunction saveKnowledge(item){",differenceHostStart);
+assert.ok(differenceHostStart>=0&&differenceHostEnd>differenceHostStart,"evidence host normalizer should exist");
 const differenceSandbox={window:{},URL};
-vm.runInNewContext(html.slice(evidenceHostStart,evidenceHostEnd)+html.slice(differenceStart,differenceEnd)+"window.label=researchSourceDifferenceLabel;",differenceSandbox);
+vm.runInNewContext(html.slice(differenceHostStart,differenceHostEnd)+";"+html.slice(differenceStart,differenceEnd)+"window.label=researchSourceDifferenceLabel;",differenceSandbox);
 assert.equal(differenceSandbox.window.label([
  {title:"同じ資料",summary:"内容はAです",source:"https://one.example/a"},
  {title:"同じ資料",summary:"内容はBです",source:"https://two.example/b"}
