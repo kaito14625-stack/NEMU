@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1059</title>
+<title>NEMU TEST · 3.1060</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1059</footer>
+<footer>NEMU TEST · 3.1060</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -2411,6 +2411,14 @@ function knowledgeVerificationLabel(item){
  return "出典・検証状態未確認";
 }
 
+function normalizeEvidenceHost(value){
+ try{
+  const url=new URL(String(value||""));
+  if(url.protocol!=="https:"||!url.hostname)return "";
+  return url.hostname.toLowerCase().replace(/^www\\./,"");
+ }catch(e){return "";}
+}
+
 function saveKnowledge(item){
  if(!item||!item.title||!item.summary)return false;
 
@@ -2431,7 +2439,8 @@ function saveKnowledge(item){
  const evidenceSources=Array.isArray(item.evidenceSources)?item.evidenceSources:[];
  const evidenceHosts=new Set();
  evidenceSources.slice(0,20).forEach(value=>{
-  try{const u=new URL(String(value));if(u.protocol==="https:")evidenceHosts.add(u.hostname.toLowerCase());}catch(e){}
+  const host=normalizeEvidenceHost(value);
+  if(host)evidenceHosts.add(host);
  });
  const evidenceCount=evidenceHosts.size;
  const independentlyVerified=verification==="multi_source_verified"&&evidenceCount>=2;
