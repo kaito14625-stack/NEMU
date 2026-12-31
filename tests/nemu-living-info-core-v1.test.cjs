@@ -64,7 +64,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1061"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1062"), "TEST app version should be current");
 assert.ok(html.includes("const researchResultCache=new Map();"), "research results should use a bounded in-memory cache");
 assert.ok(html.includes("const RESEARCH_CACHE_TTL=5*60*1000;"), "research cache must have a short five-minute TTL");
 assert.ok(html.includes("const RESEARCH_CACHE_MAX=40;"), "research cache must have a bounded entry count");
@@ -266,7 +266,20 @@ const uncachedStart=html.indexOf("async function researchUncached(query){");
 const uncachedEnd=html.indexOf("\n/* 同一クエリの同時実行",uncachedStart);
 assert.ok(uncachedStart>=0&&uncachedEnd>uncachedStart,"uncached research implementation should remain available");
 const researchUncachedSource=html.slice(uncachedStart,uncachedEnd);
-assert.ok(researchUncachedSource.includes("Promise.allSettled([wikiSearch(q),wikidataSearch(q)])"),"Wikipedia and Wikidata indexes should be queried concurrently");
+assert.ok(researchUncachedSource.includes("const searchTasks=[wikiSearch(q),wikidataSearch(q)]"),"Wikipedia and Wikidata should remain concurrent baseline indexes");
+assert.ok(researchUncachedSource.includes("if(scholarlyRequested)searchTasks.push(openAlexSearch(q))"),"technical queries should also query the scholarly index");
+assert.ok(researchUncachedSource.includes("settled[2]?.status===\\"fulfilled\\""),"OpenAlex failures must not block other research sources");
+assert.ok(researchUncachedSource.includes("OpenAlex（学術文献索引）"),"scholarly records must be clearly labeled");
+assert.ok(researchUncachedSource.includes("verification:\\"single_source\\""),"scholarly metadata must not be mislabeled independently verified");
+const scholarlyStart=html.indexOf("function isScholarlyResearchQuery(value){");
+const scholarlyEnd=html.indexOf("\\nasync function wikidataSearch(query)",scholarlyStart);
+assert.ok(scholarlyStart>=0&&scholarlyEnd>scholarlyStart,"scholarly helpers should exist");
+const scholarlySandbox={URLSearchParams,Date};
+vm.runInNewContext(html.slice(scholarlyStart,scholarlyEnd)+";this.isTechnical=isScholarlyResearchQuery;this.reconstruct=reconstructOpenAlexAbstract;",scholarlySandbox);
+assert.equal(scholarlySandbox.isTechnical("エレベーターのロープ疲労寿命"),true);
+assert.equal(scholarlySandbox.isTechnical("今日の天気"),false);
+assert.equal(scholarlySandbox.reconstruct({"疲労":[2],"ロープ":[0],"寿命":[1]}),"ロープ 寿命 疲労");
+assert.equal(scholarlySandbox.reconstruct(null),"");
 assert.ok(researchUncachedSource.includes('if(!uniqueResults.length&&settled[1].status===\"fulfilled\")'),"Wikidata should only be used when Wikipedia yields no relevant article");
 assert.ok(researchUncachedSource.includes("Wikidata（エンティティ索引・補助情報）"),"Wikidata fallback must be labeled as auxiliary information");
 assert.ok(researchUncachedSource.includes('verification:\"single_source\"'),"Wikidata fallback must not be labeled multi-source verified");
@@ -344,7 +357,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("<title>NEMU TEST · 3.1061</title>")&&html.includes("<footer>NEMU TEST · 3.1061</footer>"), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("<title>NEMU TEST · 3.1062</title>")&&html.includes("<footer>NEMU TEST · 3.1062</footer>"), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
