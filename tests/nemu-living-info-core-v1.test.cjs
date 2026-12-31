@@ -64,7 +64,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1063"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1064"), "TEST app version should be current");
 assert.ok(html.includes("const researchResultCache=new Map();"), "research results should use a bounded in-memory cache");
 assert.ok(html.includes("const RESEARCH_CACHE_TTL=5*60*1000;"), "research cache must have a short five-minute TTL");
 assert.ok(html.includes("const RESEARCH_CACHE_MAX=40;"), "research cache must have a bounded entry count");
@@ -270,6 +270,15 @@ assert.ok(researchUncachedSource.includes("const searchTasks=[wikiSearch(q),wiki
 assert.ok(researchUncachedSource.includes("if(scholarlyRequested)searchTasks.push(openAlexSearch(q))"),"technical queries should also query the scholarly index");
 assert.ok(researchUncachedSource.includes("settled[2]?.status"),"OpenAlex failures must not block other research sources");
 assert.ok(html.includes("OpenAlex（学術文献索引）"),"scholarly records must be clearly labeled");
+const openAlexStart=html.indexOf("async function openAlexSearch(query){");
+const openAlexEnd=html.indexOf("\\nfunction prioritizeScholarlyEvidence",openAlexStart);
+assert.ok(openAlexStart>=0&&openAlexEnd>openAlexStart,"OpenAlex source adapter should exist");
+const openAlexSource=html.slice(openAlexStart,openAlexEnd);
+assert.ok(openAlexSource.includes("publication_date"),"OpenAlex should request publication dates");
+assert.ok(openAlexSource.includes("publishedAt"),"OpenAlex records should expose validated publication dates to AI context");
+assert.ok(openAlexSource.includes("location.landing_page_url"),"OpenAlex should prefer a publisher landing page when DOI is unavailable");
+assert.ok(openAlexSource.includes("location.source?.display_name"),"OpenAlex should preserve journal or venue metadata");
+assert.ok(openAlexSource.includes("venueLabel"),"journal metadata should be included in the evidence summary");
 assert.ok(researchUncachedSource.includes('verification:"single_source"'),"scholarly metadata must not be mislabeled independently verified");
 const scholarlyStart=html.indexOf("function isScholarlyResearchQuery(value){");
 const scholarlyEnd=html.indexOf("\nasync function wikidataSearch(query)",scholarlyStart);
@@ -367,7 +376,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("<title>NEMU TEST · 3.1063</title>")&&html.includes("<footer>NEMU TEST · 3.1063</footer>"), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("<title>NEMU TEST · 3.1064</title>")&&html.includes("<footer>NEMU TEST · 3.1064</footer>"), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
