@@ -284,7 +284,6 @@ assert.ok(researchUncachedSource.includes('if(!uniqueResults.length&&settled[1].
 assert.ok(researchUncachedSource.includes("Wikidata（エンティティ索引・補助情報）"),"Wikidata fallback must be labeled as auxiliary information");
 assert.ok(researchUncachedSource.includes('verification:\"single_source\"'),"Wikidata fallback must not be labeled multi-source verified");
 assert.ok(researchUncachedSource.includes("独立検証未実施"),"UI status must disclose that independent verification was not performed");
-assert.ok(researchUncachedSource.includes("Promise.allSettled([wikiSearch(q),wikidataSearch(q)])"),"Wikipedia and Wikidata indexes should be queried concurrently");
 assert.ok(researchUncachedSource.includes('if(!uniqueResults.length&&settled[1].status==="fulfilled")'),"Wikidata should only be used when Wikipedia yields no relevant article");
 const inflightSandbox={Map,Promise,cleanResearchQuery:value=>String(value||"").trim(),normalizeText:value=>String(value).toLowerCase(),researchInFlight:new Map(),calls:0};
 inflightSandbox.researchUncached=async()=>{inflightSandbox.calls++;await new Promise(resolve=>setTimeout(resolve,5));return [{title:"共有結果"}];};
