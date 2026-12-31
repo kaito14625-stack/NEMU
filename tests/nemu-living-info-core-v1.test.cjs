@@ -502,7 +502,7 @@ const openAlexRuntimeSource=html.slice(openAlexStartRuntime,openAlexEndRuntime);
  assert.equal(records[0].source,"https://doi.org/10.1234/nemu-test");
  assert.equal(records[0].publishedAt,"2026-06-15");
  assert.equal(records[0].venue,"Journal of Lift Engineering");
- assert.match(records[0].summary,/A\\. Example/);
+  assert.match(records[0].summary,/A\. Example/);
  assert.match(records[0].summary,/掲載誌：Journal of Lift Engineering/);
  assert.equal(records[1].source,"https://publisher.example/bearing");
  assert.equal(records[1].publishedAt,"2025-11-03");
