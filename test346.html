@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1072</title>
+<title>NEMU TEST · 3.1073</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1072</footer>
+<footer>NEMU TEST · 3.1073</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1072";
+const VERSION="3.1073";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1733,6 +1733,9 @@ let voiceRestartTimer=null;
 let voiceRecognitionStarting=false;
 let voiceSilenceCount=0;
 let pendingVoiceTranscript="";
+let voiceTranscriptCommitTimer=null;
+let lastVoiceTranscriptCommit="";
+let lastVoiceTranscriptCommitAt=0;
 let wakeWordArmed=false;
  /* 通常チャット起動時はウェイクワード常時待機を復元せず、明示的な音声会話開始までOFFにする。 */
  safeWrite("nemu_wake_word_armed",false);
@@ -5363,6 +5366,27 @@ function speak(text){
 function shouldAutoSubmitVoiceTranscript(transcript,isSending){
  return typeof transcript==="string"&&transcript.trim().length>0&&!isSending;
 }
+function scheduleVoiceTranscriptCommit(transcript){
+ const value=String(transcript||"").trim();
+ if(!value)return false;
+ const input=$("input");
+ if(input){input.value=value;input.placeholder="音声を受け取りました。送信しています…";resizeChatInput();}
+ clearTimeout(voiceTranscriptCommitTimer);
+ voiceTranscriptCommitTimer=setTimeout(()=>{
+  voiceTranscriptCommitTimer=null;
+  if(value===lastVoiceTranscriptCommit&&Date.now()-lastVoiceTranscriptCommitAt<1800)return;
+  if(sending){
+   if(voiceConversationMode&&voiceSessionActive){pendingVoiceTranscript=value;$("searchStatus").textContent="次の発話を受け取りました。今の返答後に続けます…";}
+   return;
+  }
+  const current=$("input");
+  if(!current||current.value.trim()!==value)return;
+  lastVoiceTranscriptCommit=value;lastVoiceTranscriptCommitAt=Date.now();
+  $("searchStatus").textContent="聞き取ったよ。トークに反映して返事を準備しています…";
+  sendMessage();
+ },320);
+ return true;
+}
 
 function shouldRestartVoiceSession(mode,active,isSpeaking,isSending,isHidden){
  return !!mode&&!!active&&!isSpeaking&&!isSending&&!isHidden;
@@ -5710,8 +5734,9 @@ function setupMic(){
    else{
     /* 音声会話中も確定した音声を即座にトーク入力へ反映する。
        送信はonendの共通処理に任せ、認識結果をステータス表示だけに閉じ込めない。 */
-    const input=$("input");
-    if(input){input.value=finalTranscript;input.placeholder=voiceConversationMode?"聞き取った内容を送信します…":"認識しました。返答を準備しています…";resizeChatInput();}
+    /* onendが発火しないiOS Safariのケースでも確定音声をトークへ送る。
+       onend側の送信と競合しないよう短いデバウンスと重複抑止を行う。 */
+    scheduleVoiceTranscriptCommit(finalTranscript);
     if(voiceConversationMode)$("searchStatus").textContent="聞き取ったよ："+finalTranscript;
    }
   }else if(interim){
