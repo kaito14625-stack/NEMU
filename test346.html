@@ -2969,16 +2969,16 @@ function isTimeSensitiveResultQuestion(value){
  const t=String(value||"").normalize("NFKC").trim();
  if(!t)return false;
  const award=/新語・流行語大賞|流行語大賞|年間大賞|レコード大賞/.test(t);
- const timeMarker=/(?:20\\d{2}年|今年|昨年|去年|最新|現在|今の)/.test(t);
+ const timeMarker=/(?:20\d{2}年|今年|昨年|去年|最新|現在|今の)/.test(t);
  const resultTopic=/(?:大賞|賞|受賞|受賞者|優勝|結果|発表|ランキング|順位|ノミネート|流行語)/.test(t);
  return award|| (timeMarker&&resultTopic);
 }
 
 function buildResearchSearchQuery(value){
  const t=String(value||"").normalize("NFKC").trim();
- const year=t.match(/20\\d{2}年/)?.[0]||(/昨年|去年/.test(t)?String(new Date().getFullYear()-1)+"年":String(new Date().getFullYear())+"年");
+ const year=t.match(/20\d{2}年/)?.[0]||(/昨年|去年/.test(t)?String(new Date().getFullYear()-1)+"年":String(new Date().getFullYear())+"年");
  if(/新語・流行語大賞|流行語大賞/.test(t))return year+" 新語・流行語大賞 年間大賞 発表";
- return t.replace(/[？?！!。]/g," ").replace(/\\s+/g," ").trim().slice(0,160);
+ return t.replace(/[？?！!。]/g," ").replace(/\s+/g," ").trim().slice(0,160);
 }
 function classifyIntent(text){
  const t=String(text||"").trim();
@@ -3107,7 +3107,7 @@ async function googleNewsResearchSearch(query){
   retrievedAt:now,
   verification:"single_source",
   informationType:"news-search-result"
- })).filter(item=>item.title&&/^https:\\/\\//i.test(item.source));
+ })).filter(item=>item.title&&/^https:\/\/i.test(item.source));
 }
 async function wikiSearch(query){
  const url=
@@ -3601,7 +3601,7 @@ function researchPublicationLabel(value,now=Date.now()){
 
 function researchSourceDifferenceLabel(items){
  if(!Array.isArray(items)||items.length<2)return "";
- const normalizeEvidenceText=value=>String(value??"").normalize("NFKC").replace(/[\\s\\u3000]+/g," ").trim().toLowerCase();
+ const normalizeEvidenceText=value=>String(value??"").normalize("NFKC").replace(/[\s\\u3000]+/g," ").trim().toLowerCase();
  const groups=new Map();
  for(const item of items){
   const title=normalizeEvidenceText(item?.title||"");
