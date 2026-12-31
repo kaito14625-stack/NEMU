@@ -23,6 +23,7 @@ on:
       - "tests/nemu-living-skill-catalog-v3.test.cjs"
       - "tests/nemu-living-skill-core-v3.test.cjs"
       - "tests/nemu-image-background-resume.test.cjs"
+      - "tests/nemu-image-ios-safari-guard.test.cjs"
       - "tests/nemu-living-memory-core-v3.test.cjs"
       - "tests/nemu-self-learning-core-v1.test.cjs"
       - "tests/nemu-living-core-v3.test.cjs"
@@ -79,6 +80,9 @@ jobs:
 
       - name: Test image generation background-resume contract
         run: node tests/nemu-image-background-resume.test.cjs
+
+      - name: Test iOS Safari ONNX runtime and learned-weight inference guard
+        run: node tests/nemu-image-ios-safari-guard.test.cjs
 
       - name: Check engineering module syntax
         run: node --check engineering.js
