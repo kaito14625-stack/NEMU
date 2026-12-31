@@ -502,6 +502,7 @@ const openAlexRuntimeSource=html.slice(openAlexStartRuntime,openAlexEndRuntime);
  const records=await runtimeSandbox.run("elevator rope fatigue");
  assert.equal(records.length,2);
  assert.equal(records[0].source,"https://doi.org/10.1234/nemu-test");
+ assert.equal(records[0].doi,"10.1234/nemu-test");
  assert.equal(records[0].publishedAt,"2026-06-15");
  assert.equal(records[0].venue,"Journal of Lift Engineering");
   assert.match(records[0].summary,/A\. Example/);
