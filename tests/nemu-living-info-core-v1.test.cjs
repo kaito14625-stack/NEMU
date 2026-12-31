@@ -182,7 +182,7 @@ assert.ok(sourceAnswer.includes("取得日時："),"source context should includ
 
 assert.ok(html.includes("function researchSourceDifferenceLabel(items)"),"source description differences must be conservatively detected");
 const differenceStart=html.indexOf("function researchSourceDifferenceLabel(items){");
-const differenceEnd=html.indexOf("\\nfunction answerWithSources(items)",differenceStart);
+const differenceEnd=html.indexOf("\nfunction answerWithSources(items)",differenceStart);
 assert.ok(differenceStart>=0&&differenceEnd>differenceStart);
 const differenceSandbox={window:{},URL};
 vm.runInNewContext(html.slice(differenceStart,differenceEnd)+"window.label=researchSourceDifferenceLabel;",differenceSandbox);
