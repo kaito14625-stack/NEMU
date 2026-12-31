@@ -522,7 +522,8 @@ const crossrefRuntimeSource=html.slice(crossrefStart,crossrefEnd);
 (async()=>{
  const crossrefPayload={message:{items:[
   {DOI:"10.1234/nemu-test",title:["Elevator rope fatigue study"],published:{"date-parts":[[2026,6,15]]},publisher:"Example Publisher","container-title":["Journal of Lift Engineering"],author:[{given:"A.",family:"Example"}],URL:"https://publisher.example/paper"},
-  {DOI:"10.9999/different",title:["Different paper"],published:{"date-parts":[[2025]]},publisher:"Other Publisher","container-title":["Other Journal"],author:[],URL:"https://publisher.example/other"}
+  {DOI:"10.9999/different",title:["Different paper"],published:{"date-parts":[[2025]]},publisher:"Other Publisher","container-title":["Other Journal"],author:[],URL:"https://publisher.example/other"},
+  {DOI:"10.8888/year-only",title:["Year only paper"],published:{"date-parts":[[2024]]},publisher:"Year Publisher","container-title":["Year Journal"],author:[],URL:"https://publisher.example/year"}
  ]}};
  const sandbox={URLSearchParams,Date,fetchTimeout:async()=>({ok:true,json:async()=>crossrefPayload})};
  vm.runInNewContext(crossrefRuntimeSource+";this.search=crossrefSearch;this.compare=compareScholarlyMetadata;",sandbox);
@@ -531,6 +532,8 @@ const crossrefRuntimeSource=html.slice(crossrefStart,crossrefEnd);
  assert.equal(records[0].doi,"10.1234/nemu-test");
  assert.equal(records[0].publishedAt,"2026-06-15");
  assert.equal(records[0].publisher,"Example Publisher");
+ assert.equal(records[2].publicationYear,2024);
+ assert.equal(records[2].publishedAt,"","year-only metadata must not be converted into a fabricated January 1 date");
  const base={doi:"10.1234/nemu-test",title:"Elevator rope fatigue study",publicationYear:2026,source:"https://doi.org/10.1234/nemu-test"};
  const matched=sandbox.compare(base,records);
  assert.equal(matched.metadataCrossCheck,"bibliographic-match");
