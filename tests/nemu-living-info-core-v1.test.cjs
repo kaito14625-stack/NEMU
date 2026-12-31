@@ -87,7 +87,7 @@ assert.ok(knowledgeMergeSource.includes("const evidenceSources=Array.isArray(ite
 assert.ok(knowledgeMergeSource.includes("const host=normalizeEvidenceHost(value);"),"multi-source verification must count canonical distinct HTTPS hosts, not duplicate URLs");
 assert.ok(knowledgeMergeSource.includes("const independentlyVerified=verification===\"multi_source_verified\"&&evidenceCount>=2"),"self-reported evidence counts must not grant multi-source status");
 const evidenceHostStart=html.indexOf("function normalizeEvidenceHost(value){");
-const evidenceHostEnd=html.indexOf("\\nfunction saveKnowledge(item){",evidenceHostStart);
+const evidenceHostEnd=html.indexOf("\nfunction saveKnowledge(item){",evidenceHostStart);
 assert.ok(evidenceHostStart>=0&&evidenceHostEnd>evidenceHostStart,"evidence host canonicalizer should exist");
 const evidenceHostSandbox={URL};
 vm.runInNewContext(html.slice(evidenceHostStart,evidenceHostEnd)+";this.normalize=normalizeEvidenceHost;",evidenceHostSandbox);
