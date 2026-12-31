@@ -72,7 +72,7 @@ const currentRouteStart=html.indexOf("function isTimeSensitiveResultQuestion(val
 const currentRouteEnd=html.indexOf("\nfunction classifyIntent(text)",currentRouteStart);
 assert.ok(currentRouteStart>=0&&currentRouteEnd>currentRouteStart,"time-sensitive research classifier should exist");
 const currentRouteSandbox={Date};
-vm.runInNewContext(html.slice(currentRouteStart,currentRouteEnd)+";this.isTimeSensitiveResultQuestion=isTimeSensitiveResultQuestion;this.buildResearchSearchQuery=buildResearchSearchQuery;",currentRouteSandbox);
+vm.runInNewContext(html.slice(currentRouteStart,currentRouteEnd)+";this.isTimeSensitiveResultQuestion=isTimeSensitiveResultQuestion;this.isLiveNewsQuestion=isLiveNewsQuestion;this.buildResearchSearchQuery=buildResearchSearchQuery;",currentRouteSandbox);
 assert.equal(currentRouteSandbox.isTimeSensitiveResultQuestion("2026年の流行語大賞は？"),true,"annual award questions must require current research");
 assert.equal(currentRouteSandbox.isTimeSensitiveResultQuestion("今年の年間大賞は何？"),true,"current-year award results must require research");
 assert.equal(currentRouteSandbox.isTimeSensitiveResultQuestion("今日はいい天気だね"),false,"ordinary conversation must not be routed to current-event search");
@@ -89,7 +89,7 @@ assert.ok(html.includes("const openAlexOffset=scholarlyRequested?searchTasks.len
 assert.ok(html.includes("settled[liveNewsOffset]?.status"),"news results must use their computed result index");
 assert.equal(currentRouteSandbox.buildResearchSearchQuery("2026年の流行語大賞は？"),"2026年 新語・流行語大賞 年間大賞 発表");
 assert.ok(html.includes("async function googleNewsResearchSearch(query){"),"time-sensitive fact lookup should use a live news search feed");
-assert.ok(html.includes("if(isTimeSensitiveResultQuestion(q))searchTasks.push(googleNewsResearchSearch(q));"),"time-sensitive questions must launch live search before answer generation");
+assert.ok(html.includes("if(liveNewsRequested)searchTasks.push(googleNewsResearchSearch(q));"),"current-result and live-news questions must launch live search before answer generation");
 assert.ok(html.includes("Google News検索結果（記事配信元の一次性は個別確認）"),"news-index results must not be presented as independently verified primary sources");
 const staleStart=html.indexOf("function researchStaleCacheFallback(cached){");
 const staleEnd=html.indexOf("\nasync function researchUncached(query)",staleStart);
@@ -321,7 +321,7 @@ assert.ok(uncachedStart>=0&&uncachedEnd>uncachedStart,"uncached research impleme
 const researchUncachedSource=html.slice(uncachedStart,uncachedEnd);
 assert.ok(researchUncachedSource.includes("const searchTasks=[wikiSearch(q),wikidataSearch(q)]"),"Wikipedia and Wikidata should remain concurrent baseline indexes");
 assert.ok(researchUncachedSource.includes("if(scholarlyRequested)searchTasks.push(openAlexSearch(q),crossrefSearch(q))"),"technical queries should also query the scholarly index");
-assert.ok(researchUncachedSource.includes("const openAlexOffset=isTimeSensitiveResultQuestion(q)?3:2;")&&researchUncachedSource.includes("settled[openAlexOffset]?.status")&&researchUncachedSource.includes("settled[crossrefOffset]?.status"),"dynamic research-source offsets must preserve independent OpenAlex and Crossref failure handling");
+assert.ok(researchUncachedSource.includes("const liveNewsOffset=liveNewsRequested?searchTasks.length:-1;")&&researchUncachedSource.includes("settled[liveNewsOffset]?.status")&&researchUncachedSource.includes("const openAlexOffset=scholarlyRequested?searchTasks.length:-1;")&&researchUncachedSource.includes("settled[openAlexOffset]?.status")&&researchUncachedSource.includes("settled[crossrefOffset]?.status"),"dynamic research-source offsets must preserve correct independent result mapping");
 assert.ok(html.includes("OpenAlex（学術文献索引）"),"scholarly records must be clearly labeled");
 assert.ok(html.includes("Crossref（書誌メタデータ索引）"),"Crossref records must be clearly labeled as bibliographic metadata");
 const openAlexStart=html.indexOf("async function openAlexSearch(query){");
