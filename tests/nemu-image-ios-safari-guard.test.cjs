@@ -12,7 +12,7 @@ assert.match(runtime, /const isIOSWebKit=\/iPhone\|iPad\|iPod\/i/);
 assert.match(runtime, /if\(isIOSWebKit\)options=\{\.\.\.options,forceWasm:true\}/);
 assert.match(runtime, /providers=\["wasm"\]/);
 assert.match(runtime, /ort\.env\.wasm\.numThreads=1/);
-assert.doesNotMatch(runtime, /providers=\["webgpu"/, "iOS Safari must not be routed to WebGPU based on navigator.gpu");
+assert.match(runtime, /if\(options\.forceWasm!==true&&typeof navigator!=="undefined"&&navigator\.gpu\)/, "WebGPU selection must be explicitly disabled when iOS forces WASM");
 
 const embeddedStart = engine.indexOf("async function createTinySdEmbeddedOrtSession");
 const embeddedEnd = engine.indexOf("function tinySdFloat32ToFloat16Bits", embeddedStart);
