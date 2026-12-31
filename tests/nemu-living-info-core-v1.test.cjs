@@ -64,7 +64,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1047"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1048"), "TEST app version should be current");
 assert.ok(html.includes("function syncVoiceOutputUI(){"), "voice output state should have one synchronized UI updater");
 assert.match(html, /voiceConversationMode=true;[\s\S]{0,180}voiceOn=true;[\s\S]{0,120}syncVoiceOutputUI\(\);/, "starting voice conversation should force voice output ON and synchronize its controls");
 assert.match(html, /voiceOn=false;[\s\S]{0,500}syncVoiceOutputUI\(\);/, "ending voice conversation should turn voice output OFF and synchronize its controls");
@@ -160,6 +160,18 @@ assert.ok(html.includes('sources[0]?.verification!=="name-and-location-match"'),
 assert.ok(!html.includes("publishedAt:item.publishedAt||null"), "generic research must not import live news article records");
 assert.ok(html.includes("公開日："), "source context should distinguish publication dates");
 
+// Factual research should use Wikidata only as a clearly-labeled fallback,
+// never present its short entity description as independently verified fact.
+const researchStart=html.indexOf("async function research(query){");
+const researchEnd=html.indexOf("\\nfunction answerWithSources(items)",researchStart);
+assert.ok(researchStart>=0&&researchEnd>researchStart,"research fallback implementation should exist");
+const researchSource=html.slice(researchStart,researchEnd);
+assert.ok(researchSource.includes("Promise.allSettled([wikiSearch(q),wikidataSearch(q)])"),"Wikipedia and Wikidata indexes should be queried concurrently");
+assert.ok(researchSource.includes("if(!uniqueResults.length&&settled[1].status===\\"fulfilled\\")"),"Wikidata should only be used when Wikipedia yields no relevant article");
+assert.ok(researchSource.includes("Wikidata（エンティティ索引・補助情報）"),"Wikidata fallback must be labeled as auxiliary information");
+assert.ok(researchSource.includes("verification:\\"single_source\\""),"Wikidata fallback must not be labeled multi-source verified");
+assert.ok(researchSource.includes("独立検証未実施"),"UI status must disclose that independent verification was not performed");
+
 
 const extendedAdvice = info.weatherAdvice({ daily: {
  precipitation_probability_max: [10], temperature_2m_max: [22], temperature_2m_min: [12],
@@ -209,7 +221,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("<title>NEMU TEST · 3.1047</title>")&&html.includes("<footer>NEMU TEST · 3.1047</footer>"), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("<title>NEMU TEST · 3.1048</title>")&&html.includes("<footer>NEMU TEST · 3.1048</footer>"), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
