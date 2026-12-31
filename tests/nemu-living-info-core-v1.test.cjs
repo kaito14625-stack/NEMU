@@ -460,3 +460,52 @@ assert.ok(html.includes("if(voiceExitAnnouncementCompleted)voiceExitAnnouncement
 
 assert.ok(html.includes("function prepareNemuSpeechText(value)"), "speech-only Japanese reading normalization should exist");
 assert.ok(html.includes('["尼崎","あまがさき"]'), "known place-name reading should be normalized");
+
+
+// OpenAlex runtime mapping tests: verify actual metadata transformation, not only source-code markers.
+const openAlexStartRuntime=html.indexOf("async function openAlexSearch(query){");
+const openAlexEndRuntime=html.indexOf("\\nfunction prioritizeScholarlyEvidence",openAlexStartRuntime);
+assert.ok(openAlexStartRuntime>=0&&openAlexEndRuntime>openAlexStartRuntime);
+const openAlexRuntimeSource=html.slice(openAlexStartRuntime,openAlexEndRuntime);
+(async()=>{
+ const mockResults=[
+  {
+   id:"https://openalex.org/W1",
+   doi:"https://doi.org/10.1234/nemu-test",
+   title:"Elevator rope fatigue study",
+   publication_year:2026,
+   publication_date:"2026-06-15",
+   authorships:[{author:{display_name:"A. Example"}}],
+   primary_location:{landing_page_url:"https://publisher.example/paper",source:{display_name:"Journal of Lift Engineering"}},
+   abstract_inverted_index:{Fatigue:[0],testing:[1]}
+  },
+  {
+   id:"https://openalex.org/W2",
+   doi:null,
+   title:"Bearing durability study",
+   publication_year:2025,
+   publication_date:"2025-11-03",
+   authorships:[],
+   primary_location:{landing_page_url:"https://publisher.example/bearing",source:{display_name:"Mechanical Review"}},
+   abstract_inverted_index:{Bearing:[0],durability:[1]}
+  }
+ ];
+ const runtimeSandbox={
+  URLSearchParams,Date,
+  fetchTimeout:async()=>({ok:true,json:async()=>({results:mockResults})}),
+  reconstructOpenAlexAbstract:index=>Object.keys(index||{}).join(" "),
+  date:()=>"2026-12-31T00:00:00.000Z"
+ };
+ vm.runInNewContext(openAlexRuntimeSource+";this.run=openAlexSearch;",runtimeSandbox);
+ const records=await runtimeSandbox.run("elevator rope fatigue");
+ assert.equal(records.length,2);
+ assert.equal(records[0].source,"https://doi.org/10.1234/nemu-test");
+ assert.equal(records[0].publishedAt,"2026-06-15");
+ assert.equal(records[0].venue,"Journal of Lift Engineering");
+ assert.match(records[0].summary,/A\\. Example/);
+ assert.match(records[0].summary,/掲載誌：Journal of Lift Engineering/);
+ assert.equal(records[1].source,"https://publisher.example/bearing");
+ assert.equal(records[1].publishedAt,"2025-11-03");
+ assert.equal(records[1].verification,"single_source");
+ console.log("NEMU OpenAlex runtime metadata tests passed");
+})().catch(error=>{console.error(error);process.exitCode=1;});
