@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1067</title>
+<title>NEMU TEST · 3.1068</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1067</footer>
+<footer>NEMU TEST · 3.1068</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1067";
+const VERSION="3.1068";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3566,6 +3566,22 @@ function researchSourceDifferenceLabel(items){
  return "";
 }
 
+function researchSourceAuthorityLabel(item){
+ const kind=String(item?.informationType||"");
+ const name=String(item?.sourceName||"");
+ if(kind==="scholarly-abstract")return "学術文献索引（抄録情報・原著本文は未確認）";
+ if(kind==="scholarly-metadata")return "書誌メタデータ索引（本文の根拠ではない）";
+ if(name.startsWith("Wikipedia"))return "百科事典（一次資料ではない）";
+ if(name.startsWith("Wikidata"))return "エンティティ索引（補助情報）";
+ let host="";
+ try{const u=new URL(String(item?.source||""));if(u.protocol==="https:")host=u.hostname.toLowerCase().replace(/^www\\./,"");}catch(e){}
+ const governmentSuffixes=[".gov",".gov.uk",".gov.au",".gov.ca",".gov.in",".gov.sg",".govt.nz",".go.jp",".gouv.fr",".gob.es",".gov.br"];
+ if(governmentSuffixes.some(suffix=>host===suffix.slice(1)||host.endsWith(suffix)))return "公的機関系ドメイン（発行主体・一次資料性は要確認）";
+ const academicSuffixes=[".edu",".ac.jp",".edu.au",".ac.uk",".edu.sg"];
+ if(academicSuffixes.some(suffix=>host.endsWith(suffix)))return "大学・研究機関系ドメイン（内容の独立検証なし）";
+ return "発行主体の種別未分類";
+}
+
 function answerWithSources(items){
  if(!items?.length)return "";
  const differenceLabel=researchSourceDifferenceLabel(items);
@@ -3585,7 +3601,7 @@ function answerWithSources(items){
    :verification==="name-and-location-match"?"地図データで名称・所在地を照合"
    :"検証状態未確認";
   const metadataLabel=x.metadataCrossCheck==="bibliographic-match"?"書誌情報：DOI・題名・出版年が索引間で一致":x.metadataCrossCheck==="bibliographic-partial-match"?"書誌情報：DOI・題名は一致、出版年は比較不能":x.metadataCrossCheck==="bibliographic-difference"?"書誌情報：索引間に差異あり・原資料確認が必要":x.metadataCrossCheck==="crossref-no-match"?"書誌情報：Crossrefで同一DOI未確認":"";
-  return `【参考資料${i+1}】${x.title}${researchPublicationLabel(x.publishedAt)}\n${metadataLabel?metadataLabel+"\n":""}${differenceLabel?"出典間の確認："+differenceLabel+" ":""}${String(x.summary||"").slice(0,1100)}\n出典：${x.sourceName||"情報源不明"}（${trustLabel}）${sourceUrl?"\n出典URL："+sourceUrl:""}${x.retrievedAt?"\n取得日時："+new Date(x.retrievedAt).toLocaleString("ja-JP"):""}\n情報鮮度：${researchFreshnessLabel(x.retrievedAt)}`;
+  return `【参考資料${i+1}】${x.title}${researchPublicationLabel(x.publishedAt)}\n${metadataLabel?metadataLabel+"\n":""}${differenceLabel?"出典間の確認："+differenceLabel+" ":""}${String(x.summary||"").slice(0,1100)}\n出典：${x.sourceName||"情報源不明"}（${trustLabel}）\\n情報源区分：${researchSourceAuthorityLabel(x)}${sourceUrl?"\n出典URL："+sourceUrl:""}${x.retrievedAt?"\n取得日時："+new Date(x.retrievedAt).toLocaleString("ja-JP"):""}\n情報鮮度：${researchFreshnessLabel(x.retrievedAt)}`;
  }).join("\n\n");
 }
 
