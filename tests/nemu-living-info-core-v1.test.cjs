@@ -203,7 +203,7 @@ assert.ok(sourceAnswer.includes('parsed.protocol==="https:"'),"source URLs must 
 assert.ok(sourceAnswer.includes("取得日時："),"source context should include retrieval timestamps");
 assert.ok(sourceAnswer.includes("researchSourceAuthorityLabel(x)"),"source context must label source type without overstating verification");
 const authorityStart=html.indexOf("function researchSourceAuthorityLabel(item){");
-const authorityEnd=html.indexOf("\\nfunction answerWithSources(items)",authorityStart);
+const authorityEnd=html.indexOf("\nfunction answerWithSources(items)",authorityStart);
 assert.ok(authorityStart>=0&&authorityEnd>authorityStart,"source authority classifier should exist");
 const authoritySandbox={URL};
 vm.runInNewContext(html.slice(authorityStart,authorityEnd)+";this.label=researchSourceAuthorityLabel;",authoritySandbox);
