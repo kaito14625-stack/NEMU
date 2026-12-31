@@ -85,9 +85,14 @@ test("初回の音声会話開始はHey NEMU待機に入らず、開始コマン
 test("音声会話中の確定音声はトーク入力欄へ即時反映する", () => {
   const mic = html.slice(html.indexOf("function setupMic(){"), html.indexOf("DIARY / TASKS"));
   const onresult = mic.slice(mic.indexOf("recognition.onresult=e=>"), mic.indexOf("recognition.onerror=e=>"));
-  assert.match(onresult, /input.value=finalTranscript/);
-  assert.match(onresult, /resizeChatInput\(\)/);
+  assert.match(onresult, /scheduleVoiceTranscriptCommit\(finalTranscript\)/);
   assert.match(onresult, /聞き取ったよ：/);
+  const commit = html.slice(html.indexOf("function scheduleVoiceTranscriptCommit"), html.indexOf("function shouldRestartVoiceSession"));
+  assert.match(commit, /input\.value=value/);
+  assert.match(commit, /resizeChatInput\(\)/);
+  assert.match(commit, /setTimeout\(\(\)=>/);
+  assert.match(commit, /sendMessage\(\)/);
+  assert.match(commit, /pendingVoiceTranscript=value/);
 });
 
 
