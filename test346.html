@@ -2415,7 +2415,7 @@ function normalizeEvidenceHost(value){
  try{
   const url=new URL(String(value||""));
   if(url.protocol!=="https:"||!url.hostname)return "";
-  return url.hostname.toLowerCase().replace(/^www\\./,"");
+  return url.hostname.toLowerCase().replace(/^www\./,"").replace(/\.$/,"");
  }catch(e){return "";}
 }
 
