@@ -64,7 +64,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1056"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1057"), "TEST app version should be current");
 assert.ok(html.includes("const researchResultCache=new Map();"), "research results should use a bounded in-memory cache");
 assert.ok(html.includes("const RESEARCH_CACHE_TTL=5*60*1000;"), "research cache must have a short five-minute TTL");
 assert.ok(html.includes("const RESEARCH_CACHE_MAX=40;"), "research cache must have a bounded entry count");
@@ -225,15 +225,37 @@ assert.ok(html.includes("古い情報の可能性"),"older research results must
 
 // Factual research should use Wikidata only as a clearly-labeled fallback,
 // never present its short entity description as independently verified fact.
-const researchStart=html.indexOf("async function research(query){");
-const researchEnd=html.indexOf("\nfunction answerWithSources(items)",researchStart);
-assert.ok(researchStart>=0&&researchEnd>researchStart,"research fallback implementation should exist");
+const researchStart=html.indexOf("function research(query){");
+const researchEnd=html.indexOf("\nfunction researchFreshnessLabel(value,now=Date.now())",researchStart);
+assert.ok(researchStart>=0&&researchEnd>researchStart,"research request coordinator should exist");
 const researchSource=html.slice(researchStart,researchEnd);
+assert.ok(html.includes("const researchInFlight=new Map();"),"identical concurrent research queries should share one in-flight request");
+assert.ok(researchSource.includes("researchInFlight.get(key)"),"research coordinator should reuse an active same-query promise");
+assert.ok(researchSource.includes(".finally(()=>"),"in-flight request entries must be cleared after success or failure");
+assert.ok(researchSource.includes("researchInFlight.delete(key)"),"completed requests must release the in-flight key");
+assert.ok(researchSource.includes("items.map(item=>({...item}))"),"concurrent callers must receive independent result objects");
+const uncachedStart=html.indexOf("async function researchUncached(query){");
+const uncachedEnd=html.indexOf("\n/* 同一クエリの同時実行",uncachedStart);
+assert.ok(uncachedStart>=0&&uncachedEnd>uncachedStart,"uncached research implementation should remain available");
+const researchUncachedSource=html.slice(uncachedStart,uncachedEnd);
 assert.ok(researchSource.includes("Promise.allSettled([wikiSearch(q),wikidataSearch(q)])"),"Wikipedia and Wikidata indexes should be queried concurrently");
 assert.ok(researchSource.includes('if(!uniqueResults.length&&settled[1].status===\"fulfilled\")'),"Wikidata should only be used when Wikipedia yields no relevant article");
 assert.ok(researchSource.includes("Wikidata（エンティティ索引・補助情報）"),"Wikidata fallback must be labeled as auxiliary information");
 assert.ok(researchSource.includes('verification:\"single_source\"'),"Wikidata fallback must not be labeled multi-source verified");
 assert.ok(researchSource.includes("独立検証未実施"),"UI status must disclose that independent verification was not performed");
+assert.ok(researchUncachedSource.includes("Promise.allSettled([wikiSearch(q),wikidataSearch(q)])"),"Wikipedia and Wikidata indexes should be queried concurrently");
+assert.ok(researchUncachedSource.includes('if(!uniqueResults.length&&settled[1].status==="fulfilled")'),"Wikidata should only be used when Wikipedia yields no relevant article");
+const inflightSandbox={Map,Promise,cleanResearchQuery:value=>String(value||"").trim(),normalizeText:value=>String(value).toLowerCase(),researchInFlight:new Map(),calls:0};
+inflightSandbox.researchUncached=async()=>{inflightSandbox.calls++;await new Promise(resolve=>setTimeout(resolve,5));return [{title:"共有結果"}];};
+vm.runInNewContext(researchSource+";this.run=research;",inflightSandbox);
+(async()=>{
+ const [first,second]=await Promise.all([inflightSandbox.run("同じ質問"),inflightSandbox.run("同じ質問")]);
+ assert.equal(inflightSandbox.calls,1,"same-query concurrent requests should invoke the underlying research once");
+ assert.equal(first.length,1);assert.equal(second.length,1);
+ first[0].title="変更";
+ assert.equal(second[0].title,"共有結果","callers must not share mutable result objects");
+ assert.equal(inflightSandbox.researchInFlight.size,0,"in-flight entries should be removed after completion");
+})().catch(error=>{console.error(error);process.exitCode=1;});
 
 
 const extendedAdvice = info.weatherAdvice({ daily: {
@@ -284,7 +306,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("<title>NEMU TEST · 3.1056</title>")&&html.includes("<footer>NEMU TEST · 3.1056</footer>"), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("<title>NEMU TEST · 3.1057</title>")&&html.includes("<footer>NEMU TEST · 3.1057</footer>"), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
