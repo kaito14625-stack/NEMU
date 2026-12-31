@@ -64,7 +64,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1062"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1063"), "TEST app version should be current");
 assert.ok(html.includes("const researchResultCache=new Map();"), "research results should use a bounded in-memory cache");
 assert.ok(html.includes("const RESEARCH_CACHE_TTL=5*60*1000;"), "research cache must have a short five-minute TTL");
 assert.ok(html.includes("const RESEARCH_CACHE_MAX=40;"), "research cache must have a bounded entry count");
@@ -274,6 +274,17 @@ assert.ok(researchUncachedSource.includes('verification:"single_source"'),"schol
 const scholarlyStart=html.indexOf("function isScholarlyResearchQuery(value){");
 const scholarlyEnd=html.indexOf("\nasync function wikidataSearch(query)",scholarlyStart);
 assert.ok(scholarlyStart>=0&&scholarlyEnd>scholarlyStart,"scholarly helpers should exist");
+const priorityStart=html.indexOf("function prioritizeScholarlyEvidence(items,enabled){");
+const priorityEnd=html.indexOf("\nasync function wikidataSearch(query)",priorityStart);
+assert.ok(priorityStart>=0&&priorityEnd>priorityStart,"scholarly evidence prioritizer should exist");
+const prioritySandbox={};
+vm.runInNewContext(html.slice(priorityStart,priorityEnd)+";this.run=prioritizeScholarlyEvidence;",prioritySandbox);
+const prioritized=prioritySandbox.run([
+ {title:"百科事典1"},{title:"百科事典2"},{title:"百科事典3"},
+ {title:"論文",informationType:"scholarly-abstract"}
+],true);
+assert.equal(prioritized[2].title,"論文","one scholarly result must be included in the top three AI evidence items");
+assert.equal(prioritySandbox.run([{title:"A"},{title:"B"}],false).length,2);
 const scholarlySandbox={URLSearchParams,Date};
 vm.runInNewContext(html.slice(scholarlyStart,scholarlyEnd)+";this.isTechnical=isScholarlyResearchQuery;this.reconstruct=reconstructOpenAlexAbstract;",scholarlySandbox);
 assert.equal(scholarlySandbox.isTechnical("エレベーターのロープ疲労寿命"),true);
@@ -356,7 +367,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("<title>NEMU TEST · 3.1062</title>")&&html.includes("<footer>NEMU TEST · 3.1062</footer>"), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("<title>NEMU TEST · 3.1063</title>")&&html.includes("<footer>NEMU TEST · 3.1063</footer>"), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
