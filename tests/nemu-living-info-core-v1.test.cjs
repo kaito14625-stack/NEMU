@@ -167,9 +167,9 @@ const researchEnd=html.indexOf("\nfunction answerWithSources(items)",researchSta
 assert.ok(researchStart>=0&&researchEnd>researchStart,"research fallback implementation should exist");
 const researchSource=html.slice(researchStart,researchEnd);
 assert.ok(researchSource.includes("Promise.allSettled([wikiSearch(q),wikidataSearch(q)])"),"Wikipedia and Wikidata indexes should be queried concurrently");
-assert.ok(researchSource.includes("if(!uniqueResults.length&&settled[1].status===\\"fulfilled\\")"),"Wikidata should only be used when Wikipedia yields no relevant article");
+assert.ok(researchSource.includes('if(!uniqueResults.length&&settled[1].status===\"fulfilled\")'),"Wikidata should only be used when Wikipedia yields no relevant article");
 assert.ok(researchSource.includes("Wikidata（エンティティ索引・補助情報）"),"Wikidata fallback must be labeled as auxiliary information");
-assert.ok(researchSource.includes("verification:\\"single_source\\""),"Wikidata fallback must not be labeled multi-source verified");
+assert.ok(researchSource.includes('verification:\"single_source\"'),"Wikidata fallback must not be labeled multi-source verified");
 assert.ok(researchSource.includes("独立検証未実施"),"UI status must disclose that independent verification was not performed");
 
 
