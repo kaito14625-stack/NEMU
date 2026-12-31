@@ -3367,6 +3367,7 @@ function researchSourceDifferenceLabel(items){
 
 function answerWithSources(items){
  if(!items?.length)return "";
+ const differenceLabel=researchSourceDifferenceLabel(items);
 
  return items.slice(0,3).map((x,i)=>{
   const rawSource=String(x.source||"").trim();
@@ -3382,7 +3383,7 @@ function answerWithSources(items){
    :verification==="single_source"?"単一出典・独立照合なし"
    :verification==="name-and-location-match"?"地図データで名称・所在地を照合"
    :"検証状態未確認";
-  return `【参考資料${i+1}】${x.title}${researchPublicationLabel(x.publishedAt)}\n${String(x.summary||"").slice(0,1100)}\n出典：${x.sourceName||"情報源不明"}（${trustLabel}）${sourceUrl?"\n出典URL："+sourceUrl:""}${x.retrievedAt?"\n取得日時："+new Date(x.retrievedAt).toLocaleString("ja-JP"):""}\n情報鮮度：${researchFreshnessLabel(x.retrievedAt)}`;
+  return `【参考資料${i+1}】${x.title}${researchPublicationLabel(x.publishedAt)}\n${differenceLabel?"出典間の確認："+differenceLabel+" ":""}${String(x.summary||"").slice(0,1100)}\n出典：${x.sourceName||"情報源不明"}（${trustLabel}）${sourceUrl?"\n出典URL："+sourceUrl:""}${x.retrievedAt?"\n取得日時："+new Date(x.retrievedAt).toLocaleString("ja-JP"):""}\n情報鮮度：${researchFreshnessLabel(x.retrievedAt)}`;
  }).join("\n\n");
 }
 
