@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1068</title>
+<title>NEMU TEST · 3.1069</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1068</footer>
+<footer>NEMU TEST · 3.1069</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1068";
+const VERSION="3.1069";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3575,7 +3575,7 @@ function researchSourceAuthorityLabel(item){
  if(name.startsWith("Wikidata"))return "エンティティ索引（補助情報）";
  let host="";
  try{const u=new URL(String(item?.source||""));if(u.protocol==="https:")host=u.hostname.toLowerCase().replace(/^www\\./,"");}catch(e){}
- const governmentSuffixes=[".gov",".gov.uk",".gov.au",".gov.ca",".gov.in",".gov.sg",".govt.nz",".go.jp",".gouv.fr",".gob.es",".gov.br"];
+ const governmentSuffixes=[".gov",".gov.uk",".gov.au",".gov.ca",".gov.in",".gov.sg",".govt.nz",".go.jp",".lg.jp",".gouv.fr",".gob.es",".gov.br"];
  if(governmentSuffixes.some(suffix=>host===suffix.slice(1)||host.endsWith(suffix)))return "公的機関系ドメイン（発行主体・一次資料性は要確認）";
  const academicSuffixes=[".edu",".ac.jp",".edu.au",".ac.uk",".edu.sg"];
  if(academicSuffixes.some(suffix=>host.endsWith(suffix)))return "大学・研究機関系ドメイン（内容の独立検証なし）";
