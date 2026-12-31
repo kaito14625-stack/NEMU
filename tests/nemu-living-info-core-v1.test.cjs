@@ -255,6 +255,16 @@ vm.runInNewContext(researchSource+";this.run=research;",inflightSandbox);
  first[0].title="変更";
  assert.equal(second[0].title,"共有結果","callers must not share mutable result objects");
  assert.equal(inflightSandbox.researchInFlight.size,0,"in-flight entries should be removed after completion");
+ const independentSandbox={Map,Promise,cleanResearchQuery:value=>String(value||"").trim(),normalizeText:value=>String(value).toLowerCase(),researchInFlight:new Map(),calls:[]};
+ independentSandbox.researchUncached=async query=>{independentSandbox.calls.push(query);await new Promise(resolve=>setTimeout(resolve,5));return [{title:query}];};
+ vm.runInNewContext(researchSource+";this.run=research;",independentSandbox);
+ const [alpha,beta]=await Promise.all([independentSandbox.run("alpha"),independentSandbox.run("beta")]);
+ assert.equal(independentSandbox.calls.length,2,"different queries should run independently");
+ assert.equal(alpha[0].title,"alpha");assert.equal(beta[0].title,"beta");
+ const failureSandbox={Map,Promise,cleanResearchQuery:value=>String(value||"").trim(),normalizeText:value=>String(value).toLowerCase(),researchInFlight:new Map(),researchUncached:async()=>{throw new Error("expected test failure");}};
+ vm.runInNewContext(researchSource+";this.run=research;",failureSandbox);
+ await assert.rejects(failureSandbox.run("失敗する質問"),/expected test failure/);
+ assert.equal(failureSandbox.researchInFlight.size,0,"failed requests must also release their in-flight key");
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
 
