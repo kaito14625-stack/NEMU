@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1070</title>
+<title>NEMU TEST · 3.1071</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1070</footer>
+<footer>NEMU TEST · 3.1071</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1070";
+const VERSION="3.1071";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2965,6 +2965,21 @@ function isTechnicalQuestion(text){
  return /(物理|力学|機械|工学|設計|強度|応力|ひずみ|歪み|荷重|軸受|ベアリング|シーブ|ロープ|歯車|振動|熱力学|熱伝導|熱伝達|流体|圧力|流量|摩擦|トルク|回転数|ニュートン|運動方程式|運動量|角運動量|エネルギー|仕事率|仕事|力積|電力|周期|ばね|バネ|重力|万有引力|加速度|速度|変位|慣性|遠心力|向心力|波動|波長|周波数|電磁|電場|磁場|電流|電圧|抵抗|オーム|比熱|浮力|レイノルズ|ベルヌーイ|ダルシー|理想気体|連続の式|音速|光速|屈折|反射|レンズ|量子|相対性|弾性|座屈|曲げ|ねじり|公式|計算|導出)/i.test(t);
 }
 
+function isTimeSensitiveResultQuestion(value){
+ const t=String(value||"").normalize("NFKC").trim();
+ if(!t)return false;
+ const award=/新語・流行語大賞|流行語大賞|年間大賞|レコード大賞/.test(t);
+ const timeMarker=/(?:20\\d{2}年|今年|昨年|去年|最新|現在|今の)/.test(t);
+ const resultTopic=/(?:大賞|賞|受賞|受賞者|優勝|結果|発表|ランキング|順位|ノミネート|流行語)/.test(t);
+ return award|| (timeMarker&&resultTopic);
+}
+
+function buildResearchSearchQuery(value){
+ const t=String(value||"").normalize("NFKC").trim();
+ const year=t.match(/20\\d{2}年/)?.[0]||(/昨年|去年/.test(t)?String(new Date().getFullYear()-1)+"年":String(new Date().getFullYear())+"年");
+ if(/新語・流行語大賞|流行語大賞/.test(t))return year+" 新語・流行語大賞 年間大賞 発表";
+ return t.replace(/[？?！!。]/g," ").replace(/\\s+/g," ").trim().slice(0,160);
+}
 function classifyIntent(text){
  const t=String(text||"").trim();
  if(!t)return {type:"empty",research:false,followup:false,emotional:false};
@@ -2980,7 +2995,7 @@ function classifyIntent(text){
  const task=/(してほしい|してください|してくれる|手伝って|手伝えますか|協力して|サポートして|一緒に.{0,16}(?:考え|設計|作|進め)|設計したい|作りたい|進めたい|相談したい|計画して|作って|直して|修正して|まとめて|説明して|教えて|比較して|考えて|調べて|覚えておいて|記録して|予定|リマインド|タスク|やること|TODO)/.test(t);
  const creative=/(アイデア|案を出して|物語|文章を作って|ネーミング|創作|デザイン案|想像して)/.test(t);
  const freshness=/(最新情報|最新の|現在の|今日の天気|今日のニュース|今週のニュース|速報|株価|為替|相場|現在価格|営業時間|運行状況)/.test(t);
- const factual=isFacilityExistenceQuestion(t)||freshness||/(調べて|検索して|確認して|出典|根拠|JIS|ISO|規格|法令|基準|メーカー仕様|カタログ|定格|許容値|について教えて|について知りたい|とは何|とは？|とは|って何|って誰|ってどんな|誰ですか|何ですか|何者|どんな人|どんなもの|どういう仕組み|なぜ起き|どうして起き|いつ生まれ|いつ起き|何年に|何世紀|何歳|何人|いくら|何円|何キロ|何kg|何メートル|どこの国|どこにある|歴史を教えて|仕組みを教えて)/.test(t);
+ const factual=isFacilityExistenceQuestion(t)||freshness||isTimeSensitiveResultQuestion(t)||/(調べて|検索して|確認して|出典|根拠|JIS|ISO|規格|法令|基準|メーカー仕様|カタログ|定格|許容値|について教えて|について知りたい|とは何|とは？|とは|って何|って誰|ってどんな|誰ですか|何ですか|何者|どんな人|どんなもの|どういう仕組み|なぜ起き|どうして起き|いつ生まれ|いつ起き|何年に|何世紀|何歳|何人|いくら|何円|何キロ|何kg|何メートル|どこの国|どこにある|歴史を教えて|仕組みを教えて)/.test(t);
  const question=/[？?]$/.test(t)||/(教えて|知りたい|どう思う|なぜ|どうして|いつ|どこ|誰|何が|何を|どれ|どっち)/.test(t);
  const inheritedResearch=followup&&!!lastResearchTopic&&/(なぜ|どうして|詳しく|もっと|その後|いつ|どこ|誰|何)/.test(t);
  let type="conversation";
@@ -3075,6 +3090,25 @@ async function fetchTimeout(url,options={},ms=12000){
  }
 }
 
+async function googleNewsResearchSearch(query){
+ const info=window.NEMU_LIVING_INFO_1;
+ if(!info||typeof info.fetchFeed!=="function")return [];
+ const searchQuery=buildResearchSearchQuery(query);
+ const params=new URLSearchParams({q:searchQuery,hl:"ja",gl:"JP",ceid:"JP:ja"});
+ const feed={id:"google-research",name:"Google News検索結果",url:"https://news.google.com/rss/search?"+params.toString(),category:"general",edition:"JP"};
+ const items=await info.fetchFeed(feed,{limit:12,timeoutMs:15000});
+ const now=new Date().toISOString();
+ return (items||[]).slice(0,8).map(item=>({
+  title:String(item.title||"").trim(),
+  summary:String(item.summary||"").trim().slice(0,1800),
+  source:String(item.link||""),
+  sourceName:"Google News検索結果（記事配信元の一次性は個別確認）",
+  publishedAt:item.publishedAt||"",
+  retrievedAt:now,
+  verification:"single_source",
+  informationType:"news-search-result"
+ })).filter(item=>item.title&&/^https:\\/\\//i.test(item.source));
+}
 async function wikiSearch(query){
  const url=
   "https://ja.wikipedia.org/w/api.php?"+
@@ -3394,6 +3428,7 @@ async function researchUncached(query){
      Wikidataは補助索引であり、単独結果を独立検証済みとは扱わない。 */
   const scholarlyRequested=isScholarlyResearchQuery(q);
   const searchTasks=[wikiSearch(q),wikidataSearch(q)];
+  if(isTimeSensitiveResultQuestion(q))searchTasks.push(googleNewsResearchSearch(q));
   if(scholarlyRequested)searchTasks.push(openAlexSearch(q),crossrefSearch(q));
   const settled=await Promise.allSettled(searchTasks);
   const wikiResults=settled[0].status==="fulfilled"?settled[0].value:[];
@@ -3423,6 +3458,8 @@ async function researchUncached(query){
 
   let uniqueResults=[];
   const seen=new Set();
+  const liveNewsItems=settled[2]?.status==="fulfilled"?settled[2].value:[];
+  for(const item of liveNewsItems){const key=normalizeText(item.title);if(!key||seen.has(key))continue;seen.add(key);uniqueResults.push({...item,relevance:1});}
   for(const item of detailed){
    const key=normalizeText(item.title);
    if(!key||seen.has(key)||!item.summary)continue;
@@ -3432,8 +3469,10 @@ async function researchUncached(query){
 
   /* 技術・学術系の質問では、OpenAlexの抄録付き文献を別系統の参考資料として追加。
      文献索引の収録情報であり、原著本文を読んだ・独立検証済みとは扱わない。 */
-  const openAlexItems=settled[2]?.status==="fulfilled"?settled[2].value:[];
-  const crossrefItems=settled[3]?.status==="fulfilled"?settled[3].value:[];
+  const openAlexOffset=isTimeSensitiveResultQuestion(q)?3:2;
+  const crossrefOffset=openAlexOffset+1;
+  const openAlexItems=settled[openAlexOffset]?.status==="fulfilled"?settled[openAlexOffset].value:[];
+  const crossrefItems=settled[crossrefOffset]?.status==="fulfilled"?settled[crossrefOffset].value:[];
   const rankedOpenAlex=openAlexItems.map(item=>compareScholarlyMetadata(item,crossrefItems)).map(item=>({
    ...item,
    relevance:researchTitleScore(q,item.title,item.summary)
