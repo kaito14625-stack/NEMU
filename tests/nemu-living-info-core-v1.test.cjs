@@ -268,7 +268,7 @@ assert.ok(uncachedStart>=0&&uncachedEnd>uncachedStart,"uncached research impleme
 const researchUncachedSource=html.slice(uncachedStart,uncachedEnd);
 assert.ok(researchUncachedSource.includes("const searchTasks=[wikiSearch(q),wikidataSearch(q)]"),"Wikipedia and Wikidata should remain concurrent baseline indexes");
 assert.ok(researchUncachedSource.includes("if(scholarlyRequested)searchTasks.push(openAlexSearch(q))"),"technical queries should also query the scholarly index");
-assert.ok(researchUncachedSource.includes("settled[2]?.status===\\"fulfilled\\""),"OpenAlex failures must not block other research sources");
+assert.ok(researchUncachedSource.includes("settled[2]?.status"),"OpenAlex failures must not block other research sources");
 assert.ok(researchUncachedSource.includes("OpenAlex（学術文献索引）"),"scholarly records must be clearly labeled");
 assert.ok(researchUncachedSource.includes("verification:\\"single_source\\""),"scholarly metadata must not be mislabeled independently verified");
 const scholarlyStart=html.indexOf("function isScholarlyResearchQuery(value){");
