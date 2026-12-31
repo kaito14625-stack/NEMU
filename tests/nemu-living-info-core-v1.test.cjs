@@ -163,7 +163,7 @@ assert.ok(html.includes("公開日："), "source context should distinguish publ
 // Factual research should use Wikidata only as a clearly-labeled fallback,
 // never present its short entity description as independently verified fact.
 const researchStart=html.indexOf("async function research(query){");
-const researchEnd=html.indexOf("\\nfunction answerWithSources(items)",researchStart);
+const researchEnd=html.indexOf("\nfunction answerWithSources(items)",researchStart);
 assert.ok(researchStart>=0&&researchEnd>researchStart,"research fallback implementation should exist");
 const researchSource=html.slice(researchStart,researchEnd);
 assert.ok(researchSource.includes("Promise.allSettled([wikiSearch(q),wikidataSearch(q)])"),"Wikipedia and Wikidata indexes should be queried concurrently");
