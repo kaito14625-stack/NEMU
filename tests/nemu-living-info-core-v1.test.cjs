@@ -64,7 +64,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1059"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1060"), "TEST app version should be current");
 assert.ok(html.includes("const researchResultCache=new Map();"), "research results should use a bounded in-memory cache");
 assert.ok(html.includes("const RESEARCH_CACHE_TTL=5*60*1000;"), "research cache must have a short five-minute TTL");
 assert.ok(html.includes("const RESEARCH_CACHE_MAX=40;"), "research cache must have a bounded entry count");
@@ -86,6 +86,16 @@ assert.ok(knowledgeMergeSource.includes("Math.max(record.evidenceCount,oldEviden
 assert.ok(knowledgeMergeSource.includes("const evidenceSources=Array.isArray(item.evidenceSources)?item.evidenceSources:[]"),"multi-source verification must require explicit evidence URLs");
 assert.ok(knowledgeMergeSource.includes("evidenceHosts.add(u.hostname.toLowerCase())"),"multi-source verification must count distinct HTTPS hosts, not duplicate URLs");
 assert.ok(knowledgeMergeSource.includes("const independentlyVerified=verification===\"multi_source_verified\"&&evidenceCount>=2"),"self-reported evidence counts must not grant multi-source status");
+const evidenceHostStart=html.indexOf("function normalizeEvidenceHost(value){");
+const evidenceHostEnd=html.indexOf("\\nfunction saveKnowledge(item){",evidenceHostStart);
+assert.ok(evidenceHostStart>=0&&evidenceHostEnd>evidenceHostStart,"evidence host canonicalizer should exist");
+const evidenceHostSandbox={URL};
+vm.runInNewContext(html.slice(evidenceHostStart,evidenceHostEnd)+";this.normalize=normalizeEvidenceHost;",evidenceHostSandbox);
+assert.equal(evidenceHostSandbox.normalize("https://example.com/a"),"example.com");
+assert.equal(evidenceHostSandbox.normalize("https://www.example.com/b"),"example.com","www aliases must collapse to one evidence host");
+assert.equal(evidenceHostSandbox.normalize("http://example.net"),"","HTTP sources must not count as independent verified evidence");
+assert.equal(evidenceHostSandbox.normalize("javascript:alert(1)"),"","non-HTTPS schemes must never count as evidence");
+assert.ok(knowledgeMergeSource.includes("const host=normalizeEvidenceHost(value);"),"saved knowledge must use canonical HTTPS evidence hosts");
 assert.ok(html.includes("function syncVoiceOutputUI(){"), "voice output state should have one synchronized UI updater");
 assert.match(html, /voiceConversationMode=true;[\s\S]{0,180}voiceOn=true;[\s\S]{0,120}syncVoiceOutputUI\(\);/, "starting voice conversation should force voice output ON and synchronize its controls");
 assert.match(html, /voiceOn=false;[\s\S]{0,500}syncVoiceOutputUI\(\);/, "ending voice conversation should turn voice output OFF and synchronize its controls");
@@ -323,7 +333,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("<title>NEMU TEST · 3.1059</title>")&&html.includes("<footer>NEMU TEST · 3.1059</footer>"), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("<title>NEMU TEST · 3.1060</title>")&&html.includes("<footer>NEMU TEST · 3.1060</footer>"), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
