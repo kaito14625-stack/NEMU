@@ -3107,7 +3107,7 @@ async function googleNewsResearchSearch(query){
   retrievedAt:now,
   verification:"single_source",
   informationType:"news-search-result"
- })).filter(item=>item.title&&/^https:\/\/i.test(item.source));
+ })).filter(item=>{try{return !!item.title&&new URL(item.source).protocol==="https:";}catch(e){return false;}});
 }
 async function wikiSearch(query){
  const url=
