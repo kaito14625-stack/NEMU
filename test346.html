@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1052</title>
+<title>NEMU TEST · 3.1053</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1052</footer>
+<footer>NEMU TEST · 3.1053</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -3336,6 +3336,15 @@ function researchFreshnessLabel(value,now=Date.now()){
  return days+"日前に取得・古い情報の可能性";
 }
 
+function researchPublicationLabel(value,now=Date.now()){
+ const raw=String(value||"").trim();
+ if(!raw)return "公開日不明";
+ const stamp=Date.parse(raw);
+ if(!Number.isFinite(stamp))return "公開日不正・確認不能";
+ if(stamp>now+86400000)return "公開日が未来・要確認";
+ return "公開日："+new Date(stamp).toLocaleDateString("ja-JP");
+}
+
 function answerWithSources(items){
  if(!items?.length)return "";
 
@@ -3353,7 +3362,7 @@ function answerWithSources(items){
    :verification==="single_source"?"単一出典・独立照合なし"
    :verification==="name-and-location-match"?"地図データで名称・所在地を照合"
    :"検証状態未確認";
-  return `【参考資料${i+1}】${x.title}${x.publishedAt?"（公開日："+new Date(x.publishedAt).toLocaleDateString("ja-JP")+"）":""}\n${String(x.summary||"").slice(0,1100)}\n出典：${x.sourceName||"情報源不明"}（${trustLabel}）${sourceUrl?"\n出典URL："+sourceUrl:""}${x.retrievedAt?"\n取得日時："+new Date(x.retrievedAt).toLocaleString("ja-JP"):""}\n情報鮮度：${researchFreshnessLabel(x.retrievedAt)}`;
+  return `【参考資料${i+1}】${x.title}${researchPublicationLabel(x.publishedAt)}\n${String(x.summary||"").slice(0,1100)}\n出典：${x.sourceName||"情報源不明"}（${trustLabel}）${sourceUrl?"\n出典URL："+sourceUrl:""}${x.retrievedAt?"\n取得日時："+new Date(x.retrievedAt).toLocaleString("ja-JP"):""}\n情報鮮度：${researchFreshnessLabel(x.retrievedAt)}`;
  }).join("\n\n");
 }
 
