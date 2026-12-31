@@ -269,9 +269,10 @@ const uncachedEnd=html.indexOf("\n/* 同一クエリの同時実行",uncachedSta
 assert.ok(uncachedStart>=0&&uncachedEnd>uncachedStart,"uncached research implementation should remain available");
 const researchUncachedSource=html.slice(uncachedStart,uncachedEnd);
 assert.ok(researchUncachedSource.includes("const searchTasks=[wikiSearch(q),wikidataSearch(q)]"),"Wikipedia and Wikidata should remain concurrent baseline indexes");
-assert.ok(researchUncachedSource.includes("if(scholarlyRequested)searchTasks.push(openAlexSearch(q))"),"technical queries should also query the scholarly index");
-assert.ok(researchUncachedSource.includes("settled[2]?.status"),"OpenAlex failures must not block other research sources");
+assert.ok(researchUncachedSource.includes("if(scholarlyRequested)searchTasks.push(openAlexSearch(q),crossrefSearch(q))"),"technical queries should also query the scholarly index");
+assert.ok(researchUncachedSource.includes("settled[2]?.status")&&researchUncachedSource.includes("settled[3]?.status"),"OpenAlex failures must not block other research sources");
 assert.ok(html.includes("OpenAlex（学術文献索引）"),"scholarly records must be clearly labeled");
+assert.ok(html.includes("Crossref（書誌メタデータ索引）"),"Crossref records must be clearly labeled as bibliographic metadata");
 const openAlexStart=html.indexOf("async function openAlexSearch(query){");
 const openAlexEnd=html.indexOf("\nfunction prioritizeScholarlyEvidence",openAlexStart);
 assert.ok(openAlexStart>=0&&openAlexEnd>openAlexStart,"OpenAlex source adapter should exist");
