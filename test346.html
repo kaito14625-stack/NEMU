@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1048</title>
+<title>NEMU TEST · 3.1049</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1048</footer>
+<footer>NEMU TEST · 3.1049</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1048";
+const VERSION="3.1049";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2445,8 +2445,30 @@ function saveKnowledge(item){
 
  if(index>=0){
   const old=knowledge[index];
+  const oldVerification=String(old.verification||"");
+  const oldEvidence=Math.max(0,Math.min(20,Math.floor(Number(old.evidenceCount)||0)));
+  const oldStrength=oldVerification==="multi_source_verified"&&oldEvidence>=2?3
+   :oldVerification==="single_source"?2
+   :oldVerification==="user_supplied"?1:0;
+  const newStrength=record.verification==="multi_source_verified"&&record.evidenceCount>=2?3
+   :record.verification==="single_source"?2
+   :record.verification==="user_supplied"?1:0;
   if(record.summary.length<old.summary.length*.6)return false;
-  knowledge[index]={...old,...record};
+  /* 既存の複数出典確認済み知識を、弱い出典の再取得で格下げしない。
+     同等以下の根拠で要約を置き換える場合は、元の本文と取得時刻も保持する。 */
+  if(oldStrength>newStrength){
+   knowledge[index]={
+    ...old,
+    keywords:record.keywords||old.keywords,
+    updatedAt:date(),
+    learnedBy:record.learnedBy||old.learnedBy
+   };
+  }else{
+   knowledge[index]={
+    ...old,...record,
+    evidenceCount:newStrength>=oldStrength?Math.max(record.evidenceCount,oldEvidence):record.evidenceCount
+   };
+  }
  }else{
   knowledge.unshift(record);
  }
