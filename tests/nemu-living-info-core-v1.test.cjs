@@ -64,10 +64,22 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1070"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1071"), "TEST app version should be current");
 assert.ok(html.includes("const researchResultCache=new Map();"), "research results should use a bounded in-memory cache");
 assert.ok(html.includes("const RESEARCH_CACHE_TTL=5*60*1000;"), "research cache must have a short five-minute TTL");
 assert.ok(html.includes("function researchStaleCacheFallback(cached){"),"expired research cache should provide a controlled fallback when fresh retrieval fails");
+const currentRouteStart=html.indexOf("function isTimeSensitiveResultQuestion(value){");
+const currentRouteEnd=html.indexOf("\nfunction classifyIntent(text)",currentRouteStart);
+assert.ok(currentRouteStart>=0&&currentRouteEnd>currentRouteStart,"time-sensitive research classifier should exist");
+const currentRouteSandbox={Date};
+vm.runInNewContext(html.slice(currentRouteStart,currentRouteEnd)+";this.isTimeSensitiveResultQuestion=isTimeSensitiveResultQuestion;this.buildResearchSearchQuery=buildResearchSearchQuery;",currentRouteSandbox);
+assert.equal(currentRouteSandbox.isTimeSensitiveResultQuestion("2026年の流行語大賞は？"),true,"annual award questions must require current research");
+assert.equal(currentRouteSandbox.isTimeSensitiveResultQuestion("今年の年間大賞は何？"),true,"current-year award results must require research");
+assert.equal(currentRouteSandbox.isTimeSensitiveResultQuestion("今日はいい天気だね"),false,"ordinary conversation must not be routed to current-event search");
+assert.equal(currentRouteSandbox.buildResearchSearchQuery("2026年の流行語大賞は？"),"2026年 新語・流行語大賞 年間大賞 発表");
+assert.ok(html.includes("async function googleNewsResearchSearch(query){"),"time-sensitive fact lookup should use a live news search feed");
+assert.ok(html.includes("if(isTimeSensitiveResultQuestion(q))searchTasks.push(googleNewsResearchSearch(q));"),"time-sensitive questions must launch live search before answer generation");
+assert.ok(html.includes("Google News検索結果（記事配信元の一次性は個別確認）"),"news-index results must not be presented as independently verified primary sources");
 const staleStart=html.indexOf("function researchStaleCacheFallback(cached){");
 const staleEnd=html.indexOf("\nasync function researchUncached(query)",staleStart);
 assert.ok(staleStart>=0&&staleEnd>staleStart,"stale cache fallback helper should be isolated");
@@ -407,7 +419,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("<title>NEMU TEST · 3.1070</title>")&&html.includes("<footer>NEMU TEST · 3.1070</footer>"), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("<title>NEMU TEST · 3.1071</title>")&&html.includes("<footer>NEMU TEST · 3.1071</footer>"), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
