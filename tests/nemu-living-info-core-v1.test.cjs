@@ -464,7 +464,7 @@ assert.ok(html.includes('["尼崎","あまがさき"]'), "known place-name readi
 
 // OpenAlex runtime mapping tests: verify actual metadata transformation, not only source-code markers.
 const openAlexStartRuntime=html.indexOf("async function openAlexSearch(query){");
-const openAlexEndRuntime=html.indexOf("\\nfunction prioritizeScholarlyEvidence",openAlexStartRuntime);
+const openAlexEndRuntime=html.indexOf("\nfunction prioritizeScholarlyEvidence",openAlexStartRuntime);
 assert.ok(openAlexStartRuntime>=0&&openAlexEndRuntime>openAlexStartRuntime);
 const openAlexRuntimeSource=html.slice(openAlexStartRuntime,openAlexEndRuntime);
 (async()=>{
