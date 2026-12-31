@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1047</title>
+<title>NEMU TEST · 3.1048</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1047</footer>
+<footer>NEMU TEST · 3.1048</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1047";
+const VERSION="3.1048";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3195,7 +3195,7 @@ async function research(query){
  const q=cleanResearchQuery(query);
  if(!q)return [];
 
- $("searchStatus").textContent="関連性を確認しながら公開情報を調査しています…";
+ $("searchStatus").textContent="複数の公開情報索引を確認し、関連性を照合しています…";
 
  try{
   if(isFacilityExistenceQuestion(query)){
@@ -3203,8 +3203,13 @@ async function research(query){
    $("searchStatus").textContent=verified.verification==="name-and-location-match"?"施設名と所在地が地図データで一致しました。営業状況は別途確認が必要です。":"施設の実在は確認できていません。肯定的な断定は行いません。";
    return [verified];
   }
-  const results=await wikiSearch(q);
-  const ranked=results.map(item=>({
+
+  /* Wikipedia検索とWikidataのエンティティ検索を並列化。
+     Wikidataは補助索引であり、単独結果を独立検証済みとは扱わない。 */
+  const settled=await Promise.allSettled([wikiSearch(q),wikidataSearch(q)]);
+  const wikiResults=settled[0].status==="fulfilled"?settled[0].value:[];
+  const wikiFailure=settled[0].status==="rejected";
+  const ranked=wikiResults.map(item=>({
    ...item,
    relevance:researchTitleScore(q,item.title,item.snippet)
   })).filter(item=>item.relevance>=0.24)
@@ -3227,7 +3232,7 @@ async function research(query){
    }
   }));
 
-  const uniqueResults=[];
+  let uniqueResults=[];
   const seen=new Set();
   for(const item of detailed){
    const key=normalizeText(item.title);
@@ -3236,13 +3241,34 @@ async function research(query){
    uniqueResults.push({...item,verification:"single_source",informationType:"reference"});
   }
 
+  /* Wikipediaが利用できない、または関連本文が得られない場合のみWikidataを補助候補にする。
+     説明文は短いエンティティ概要であり、詳細な事実の裏付けには使わない。 */
+  if(!uniqueResults.length&&settled[1].status==="fulfilled"){
+   const candidates=settled[1].value.map(item=>({
+    ...item,
+    relevance:researchTitleScore(q,item.title,item.summary)
+   })).filter(item=>item.title&&item.summary&&item.relevance>=0.24)
+     .sort((a,b)=>b.relevance-a.relevance).slice(0,3);
+   uniqueResults=candidates.map(item=>({
+    title:item.title,
+    summary:String(item.summary).slice(0,700)+"（Wikidataのエンティティ説明。詳細情報の独立検証には未使用）",
+    source:item.source,
+    sourceName:"Wikidata（エンティティ索引・補助情報）",
+    retrievedAt:date(),
+    relevance:item.relevance,
+    verification:"single_source",
+    informationType:"entity-reference"
+   }));
+  }
+
   /* 一般の事実調査へニュース一覧を混ぜない。ニュースは明示依頼専用ルートで取得する。 */
   if(!uniqueResults.length){
-   $("searchStatus").textContent="関連する公開情報を確認できませんでした";
+   $("searchStatus").textContent=wikiFailure&&settled[1].status==="rejected"
+    ?"Wikipedia・Wikidataの両方に接続できず、公開情報を確認できませんでした"
+    :"関連する公開情報を確認できませんでした";
    return [];
   }
 
-  /* 関連性を通過した記事だけ保存。Wikidataの短い説明は事実根拠に混ぜない */
   uniqueResults.forEach(item=>{
    saveKnowledge({
     ...item,
@@ -3253,8 +3279,9 @@ async function research(query){
   });
 
   lastResearchTopic=q;
+  const usedWikidata=uniqueResults.some(item=>item.sourceName?.startsWith("Wikidata"));
   $("searchStatus").textContent=uniqueResults.length
-   ?`関連資料 ${uniqueResults.length}件 · 出典の独立確認は未実施`
+   ?`関連資料 ${uniqueResults.length}件 · ${usedWikidata?"Wikidata補助索引を使用・独立検証未実施":"出典の独立確認は未実施"}`
    :"関連する本文資料を取得できませんでした";
   return uniqueResults;
  }catch(e){
