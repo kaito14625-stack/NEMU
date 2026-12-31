@@ -64,7 +64,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1050"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1051"), "TEST app version should be current");
 const knowledgeMergeStart=html.indexOf("function saveKnowledge(item){");
 const knowledgeMergeEnd=html.indexOf("\nfunction renderKnowledge()",knowledgeMergeStart);
 assert.ok(knowledgeMergeStart>=0&&knowledgeMergeEnd>knowledgeMergeStart,"knowledge persistence implementation should exist");
@@ -73,6 +73,9 @@ assert.ok(knowledgeMergeSource.includes('oldVerification==="multi_source_verifie
 assert.ok(knowledgeMergeSource.includes("if(oldStrength>newStrength)"),"weaker evidence must not overwrite stronger saved knowledge");
 assert.ok(knowledgeMergeSource.includes("...old," )&&knowledgeMergeSource.includes("keywords:record.keywords||old.keywords"),"stronger saved knowledge content and source must be retained");
 assert.ok(knowledgeMergeSource.includes("Math.max(record.evidenceCount,oldEvidence)"),"evidence counts must not decrease on equal-or-stronger updates");
+assert.ok(knowledgeMergeSource.includes("const evidenceSources=Array.isArray(item.evidenceSources)?item.evidenceSources:[]"),"multi-source verification must require explicit evidence URLs");
+assert.ok(knowledgeMergeSource.includes("evidenceHosts.add(u.hostname.toLowerCase())"),"multi-source verification must count distinct HTTPS hosts, not duplicate URLs");
+assert.ok(knowledgeMergeSource.includes("const independentlyVerified=verification===\"multi_source_verified\"&&evidenceCount>=2"),"self-reported evidence counts must not grant multi-source status");
 assert.ok(html.includes("function syncVoiceOutputUI(){"), "voice output state should have one synchronized UI updater");
 assert.match(html, /voiceConversationMode=true;[\s\S]{0,180}voiceOn=true;[\s\S]{0,120}syncVoiceOutputUI\(\);/, "starting voice conversation should force voice output ON and synchronize its controls");
 assert.match(html, /voiceOn=false;[\s\S]{0,500}syncVoiceOutputUI\(\);/, "ending voice conversation should turn voice output OFF and synchronize its controls");
