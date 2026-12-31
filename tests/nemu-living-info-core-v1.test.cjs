@@ -541,5 +541,11 @@ const crossrefRuntimeSource=html.slice(crossrefStart,crossrefEnd);
  const mismatch=sandbox.compare({...base,title:"A different title"},records);
  assert.equal(mismatch.metadataCrossCheck,"bibliographic-difference");
  assert.equal(sandbox.compare({...base,doi:"10.0000/missing"},records).metadataCrossCheck,"crossref-no-match");
+ const partial=sandbox.compare({...base,publicationYear:null},records);
+ assert.equal(partial.metadataCrossCheck,"bibliographic-partial-match","missing publication year must not be reported as a full bibliographic match");
+ assert.equal(partial.metadataCrossCheckDetails.yearComparable,false);
+ const yearMismatch=sandbox.compare({...base,publicationYear:2024},records);
+ assert.equal(yearMismatch.metadataCrossCheck,"bibliographic-difference","different publication years must be flagged");
+
  console.log("NEMU Crossref runtime metadata tests passed");
 })().catch(error=>{console.error(error);process.exitCode=1;});
