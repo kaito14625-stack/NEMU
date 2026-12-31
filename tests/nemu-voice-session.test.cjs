@@ -167,3 +167,17 @@ test("NEMU起動時は保存済みウェイクワード設定にかかわらず�
   assert.match(html, /let wakeWordArmed=false;/);
   assert.match(html, /safeWrite\("nemu_wake_word_armed",false\)/);
 });
+
+test("確定した音声はonendの有無に依存せずトーク送信へ反映する",()=>{
+ assert.match(html,/function scheduleVoiceTranscriptCommit\(transcript\)/);
+ const commit=html.slice(html.indexOf("function scheduleVoiceTranscriptCommit"),html.indexOf("function shouldRestartVoiceSession"));
+ assert.match(commit,/input\.value=value/);
+ assert.match(commit,/setTimeout\(\(\)=>/);
+ assert.match(commit,/sendMessage\(\)/);
+ assert.match(commit,/pendingVoiceTranscript=value/);
+ assert.match(commit,/lastVoiceTranscriptCommitAt/);
+ const mic=html.slice(html.indexOf("function setupMic(){"),html.indexOf("DIARY \/ TASKS"));
+ const result=mic.slice(mic.indexOf("recognition.onresult=e=>"),mic.indexOf("recognition.onerror=e=>"));
+ assert.match(result,/scheduleVoiceTranscriptCommit\(finalTranscript\)/);
+ assert.doesNotMatch(result,/input\.value=finalTranscript/);
+});
