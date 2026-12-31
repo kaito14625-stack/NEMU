@@ -64,7 +64,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1053"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1054"), "TEST app version should be current");
 const knowledgeMergeStart=html.indexOf("function saveKnowledge(item){");
 const knowledgeMergeEnd=html.indexOf("\nfunction renderKnowledge()",knowledgeMergeStart);
 assert.ok(knowledgeMergeStart>=0&&knowledgeMergeEnd>knowledgeMergeStart,"knowledge persistence implementation should exist");
@@ -179,6 +179,26 @@ assert.ok(sourceAnswer.includes("複数出典で照合済み"),"source context s
 assert.ok(sourceAnswer.includes("単一出典・独立照合なし"),"source context should label single-source information accurately");
 assert.ok(sourceAnswer.includes('parsed.protocol==="https:"'),"source URLs must be restricted to HTTPS");
 assert.ok(sourceAnswer.includes("取得日時："),"source context should include retrieval timestamps");
+
+assert.ok(html.includes("function researchSourceDifferenceLabel(items)"),"source description differences must be conservatively detected");
+const differenceStart=html.indexOf("function researchSourceDifferenceLabel(items){");
+const differenceEnd=html.indexOf("\\nfunction answerWithSources(items)",differenceStart);
+assert.ok(differenceStart>=0&&differenceEnd>differenceStart);
+const differenceSandbox={window:{},URL};
+vm.runInNewContext(html.slice(differenceStart,differenceEnd)+"window.label=researchSourceDifferenceLabel;",differenceSandbox);
+assert.equal(differenceSandbox.window.label([
+ {title:"同じ資料",summary:"内容はAです",source:"https://one.example/a"},
+ {title:"同じ資料",summary:"内容はBです",source:"https://two.example/b"}
+]),"同一題名の複数出典で記述差異あり・要照合（矛盾とは未確定）");
+assert.equal(differenceSandbox.window.label([
+ {title:"同じ資料",summary:"内容はAです",source:"https://one.example/a"},
+ {title:"同じ資料",summary:"内容はAです",source:"https://two.example/b"}
+]),"");
+assert.equal(differenceSandbox.window.label([
+ {title:"同じ資料",summary:"内容はAです",source:"https://one.example/a"},
+ {title:"同じ資料",summary:"内容はBです",source:"http://two.example/b"}
+]),"");
+assert.ok(html.includes("出典間の確認："),"AI source context must include conservative source-difference warnings");
 assert.ok(html.includes("function researchFreshnessLabel(value,now=Date.now())"),"research source freshness must be classified from retrieval time");
 assert.ok(sourceAnswer.includes("researchFreshnessLabel(x.retrievedAt)"),"AI source context must receive freshness warnings");
 assert.ok(html.includes("function researchPublicationLabel(value,now=Date.now())"),"publication date validation must be separate from retrieval freshness");
@@ -257,7 +277,7 @@ const proxyInfo = proxySandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(html.includes("【かんたん確認①】"), "weather instructions should be user-friendly");
 assert.ok(html.includes("【かんたん確認②】"), "news instructions should be user-friendly");
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
-assert.ok(html.includes("<title>NEMU TEST · 3.1053</title>")&&html.includes("<footer>NEMU TEST · 3.1053</footer>"), "NEMU TEST version should be synchronized");
+assert.ok(html.includes("<title>NEMU TEST · 3.1054</title>")&&html.includes("<footer>NEMU TEST · 3.1054</footer>"), "NEMU TEST version should be synchronized");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
