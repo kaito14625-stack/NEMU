@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1053</title>
+<title>NEMU TEST · 3.1054</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1053</footer>
+<footer>NEMU TEST · 3.1054</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -3343,6 +3343,26 @@ function researchPublicationLabel(value,now=Date.now()){
  if(!Number.isFinite(stamp))return "公開日不正・確認不能";
  if(stamp>now+86400000)return "公開日が未来・要確認";
  return "公開日："+new Date(stamp).toLocaleDateString("ja-JP");
+}
+
+function researchSourceDifferenceLabel(items){
+ if(!Array.isArray(items)||items.length<2)return "";
+ const groups=new Map();
+ for(const item of items){
+  const title=normalizeText(item?.title||"");
+  const summary=normalizeText(item?.summary||"");
+  let host="";
+  try{const url=new URL(String(item?.source||""));if(url.protocol==="https:")host=url.hostname.toLowerCase();}catch(e){}
+  if(!title||!summary||!host)continue;
+  if(!groups.has(title))groups.set(title,[]);
+  groups.get(title).push({host,summary});
+ }
+ for(const entries of groups.values()){
+  const hosts=new Set(entries.map(x=>x.host));
+  const summaries=new Set(entries.map(x=>x.summary));
+  if(hosts.size>=2&&summaries.size>=2)return "同一題名の複数出典で記述差異あり・要照合（矛盾とは未確定）";
+ }
+ return "";
 }
 
 function answerWithSources(items){
