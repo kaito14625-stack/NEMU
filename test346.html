@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1063</title>
+<title>NEMU TEST · 3.1064</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1063</footer>
+<footer>NEMU TEST · 3.1064</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1063";
+const VERSION="3.1064";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3128,23 +3128,35 @@ async function openAlexSearch(query){
  const url="https://api.openalex.org/works?"+new URLSearchParams({
   search:String(query||"").slice(0,180),
   "per-page":"8",
-  "select":"id,doi,title,publication_year,authorships,primary_location,abstract_inverted_index"
+  select:"id,doi,title,publication_year,publication_date,authorships,primary_location,abstract_inverted_index"
  });
  const res=await fetchTimeout(url,{},10000);
  if(!res.ok)throw Error("OpenAlex文献検索に失敗しました");
  const data=await res.json();
  return (data.results||[]).map(item=>{
   const title=String(item.title||"").trim();
-  const summary=reconstructOpenAlexAbstract(item.abstract_inverted_index);
+  const abstract=reconstructOpenAlexAbstract(item.abstract_inverted_index);
   const doi=String(item.doi||"").trim();
   const workId=String(item.id||"").trim();
+  const location=item.primary_location||{};
+  const venue=String(location.source?.display_name||"").trim();
+  const landing=String(location.landing_page_url||"").trim();
+  const source=/^https:\/\/doi\.org\//i.test(doi)?doi:/^https:\/\//i.test(landing)?landing:workId;
   const authors=(item.authorships||[]).slice(0,3).map(x=>x.author?.display_name).filter(Boolean).join("、");
   const year=Number(item.publication_year);
+  const publicationDate=String(item.publication_date||"").trim();
+  const publishedAt=/^\d{4}-\d{2}-\d{2}$/.test(publicationDate)&&Number.isFinite(Date.parse(publicationDate))?publicationDate:"";
+  const yearLabel=item.publication_year?("（出版年："+item.publication_year+"年）"):"";
+  const venueLabel=venue?("掲載誌："+venue+"。"):"";
+  const authorLabel=authors?("著者："+authors+"。"):"";
   return {
-   title,summary,
-   source:/^https:\/\/doi\.org\//i.test(doi)?doi:workId,
+   title,
+   summary:(yearLabel+venueLabel+authorLabel+abstract).slice(0,3000),
+   source,
    sourceName:"OpenAlex（学術文献索引）",
    publicationYear:Number.isInteger(year)&&year>=1800&&year<=new Date().getFullYear()+1?year:null,
+   publishedAt,
+   venue,
    authors,
    retrievedAt:date(),
    verification:"single_source",
@@ -3152,7 +3164,6 @@ async function openAlexSearch(query){
   };
  }).filter(item=>item.title&&item.summary&&/^https:\/\//i.test(item.source));
 }
-
 function prioritizeScholarlyEvidence(items,enabled){
  const list=Array.isArray(items)?items.slice():[];
  if(!enabled)return list;
