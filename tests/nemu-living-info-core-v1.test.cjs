@@ -509,3 +509,30 @@ const openAlexRuntimeSource=html.slice(openAlexStartRuntime,openAlexEndRuntime);
  assert.equal(records[1].verification,"single_source");
  console.log("NEMU OpenAlex runtime metadata tests passed");
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+/* Crossref runtime mapping and DOI-based bibliographic comparison. */
+const crossrefStart=html.indexOf("async function crossrefSearch(query){");
+const crossrefEnd=html.indexOf("async function openAlexSearch(query){",crossrefStart);
+assert.ok(crossrefStart>=0&&crossrefEnd>crossrefStart,"Crossref search and metadata comparison helpers must exist");
+const crossrefRuntimeSource=html.slice(crossrefStart,crossrefEnd);
+(async()=>{
+ const crossrefPayload={message:{items:[
+  {DOI:"10.1234/nemu-test",title:["Elevator rope fatigue study"],published:{"date-parts":[[2026,6,15]]},publisher:"Example Publisher","container-title":["Journal of Lift Engineering"],author:[{given:"A.",family:"Example"}],URL:"https://publisher.example/paper"},
+  {DOI:"10.9999/different",title:["Different paper"],published:{"date-parts":[[2025]]},publisher:"Other Publisher","container-title":["Other Journal"],author:[],URL:"https://publisher.example/other"}
+ ]}};
+ const sandbox={URLSearchParams,Date,fetchTimeout:async()=>({ok:true,json:async()=>crossrefPayload})};
+ vm.runInNewContext(crossrefRuntimeSource+";this.search=crossrefSearch;this.compare=compareScholarlyMetadata;",sandbox);
+ const records=await sandbox.search("elevator rope fatigue");
+ assert.equal(records.length,2);
+ assert.equal(records[0].doi,"10.1234/nemu-test");
+ assert.equal(records[0].publishedAt,"2026-06-15");
+ assert.equal(records[0].publisher,"Example Publisher");
+ const base={doi:"10.1234/nemu-test",title:"Elevator rope fatigue study",publicationYear:2026,source:"https://doi.org/10.1234/nemu-test"};
+ const matched=sandbox.compare(base,records);
+ assert.equal(matched.metadataCrossCheck,"bibliographic-match");
+ assert.equal(matched.metadataCrossCheckDetails.doiMatch,true);
+ const mismatch=sandbox.compare({...base,title:"A different title"},records);
+ assert.equal(mismatch.metadataCrossCheck,"bibliographic-difference");
+ assert.equal(sandbox.compare({...base,doi:"10.0000/missing"},records).metadataCrossCheck,"crossref-no-match");
+ console.log("NEMU Crossref runtime metadata tests passed");
+})().catch(error=>{console.error(error);process.exitCode=1;});
