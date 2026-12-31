@@ -3583,7 +3583,7 @@ function answerWithSources(items){
    :verification==="name-and-location-match"?"地図データで名称・所在地を照合"
    :"検証状態未確認";
   const metadataLabel=x.metadataCrossCheck==="bibliographic-match"?"書誌情報：DOI一致・題名／出版年一致（索引間照合）":x.metadataCrossCheck==="bibliographic-difference"?"書誌情報：索引間に差異あり・原資料確認が必要":x.metadataCrossCheck==="crossref-no-match"?"書誌情報：Crossrefで同一DOI未確認":"";
-  return `【参考資料${i+1}】${x.title}${researchPublicationLabel(x.publishedAt)}\n${metadataLabel?metadataLabel+"\\n":""}${differenceLabel?"出典間の確認："+differenceLabel+" ":""}${String(x.summary||"").slice(0,1100)}\n出典：${x.sourceName||"情報源不明"}（${trustLabel}）${sourceUrl?"\n出典URL："+sourceUrl:""}${x.retrievedAt?"\n取得日時："+new Date(x.retrievedAt).toLocaleString("ja-JP"):""}\n情報鮮度：${researchFreshnessLabel(x.retrievedAt)}`;
+  return `【参考資料${i+1}】${x.title}${researchPublicationLabel(x.publishedAt)}\n${metadataLabel?metadataLabel+"\n":""}${differenceLabel?"出典間の確認："+differenceLabel+" ":""}${String(x.summary||"").slice(0,1100)}\n出典：${x.sourceName||"情報源不明"}（${trustLabel}）${sourceUrl?"\n出典URL："+sourceUrl:""}${x.retrievedAt?"\n取得日時："+new Date(x.retrievedAt).toLocaleString("ja-JP"):""}\n情報鮮度：${researchFreshnessLabel(x.retrievedAt)}`;
  }).join("\n\n");
 }
 
