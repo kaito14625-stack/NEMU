@@ -3139,12 +3139,14 @@ async function crossrefSearch(query){
   const doi=String(item.DOI||"").trim().toLowerCase();
   const dateParts=item.published?.["date-parts"]?.[0]||[];
   const year=Number(dateParts[0]);
-  const month=Number(dateParts[1]||1);
-  const day=Number(dateParts[2]||1);
-  const publishedAt=Number.isInteger(year)&&year>=1800&&year<=new Date().getFullYear()+1
-   ?String(year).padStart(4,"0")+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0"):"";
+  const month=Number(dateParts[1]);
+  const day=Number(dateParts[2]);
+  const validYear=Number.isInteger(year)&&year>=1800&&year<=new Date().getFullYear()+1;
+  const validFullDate=validYear&&dateParts.length>=3&&Number.isInteger(month)&&month>=1&&month<=12&&Number.isInteger(day)&&day>=1&&day<=31&&new Date(Date.UTC(year,month-1,day)).getUTCDate()===day;
+  const publishedAt=validFullDate?String(year).padStart(4,"0")+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0"):"";
   return {
    title,doi,
+   publicationYear:validYear?year:null,
    source:doi?"https://doi.org/"+doi:String(item.URL||""),
    publisher:String(item.publisher||"").trim(),
    venue:String(item["container-title"]?.[0]||"").trim(),
@@ -3164,7 +3166,7 @@ function compareScholarlyMetadata(openAlex,crossref){
  const titleA=String(openAlex.title||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"");
  const titleB=String(match.title||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"");
  const yearA=Number(openAlex.publicationYear||0);
- const yearB=Number(String(match.publishedAt||"").slice(0,4));
+ const yearB=Number(match.publicationYear||String(match.publishedAt||"").slice(0,4));
  const titleMatch=!!titleA&&!!titleB&&titleA===titleB;
  const yearComparable=!!yearA&&!!yearB;
  const yearMatch=!yearComparable||yearA===yearB;
