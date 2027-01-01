@@ -68,7 +68,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1095"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1096"), "TEST app version should be current");
 assert.ok(html.includes('wikiSearchLanguage(term,"en")'), "general research should include an English encyclopedia fallback");
 assert.ok(html.includes('wikiSummaryLanguage(x.title,"en")'), "English encyclopedia candidates should be resolved to article summaries");
 assert.ok(html.includes("englishWikiBatches"), "general research should merge English encyclopedia evidence");
