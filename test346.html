@@ -3169,7 +3169,7 @@ async function googlePersonFactResearchSearch(subject){
    const u=new URL(source);
    const host=u.hostname.toLowerCase().replace(/^www\./,"");
    const key=host+"|"+normalizeText(title);
-   const body=normalizeText(title+" "+summary);
+   const body=normalizePersonName(title+" "+summary);
    if(u.protocol!=="https:"||!title||!body.includes(normalizeText(subject))||seen.has(key))continue;
    seen.add(key);
    out.push({title,summary,source,sourceName:publisher||host,publishedAt:row.publishedAt||"",retrievedAt:date(),verification:"single_source",informationType:"person-web-search",publisher:publisher||host,host});
@@ -3363,10 +3363,10 @@ async function wikidataPersonFactSearch(subject){
  const searchRes=await fetchTimeout("https://www.wikidata.org/w/api.php?"+params.toString());
  if(!searchRes.ok)throw Error("Wikidata人物検索HTTP "+searchRes.status);
  const search=await searchRes.json();
- const wanted=normalizeText(subject);
+ const wanted=normalizePersonName(subject);
  const exact=(search.search||[]).filter(x=>{
-  const label=normalizeText(x.label||"");
-  const aliases=Array.isArray(x.aliases)?x.aliases.map(a=>normalizeText(a.value||a)): [];
+  const label=normalizePersonName(x.label||"");
+  const aliases=Array.isArray(x.aliases)?x.aliases.map(a=>normalizePersonName(a.value||a)): [];
   return label===wanted||aliases.includes(wanted);
  });
  if(!exact.length)return [];
@@ -3380,7 +3380,7 @@ async function wikidataPersonFactSearch(subject){
   const label=entity.labels?.ja?.value||"";
   const description=entity.descriptions?.ja?.value||"";
   const searchHit=exact.find(x=>x.id===id);
-  const requestedNameMatch=normalizeText(label)===wanted||(Array.isArray(searchHit?.aliases)&&searchHit.aliases.some(a=>normalizeText(a.value||a)===wanted));
+  const requestedNameMatch=normalizePersonName(label)===wanted||(Array.isArray(searchHit?.aliases)&&searchHit.aliases.some(a=>normalizePersonName(a.value||a)===wanted));
   if(!requestedNameMatch)continue;
   const birth=entity.claims?.P569?.find(x=>x.mainsnak?.snaktype==="value")?.mainsnak?.datavalue?.value?.time||"";
   const match=String(birth).match(/^\+?(-?\d{1,6})-(\d{2})-(\d{2})T/);
@@ -4638,6 +4638,12 @@ function getNemuDiagnosticReply(text){
 }
 
 /* 年次賞の受賞結果は、検索資料から構造化抽出し、小型LLMの推測に委ねない。 */
+function normalizePersonName(value){
+ return String(value||"").normalize("NFKC").toLowerCase()
+  .replace(/(?:さん|氏|先生|様)$/,"")
+  .replace(/[\\s　・･.,，．·•‐‑‒–—−_「」『』（）()【】\\[\\]{}]/g,"")
+  .trim();
+}
 function parseQuestionFactRequest(query){
  let t=String(query||"").normalize("NFKC").replace(/[「」『』]/g,"").replace(/[？?。!！]+$/,"").trim();
  if(!t)return null;
@@ -4663,10 +4669,10 @@ function parseQuestionFactRequest(query){
 function buildQuestionFocusedFactReply(query,items){
  const request=parseQuestionFactRequest(query);if(!request)return "";
  const list=Array.isArray(items)?items:[];
- const subject=normalizeText(request.subject);
+ const subject=normalizePersonName(request.subject);
  const matching=list.filter(x=>{
-  const title=normalizeText(x.title||"");
-  const body=normalizeText(String(x.summary||"").replace(/<[^>]*>/g," "));
+  const title=normalizePersonName(x.title||"");
+  const body=normalizePersonName(String(x.summary||"").replace(/<[^>]*>/g," "));
   /* 構造化エンティティは概要文に人物名を含まないことがあるため、完全一致タイトルも同一人物の根拠として扱う。 */
   return title===subject||body.includes(subject)||(x.verification==="structured-entity-exact-name"&&x.requestedNameMatch===true);
  });
