@@ -461,3 +461,23 @@ test("天気の自然な言い回しも生活情報へ振り分ける",()=>{
  assert.equal(context.life("雨の日は好き？"),false);
  assert.equal(context.life("京都旅行で雨の日に行ける場所を提案して"),false);
 });
+
+test("根拠抽出は質問の依頼定型句を除き、対象・属性に関連する本文を優先する", () => {
+  const start = html.indexOf("function extractRelevantEvidencePassages(query,items,limit=10){");
+  const end = html.indexOf("\\nfunction parseQuestionFactRequest", start);
+  assert.ok(start >= 0 && end > start);
+  const vm = require("node:vm");
+  const context = {
+    window: { NEMU_QUESTION_UNDERSTANDING_1: { analyze: () => ({ subject: "量子コンピューター" }) } },
+    researchTitleScore: () => 0,
+    normalizeText: value => String(value || "").normalize("NFKC").toLowerCase().replace(/[\\s　]/g, "")
+  };
+  vm.runInNewContext(html.slice(start, end) + ";this.extract=extractRelevantEvidencePassages;", context);
+  const results = context.extract("量子コンピューターについて詳しく教えてください", [
+    { title: "量子コンピューターの原理", source: "https://example.jp/quantum", summary: "量子コンピューターは量子ビットを利用し、重ね合わせや量子もつれなどの性質を計算に活用する。これは従来型計算機とは異なる計算方式である。" },
+    { title: "一般的な案内", source: "https://example.jp/general", summary: "詳しく教えてくださいという依頼に対して、一般的な案内を説明します。問い合わせ先はこちらです。" }
+  ]);
+  assert.ok(results.length > 0);
+  assert.match(results[0].snippet, /量子ビット/);
+  assert.equal(results[0].subjectHit, true);
+});
