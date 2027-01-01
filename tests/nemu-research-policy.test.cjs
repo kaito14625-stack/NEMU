@@ -298,3 +298,16 @@ test("複合質問では求める行為を対象の属性より優先する", ()
   assert.equal(questionUnderstanding.analyze("軸受の疲労寿命は？").requestedAttribute,"duration");
   assert.equal(questionUnderstanding.analyze("この法律の施行日はいつ？").requestedAttribute,"release-date");
 });
+
+test("一般調査の資料順位は関連性に加えて出典種別と公開時期を補助評価する", () => {
+  const start=html.indexOf("function researchSourceQualityScore(item){");
+  const end=html.indexOf("function buildGeneralResearchQueryPlan(query){",start);
+  assert.ok(start>=0&&end>start);
+  const vm=require("node:vm"),context={URL,Date};
+  vm.runInNewContext(html.slice(start,end)+";this.quality=researchSourceQualityScore;this.fresh=researchFreshnessScore;",context);
+  assert.ok(context.quality({source:"https://www.mhlw.go.jp/example"})>context.quality({source:"https://random-blog.example/article"}));
+  assert.ok(context.quality({source:"https://www.iso.org/example"})>0);
+  assert.ok(context.quality({source:"https://ja.wikipedia.org/wiki/example"})>=0);
+  assert.ok(context.fresh({publishedAt:new Date().toISOString()})>context.fresh({publishedAt:"2020-01-01T00:00:00Z"}));
+  assert.equal(context.quality({source:"not-a-url"}),0);
+});
