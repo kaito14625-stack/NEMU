@@ -813,12 +813,13 @@ test("調査回答の属性値ゲートは価格根拠を回答から落とし�
  assert.equal(context.check("製品Aの価格は？","標準モデルは税込1,200円です。",evidence).ok,true);
 });
 
-test("一般的な定義質問には数値根拠ゲートを適用しない",()=>{
+test("定義質問でも直接根拠がなければ調査回答を合格にしない",()=>{
  const start=html.indexOf("function assessRequestedAnswerCoverage");
  const end=html.indexOf("\nfunction assessResponseQuality",start);
  const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({requestedAttribute:"definition"})}}};
  vm.runInNewContext(html.slice(start,end)+"\nthis.check=assessRequestedAnswerCoverage;",context);
- assert.equal(context.check("これは何？","資料では定義を確認できません。",[]).ok,true);
+ assert.equal(context.check("これは何？","資料では定義を確認できません。",[]).ok,false);
+ assert.equal(context.check("これは何？","資料の本文で定義を確認しました。",[{snippet:"これはAを指す定義です。"}]).ok,true);
 });
 
 test("要求属性の直接根拠がない価格質問は回答を合格にしない",()=>{
