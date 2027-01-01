@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1134</title>
+<title>NEMU TEST · 3.1135</title>
 <script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
@@ -869,7 +869,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1134</footer>
+<footer>NEMU TEST · 3.1135</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1530,7 +1530,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1134";
+const VERSION="3.1135";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -5272,8 +5272,20 @@ function extractRelevantEvidencePassages(query,items,limit=10){
  for(const item of (Array.isArray(items)?items:[])){
   const title=String(item?.title||"").trim(),body=String(item?.summary||"").replace(/<[^>]*>/g," ").replace(/&nbsp;/g," ").replace(/\s+/g," ").trim();
   if(!title||!body)continue;
-  const sentences=body.split(/(?<=[。！？.!?])\s*|(?<=；)\s*/).map(x=>x.trim()).filter(x=>x.length>=8);
-  for(const sentence of sentences){
+  const sentences=body.split(/(?<=[。！？.!?])\s*|(?<=；)\s*/).map(x=>x.trim()).filter(Boolean);
+  const passages=[];
+  for(let si=0;si<sentences.length;si++){
+   const sentence=sentences[si];
+   passages.push(sentence);
+   /* 数値や短い述語が前文の主語・属性を受ける場合、隣接文を一つの根拠単位として評価する。 */
+   if(si>0){
+    const previous=sentences[si-1];
+    const currentHasValue=/(?:\d|[０-９]|円|%|％|年|月|日|kg|mm|rpm)/i.test(sentence);
+    const previousHasAttribute=attributeTokens.some(token=>previous.toLowerCase().includes(String(token).toLowerCase()));
+    if(currentHasValue&&(previousHasAttribute||previous.length<28))passages.push(previous+sentence);
+   }
+  }
+  for(const sentence of passages){
    const norm=sentence.normalize("NFKC").toLowerCase(),compact=norm.replace(/[\s　]/g,"");
    const hits=tokens.filter(token=>norm.includes(token)).length;
    const tokenScore=hits/Math.max(1,Math.min(tokens.length,8));
