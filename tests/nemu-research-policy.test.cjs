@@ -122,6 +122,19 @@ test("一般調査の一次検索が弱い場合に対象語・属性を使っ�
  assert.ok(context.build({subject:"",queries:[]}).length===0);
 });
 
+test("同一発行元のサブドメインを独立した出典として重複計上しない",()=>{
+ const start=html.indexOf("function researchPublisherIdentity(item){");
+ const end=html.indexOf("\nfunction extractComparableResearchClaims",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={URL};
+ vm.runInNewContext(html.slice(start,end)+";this.identity=researchPublisherIdentity;",context);
+ assert.equal(context.identity({source:"https://news.example.com/a"}),"example.com");
+ assert.equal(context.identity({source:"https://www.example.com/b"}),"example.com");
+ assert.equal(context.identity({source:"https://docs.example.co.jp/c"}),"example.co.jp");
+ assert.equal(context.identity({source:"https://www.agency.gov.uk/d"}),"agency.gov.uk");
+ assert.equal(context.identity({source:"not a url"}),"");
+});
+
 test("一般調査の根拠充足度は検索件数ではなく独立出典と本文実質性で評価する",()=>{
  const start=html.indexOf("function assessResearchEvidenceCoverage(items,subject=\"\"){");
  const end=html.indexOf("\nfunction parseQuestionFactRequest",start);
