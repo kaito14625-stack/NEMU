@@ -69,3 +69,20 @@ test("調査資料のフォールバックは質問に関係する要点だけ�
   assert.ok(result.length <= 300, "answer must be concise");
   assert.doesNotMatch(result, /確認できた資料|出典：|情報源：|この記事では/);
 });
+
+test("人物属性質問は対象人物と要求項目だけを回答する", () => {
+  const start = html.indexOf("function parseQuestionFactRequest(query){");
+  const end = html.indexOf("\nfunction buildAwardResultReply", start);
+  assert.ok(start >= 0 && end > start, "question-focused fact resolver must exist");
+  const vm = require("node:vm");
+  const context = { URL, Date };
+  vm.runInNewContext("function normalizeText(v){return String(v||'').normalize('NFKC').toLowerCase().replace(/[^\\p{L}\\p{N}]/gu,'');}\\n" + html.slice(start, end) + ";this.parse=parseQuestionFactRequest;this.answer=buildQuestionFocusedFactReply;", context);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.parse("中島みゆきの生年月日は？"))), {subject:"中島みゆき",fact:"birthdate"});
+  const answer = context.answer("中島みゆきの生年月日は？", [
+    {title:"中島みゆき",summary:"中島 みゆき（なかじま みゆき、1952年2月23日 - ）は、日本のシンガーソングライター。",source:"https://ja.wikipedia.org/wiki/中島みゆき"}
+  ]);
+  assert.equal(answer, "中島みゆきの生年月日は1952年2月23日です。");
+  assert.equal(context.answer("中島みゆきの生年月日は？", [
+    {title:"みゆき (漫画)",summary:"『みゆき』は、あだち充による日本の漫画作品。",source:"https://ja.wikipedia.org/wiki/みゆき"}
+  ]), "");
+});
