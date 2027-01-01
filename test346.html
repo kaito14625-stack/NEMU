@@ -10492,7 +10492,8 @@ function init(){
     updateVoiceConversationUI();
     return;
    }
-   // 通常チャットではマイクを起動しない。音声会話ボタンから開始する。
+   // 通常チャットではマイクとウェイクワード待機を確実に停止する。
+   wakeWordListening=false;
    $("searchStatus").textContent="通常チャットではマイクを起動しません。「音声会話」ボタンで開始してください。";
    updateVoiceConversationUI();
   }catch(e){
