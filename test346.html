@@ -3700,7 +3700,7 @@ async function researchUncached(query){
     const answer=buildQuestionFocusedFactReply(query,personSources);
     if(answer){
      researchResultCache.set(cacheKey,{at:Date.now(),items:personSources});
-     $("searchStatus").textContent="人物名と生年月日の一致を複数の公開元で確認しました。";
+     $("searchStatus").textContent="人物名と生年月日を構造化データまたは公開プロフィールで照合しました。";
      return personSources;
     }
     if(personSources.length){
@@ -5045,7 +5045,7 @@ async function sendMessage(){
   /* 人物の生年月日・年齢は、検証済みの専用回答がない限りここで終了させる。
      検索資料・ローカルLLM・会話履歴から日付を補完させない。 */
   if(!reply&&decision.research&&parseQuestionFactRequest(text)){
-   reply="対象人物の生年月日を、独立した信頼できる資料で確認できませんでした。誤った日付を推測で回答しないため、今回は回答を保留します。";
+   reply="現在取得できた検索資料では、対象人物と生年月日の一致を確認できませんでした。検索範囲の限界があるため、誤った日付を推測せず回答を保留します。";
   }
 
   /* 外部確認が必要な質問で資料が取れない場合、モデルの記憶だけで事実を補完しない。 */
@@ -5104,7 +5104,7 @@ async function sendMessage(){
 
   /* 人物の生年月日・年齢質問では、検証済みの直接回答か短い確認不能回答だけを返す。検索資料一覧へのすり替わりを防ぐ。 */
   if(decision.research&&parseQuestionFactRequest(text)&&!(/生年月日は\d{4}年\d{1,2}月\d{1,2}日です。|は現在\d+歳です。|確認できませんでした|確認できなかった/.test(String(reply||"")))){
-   reply="対象人物の生年月日を確認できませんでした。誤った情報を避けるため、推測では回答しません。";
+   reply="現在取得できた資料では生年月日を確認できませんでした。未確認の情報を推測で回答しません。";
   }
 
   /* 返信を確定した時点でフラグを立て、後続処理の失敗で二重返信しない */
