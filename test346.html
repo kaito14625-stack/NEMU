@@ -3245,13 +3245,15 @@ async function googleGeneralResearchSearch(subjectOrPlan){
  const pageRows=pageBatches.flatMap((batch,index)=>{
   if(batch.status!=="fulfilled")return [];
   const searchRow=pageCandidates[index],page=batch.value,title=page.title&&page.title!==page.source?page.title:searchRow.title;
-  const summary=page.summary||searchRow.summary||"",relevance=researchTitleScore(subject,title,summary+" "+searchRow.title);
+  const pageSummary=String(page.summary||"").trim(),snippetSummary=String(searchRow.summary||"").trim();
+  const hasFullPageText=pageSummary.length>=120;
+  const summary=hasFullPageText?pageSummary:snippetSummary,relevance=researchTitleScore(subject,title,summary+" "+searchRow.title);
   if(relevance<0.10)return [];
-  return [{...page,title,summary:summary.slice(0,9000),relevance,searchProvider:searchRow.searchProvider,searchResultTitle:searchRow.title,verification:"single_source",informationType:"web-page-content"}];
+  return [{...page,title,summary:summary.slice(0,9000),relevance,searchProvider:searchRow.searchProvider,searchResultTitle:searchRow.title,searchQuery:String(searchRow.query||""),verification:hasFullPageText?"single_source":"search-snippet-only",informationType:hasFullPageText?"web-page-content":"search-result-snippet"}];
  });
  const rssMapped=rssRows.map(row=>{
   const title=String(row.title||"").trim(),summary=String(row.summary||"").trim().slice(0,2600),publisher=String(row.publisher||"").trim(),publisherUrl=String(row.publisherUrl||"").trim(),link=String(row.link||"").trim(),relevance=researchTitleScore(subject,title,summary),source=/^https:\/\//i.test(publisherUrl)?publisherUrl:link;
-  try{const u=new URL(source);if(u.protocol!=="https:"||!title||relevance<0.12)return null;const host=u.hostname.toLowerCase().replace(/^www\./,"");return {title,summary,source,sourceName:publisher||host,publishedAt:row.publishedAt||"",retrievedAt:date(),verification:"single_source",informationType:"general-web-search",publisher:publisher||host,host,relevance,searchProvider:row.searchProvider||"RSS search"};}catch(e){return null;}
+  try{const u=new URL(source);if(u.protocol!=="https:"||!title||relevance<0.12)return null;const host=u.hostname.toLowerCase().replace(/^www\./,"");return {title,summary,source,sourceName:publisher||host,publishedAt:row.publishedAt||"",retrievedAt:date(),verification:"search-snippet-only",informationType:"search-result-snippet",publisher:publisher||host,host,relevance,searchProvider:row.searchProvider||"RSS search",searchQuery:String(row.query||"")};}catch(e){return null;}
  }).filter(Boolean);
  const merged=[...pageRows,...rssMapped],seen=new Set(),out=[];
  for(const item of merged){const key=(item.host||(()=>{try{return new URL(item.source).hostname}catch(e){return ""}})())+"|"+normalizeText(item.title);if(!item.title||seen.has(key))continue;seen.add(key);out.push(item);}
@@ -5138,6 +5140,8 @@ function assessResearchEvidenceCoverage(items,subject=""){
   const relevance=Number(item?.relevance)||researchTitleScore(subject,item?.title,item?.summary);
   if(relevance<.2)continue;
   relevantCount++;
+  /* 検索結果の短い抜粋は候補発見用であり、本文を読んだ独立した根拠として数えない。 */
+  if(item?.verification==="search-snippet-only"||item?.informationType==="search-result-snippet")continue;
   const body=String(item?.summary||"").replace(/<[^>]*>/g," ").trim();
   if(body.length<100)continue;
   substantiveCount++;
