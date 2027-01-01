@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1121</title>
+<title>NEMU TEST · 3.1122</title>
 <script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
@@ -869,7 +869,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1121</footer>
+<footer>NEMU TEST · 3.1122</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1530,7 +1530,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1121";
+const VERSION="3.1122";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -5163,6 +5163,35 @@ function extractRelevantEvidencePassages(query,items,limit=10){
  const original=String(query||"").normalize("NFKC").toLowerCase();
  const semantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||{};
  const subject=String(semantic.subject||"").normalize("NFKC").toLowerCase().replace(/[\s　]/g,"");
+ const attribute=String(semantic.requestedAttribute||semantic.attribute||"general").toLowerCase();
+ const attributeCues={
+  birthdate:["生年月日","誕生日","生まれ","born","date of birth"],
+  age:["年齢","何歳","歳","age"],
+  origin:["出身","出身地","生まれ","origin","born in"],
+  price:["価格","料金","値段","費用","price","cost"],
+  location:["所在地","住所","場所","address","located"],
+  "release-date":["発売日","公開日","開始日","施行日","release date"],
+  specification:["仕様","定格","スペック","specification","rated"],
+  performance:["性能","能力","効率","performance","output"],
+  duration:["寿命","耐用年数","期間","duration","service life"],
+  capacity:["容量","定員","荷重","積載量","capacity","maximum load"],
+  safety:["安全性","危険性","リスク","safety","risk"],
+  material:["材質","材料","素材","material"],
+  author:["作者","著者","作詞","作曲","author","written by"],
+  award:["受賞","大賞","優勝","winner","award"],
+  definition:["定義","とは","defined as","refers to"],
+  meaning:["意味","語源","由来","meaning","etymology"],
+  cause:["原因","理由","要因","cause","because"],
+  mechanism:["仕組み","原理","動作","mechanism","principle"],
+  history:["歴史","沿革","設立","創業","history","founded"],
+  result:["結果","成績","記録","result","outcome"],
+  standard:["規格","法令","基準","standard","regulation"],
+  hours:["営業時間","営業","opening hours"],
+  statistics:["統計","割合","確率","人口","statistics","percentage"],
+  method:["方法","手順","やり方","手法","method","procedure"],
+  comparison:["違い","比較","difference","compared with"]
+ };
+ const attributeTokens=attributeCues[attribute]||[];
  /* 「について教えてください」などの依頼定型句を除き、対象・属性語を優先する。 */
  const q=original
   .replace(/(?:について|に関して)?(?:詳しく|簡単に|具体的に)?(?:教えて(?:ください|下さい)?|説明して(?:ください|下さい)?|知りたい|調べて(?:ください|下さい)?|検索して(?:ください|下さい)?)/g," ")
@@ -5188,7 +5217,9 @@ function extractRelevantEvidencePassages(query,items,limit=10){
    const tokenScore=hits/Math.max(1,Math.min(tokens.length,8));
    const subjectHit=!!subject&&compact.includes(subject);
    const titleScore=researchTitleScore(String(semantic.subject||query),title,sentence);
-   const score=tokenScore*.58+titleScore*.22+(subjectHit?.14:0);
+   const attributeHits=attributeTokens.filter(token=>compact.includes(String(token).toLowerCase().replace(/[\s　]/g,""))).length;
+   const attributeScore=attributeHits?Math.min(.18,.06*attributeHits):0;
+   const score=tokenScore*.48+titleScore*.20+(subjectHit?.14:0)+attributeScore;
    if(score<.10)continue;
    rows.push({title,snippet:sentence.slice(0,900),source:String(item.source||""),sourceName:String(item.sourceName||""),score,subjectHit,verification:String(item.verification||"unverified")});
   }
