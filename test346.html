@@ -2849,12 +2849,14 @@ const LLM={
   const requestedEvidenceContext=requestedEvidence.length
    ?"\n【質問属性に直接関係する本文候補】\n"+requestedEvidence.map((x,i)=>"候補"+(i+1)+"："+x.snippet+"\n資料："+x.title+"\n出典："+(x.source||"不明")+"\n対象一致："+(x.identityMatch?"本文または見出しで一致":"関連性のみ")+"\n検証状態："+x.verification).join("\n\n")+"\n候補文に質問対象・属性・値が明記されているかを再確認し、単なるキーワード一致を回答根拠にしない。"
    :"\n【質問属性の直接根拠】該当する本文記述を抽出できていない。資料の見出しだけから値を推測しない。";
-  const sourceContext=sources.slice(0,4).map((item,i)=>{
+  const sourceContext=sources.slice(0,6).map((item,i)=>{
    const freshness=knowledgeFreshnessLabel(item,text);
    const verification=knowledgeVerificationLabel(item);
    const conflictNote=item.evidenceConflict?"\n【資料間の不一致警告】同一論点の別出典間で日付・数値の不一致候補を検出。どちらが正しいか自動判定せず、断定を避ける。検出件数："+String(item.evidenceConflictCount||0):"";
-   return "【資料"+(i+1)+"】"+item.title+"\n"+String(item.summary||"").slice(0,850)+"\n出典："+(item.source||"不明")+"\n根拠状態："+verification+(freshness?"\n"+freshness:"")+conflictNote;
+   return "【資料"+(i+1)+"】"+item.title+"\n"+String(item.summary||"").slice(0,3600)+"\n出典："+(item.source||"不明")+"\n根拠状態："+verification+(freshness?"\n"+freshness:"")+conflictNote;
   }).join("\n\n")+(sources.length?"\n\n【根拠充足度】"+sourceCoverage.level+"。独立した実質的出典："+sourceCoverage.independentSourceCount+"件、参考索引："+sourceCoverage.referenceSourceCount+"件。出典の件数や百科事典の説明だけで事実確認済みと判定しない。":"");
+  const relevantPassages=extractRelevantEvidencePassages(text,sources,12);
+  const relevantPassageContext=relevantPassages.length?"\n【質問に関連する本文の抜粋（質問との関連度順）】\n"+relevantPassages.map((x,i)=>"候補"+(i+1)+"："+x.snippet+"\n資料："+x.title+"\n出典："+x.source+"\n対象一致："+(x.subjectHit?"対象名を本文で確認":"関連語の一致")+"\n根拠状態："+x.verification).join("\n\n")+"\nこの抜粋群から、質問が求める対象・属性・結論を特定する。質問に直接答える一文を先頭に置き、根拠が薄い箇所は断定しない。":"\n【質問関連本文】関連する本文抜粋を抽出できていない。タイトルだけから答えを作らない。";
 
   /* 雑談では意図分類・経験検索・知識検索を重ねず、直近の会話を優先する */
   const casualSystem="あなたはNEMU。ユーザーと毎日話す、日本語の会話パートナーです。\n"+
@@ -2918,7 +2920,7 @@ const LLM={
   const responseSelfCheckContext=buildResponseSelfCheckContext(text,conversationContext.intent||{});
   const factualIntegrityContext="【事実性・根拠の最優先ルール】実在・所在地・営業状況・料金・交通・時刻・制度・ニュースなど、現実世界の事実を回答する際は、会話履歴やモデルの記憶だけを根拠に新しい事実を作らない。取得した情報と推測を明確に分け、出典・確認時点・対象地域を保持する。確認できない場合は「確認できていない」と伝え、存在しない・存在すると断定しない。ユーザーの過去の発言は事実の証拠ではなく、誤りを指摘されたら防御せず訂正し、確認済みの根拠を優先する。旅行では施設名の取り違え、同名施設、地名の混同、古い営業時間・運賃・運行時刻を特に警戒する。";
   const questionEvidencePolicy=semanticUnderstanding?.mustAbstainIfUnverified?"【質問単位の証拠必須ルール】この質問は外部事実の確認が必要です。取得資料に直接書かれていない事実をモデルの記憶・一般常識・推測で補ってはいけません。対象の同一性、質問された属性、資料の日付、情報源の独立性を確認してください。根拠が不十分または矛盾する場合は、確認できないと短く答えてください。資料を取得したこと自体を、質問への回答を確認できた証拠として扱わないでください。\\n":"";
-  const system=(casual?casualSystem:factualSystem)+"\\n"+factualIntegrityContext+"\\n"+questionEvidencePolicy+(specialistSkillContext?"\\n"+specialistSkillContext:"")+(livingPlanContext?"\\n"+livingPlanContext:"")+(cognitivePlanContext?"\\n"+cognitivePlanContext:"")+(cognitiveQualityContext?"\\n"+cognitiveQualityContext:"")+(feedbackLearningContext?"\\n"+feedbackLearningContext:"")+(adaptiveLearningContext?"\\n"+adaptiveLearningContext:"")+(knowledgeLedgerContext?"\\n"+knowledgeLedgerContext:"")+(responseSelfCheckContext?"\\n"+responseSelfCheckContext:"")+(engineeringContext?"\\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\\n"+engineeringContext:"")+(structuredTaskContext?"\\n"+structuredTaskContext:"");
+  const system=(casual?casualSystem:factualSystem)+"\\n"+factualIntegrityContext+"\\n"+questionEvidencePolicy+(relevantPassageContext?"\\n"+relevantPassageContext:"")+(specialistSkillContext?"\\n"+specialistSkillContext:"")+(livingPlanContext?"\\n"+livingPlanContext:"")+(cognitivePlanContext?"\\n"+cognitivePlanContext:"")+(cognitiveQualityContext?"\\n"+cognitiveQualityContext:"")+(feedbackLearningContext?"\\n"+feedbackLearningContext:"")+(adaptiveLearningContext?"\\n"+adaptiveLearningContext:"")+(knowledgeLedgerContext?"\\n"+knowledgeLedgerContext:"")+(responseSelfCheckContext?"\\n"+responseSelfCheckContext:"")+(engineeringContext?"\\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\\n"+engineeringContext:"")+(structuredTaskContext?"\\n"+structuredTaskContext:"");
   const messages=[
    {role:"system",content:system},
    ...recent,
@@ -2943,7 +2945,7 @@ const LLM={
     "回答案を提示資料と照合し、資料にない数値・固有名詞・因果関係を削除してください。\n"+
     "単一資料しかない場合はその限界を明示してください。\n"+
     "最終回答だけを自然な日本語で出力してください。";
-   const auditInput="【質問】\n"+text+"\n\n【資料】\n"+sourceContext+"\n\n【回答案】\n"+clean;
+   const auditInput="【質問】\n"+text+"\n\n【資料本文と質問関連抜粋】\n"+sourceContext+"\n"+relevantPassageContext+"\n\n【回答案】\n"+clean+"\n\n監査指示：質問の要求項目に直接答えているかを最優先で確認する。資料にある回答候補を見落とさず、関係のない説明や検索過程を削る。質問と無関係な資料の記述を回答に混ぜない。";
    const audited=lastGenerationWasGpuFailure?null:await this.generate([
     {role:"system",content:auditSystem},
     {role:"user",content:auditInput}
@@ -5149,6 +5151,34 @@ function extractRequestedAttributeEvidence(query,items){
  }
  return out;
 }
+/* 質問文と検索本文を文単位で照合し、属性ラベルの固定辞書に依存せず関連箇所を抽出する。 */
+function extractRelevantEvidencePassages(query,items,limit=10){
+ const q=String(query||"").normalize("NFKC").toLowerCase();
+ const semantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||{};
+ const subject=String(semantic.subject||"").normalize("NFKC").toLowerCase().replace(/[\s　]/g,"");
+ const stop=new Set(["について","教えて","ください","知りたい","調べて","検索して","何ですか","とは","ですか","お願い","please","tell","about","what","when","where","who","which"]);
+ const tokens=[...new Set(q.split(/[^\p{L}\p{N}]+/u).concat(q.match(/[\p{L}\p{N}]{2,}/gu)||[]).map(x=>x.trim()).filter(x=>x.length>=2&&!stop.has(x)))].slice(0,24);
+ const rows=[];
+ for(const item of (Array.isArray(items)?items:[])){
+  const title=String(item?.title||"").trim(),body=String(item?.summary||"").replace(/<[^>]*>/g," ").replace(/&nbsp;/g," ").replace(/\s+/g," ").trim();
+  if(!title||!body)continue;
+  const sentences=body.split(/(?<=[。！？.!?])\s*|(?<=；)\s*/).map(x=>x.trim()).filter(x=>x.length>=24);
+  for(const sentence of sentences){
+   const norm=sentence.normalize("NFKC").toLowerCase(),compact=norm.replace(/[\s　]/g,"");
+   const hits=tokens.filter(token=>norm.includes(token)).length;
+   const tokenScore=hits/Math.max(1,Math.min(tokens.length,8));
+   const subjectHit=!!subject&&compact.includes(subject);
+   const titleScore=researchTitleScore(String(semantic.subject||query),title,sentence);
+   const score=tokenScore*.58+titleScore*.22+(subjectHit?.14:0);
+   if(score<.10)continue;
+   rows.push({title,snippet:sentence.slice(0,900),source:String(item.source||""),sourceName:String(item.sourceName||""),score,subjectHit,verification:String(item.verification||"unverified")});
+  }
+ }
+ const unique=new Map();rows.sort((a,b)=>b.score-a.score);
+ for(const row of rows){const key=normalizeText(row.snippet)+"|"+row.source;if(!unique.has(key))unique.set(key,row);if(unique.size>=Math.max(1,limit))break;}
+ return [...unique.values()];
+}
+
 function parseQuestionFactRequest(query){
  let t=String(query||"").normalize("NFKC").replace(/[「」『』]/g,"").replace(/[？?。!！]+$/,"").trim();
  if(!t)return null;
@@ -5317,7 +5347,8 @@ async function sendMessage(){
   });
   casualConversation=isCasualConversation(text,[]);
   requiresExternalResearch=classifyIntent(text).research;
-  input.value="";
+  /* 送信対象を確定した直後に入力欄を空にする。検索・生成中に新しく入力された文章は触らない。 */
+  if(input.value.trim()===text)input.value="";
   resizeChatInput();
   pauseSelfLearning();
 
