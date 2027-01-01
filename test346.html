@@ -5236,10 +5236,19 @@ function extractRelevantEvidencePassages(query,items,limit=10){
   if(existing){
    const refs=existing.corroboratingSources||(existing.corroboratingSources=[{title:existing.title,source:existing.source,sourceName:existing.sourceName}]);
    if(row.source&&!refs.some(ref=>ref.source===row.source))refs.push({title:row.title,source:row.source,sourceName:row.sourceName});
-   existing.corroborationCount=refs.length;
+   const publisherKey=ref=>{
+    const named=String(ref.sourceName||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"").trim();
+    if(named)return "publisher:"+named;
+    try{return "host:"+new URL(ref.source).hostname.replace(/^www\\./i,"").toLowerCase();}catch(e){return "source:"+String(ref.source||"");}
+   };
+   existing.sourceUrlCount=refs.length;
+   existing.independentPublisherCount=new Set(refs.map(publisherKey)).size;
+   existing.corroborationCount=existing.independentPublisherCount;
    continue;
   }
   row.corroboratingSources=[{title:row.title,source:row.source,sourceName:row.sourceName}];
+  row.sourceUrlCount=row.source?1:0;
+  row.independentPublisherCount=1;
   row.corroborationCount=1;
   if(unique.size>=Math.max(1,limit))continue;
   unique.set(key,row);
