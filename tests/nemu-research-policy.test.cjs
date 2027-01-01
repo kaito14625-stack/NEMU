@@ -284,6 +284,7 @@ test("文章変換・計算・感想は外部事実検索へ誤分類しない",
   assert.ok(questionUnderstanding.selfTest().every(x => x.ok));
 });
 
+test("質問属性抽出テストは出典のない断片を根拠として採用しない",()=>{ assert.ok(html.includes("該当する本文記述を抽出できていない")); });
 test("質問属性に対応する本文証拠だけを出典付きで抽出し、見出しだけの一致を除外する",()=>{
  const start=html.indexOf("function extractRequestedAttributeEvidence");
  const end=html.indexOf("function parseQuestionFactRequest",start);
