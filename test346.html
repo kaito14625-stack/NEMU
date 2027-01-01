@@ -4837,8 +4837,8 @@ function extractComparableResearchClaims(item){
   /((?:18|19|20)\d{2})[-/](\d{1,2})[-/](\d{1,2})/g
  ];
  for(const re of datePatterns){let m;while((m=re.exec(body))&&claims.length<12){const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]);const dt=new Date(Date.UTC(y,mo-1,d));if(dt.getUTCFullYear()===y&&dt.getUTCMonth()===mo-1&&dt.getUTCDate()===d)claims.push({type:"date",value:y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0")});}}
- const numberRe=/(?:約|およそ)?\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*(km\/h|km|mm|cm|m|kg|t|kW|MW|円|人|件|％|%|年|か月|ヶ月|日|時間|倍)/gi;
- let n;while((n=numberRe.exec(body))&&claims.length<24)claims.push({type:"quantity",value:n[1].replace(/,/g,"")+" "+n[2].toLowerCase()});
+ const numberRe=/(価格|金額|人数|容量|速度|出力|最大出力|重量|質量|寸法|長さ|高さ|期間|耐用年数|効率|温度|圧力|回転速度|荷重|定員|面積|売上|人口)[^。\n]{0,18}?(\d+(?:,\d{3})*(?:\.\d+)?)\s*(km\/h|km|mm|cm|m|kg|t|kW|MW|円|人|件|％|%|年|か月|ヶ月|日|時間|倍)/gi;
+ let n;while((n=numberRe.exec(body))&&claims.length<24)claims.push({type:"quantity",value:n[1].toLowerCase()+"|"+n[2].replace(/,/g,"")+" "+n[3].toLowerCase()});
  return [...new Map(claims.map(x=>[x.type+"|"+x.value,x])).values()];
 }
 function analyzeResearchEvidenceAgreement(items){
