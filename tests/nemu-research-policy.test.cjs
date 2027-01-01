@@ -627,3 +627,16 @@ test("質問属性に応じて一次資料・独立照合資料・参考資料�
  const unknown=context.strategy("unmapped");
  assert.ok(unknown.primary&&unknown.corroboration&&unknown.reference);
 });
+
+
+test("質問属性に一致した直接根拠候補を回答生成と最終監査の両方へ渡す",()=>{
+ const systemStart=html.indexOf("const system=(casual?casualSystem:factualSystem)");
+ const systemEnd=html.indexOf("const messages=[",systemStart);
+ assert.ok(systemStart>=0&&systemEnd>systemStart);
+ const system=html.slice(systemStart,systemEnd);
+ assert.match(system,/requestedEvidenceContext\?"\\n"\+requestedEvidenceContext/);
+ const auditStart=html.indexOf("const auditInput=");
+ const auditEnd=html.indexOf(";",auditStart);
+ assert.ok(auditStart>=0&&auditEnd>auditStart);
+ assert.match(html.slice(auditStart,auditEnd),/requestedEvidenceContext/);
+});
