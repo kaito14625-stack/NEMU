@@ -5010,8 +5010,8 @@ function analyzeResearchEvidenceAgreement(items,query=""){
   const semantic=typeof window!=="undefined"?(window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||{}):{};
   const subject=String(semantic.subject||"").normalize("NFKC").toLowerCase().replace(/[\s　]/g,"");
   if(subject){
-   const bodyA=String(a.summary||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"");
-   const bodyB=String(b.summary||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"");
+   const bodyA=String(a.summary||"").normalize("NFKC").toLowerCase().replace(/[\s　]/g,"");
+   const bodyB=String(b.summary||"").normalize("NFKC").toLowerCase().replace(/[\s　]/g,"");
    const exactA=bodyA.includes(subject)||((a.verification==="structured-entity-exact-label"||a.verification==="structured-entity-exact-name")&&a.requestedNameMatch===true);
    const exactB=bodyB.includes(subject)||((b.verification==="structured-entity-exact-label"||b.verification==="structured-entity-exact-name")&&b.requestedNameMatch===true);
    if(!exactA||!exactB)continue;
