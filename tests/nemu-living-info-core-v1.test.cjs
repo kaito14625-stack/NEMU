@@ -13,7 +13,7 @@ assert.match(attempts[1].url,/api\.allorigins\.win/);
 assert.match(attempts[2].url,/corsproxy\.io/);
 assert.equal(attempts[3].url,"https://example.com/feed.xml");
 assert.throws(()=>info.buildFetchAttempts({url:"http://example.com/feed.xml"}),/HTTPS/);
-assert.equal(info.version, "1.4.0");
+assert.equal(info.version, "1.5.0");
 const xml = '<?xml version="1.0"?><rss><channel>' +
 '<item><title>大雨警報 避難情報を確認</title><description>自治体が避難情報を発表</description><link>https://example.jp/a</link><pubDate>Tue, 30 Dec 2026 09:00:00 +0900</pubDate></item>' +
 '<item><title>新しい科学技術の研究</title><description><![CDATA[新技術の発表]]></description><link>https://example.jp/b</link><pubDate>Tue, 30 Dec 2026 08:00:00 +0900</pubDate></item>' +
@@ -75,7 +75,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1108"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1109"), "TEST app version should be current");
 assert.ok(html.includes('wikiSearchLanguage(term,"en")'), "general research should include an English encyclopedia fallback");
 assert.ok(html.includes('wikiSummaryLanguage(x.title,"en")'), "English encyclopedia candidates should be resolved to article summaries");
 assert.ok(html.includes("englishWikiBatches"), "general research should merge English encyclopedia evidence");
@@ -616,3 +616,24 @@ const crossrefRuntimeSource=html.slice(crossrefStart,crossrefEnd);
 
  console.log("NEMU Crossref runtime metadata tests passed");
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+const googleHtml = '<a href="https://example.org/person"><h3>Example Person - Official Profile</h3></a><div>Example Person was born on 12 March 1980.</div>';
+const googleRows = info.parseSearchResults(googleHtml,"Google Search",10);
+assert.equal(googleRows.length,1);
+assert.equal(googleRows[0].source,"https://example.org/person");
+assert.match(googleRows[0].title,/Example Person/);
+const bingHtml = '<li class="b_algo"><h2><a href="https://example.net/about">Example Company</a></h2><p>Company profile and history.</p></li>';
+const bingRows = info.parseSearchResults(bingHtml,"Bing Search",10);
+assert.equal(bingRows.length,1);
+assert.equal(bingRows[0].source,"https://example.net/about");
+const ddgHtml = '<a class="result__a" href="https://duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fabout">Example Topic</a>';
+const ddgRows = info.parseSearchResults(ddgHtml,"DuckDuckGo Search",10);
+assert.equal(ddgRows.length,1);
+assert.equal(ddgRows[0].source,"https://example.com/about");
+assert.equal(info.buildSearchProviderUrls("test query").length,3);
+const extracted = info.extractPageContent('<html><head><title>Example page</title><meta name="description" content="Useful summary"></head><body><nav>Menu</nav><main><h1>Example heading</h1><p>This is a sufficiently long paragraph containing useful information that can be extracted from a page.</p><script>ignore this</script></main></body></html>',"https://example.com");
+assert.equal(extracted.title,"Example page");
+assert.match(extracted.summary,/sufficiently long paragraph/);
+assert.doesNotMatch(extracted.summary,/ignore this/);
+assert.ok(html.includes("info.searchWeb(q"),"general research should use browser-style search engine results");
+assert.ok(html.includes("info.fetchPage(row.source"),"general research should open result pages and extract their content");
