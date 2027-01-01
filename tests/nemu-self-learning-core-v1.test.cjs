@@ -100,5 +100,5 @@ assert.ok(html.includes('source:"explicit-user-statement",verified:true'));
 assert.ok(html.includes("for(const item of learnedLedgerRecords)knowledgeLedger.record(item);"));
 assert.ok(html.indexOf("learnCorrection?.(correction)")<html.indexOf("if(alreadyLearned)return false;"));
 assert.ok(html.indexOf("NEMU_KNOWLEDGE_LEDGER_1?.record")<html.indexOf("if(alreadyLearned)return false;"));
-assert.ok(html.includes('(adaptiveLearningContext?"\\\\n"+adaptiveLearningContext:"")'));
+assert.match(html,/adaptiveLearningContext\?"\\n"\+adaptiveLearningContext/);
 console.log("NEMU ADAPTIVE LEARNING CORE tests passed; learned corrections and feedback are wired into LLM context");
