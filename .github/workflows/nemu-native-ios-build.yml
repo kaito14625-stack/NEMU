@@ -126,46 +126,49 @@ jobs:
 
       - name: Verify iPhone app bundle and embedded widget
         working-directory: native-companion
+        shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+          exec > >(tee /tmp/nemu-verify.log) 2>&1
+          trap 'code=$?; echo "VERIFY FAILED at line ${LINENO} (exit ${code})"; exit "$code"' ERR
+          check() {
+            label="$1"; shift
+            echo "::group::CHECK: ${label}"
+            "$@"
+            echo "PASS: ${label}"
+            echo "::endgroup::"
+          }
           app="/tmp/nemu-device-derived/Build/Products/Release-iphoneos/NEMU TEST.app"
           widget="$app/PlugIns/NEMU Widget.appex"
-          test -d "$app"
-          test -x "$app/NEMU TEST"
-          lipo "$app/NEMU TEST" -verify_arch arm64
-          test -d "$widget"
-          # The exact generated mascot must be compiled into the widget extension,
-          # not substituted with a SwiftUI drawing or loaded from a network URL.
-          test -s "$widget/Assets.car"
-          grep -F 'Image(NEMUWidgetConfiguration.mascotAssetName)' NEMUWidget.swift
-          test -s NEMUWidgetAssets.xcassets/NEMUHomeIcon.imageset/NEMUHomeIcon.jpg
-          test -s NEMUWidgetAssets.xcassets/NEMUHomeIcon.imageset/Contents.json
+          check "app bundle exists" test -d "$app"
+          check "app executable exists" test -x "$app/NEMU TEST"
+          check "arm64 device binary" lipo "$app/NEMU TEST" -verify_arch arm64
+          check "embedded widget exists" test -d "$widget"
+          check "widget asset catalog compiled" test -s "$widget/Assets.car"
+          check "widget uses named mascot asset" grep -F 'Image(NEMUWidgetConfiguration.mascotAssetName)' NEMUWidget.swift
+          check "mascot source image exists" test -s NEMUWidgetAssets.xcassets/NEMUHomeIcon.imageset/NEMUHomeIcon.jpg
+          check "mascot asset manifest exists" test -s NEMUWidgetAssets.xcassets/NEMUHomeIcon.imageset/Contents.json
           if grep -Fq 'NEMUMascotGlyph' NEMUWidget.swift; then
-            echo "Legacy drawn mascot must not replace the generated image" >&2
+            echo "FAIL: legacy drawn mascot must not replace the generated image" >&2
             exit 1
           fi
           app_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
           widget_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")"
-          test "$app_id" = "com.kaito14625stack.nemu"
-          test "$widget_id" = "com.kaito14625stack.nemu.widget"
-          grep -F 'struct NEMUStartVoiceRecordingIntent: AudioRecordingIntent, LiveActivityIntent' NEMUVoiceRecording.swift
-          grep -F 'struct NEMUStopVoiceRecordingIntent: LiveActivityIntent' NEMUVoiceRecording.swift
+          check "app bundle identifier" test "$app_id" = "com.kaito14625stack.nemu"
+          check "widget bundle identifier" test "$widget_id" = "com.kaito14625stack.nemu.widget"
+          check "start voice intent declaration" grep -F 'struct NEMUStartVoiceRecordingIntent: AudioRecordingIntent, LiveActivityIntent' NEMUVoiceRecording.swift
+          check "stop voice intent declaration" grep -F 'struct NEMUStopVoiceRecordingIntent: LiveActivityIntent' NEMUVoiceRecording.swift
           case "$app_id:$widget_id" in
-            *com.example*) echo "Placeholder bundle identifier detected" >&2; exit 1 ;;
+            *com.example*) echo "FAIL: placeholder bundle identifier detected" >&2; exit 1 ;;
           esac
-          plutil -lint "$app/Info.plist" "$widget/Info.plist"
+          check "generated plist syntax" plutil -lint "$app/Info.plist" "$widget/Info.plist"
           minimum_ios="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")"
-          test "$minimum_ios" = "18.0"
-
-          # Fail the build if microphone, speech, Live Activity, or widget metadata
-          # silently disappears from the packaged app.
-          /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$app/Info.plist" >/dev/null
-          /usr/libexec/PlistBuddy -c 'Print :NSSpeechRecognitionUsageDescription' "$app/Info.plist" >/dev/null
+          check "minimum iOS deployment target" test "$minimum_ios" = "18.0"
+          check "microphone usage description" /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$app/Info.plist"
+          check "speech usage description" /usr/libexec/PlistBuddy -c 'Print :NSSpeechRecognitionUsageDescription' "$app/Info.plist"
           live_activities="$(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$app/Info.plist")"
-          test "$live_activities" = "true"
-          /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$app/Info.plist" | grep -F 'audio' >/dev/null
-          # Normalize the generated extension plist with Python's plistlib.
-          # This avoids brittle nested PlistBuddy Add behavior on generated bundles.
+          check "Live Activities enabled" test "$live_activities" = "true"
+          check "background audio mode" /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$app/Info.plist"
           python3 - "$widget/Info.plist" <<'PY'
           import plistlib, sys
           path = sys.argv[1]
@@ -178,12 +181,11 @@ jobs:
           with open(path, "rb") as stream:
               verified = plistlib.load(stream)
           assert verified["NSExtension"]["NSExtensionPointIdentifier"] == "com.apple.widgetkit-extension"
-          print("Verified WidgetKit extension point:", verified["NSExtension"]["NSExtensionPointIdentifier"])
+          print("PASS: WidgetKit extension point:", verified["NSExtension"]["NSExtensionPointIdentifier"])
           PY
-
           echo "Verified app bundle: $app_id"
           echo "Verified widget bundle: $widget_id"
-          echo "Verified microphone, Speech, and Live Activity usage declarations"
+          echo "Verified microphone, Speech, and Live Activity declarations"
 
       - name: Package unsigned IPA for on-device signing
         if: success()
@@ -260,6 +262,7 @@ jobs:
           name: nemu-native-ios-build-logs
           path: |
             /tmp/nemu-iphoneos-build.log
+            /tmp/nemu-verify.log
           if-no-files-found: ignore
           retention-days: 30
 
