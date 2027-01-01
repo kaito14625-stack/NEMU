@@ -684,3 +684,42 @@ test("最終監査に失敗した調査回答は未検証ドラフトへ戻さ�
  assert.match(audit,/return null;/);
  assert.doesNotMatch(audit,/return assessResponseQuality\(text,clean\)\.ok\?clean:null/);
 });
+
+test("矛盾照合は単位換算後の同値を同じ値として扱う",()=>{
+ const start=html.indexOf("function extractComparableResearchClaims(item){");
+ const end=html.indexOf("\nfunction analyzeResearchEvidenceAgreement",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={Date};
+ vm.runInNewContext(html.slice(start,end)+";this.extract=extractComparableResearchClaims;",context);
+ const a=context.extract({summary:"製品Aの定格速度は1.0 m/sです。"});
+ const b=context.extract({summary:"製品Aの定格速度は3.6 km/hです。"});
+ assert.equal(a[0].value,b[0].value,"単位が異なっても同じ物理量なら一致すること");
+});
+
+test("矛盾照合は異なる属性の数値を誤って比較しない",()=>{
+ const start=html.indexOf("function extractComparableResearchClaims(item){");
+ const end=html.indexOf("\nfunction researchFreshnessScore",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={Date,URL,normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase(),window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"製品A"})}}};
+ vm.runInNewContext(html.slice(start,end)+";this.compare=analyzeResearchEvidenceAgreement;",context);
+ const result=context.compare([
+  {title:"仕様A",source:"https://one.example/a",summary:"製品Aの価格は1,000円です。定格速度は1.0 m/sです。"},
+  {title:"仕様B",source:"https://two.example/b",summary:"製品Aの価格は1,000円です。定格速度は1.5 m/sです。重量は50 kgです。"}
+ ],"製品Aの定格速度は？");
+ assert.equal(result.hasConflict,true);
+ assert.equal(result.conflicts.some(x=>x.attribute==="速度|速度"),true);
+ assert.equal(result.conflicts.some(x=>x.attribute==="価格|金額"),false);
+});
+
+test("英語の質問対象名は空白を正規化して資料本文と照合する",()=>{
+ const start=html.indexOf("function extractComparableResearchClaims(item){");
+ const end=html.indexOf("\nfunction researchFreshnessScore",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={Date,URL,normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase(),window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"Open AI"})}}};
+ vm.runInNewContext(html.slice(start,end)+";this.compare=analyzeResearchEvidenceAgreement;",context);
+ const result=context.compare([
+  {title:"A",source:"https://one.example/a",summary:"OpenAI announced a model with speed 1.0 m/s."},
+  {title:"B",source:"https://two.example/b",summary:"Open AI announced a model with speed 1.5 m/s."}
+ ],"Open AI speed?");
+ assert.equal(result.hasConflict,true);
+});
