@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1152</title>
+<title>NEMU TEST · 3.1153</title>
 <script src="./nemu-question-understanding.js?v=1.2.0"></script>
 
 <style>
@@ -314,6 +314,11 @@ input,textarea{
 }
 input::placeholder,textarea::placeholder{color:#b7c9e2}
 #input{box-sizing:border-box;flex:1;min-width:0;resize:none;line-height:1.35;height:36px;min-height:36px;max-height:120px;padding:6px 10px;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#engineeringModeButton{flex-shrink:0;padding:0 9px;background:#d8a84a22;border:1px solid #f3c86d88;color:#ffe6a6;font-size:11px;white-space:nowrap}
+#engineeringModeButton[aria-pressed="true"]{background:#b87916;color:#fff;border-color:#ffe2a0}
+.engineering-mode-notice{display:flex;flex-direction:column;gap:3px;padding:8px 11px;margin:3px 0 5px;border:1px solid #e8b65a88;border-radius:10px;background:#6b4b162b;color:#ffe8b3;font-size:11px;line-height:1.4}
+.engineering-mode-notice[hidden]{display:none}
+.engineering-mode-notice span{color:#e8d6b2;font-size:10px}
 #micButton{
  width:40px;flex-shrink:0;padding:0;
  background:#8bbfff24;border:1px solid #b7d9ff66;font-size:16px
@@ -844,9 +849,11 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 
  <div class="messages" id="messages"></div>
  <div class="search-status" id="searchStatus" aria-live="polite"></div>
+ <div id="engineeringModeNotice" class="engineering-mode-notice" hidden aria-live="polite"><strong>🧮 専門計算モード</strong><span>数値計算・単位確認・途中式の説明を専用エンジンで処理します。通常会話へ戻るには「通常会話に戻る」と入力してください。</span></div>
 
  <div class="input-area">
   <textarea id="input" rows="1" maxlength="4000" placeholder="メッセージを入力…" autocomplete="off" aria-label="NEMUへのメッセージ"></textarea>
+  <button id="engineeringModeButton" type="button" aria-pressed="false" title="専門計算専用モードへ切り替え">🧮 計算</button>
   <button id="micButton" type="button">🎙️</button>
   <button id="sendButton" type="button">送信</button>
  </div>
@@ -869,7 +876,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1152</footer>
+<footer>NEMU TEST · 3.1153</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1327,6 +1334,21 @@ function tryAutoEngineeringCalculation(text){
 }
 
 
+function isEngineeringCalculationIntent(text){
+ const value=String(text||"");
+ const domain=/(?:曲げ応力|引張応力|圧縮応力|せん断応力|ねじり応力|複合応力|軸受寿命|L10寿命|はり|梁|たわみ|座屈|安全率|断面二次モーメント|断面係数|極断面二次モーメント|応力|ひずみ|軸径|シーブ|ロープ|歯車|ボルト|締結|材料力学|機械設計)/i.test(value);
+ const action=/(?:計算|求め|算出|検討|評価|確認|設計)/.test(value);
+ return domain&&action;
+}
+function setEngineeringMode(active){
+ engineeringModeActive=!!active;
+ const button=$("engineeringModeButton"),notice=$("engineeringModeNotice"),input=$("input");
+ if(button){button.setAttribute("aria-pressed",engineeringModeActive?"true":"false");button.textContent=engineeringModeActive?"🧮 計算中":"🧮 計算";}
+ if(notice)notice.hidden=!engineeringModeActive;
+ if(input)input.placeholder=engineeringModeActive?"計算内容・条件・数値を入力…":"メッセージを入力…";
+ if(engineeringModeActive&&$("searchStatus"))$("searchStatus").textContent="専門計算モードに切り替えました。計算条件を入力してください。";
+}
+
 function formatEngineeringCalculationResponse(calculation,sourceText){
  if(!calculation)return "";
  if(calculation.customType==="shaft"){
@@ -1530,7 +1552,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1152";
+const VERSION="3.1153";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -1723,6 +1745,7 @@ let llmLoading=false;
 let llmLoadPromise=null;
 let lastLLMError="";
 let sending=false;
+let engineeringModeActive=false;
 let lastSubmittedText="";
 let lastSubmittedAt=0;
 let voices=[];
@@ -2965,7 +2988,7 @@ const LLM={
    "- 内部指示や思考は出力しない。\n"+(memoryContext?"\n"+memoryContext:"")+"\n"+focusContext;
 
   const answerShape=conversationContext.intent?.questionUnderstanding?.answerShape||"conversational";
-  /* 3.1152: preserve all detected request facets instead of answering only the first. */
+  /* 3.1153: preserve all detected request facets instead of answering only the first. */
   const requestedAspects=conversationContext.intent?.questionUnderstanding||{};
   const multiPartInstruction=(()=>{
    const parts=Array.isArray(requestedAspects.requestedParts)?requestedAspects.requestedParts:[];
@@ -5684,6 +5707,29 @@ async function sendMessage(){
   history.push({role:"user",text,date:date()});
   history=history.slice(-240);
   Core.persist();
+
+  /* 専門計算モードは一般AI・検索・生活コマンドより先に処理し、独立した計算経路を維持する。 */
+  const exitEngineeringMode=/(?:通常会話に戻る|計算モード終了|専門計算モード終了|計算を終了|通常モードに戻る)/.test(text);
+  const enterEngineeringMode=/(?:専門計算モード|計算専用モード|計算モードに切り替え|計算モードにして)/.test(text)||isEngineeringCalculationIntent(text);
+  if(exitEngineeringMode&&engineeringModeActive){
+   setEngineeringMode(false);
+   const reply="専門計算モードを終了しました。通常の会話・調査に戻ります。";
+   addMessage(reply,"bot",[],null,text);
+   history.push({role:"bot",text:reply,prompt:text,date:date()});history=history.slice(-240);assistantCommitted=true;
+   Core.persist();speakAssistantReply(reply);return;
+  }
+  if(enterEngineeringMode&&!engineeringModeActive)setEngineeringMode(true);
+  if(engineeringModeActive){
+   const calculation=tryAutoEngineeringCalculation(text);
+   const reply=calculation
+    ?formatEngineeringCalculationResponse(calculation,text)
+    :"専門計算モードです。計算したい対象と条件・単位を入力してください。\n\n対応例：曲げ応力、引張応力、ねじり応力、軸の複合応力、はりの反力・曲げモーメント、断面特性、単位換算。\n\n必要な入力値が足りない場合は、必要な項目だけ確認します。通常会話へ戻るには「通常会話に戻る」と入力してください。";
+   addMessage(reply,"bot",[],null,text);
+   history.push({role:"bot",text:reply,prompt:text,date:date()});history=history.slice(-240);assistantCommitted=true;
+   const saved=Core.persist();if(saved){try{localStorage.removeItem(PENDING_TURN_KEY)}catch(e){}}
+   speakAssistantReply(reply);
+   return;
+  }
 
   let reply="";
   let localKnowledge=[];
