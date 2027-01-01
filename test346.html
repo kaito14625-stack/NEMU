@@ -18,8 +18,8 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1085</title>
-<script src="./nemu-question-understanding.js?v=1.1.1"></script>
+<title>NEMU TEST · 3.1086</title>
+<script src="./nemu-question-understanding.js?v=1.1.2"></script>
 
 <style>
 *{box-sizing:border-box}
@@ -865,7 +865,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1085</footer>
+<footer>NEMU TEST · 3.1086</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1526,7 +1526,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1085";
+const VERSION="3.1086";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3460,13 +3460,23 @@ async function wikidataPersonFactSearch(subject){
  return out;
 }
 function extractBirthDateFact(value){
- const text=String(value||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ");
+ const text=String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/g," ").replace(/\\s+/g," ");
  const patterns=[
-  /(?:生年月日|誕生日)[は：:\s]*((?:19|20)\d{2})年(?:〈[^〉]+〉)?(\d{1,2})月(\d{1,2})日/,
-  /((?:19|20)\d{2})年(?:〈[^〉]+〉)?(\d{1,2})月(\d{1,2})日(?:生まれ)?/,
-  /((?:19|20)\d{2})年\s*[（(][^）)]{0,16}[）)]\s*(\d{1,2})月(\d{1,2})日/
+  /(?:生年月日|誕生日)[は：:\\s]*((?:18|19|20)\\d{2})年(?:〈[^〉]+〉)?(\\d{1,2})月(\\d{1,2})日/,
+  /((?:18|19|20)\\d{2})年(?:〈[^〉]+〉)?(\\d{1,2})月(\\d{1,2})日(?:生まれ)?/,
+  /((?:18|19|20)\\d{2})年\\s*[（(][^）)]{0,16}[）)]\\s*(\\d{1,2})月(\\d{1,2})日/,
+  /(?:born|birth(?:date)?)[^A-Za-z0-9]{0,24}(January|February|March|April|May|June|July|August|September|October|November|December)\\s+(\\d{1,2}),?\\s+((?:18|19|20)\\d{2})/i,
+  /(?:born|birth(?:date)?)[^0-9]{0,24}((?:18|19|20)\\d{2})[-/](\\d{1,2})[-/](\\d{1,2})/i
  ];
- for(const re of patterns){const m=text.match(re);if(m){const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]);const dt=new Date(Date.UTC(y,mo-1,d));if(y>=1800&&y<=new Date().getFullYear()&&dt.getUTCFullYear()===y&&dt.getUTCMonth()===mo-1&&dt.getUTCDate()===d)return y+"年"+mo+"月"+d+"日";}}
+ const months={january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,september:9,october:10,november:11,december:12};
+ for(let index=0;index<patterns.length;index++){
+  const m=text.match(patterns[index]);if(!m)continue;
+  const y=index===3?Number(m[3]):Number(m[1]);
+  const mo=index===3?months[String(m[1]).toLowerCase()]:Number(m[2]);
+  const d=index===3?Number(m[2]):Number(m[3]);
+  const dt=new Date(Date.UTC(y,mo-1,d));
+  if(y>=1800&&y<=new Date().getFullYear()&&dt.getUTCFullYear()===y&&dt.getUTCMonth()===mo-1&&dt.getUTCDate()===d)return y+"年"+mo+"月"+d+"日";
+ }
  return "";
 }
 async function wikiSummary(title){
