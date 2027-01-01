@@ -48,7 +48,7 @@
      天気・ニュース・価格・試合結果など外部で変動する対象と結び付いた場合に限る。 */
   const freshness=/(?:最新(?:情報|の|版|結果|ニュース)?|速報|直近の|現時点|いま時点|営業中|空席|在庫|株価|為替|天気|ニュース|運行状況|予約状況)|(?:(?:今日|きょう|昨日|きのう|昨夜|今朝|今週|今月|今年|現在|今の)(?:の)?(?:天気|ニュース|出来事|株価|為替|相場|試合|結果|流行語|漢字|受賞|運行状況|営業時間|在庫|価格))/.test(raw);
   const factWords=/(?:生年月日|誕生日|年齢|出身|本名|経歴|プロフィール|所在地|住所|営業時間|料金|価格|発売日|仕様|スペック|性能|定義|意味|由来|仕組み|原理|原因|理由|歴史|結果|記録|規格|法令|基準|統計|データ|事実|根拠|出典|違い|比較|一覧|概要|特徴|用途|方法|手順|条件|場所|人数|数量|割合|確率|何歳|何年|何人|何円|いくら|どこ|いつ|誰|なぜ|どうして|どのよう|何が|何を|何ですか|何でしょう|how|why|what|when|where|who|which|how much|how many)/i.test(raw);
-  const listingRequest=/(?:\d+|一|二|三|四|五|六|七|八|九|十|何)?(?:人|つ|個|件|点|項目)?(?:あげて|挙げて|列挙して|並べて|一覧にして|リストアップして)/.test(raw)||/(?:あげて|挙げて|列挙して|並べて|紹介して).{0,12}(?:三人|3人|いくつ|何人|一覧)/.test(raw);
+  const listingRequest=/(?:\\d+|一|二|三|四|五|六|七|八|九|十|何)\\s*(?:人|つ|個|件|点|項目).{0,12}(?:あげて|挙げて|列挙して|並べて|紹介して)/.test(raw)||/(?:あげて|挙げて|列挙して|並べて|一覧にして|リストアップして)/.test(raw)||/(?:紹介して).{0,12}(?:三人|3人|いくつ|何人|一覧|複数)/.test(raw);
   const requestedItemCountMatch=raw.match(/(\d+|一|二|三|四|五|六|七|八|九|十)(?:人|つ|個|件|点|項目)/);
   const japaneseCounts={一:1,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10};
   const requestedItemCount=listingRequest?(requestedItemCountMatch?(Number(requestedItemCountMatch[1])||japaneseCounts[requestedItemCountMatch[1]]||0):3):0;
@@ -137,5 +137,5 @@
   ];
   return cases.map(([q,expected,subject])=>{const x=analyze(q);return {query:q,ok:x.requiresResearch===expected&&(!subject||x.subject===subject),actual:x.requiresResearch,subject:x.subject};});
  }
- return {version:"1.1.8",analyze,extractSubject,selfTest};
+ return {version:"1.1.9",analyze,extractSubject,selfTest};
 });
