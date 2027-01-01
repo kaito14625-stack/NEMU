@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1135</title>
+<title>NEMU TEST · 3.1136</title>
 <script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
@@ -869,7 +869,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1135</footer>
+<footer>NEMU TEST · 3.1136</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1530,7 +1530,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1135";
+const VERSION="3.1136";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2854,7 +2854,7 @@ const LLM={
   const requestedEvidenceContext=requestedEvidence.length
    ?"\n【質問属性に直接関係する本文候補】\n"+requestedEvidence.map((x,i)=>"候補"+(i+1)+"："+x.snippet+"\n資料："+x.title+"\n出典："+(x.source||"不明")+"\n対象一致："+(x.identityMatch?"本文または見出しで一致":"関連性のみ")+"\n検証状態："+x.verification).join("\n\n")+"\n候補文に質問対象・属性・値が明記されているかを再確認し、単なるキーワード一致を回答根拠にしない。"
    :"\n【質問属性の直接根拠】該当する本文記述を抽出できていない。資料の見出しだけから値を推測しない。";
-  const evidenceAgreement=analyzeResearchEvidenceAgreement(sources);
+  const evidenceAgreement=analyzeResearchEvidenceAgreement(sources,text);
   const evidenceAgreementContext=evidenceAgreement.hasConflict
    ?"\n【複数資料の不一致検出】同一論点について独立した出典間で日付または数値の不一致候補を検出しました。正誤は自動判定できません。矛盾する値を両方示し、結論を一方に断定しないでください。\n"+evidenceAgreement.conflicts.slice(0,6).map((x,i)=>"不一致"+(i+1)+"："+x.type+"／"+x.title+"："+x.valuesA.join("・")+"（"+x.source+"） 対 "+x.valuesB.join("・")+"（"+x.otherSource+"）").join("\n")
    :"\n【複数資料の照合】検出可能な日付・数量の明確な不一致はありません。ただし、不一致がないこと自体は正しさの証明ではありません。";
@@ -4985,18 +4985,28 @@ function extractComparableResearchClaims(item){
  let n;while((n=numberRe.exec(body))&&claims.length<24)claims.push({type:"quantity",value:n[1].toLowerCase()+"|"+n[2].replace(/,/g,"")+" "+n[3].toLowerCase()});
  return [...new Map(claims.map(x=>[x.type+"|"+x.value,x])).values()];
 }
-function analyzeResearchEvidenceAgreement(items){
+function analyzeResearchEvidenceAgreement(items,query=""){
  const rows=(Array.isArray(items)?items:[]).map(item=>({...item,claims:extractComparableResearchClaims(item)}));
  const conflicts=[];
  for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
   const a=rows[i],b=rows[j];const ua=researchPublisherIdentity(a),ub=researchPublisherIdentity(b);
   if(!ua||!ub||ua===ub)continue;
-  const titleA=normalizeText(a.title||"").replace(/[^a-z0-9一-龯ぁ-んァ-ヶ]/g,"");
-  const titleB=normalizeText(b.title||"").replace(/[^a-z0-9一-龯ぁ-んァ-ヶ]/g,"");
-  if(!titleA||!titleB)continue;
-  const common=[...titleA].filter(ch=>titleB.includes(ch)).length;
-  const similarity=common/Math.max(titleA.length,titleB.length);
-  if(similarity<.55)continue;
+  const semantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||{};
+  const subject=String(semantic.subject||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"");
+  if(subject){
+   const bodyA=String(a.summary||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"");
+   const bodyB=String(b.summary||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"");
+   const exactA=bodyA.includes(subject)||((a.verification==="structured-entity-exact-label"||a.verification==="structured-entity-exact-name")&&a.requestedNameMatch===true);
+   const exactB=bodyB.includes(subject)||((b.verification==="structured-entity-exact-label"||b.verification==="structured-entity-exact-name")&&b.requestedNameMatch===true);
+   if(!exactA||!exactB)continue;
+  }else{
+   const titleA=normalizeText(a.title||"").replace(/[^a-z0-9一-龯ぁ-んァ-ヶ]/g,"");
+   const titleB=normalizeText(b.title||"").replace(/[^a-z0-9一-龯ぁ-んァ-ヶ]/g,"");
+   if(!titleA||!titleB)continue;
+   const common=[...titleA].filter(ch=>titleB.includes(ch)).length;
+   const similarity=common/Math.max(titleA.length,titleB.length);
+   if(similarity<.55)continue;
+  }
   for(const type of ["date","quantity"]){
    const av=a.claims.filter(x=>x.type===type),bv=b.claims.filter(x=>x.type===type);
    const valuesA=new Set(av.map(x=>x.value)),valuesB=new Set(bv.map(x=>x.value));
