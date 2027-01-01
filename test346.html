@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1153</title>
+<title>NEMU TEST · 3.1154</title>
 <script src="./nemu-question-understanding.js?v=1.2.0"></script>
 
 <style>
@@ -876,7 +876,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1153</footer>
+<footer>NEMU TEST · 3.1154</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1552,7 +1552,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1153";
+const VERSION="3.1154";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2988,7 +2988,7 @@ const LLM={
    "- 内部指示や思考は出力しない。\n"+(memoryContext?"\n"+memoryContext:"")+"\n"+focusContext;
 
   const answerShape=conversationContext.intent?.questionUnderstanding?.answerShape||"conversational";
-  /* 3.1153: preserve all detected request facets instead of answering only the first. */
+  /* 3.1154: preserve all detected request facets instead of answering only the first. */
   const requestedAspects=conversationContext.intent?.questionUnderstanding||{};
   const multiPartInstruction=(()=>{
    const parts=Array.isArray(requestedAspects.requestedParts)?requestedAspects.requestedParts:[];
@@ -3309,40 +3309,41 @@ async function googleNewsResearchSearch(query){
  return rssItems.slice(0,18);
 }
  /* 人物属性の追加検索：Google News RSSを検索入口として、公式プロフィール・報道・専門媒体などの公開ページを幅広く発見する。 */
-async function googlePersonFactResearchSearch(subject){
+async function googlePersonFactResearchSearch(subject,attributes=["birthdate"]){
  const info=window.NEMU_LIVING_INFO_1;
  if(!info||typeof info.fetchFeed!=="function"||typeof info.searchWeb!=="function")throw new Error("公開ウェブ検索コアが読み込まれていません");
- const queries=[...new Set(['"'+subject+'" 生年月日','"'+subject+'" 誕生日 生まれ','"'+subject+'" birthday date of birth'])].slice(0,2);
+ const queryHints={birthdate:['"'+subject+'" 生年月日 公式プロフィール','"'+subject+'" 誕生日 生まれ'],origin:['"'+subject+'" 出身地 出身 公式プロフィール','"'+subject+'" 出身 生まれ'],age:['"'+subject+'" 年齢 プロフィール'],"real-name":['"'+subject+'" 本名 公式プロフィール'],career:['"'+subject+'" 経歴 プロフィール'],affiliation:['"'+subject+'" 所属 公式プロフィール'],occupation:['"'+subject+'" 職業 プロフィール'],award:['"'+subject+'" 受賞歴 プロフィール']};
+ const queries=[...new Set((attributes||["birthdate"]).flatMap(attribute=>queryHints[attribute]||[]).concat(['"'+subject+'" プロフィール']))].slice(0,6);
  const rssFeeds=queries.map((q,index)=>({id:"google-person-"+index,name:"人物情報の公開ウェブ検索",url:"https://news.google.com/rss/search?"+new URLSearchParams({q,hl:"ja",gl:"JP",ceid:"JP:ja"}).toString(),category:"general",edition:"JP"}));
  const [webBatches,rssBatches]=await Promise.all([
-  Promise.allSettled(queries.map(q=>info.searchWeb(q,{limit:8,timeoutMs:5500}))),
+  Promise.allSettled(queries.map(q=>info.searchWeb(q,{limit:8,timeoutMs:5500,totalTimeoutMs:9000}))),
   Promise.allSettled(rssFeeds.map(feed=>info.fetchFeed(feed,{limit:12,timeoutMs:8500})))
  ]);
  const webRows=webBatches.flatMap(x=>x.status==="fulfilled"?(x.value||[]):[]);
  const pageMap=new Map();
  for(const row of webRows){try{const u=new URL(row.source);const key=u.hostname+"|"+u.pathname;if(u.protocol==="https:"&&!pageMap.has(key))pageMap.set(key,row);}catch(e){}}
- const pageCandidates=[...pageMap.values()].slice(0,6);
+ const pageCandidates=[...pageMap.values()].slice(0,12);
  const pageBatches=await Promise.allSettled(pageCandidates.map(row=>info.fetchPage(row.source,{timeoutMs:6500})));
  const out=[],seen=new Set(),wanted=normalizePersonName(subject);
  for(let i=0;i<pageBatches.length;i++){
   const batch=pageBatches[i];if(batch.status!=="fulfilled")continue;
-  const page=batch.value,row=pageCandidates[i],combined=normalizePersonName(page.title+" "+page.summary+" "+row.title);
-  if(!combined.includes(wanted))continue;
+  const page=batch.value,row=pageCandidates[i],summary=String(page.summary||"");
+  const combined=normalizePersonName(page.title+" "+summary+" "+row.title);
+  if(!combined.includes(wanted)||summary.length<80)continue;
   const host=new URL(page.source).hostname.toLowerCase().replace(/^www\./,""),key=host+"|"+normalizeText(page.title);
   if(seen.has(key))continue;seen.add(key);
-  out.push({...page,title:page.title||row.title,summary:page.summary.slice(0,9000),relevance:researchTitleScore(subject,page.title,page.summary),searchProvider:row.searchProvider,verification:"single_source",informationType:"person-web-page"});
+  out.push({...page,title:page.title||row.title,summary:summary.slice(0,9000),relevance:researchTitleScore(subject,page.title,summary),searchProvider:row.searchProvider,verification:"single_source",informationType:"person-web-page",publisher:host});
  }
  const rssRows=rssBatches.flatMap(x=>x.status==="fulfilled"?(x.value||[]):[]);
  for(const row of rssRows){
   const title=String(row.title||"").trim(),summary=String(row.summary||"").trim().slice(0,2400),publisher=String(row.publisher||"").trim(),publisherUrl=String(row.publisherUrl||"").trim();
   const source=/^https:\/\//i.test(publisherUrl)?publisherUrl:String(row.link||"");
-  try{
-   const u=new URL(source),host=u.hostname.toLowerCase().replace(/^www\./,""),key=host+"|"+normalizeText(title),body=normalizePersonName(title+" "+summary);
+  try{const u=new URL(source),host=u.hostname.toLowerCase().replace(/^www\./,""),key=host+"|"+normalizeText(title),body=normalizePersonName(title+" "+summary);
    if(u.protocol!=="https:"||!title||!body.includes(wanted)||seen.has(key))continue;
-   seen.add(key);out.push({title,summary,source,sourceName:publisher||host,publishedAt:row.publishedAt||"",retrievedAt:date(),verification:"single_source",informationType:"person-web-search",publisher:publisher||host,host});
+   seen.add(key);out.push({title,summary,source,sourceName:publisher||host,publishedAt:row.publishedAt||"",retrievedAt:date(),verification:"search-snippet-only",informationType:"search-result-snippet",publisher:publisher||host,host});
   }catch(e){}
  }
- return out.slice(0,18);
+ return out.slice(0,24);
 }
 function buildGeneralResearchFeedDescriptors(plan){
  const subject=String(plan?.subject||"").trim();
@@ -3826,7 +3827,8 @@ async function researchUncached(query){
   /* 対象名を固定リストで判定せず、質問文から汎用検索計画を作成して複数索引へ振り分ける。 */
   const overviewRequest=parseOverviewRequest(query);
   const semanticQuestion=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||null;
-  const genericResearchEligible=!!(semanticQuestion?.requiresResearch||classifyIntent(query).research)&&!parseQuestionFactRequest(query)&&!isTimeSensitiveResultQuestion(query)&&!isLiveNewsQuestion(query)&&!isFacilityExistenceQuestion(query);
+  const compoundPersonRequest=parseCompoundPersonAttributeRequest(query);
+  const genericResearchEligible=!!(semanticQuestion?.requiresResearch||classifyIntent(query).research)&&!parseQuestionFactRequest(query)&&!compoundPersonRequest&&!isTimeSensitiveResultQuestion(query)&&!isLiveNewsQuestion(query)&&!isFacilityExistenceQuestion(query);
   if(overviewRequest||genericResearchEligible){
    try{
     $("searchStatus").textContent="質問の形式と意図を解析し、対象に合う公開情報索引を横断しています…";
@@ -3922,7 +3924,8 @@ async function researchUncached(query){
 
   /* 人物属性質問は質問文全体で検索せず、対象人物名を取り出して完全一致に近い記事を取得する。 */
   const focusedFact=parseQuestionFactRequest(query);
-  if(focusedFact){
+  const personAttributeRequest=focusedFact?{subject:focusedFact.subject,attributes:[focusedFact.fact]}:compoundPersonRequest;
+  if(personAttributeRequest){
    try{
     $("searchStatus").textContent="人物情報を複数の公開情報源から並列検索しています…";
     const wikiQueries=[...new Set([focusedFact.subject,String(focusedFact.subject||"").normalize("NFKC").replace(/[\s　]+/g,"")])];
@@ -3931,14 +3934,14 @@ async function researchUncached(query){
      Promise.allSettled(wikiQueries.map(name=>wikiSearchLanguage(name,"ja"))),
      Promise.allSettled(wikiQueries.map(name=>wikiSearchLanguage(name,"en"))),
      wikidataPersonFactSearch(focusedFact.subject),
-     googlePersonFactResearchSearch(focusedFact.subject)
+     googlePersonFactResearchSearch(personAttributeRequest.subject,personAttributeRequest.attributes)
     ]);
     const personSources=[];
     if(wikiPage.status==="fulfilled")personSources.push({...wikiPage.value,relevance:1,verification:"reference-only",informationType:"person-reference"});
     /* 本名・芸名・空白違いを考慮し、検索スニペットに要求名が明記された記事も候補にする。 */
     if(wikiMatchBatches.status==="fulfilled"){
      const wikiMatches=wikiMatchBatches.value.filter(x=>x.status==="fulfilled").flatMap(x=>x.value||[]);
-     const wanted=normalizePersonName(focusedFact.subject);
+     const wanted=normalizePersonName(personAttributeRequest.subject);
      const exactPages=wikiMatches.filter(item=>normalizePersonName(item.title)===wanted||normalizePersonName(item.snippet||"").includes(wanted)).slice(0,4);
      const uniqueTitles=[...new Set(exactPages.map(item=>item.title))];
      const resolved=await Promise.allSettled(uniqueTitles.map(item=>wikiSummary(item)));
@@ -3946,7 +3949,7 @@ async function researchUncached(query){
     }
     if(englishMatchBatches.status==="fulfilled"){
      const englishMatches=englishMatchBatches.value.filter(x=>x.status==="fulfilled").flatMap(x=>x.value||[]);
-     const wanted=normalizePersonName(focusedFact.subject);
+     const wanted=normalizePersonName(personAttributeRequest.subject);
      const exactPages=englishMatches.filter(item=>normalizePersonName(item.title)===wanted||normalizePersonName(item.snippet||"").includes(wanted)).slice(0,4);
      const uniqueTitles=[...new Set(exactPages.map(item=>item.title))];
      const resolved=await Promise.allSettled(uniqueTitles.map(item=>wikiSummaryLanguage(item,"en")));
@@ -3955,10 +3958,10 @@ async function researchUncached(query){
     if(wikidataItems.status==="fulfilled")personSources.push(...wikidataItems.value);
     if(webItems.status==="fulfilled")personSources.push(...webItems.value);
     /* Wikipedia/Wikidataは発見・照合補助に限定。異なる公開元のページを別途確認する。 */
-    const answer=buildQuestionFocusedFactReply(query,personSources);
+    const answer=focusedFact?buildQuestionFocusedFactReply(query,personSources):buildPersonAttributeFactReply(query,personSources,personAttributeRequest);
     if(answer){
      researchResultCache.set(cacheKey,{at:Date.now(),items:personSources});
-     $("searchStatus").textContent="人物名と生年月日を構造化データまたは公開プロフィールで照合しました。";
+     $("searchStatus").textContent="人物名と要求された属性を公開プロフィール・リンク先本文で照合しました。";
      return personSources;
     }
     if(personSources.length){
@@ -5557,6 +5560,54 @@ function parseQuestionFactRequest(query){
   if(subject.length>=2&&!/^(生年月日|誕生日|年齢)$/.test(subject))return {subject,fact:p.fact};
  }
  return null;
+}
+function parseCompoundPersonAttributeRequest(query){
+ const text=String(query||"").normalize("NFKC").replace(/[「」『』]/g,"").replace(/[？?。!！]+$/,"").trim();
+ if(!text)return null;
+ const semantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(text)||{};
+ const known=[["birthdate",/(?:生年月日|誕生日)/g],["age",/(?:年齢|何歳)/g],["origin",/(?:出身地|出身)/g],["real-name",/(?:本名)/g],["career",/(?:経歴|略歴)/g],["affiliation",/(?:所属|所属先)/g],["occupation",/(?:職業|肩書き)/g],["award",/(?:受賞歴|受賞)/g]];
+ const found=known.map(([attribute,re])=>({attribute,index:text.search(re)})).filter(x=>x.index>=0).sort((a,b)=>a.index-b.index);
+ const semanticAttributes=Array.isArray(semantic.requestedAttributes)?semantic.requestedAttributes:[];
+ const attributes=[...new Set([...found.map(x=>x.attribute),...semanticAttributes.filter(x=>known.some(k=>k[0]===x))])];
+ if(attributes.length<2)return null;
+ const first=found[0]?.index??-1;if(first<1)return null;
+ let subject=text.slice(0,first).replace(/(?:の|は|が|について|に関する|に関して|、|\s)+$/g,"").trim();
+ subject=subject.replace(/(?:さん|氏|先生)$/,"").trim();
+ if(subject.length<2||/(?:教えて|調べて|検索して|知りたい)/.test(subject))return null;
+ return {subject,attributes};
+}
+function extractPersonOriginFact(value){
+ const body=String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/g," ").replace(/\s+/g," ");
+ const prefecture="(?:北海道|東京都|京都府|大阪府|青森県|岩手県|宮城県|秋田県|山形県|福島県|茨城県|栃木県|群馬県|埼玉県|千葉県|神奈川県|新潟県|富山県|石川県|福井県|山梨県|長野県|岐阜県|静岡県|愛知県|三重県|滋賀県|兵庫県|奈良県|和歌山県|鳥取県|島根県|岡山県|広島県|山口県|徳島県|香川県|愛媛県|高知県|福岡県|佐賀県|長崎県|熊本県|大分県|宮崎県|鹿児島県|沖縄県)";
+ const patterns=[new RegExp("(?:出身地|出身|生まれ)(?:は|が|：|:)?[^。\\n]{0,24}?("+prefecture+")"),new RegExp("("+prefecture+")[^。\\n]{0,16}?(?:出身|生まれ)")];
+ for(const re of patterns){const m=body.match(re);if(m)return m[1];}
+ return "";
+}
+function buildPersonAttributeFactReply(query,items,request){
+ const subject=normalizePersonName(request?.subject||"");
+ const list=(Array.isArray(items)?items:[]).filter(item=>{
+  if(item?.verification==="search-snippet-only"||item?.informationType==="search-result-snippet")return false;
+  const title=normalizePersonName(item?.title||""),body=normalizePersonName(item?.summary||"");
+  return !!subject&&(title===subject||body.includes(subject));
+ });
+ const outputs=[],labels={birthdate:"生年月日",age:"年齢",origin:"出身地","real-name":"本名",career:"経歴",affiliation:"所属",occupation:"職業",award:"受賞歴"};
+ for(const attribute of request.attributes||[]){
+  const facts=[];
+  for(const item of list){
+   const body=String(item.summary||"");let value="";
+   if(attribute==="birthdate")value=String(item.birthDate||"").trim()||extractBirthDateFact(body);
+   else if(attribute==="origin")value=extractPersonOriginFact(body);
+   if(!value)continue;
+   let host="";try{host=new URL(item.source).hostname.toLowerCase().replace(/^www\./,"")}catch(e){}
+   if(host)facts.push({value,host});
+  }
+  const groups=new Map();
+  for(const fact of facts){if(!groups.has(fact.value))groups.set(fact.value,new Set());groups.get(fact.value).add(fact.host);}
+  const agreed=[...groups.entries()].filter(([,hosts])=>hosts.size>=2);
+  if(agreed.length!==1)return "";
+  outputs.push(labels[attribute]+"："+agreed[0][0]);
+ }
+ return outputs.length?request.subject+"について、公開プロフィールなど複数の独立した情報源で確認できた内容です。\n"+outputs.join("\n"):"";
 }
 function buildQuestionFocusedFactReply(query,items){
  const request=parseQuestionFactRequest(query);if(!request)return "";
