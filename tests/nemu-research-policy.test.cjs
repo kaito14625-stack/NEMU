@@ -619,6 +619,18 @@ test("検索資料の鮮度評価は情報種別に応じて時間軸を変え�
  assert.equal(context.score({informationType:"general-web-search"},now),0);
 });
 
+test("資料間の矛盾照合はタイトル類似度より質問対象の本文一致を優先する",()=>{
+ const start=html.indexOf("function researchPublisherIdentity(item){");
+ const end=html.indexOf("\nfunction researchFreshnessScore",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={URL,normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase(),window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"製品A"})}}};
+ vm.runInNewContext(html.slice(start,end)+";this.compare=analyzeResearchEvidenceAgreement;",context);
+ const relevant=context.compare([{title:"メーカー仕様書",source:"https://maker-one.example/a",summary:"製品Aの定格速度は1.0 m/sです。"},{title:"技術データシート",source:"https://maker-two.example/b",summary:"製品Aの定格速度は1.5 m/sです。"}],"製品Aの定格速度は？");
+ assert.equal(relevant.hasConflict,true,"タイトルが異なっても同じ対象の本文なら矛盾を検出すること");
+ const unrelated=context.compare([{title:"製品A 仕様",source:"https://maker-one.example/a",summary:"製品Aの定格速度は1.0 m/sです。"},{title:"製品A 仕様",source:"https://maker-two.example/b",summary:"製品Bの定格速度は1.5 m/sです。"}],"製品Aの定格速度は？");
+ assert.equal(unrelated.hasConflict,false,"タイトルが似ていても本文の対象が違えば矛盾扱いしないこと");
+});
+
 test("情報源の権威区分は公式・規格・学術・参考資料を区別する",()=>{
  const start=html.indexOf("function researchSourceAuthority(item){");
  const end=html.indexOf("\n\n/* 同じ論点を扱う資料間",start);
