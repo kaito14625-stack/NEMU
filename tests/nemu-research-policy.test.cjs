@@ -966,3 +966,20 @@ test("複数要求のうち根拠不足の属性だけを対象に追加検索�
  assert.match(research,/missingAttributes=requestedAttributes\.filter/);
  assert.match(research,/buildMultiAttributeRetryQueries\(plan,missingAttributes\.length\?missingAttributes:/);
 });
+
+test("専門計算モードは通常AI・検索より先に独立実行される",()=>{
+ const send=html.slice(html.indexOf("async function sendMessage()"),html.indexOf("\nfunction ",html.indexOf("async function sendMessage()")+30));
+ assert.match(html,/id="engineeringModeButton"/);
+ assert.match(html,/id="engineeringModeNotice"/);
+ assert.match(html,/bind\("engineeringModeButton",\(\)=>setEngineeringMode\(!engineeringModeActive\)\)/);
+ assert.ok(send.indexOf("if(engineeringModeActive)")>=0&&send.indexOf("if(engineeringModeActive)")<send.indexOf("const contextShare="));
+ assert.match(send,/tryAutoEngineeringCalculation\(text\)/);
+ assert.match(send,/formatEngineeringCalculationResponse\(calculation,text\)/);
+});
+test("専門計算モードは通常会話へ戻る指示で解除でき、計算意図から自動移行する",()=>{
+ assert.match(html,/function isEngineeringCalculationIntent\(text\)/);
+ assert.match(html,/const enterEngineeringMode=.*isEngineeringCalculationIntent\(text\)/);
+ assert.match(html,/const exitEngineeringMode=.*通常会話に戻る/);
+ assert.match(html,/setEngineeringMode\(false\)/);
+ assert.match(html,/placeholder=engineeringModeActive\?/);
+});
