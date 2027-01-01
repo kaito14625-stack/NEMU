@@ -3322,6 +3322,41 @@ async function wikidataSearch(query){
  }
 }
 
+async function wikidataPersonFactSearch(subject){
+ const params=new URLSearchParams({action:"wbsearchentities",search:subject,language:"ja",uselang:"ja",format:"json",origin:"*",limit:"10"});
+ const searchRes=await fetchTimeout("https://www.wikidata.org/w/api.php?"+params.toString());
+ if(!searchRes.ok)throw Error("Wikidata人物検索HTTP "+searchRes.status);
+ const search=await searchRes.json();
+ const exact=(search.search||[]).filter(x=>normalizeText(x.label||"")===normalizeText(subject));
+ if(!exact.length)return [];
+ const ids=exact.map(x=>x.id).filter(Boolean).slice(0,5);
+ const entityParams=new URLSearchParams({action:"wbgetentities",ids:ids.join("|"),props:"labels|descriptions|claims",languages:"ja",format:"json",origin:"*"});
+ const entityRes=await fetchTimeout("https://www.wikidata.org/w/api.php?"+entityParams.toString());
+ if(!entityRes.ok)throw Error("Wikidata人物データ取得HTTP "+entityRes.status);
+ const data=await entityRes.json(),out=[];
+ for(const id of ids){
+  const entity=data.entities?.[id];if(!entity)continue;
+  const label=entity.labels?.ja?.value||"";
+  const description=entity.descriptions?.ja?.value||"";
+  if(normalizeText(label)!==normalizeText(subject))continue;
+  const birth=entity.claims?.P569?.find(x=>x.mainsnak?.snaktype==="value")?.mainsnak?.datavalue?.value?.time||"";
+  const match=String(birth).match(/^\+?(-?\d{1,6})-(\d{2})-(\d{2})T/);
+  if(!match||Number(match[1])<1800)continue;
+  const summary=description+"。生年月日："+Number(match[1])+"年"+Number(match[2])+"月"+Number(match[3])+"日";
+  out.push({title:label,summary,source:"https://www.wikidata.org/wiki/"+id,sourceName:"Wikidata（構造化人物データ）",retrievedAt:date(),verification:"structured-entity-exact-label",entityId:id,description});
+ }
+ return out;
+}
+function extractBirthDateFact(value){
+ const text=String(value||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ");
+ const patterns=[
+  /(?:生年月日|誕生日)[は：:\s]*((?:19|20)\d{2})年(?:〈[^〉]+〉)?(\d{1,2})月(\d{1,2})日/,
+  /((?:19|20)\d{2})年(?:〈[^〉]+〉)?(\d{1,2})月(\d{1,2})日(?:生まれ)?/,
+  /((?:19|20)\d{2})年\s*[（(][^）)]{0,16}[）)]\s*(\d{1,2})月(\d{1,2})日/
+ ];
+ for(const re of patterns){const m=text.match(re);if(m){const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]);const dt=new Date(Date.UTC(y,mo-1,d));if(y>=1800&&y<=new Date().getFullYear()&&dt.getUTCFullYear()===y&&dt.getUTCMonth()===mo-1&&dt.getUTCDate()===d)return y+"年"+mo+"月"+d+"日";}}
+ return "";
+}
 async function wikiSummary(title){
  const url=
   "https://ja.wikipedia.org/api/rest_v1/page/summary/"+
@@ -3460,13 +3495,15 @@ async function researchUncached(query){
   const focusedFact=parseQuestionFactRequest(query);
   if(focusedFact){
    try{
-    const page=await wikiSummary(focusedFact.subject);
-    const focused={...page,relevance:1,verification:"single_source",informationType:"person-reference"};
-    const answer=buildQuestionFocusedFactReply(query,[focused]);
+    const [wikiPage,wikidataItems]=await Promise.allSettled([wikiSummary(focusedFact.subject),wikidataPersonFactSearch(focusedFact.subject)]);
+    const personSources=[];
+    if(wikiPage.status==="fulfilled")personSources.push({...wikiPage.value,relevance:1,verification:"exact-page-title",informationType:"person-reference"});
+    if(wikidataItems.status==="fulfilled")personSources.push(...wikidataItems.value);
+    const answer=buildQuestionFocusedFactReply(query,personSources);
     if(answer){
-     researchResultCache.set(cacheKey,{at:Date.now(),items:[focused]});
-     $("searchStatus").textContent="人物名と質問対象の事実項目を照合しました。";
-     return [focused];
+     researchResultCache.set(cacheKey,{at:Date.now(),items:personSources});
+     $("searchStatus").textContent="人物名の完全一致と構造化人物データを照合しました。";
+     return personSources;
     }
    }catch(e){console.warn("Exact person article lookup failed",e);}
   }
@@ -4565,8 +4602,8 @@ function buildQuestionFocusedFactReply(query,items){
  for(const item of matching){
   const body=String(item.summary||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ");
   if(request.fact==="birthdate"){
-   const patterns=[/(?:生年月日|誕生日)[は：:\s]*((?:19|20)\d{2}年\d{1,2}月\d{1,2}日)/,/((?:19|20)\d{2})年(\d{1,2})月(\d{1,2})日生まれ/];
-   for(let i=0;i<patterns.length;i++){const m=body.match(patterns[i]);if(m){const date=i===0?m[1]:m[1]+"年"+m[2]+"月"+m[3]+"日";return request.subject+"の生年月日は"+date+"です。";}}
+   const date=extractBirthDateFact(body);
+   if(date)return request.subject+"の生年月日は"+date+"です。
   }
   if(request.fact==="age"){
    const m=body.match(/(?:19|20)\d{2}年\d{1,2}月\d{1,2}日/);
