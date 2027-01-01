@@ -19,7 +19,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
 <title>NEMU TEST · 3.1105</title>
-<script src="./nemu-question-understanding.js?v=1.1.5"></script>
+<script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
 *{box-sizing:border-box}
@@ -3662,7 +3662,7 @@ async function researchUncached(query){
   /* 対象名を固定リストで判定せず、質問文から汎用検索計画を作成して複数索引へ振り分ける。 */
   const overviewRequest=parseOverviewRequest(query);
   const semanticQuestion=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||null;
-  const genericResearchEligible=!!classifyIntent(query).research&&!parseQuestionFactRequest(query)&&!isTimeSensitiveResultQuestion(query)&&!isLiveNewsQuestion(query)&&!isFacilityExistenceQuestion(query);
+  const genericResearchEligible=!!(semanticQuestion?.requiresResearch||classifyIntent(query).research)&&!parseQuestionFactRequest(query)&&!isTimeSensitiveResultQuestion(query)&&!isLiveNewsQuestion(query)&&!isFacilityExistenceQuestion(query);
   if(overviewRequest||genericResearchEligible){
    try{
     $("searchStatus").textContent="質問の形式と意図を解析し、対象に合う公開情報索引を横断しています…";
