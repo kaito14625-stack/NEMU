@@ -30,7 +30,7 @@ test("「〜について教えてください」は一般情報の調査モー�
   const classifier = html.slice(html.indexOf("function classifyIntent"), html.indexOf("function isCasualConversation"));
   assert.match(classifier, /について教えて/);
   const overviewStart=html.indexOf("function parseOverviewRequest(query){");
-  const overviewEnd=html.indexOf("\\nfunction parseQuestionFactRequest",overviewStart);
+  const overviewEnd=html.indexOf("\nfunction parseQuestionFactRequest",overviewStart);
   assert.ok(overviewStart>=0&&overviewEnd>overviewStart);
   const vm=require("node:vm"),context={};
   vm.runInNewContext(html.slice(overviewStart,overviewEnd)+";this.parse=parseOverviewRequest;",context);
@@ -112,6 +112,11 @@ test("人物属性質問は対象人物と要求項目だけを回答する", ()
     {title:"中島みゆき",summary:"中島みゆき（1952年2月23日生まれ）。",source:"https://ja.wikipedia.org/wiki/中島みゆき"}
   ]);
   assert.equal(spacedNameAnswer, "中島 みゆきの生年月日は1952年2月23日です。", "spacing and honorific variants should resolve to the same person");
+  assert.deepEqual(JSON.parse(JSON.stringify(context.parse("友近 由紀子の生年月日は？"))), {subject:"友近 由紀子",fact:"birthdate"});
+  const legalNameAliasAnswer=context.answer("友近 由紀子の生年月日は？", [
+    {title:"友近",summary:"友近（ともちか）。本名は友近由紀子。1973年8月2日生まれ。",source:"https://ja.wikipedia.org/wiki/友近"}
+  ]);
+  assert.equal(legalNameAliasAnswer, "友近 由紀子の生年月日は1973年8月2日です。", "a legal-name alias explicitly stated in the exact canonical person article should resolve");
   const directStructured = context.answer("中島みゆきの生年月日は？", [
     {title:"中島みゆき",summary:"シンガーソングライター。生年月日：1952年2月23日",source:"https://www.wikidata.org/wiki/Q193595",verification:"structured-entity-exact-label",entityId:"Q193595"}
   ]);
