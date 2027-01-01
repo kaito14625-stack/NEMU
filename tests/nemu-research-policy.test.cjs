@@ -1129,7 +1129,7 @@ test("汎用の専門計算は全公式で入力記号と単位を数値代入�
 
 test("専門計算は目的入力から必要値の確認・値の保持・明示的な計算開始へ誘導する",()=>{
  const start=html.indexOf("function tryAutoEngineeringCalculation(text){");
- const end=html.indexOf("\\n\\nfunction isEngineeringCalculationIntent",start);
+ const end=html.indexOf("\n\nfunction isEngineeringCalculationIntent",start);
  const block=html.slice(start,end);
  assert.ok(block.includes("nemu_engineering_pending_formula"));
  assert.ok(block.includes("quickStart:true"));
