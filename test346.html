@@ -4517,6 +4517,22 @@ function getNemuDiagnosticReply(text){
  return lines.join("\n");
 }
 
+/* 調査資料を取得できたのにLLMが回答を構成できない場合、資料の内容を根拠付きで表示する。 */
+function formatResearchEvidenceFallback(query,items){
+ const usable=(Array.isArray(items)?items:[]).filter(item=>item&&String(item.title||"").trim()&&(String(item.summary||"").trim()||String(item.source||"").trim())).slice(0,4);
+ if(!usable.length)return "";
+ const lines=["質問："+String(query||"").trim(),"確認できた資料："];
+ for(const item of usable){
+  lines.push("・"+String(item.title||"資料").trim());
+  if(item.summary)lines.push(String(item.summary).trim().slice(0,850));
+  if(item.publishedAt)lines.push("公開日："+String(item.publishedAt));
+  if(item.sourceName)lines.push("情報源："+String(item.sourceName));
+  if(item.source)lines.push("出典："+String(item.source));
+ }
+ lines.push("資料の記載から直接確認できる範囲を示しています。資料間で結論が一致しない場合や、答えを裏付ける記述がない場合は断定しません。");
+ return lines.join("\n");
+}
+
 async function sendMessage(){
  const input=$("input");
  if(!input||sending)return;
@@ -4658,7 +4674,7 @@ async function sendMessage(){
     reply=localReply(text)||"うん、聞いているよ。もう少し話してくれる？";
    }else{
     reply=sources.length
-     ?"関連する資料は見つかったけれど、正確な説明を組み立てられなかったよ。資料を直接確認してね。"
+     ?(formatResearchEvidenceFallback(text,sources)||"資料は取得できましたが、回答を裏付ける内容を抽出できませんでした。推測で補わず、出典を表示します。")
      :"今の質問には、まだ十分な情報を確認できていないよ。条件を少し補足してもらえる？";
    }
   }
