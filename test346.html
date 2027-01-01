@@ -4856,7 +4856,7 @@ function buildQuestionFocusedFactReply(query,items){
    if(!/^https?:$/.test(url.protocol))continue;
    const exactTitle=normalizeText(item.title||"")===subject;
    const structuredExact=(item.verification==="structured-entity-exact-label"||item.verification==="structured-entity-exact-name")&&!!item.entityId&&item.requestedNameMatch!==false;
-   const exactWikipedia=host==="ja.wikipedia.org"&&(exactTitle||normalizeText(String(item.summary||"")).includes(subject))&&url.pathname.includes("/wiki/");
+   const exactWikipedia=(host==="ja.wikipedia.org"||host==="en.wikipedia.org")&&(exactTitle||normalizeText(String(item.summary||"")).includes(subject))&&url.pathname.includes("/wiki/");
    candidates.push({date,host,item,structuredExact,exactWikipedia,exactTitle});
   }
   /* 厳密一致した人物エンティティの構造化生年月日、または人物名と記事タイトルが一致する記事からは直接回答する。 */
