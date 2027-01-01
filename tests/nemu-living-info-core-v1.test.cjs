@@ -639,7 +639,7 @@ assert.equal(ddgRows[0].source,"https://example.com/about");
 const markdownRows=info.parseSearchResults("[Example Topic](https://example.com/topic)\\n[Another useful result](https://another.example/page)","Google Search",10);
 assert.equal(markdownRows.length,2);
 assert.equal(markdownRows[0].source,"https://example.com/topic");
-const jinaRows=info.parseJinaSearchResults("Title: Official profile\\nURL Source: https://example.org/profile\\nMarkdown Content: Official biography and details.\\n\\nTitle: Research page\\nURL Source: https://research.example/paper\\nMarkdown Content: Abstract and findings.",10);
+const jinaRows=info.parseJinaSearchResults("Title: Official profile\nURL Source: https://example.org/profile\nMarkdown Content: Official biography and details.\n\nTitle: Research page\nURL Source: https://research.example/paper\nMarkdown Content: Abstract and findings.",10);
 assert.equal(jinaRows.length,2);
 assert.equal(jinaRows[0].source,"https://example.org/profile");
 assert.equal(jinaRows[0].searchProvider,"Jina Search");
