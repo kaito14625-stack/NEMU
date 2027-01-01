@@ -421,3 +421,31 @@ test("旅行計画は天気キーワードに横取りされず、外部情報�
   assert.equal(context.life("明日の大阪の天気は？"),true);
   assert.equal(context.weather("京都旅行で雨の日に行ける場所を提案して"),false);
 });
+
+
+test("日付語を含む日常会話を外部検索へ誤分類せず、変動情報は検索する", () => {
+  for (const query of ["今日どうだった？","今日何してた？","今何してる？","最近どう？","今日の予定を一緒に考えて"]) {
+    assert.equal(questionUnderstanding.analyze(query).requiresResearch, false, query);
+  }
+  for (const query of ["今日の大阪の天気は？","今日のニュースを教えて","今年の流行語大賞は？","今の株価は？"]) {
+    assert.equal(questionUnderstanding.analyze(query).requiresResearch, true, query);
+  }
+  assert.equal(questionUnderstanding.version,"1.1.6");
+});
+
+test("調査対象は意味解析フラグの取りこぼしに左右されず一般検索へ送る",()=>{
+  assert.match(html,/if\(overviewRequest\|\|genericResearchEligible\)\{/);
+  assert.doesNotMatch(html,/genericResearchEligible&&semanticQuestion\?\.requiresResearch/);
+});
+
+test("日常会話の例外処理は検索失敗メッセージを使わない",()=>{
+  assert.match(html,/let requiresExternalResearch=classifyIntent\(text\)\.research/);
+  assert.match(html,/!requiresExternalResearch[\s\S]{0,100}localReply\(text\)/);
+  assert.match(html,/if\(lastLifeCommandSources\.length\)sources=lastLifeCommandSources/);
+});
+
+test("天気・ニュースの回答に取得元を添付する",()=>{
+  const life=html.slice(html.indexOf("async function handleLifeCommand"),html.indexOf("function renderWeather"));
+  assert.match(life,/lastLifeCommandSources=\[\{title:"Open-Meteo/);
+  assert.match(life,/lastLifeCommandSources=\(Array\.isArray\(result\.items\)/);
+});
