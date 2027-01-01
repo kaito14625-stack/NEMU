@@ -175,18 +175,18 @@ test("調査で結論を抽出できた場合は資料一覧で上書きせず�
 });
 
 test("人物調査はWikidataの完全一致エンティティから構造化された生年月日を取得する", () => {
-  const code = html.slice(html.indexOf("async function wikidataPersonFactSearch"), html.indexOf("async function wikiSummary"));
+  const code = html.slice(html.indexOf("async function wikidataPersonFactSearch"), html.indexOf("function extractBirthDateFact"));
   assert.match(code, /aliases\.includes\(wanted\)/);
   assert.match(code, /requestedNameMatch/);
   assert.match(code, /claims\?\.P569/);
   assert.match(code, /structured-entity-exact-name/);
-  const extract = html.slice(html.indexOf("function extractBirthDateFact"), html.indexOf("async function wikiSummary"));
+  const extract = html.slice(html.indexOf("function extractBirthDateFact"), html.indexOf("function extractBirthDateFact"));
   assert.match(extract, /〈\[\^〉\]\+〉/);
 });
 
 test("人物名の別名・敬称・異なる質問表現に対応するパーサーと別名照合を備える", () => {
   const parser = html.slice(html.indexOf("function parseQuestionFactRequest"), html.indexOf("function buildQuestionFocusedFactReply"));
-  const wikidata = html.slice(html.indexOf("async function wikidataPersonFactSearch"), html.indexOf("async function wikiSummary"));
+  const wikidata = html.slice(html.indexOf("async function wikidataPersonFactSearch"), html.indexOf("function extractBirthDateFact"));
   assert.match(parser, /いつ生まれ/);
   assert.match(parser, /教えて/);
   assert.match(parser, /(?:さん\|氏\|先生)/);
@@ -252,5 +252,5 @@ test("英語Wikipediaで同名完全一致した人物記事も生年月日の�
   const end=html.indexOf("/* 質問の要求",start);
   const code=html.slice(start,end);
   assert.ok(code.includes('host==="ja.wikipedia.org"||host==="en.wikipedia.org"'));
-  assert.match(code,/const exactTitle=normalizeText\\(item\\.title\\|\\|""\\)===subject/);
+  assert.ok(code.includes('const exactTitle=normalizeText(item.title||"")===subject'));
 });
