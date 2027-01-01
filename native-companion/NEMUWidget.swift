@@ -83,6 +83,34 @@ struct NEMUHomeCompanionWidgetView: View {
         }
     }
 
+    private var mascotScale: CGFloat {
+        switch entry.state {
+        case "user": return 1.04
+        case "thinking": return 0.97
+        case "speaking": return 1.08
+        default: return 1.0
+        }
+    }
+
+    private var mascotTilt: Double {
+        switch entry.state {
+        case "user": return -3
+        case "thinking": return 2
+        case "speaking": return -2
+        default: return 0
+        }
+    }
+
+    private var activitySymbol: String {
+        switch entry.state {
+        case "user": return "ear"
+        case "thinking": return "ellipsis"
+        case "speaking": return "waveform"
+        case "error": return "exclamationmark.triangle"
+        default: return "moon.zzz"
+        }
+    }
+
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
@@ -91,6 +119,18 @@ struct NEMUHomeCompanionWidgetView: View {
                     .scaledToFit()
                     .frame(width: family == .systemMedium ? 116 : 92,
                            height: family == .systemMedium ? 116 : 92)
+                    // WidgetKit snapshots cannot continuously animate. Use a clear
+                    // phase-specific pose and indicator whenever ActivityKit updates.
+                    .scaleEffect(mascotScale)
+                    .rotationEffect(.degrees(mascotTilt))
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: activitySymbol)
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundStyle(.cyan)
+                            .padding(5)
+                            .background(.black.opacity(0.55), in: Circle())
+                            .offset(x: 3, y: 3)
+                    }
                     .accessibilityLabel("NEMU")
                 VStack(alignment: .leading, spacing: 4) {
                     Text("NEMU")
@@ -100,6 +140,16 @@ struct NEMUHomeCompanionWidgetView: View {
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.9))
                         .lineLimit(2)
+                    if entry.state == "speaking" {
+                        HStack(alignment: .center, spacing: 3) {
+                            ForEach([5.0, 10.0, 15.0, 9.0, 13.0], id: \.self) { height in
+                                Capsule()
+                                    .fill(Color.cyan.opacity(0.95))
+                                    .frame(width: 3, height: height)
+                            }
+                        }
+                        .accessibilityLabel("NEMUが話しています")
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -176,7 +226,8 @@ struct NEMUVoiceLiveActivityWidget: Widget {
         ActivityConfiguration(for: NEMUVoiceActivityAttributes.self) { context in
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
-                    Image(systemName: "mic.fill").foregroundStyle(.cyan)
+                    Image(systemName: context.state.phase == "speaking" ? "waveform" : "mic.fill")
+                        .foregroundStyle(.cyan)
                     Text("NEMU 音声セッション").font(.headline)
                     Spacer()
                     Text(NEMUWidgetPresenceState.displayLabel(forPhase: context.state.phase))
@@ -184,6 +235,7 @@ struct NEMUVoiceLiveActivityWidget: Widget {
                 }
                 Text(context.state.message)
                     .font(.caption2).foregroundStyle(.secondary)
+                    .contentTransition(.opacity)
                 Text("音声認識とAI応答は端末内処理のみ。非対応の場合は開始しません。")
                     .font(.caption2).foregroundStyle(.secondary)
                 Button(intent: NEMUStopVoiceRecordingIntent()) {
@@ -200,8 +252,15 @@ struct NEMUVoiceLiveActivityWidget: Widget {
                     Image(systemName: "mic.fill").foregroundStyle(.cyan)
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    Text("NEMU " + NEMUWidgetPresenceState.displayLabel(forPhase: context.state.phase))
-                        .font(.caption)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("NEMU " + NEMUWidgetPresenceState.displayLabel(forPhase: context.state.phase))
+                            .font(.caption)
+                        if context.state.phase == "speaking" {
+                            Label("話しています", systemImage: "waveform")
+                                .font(.caption2)
+                                .foregroundStyle(.cyan)
+                        }
+                    }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Text("\(context.state.capturedBufferCount)")
