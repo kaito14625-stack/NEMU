@@ -1002,7 +1002,7 @@ test("人物の複数属性はリンク先本文の独立した発行元で一�
  const context={normalizePersonName:x=>String(x||"").replace(/[\s　]/g,""),extractBirthDateFact:body=>String(body).match(/1973年8月2日/)?.[0]||"",extractPersonOriginFact:body=>/愛媛県[^。]{0,12}出身/.test(body)?"愛媛県":""};
  require("node:vm").runInNewContext(html.slice(start,end)+"\nthis.reply=buildPersonAttributeFactReply;",context);
  const items=[
-  {title:"友近",summary:"友近由紀子は1973年8月2日生まれ、愛媛県松山市出身です。",source:"https://profile-a.example/profile"},
+  {title:"友近",summary:"生年月日：1973年8月2日。愛媛県松山市出身。",source:"https://profile-a.example/profile",requestedSubjectMatch:true},
   {title:"友近由紀子",summary:"友近由紀子は1973年8月2日生まれ、愛媛県出身です。",source:"https://profile-b.example/tomochika"},
   {title:"友近由紀子",summary:"友近由紀子は1974年8月2日生まれ、東京都出身です。",source:"https://snippet.example/result",verification:"search-snippet-only"}
  ];
@@ -1018,7 +1018,7 @@ test("複数属性人物検索は属性別Google検索語でリンク先ペー�
  assert.match(search,/origin:\[/);
  assert.match(search,/info\.searchWeb\(q/);
  assert.match(search,/info\.fetchPage\(row\.source/);
- assert.match(search,/verification:"search-snippet-only"/);
+ assert.match(search,/verification:"search-snippet-only"/);\n assert.match(search,/requestedSubjectMatch/);
  const research=html.slice(html.indexOf("async function researchUncached"),html.indexOf("function research(query)"));
  assert.match(research,/!compoundPersonRequest/);
  assert.match(research,/googlePersonFactResearchSearch\(personAttributeRequest\.subject,personAttributeRequest\.attributes\)/);
