@@ -586,7 +586,7 @@ test("同一発行元の複数URLは独立した裏付けとして数えない",
 
 test("短い日本語の事実文も根拠候補から脱落させない",()=>{
  const start=html.indexOf("function extractRelevantEvidencePassages(query,items,limit=10){");
- const end=html.indexOf("\\nfunction parseQuestionFactRequest",start);
+ const end=html.indexOf("\nfunction parseQuestionFactRequest",start);
  assert.ok(start>=0&&end>start);
  const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"製品A",requestedAttribute:"price"})}},researchTitleScore:()=>0,normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"")};
  vm.runInNewContext(html.slice(start,end)+";this.extract=extractRelevantEvidencePassages;",context);
