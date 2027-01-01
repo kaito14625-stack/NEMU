@@ -1118,7 +1118,7 @@ test("汎用の専門計算は全公式で入力記号と単位を数値代入�
  const start=html.indexOf("function formatEngineeringCalculationResponseCore(calculation,sourceText){");
  const end=html.indexOf("function buildEngineeringModeGuideReply",start);
  const block=html.slice(start,end);
- assert.ok(block.includes("式："+ "r.equation"));
+ assert.ok(block.includes('"式："+r.equation'));
  assert.ok(block.includes("Object.entries(r.values||{})"));
  assert.ok(block.includes("r.inputs?.[key]"));
 });
