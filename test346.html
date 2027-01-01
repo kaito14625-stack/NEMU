@@ -2842,12 +2842,13 @@ const LLM={
   const designReview=window.NEMU_DESIGN_REVIEW_3600?.plan?.(text,designSession);
   const designReviewContext=designReview?"\\n【設計レビュー計画】\\n対象："+designReview.domain+"\\n確認項目："+designReview.checks.join("、")+"\\n候補計算・確認モジュール："+(designReview.moduleCandidates||[]).join("、")+"\\n運転・荷重ケース："+(designReview.loadCases||[]).join("、")+"\\nケース網羅チェック："+(designReview.caseCoverage||[]).map(x=>x.label+"："+(x.mentioned?"発言中に言及あり":"未確認")).join("／")+"\\n発言内の数値・単位："+(designReview.numericMentions||[]).join("、")+"\\n荷重成分："+(designReview.forceComponents||[]).join("、")+"\\n支持・境界条件："+(designReview.boundaryConditions||[]).join("、")+"\\n設計判定基準："+(designReview.designCriteria||[]).join("、")+"\\n設計分解手順："+(designReview.decomposition||[]).join(" → ")+"\\n巻上機サブシステム評価："+(designReview.subsystemCoverage||[]).map(x=>x.label+"："+x.status).join("／")+"\\n入力済みカテゴリ："+(designReview.knownInputCategories||[]).join("／")+"\\n不足情報："+designReview.missing.join("、")+"\\n入力の出所管理："+(designReview.inputProvenance||[]).join("；")+"\\n次に確認すること："+designReview.nextQuestion+"\\n各モジュールの適用条件を確認し、複数ケースの最悪値を比較する。未入力値を推測・補完せず、仮定は仮定として明記する。これは検討漏れ防止用の暫定レビューであり、法規適合・安全認証・設計合否を保証しない。":"";
   const engineeringContext=buildEngineeringContext(text)+autoCalculationContext+designSessionContext+designReviewContext;
+  const sourceCoverage=assessResearchEvidenceCoverage(sources,text);
   const sourceContext=sources.slice(0,4).map((item,i)=>{
    const freshness=knowledgeFreshnessLabel(item,text);
    const verification=knowledgeVerificationLabel(item);
    const conflictNote=item.evidenceConflict?"\n【資料間の不一致警告】同一論点の別出典間で日付・数値の不一致候補を検出。どちらが正しいか自動判定せず、断定を避ける。検出件数："+String(item.evidenceConflictCount||0):"";
    return "【資料"+(i+1)+"】"+item.title+"\n"+String(item.summary||"").slice(0,850)+"\n出典："+(item.source||"不明")+"\n根拠状態："+verification+(freshness?"\n"+freshness:"")+conflictNote;
-  }).join("\n\n");
+  }).join("\n\n")+(sources.length?"\n\n【根拠充足度】"+sourceCoverage.level+"。独立した実質的出典："+sourceCoverage.independentSourceCount+"件、参考索引："+sourceCoverage.referenceSourceCount+"件。出典の件数や百科事典の説明だけで事実確認済みと判定しない。":"");
 
   /* 雑談では意図分類・経験検索・知識検索を重ねず、直近の会話を優先する */
   const casualSystem="あなたはNEMU。ユーザーと毎日話す、日本語の会話パートナーです。\n"+
