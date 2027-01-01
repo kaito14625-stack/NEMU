@@ -136,7 +136,7 @@ test("同一発行元のサブドメインを独立した出典として重複�
 });
 
 test("一般調査の根拠充足度は検索件数ではなく独立出典と本文実質性で評価する",()=>{
- const start=html.indexOf("function assessResearchEvidenceCoverage(items,subject=\"\"){");
+ const start=html.indexOf("function researchPublisherIdentity(item){");
  const end=html.indexOf("\nfunction parseQuestionFactRequest",start);
  assert.ok(start>=0&&end>start);
  const vm=require("node:vm"),context={URL,researchTitleScore:()=>.8};
