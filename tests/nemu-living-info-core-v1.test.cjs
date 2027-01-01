@@ -323,7 +323,7 @@ const uncachedStart=html.indexOf("async function researchUncached(query){");
 const uncachedEnd=html.indexOf("\n/* 同一クエリの同時実行",uncachedStart);
 assert.ok(uncachedStart>=0&&uncachedEnd>uncachedStart,"uncached research implementation should remain available");
 const researchUncachedSource=html.slice(uncachedStart,uncachedEnd);
-assert.ok(researchUncachedSource.includes("const searchTasks=[wikiSearch(q),wikidataSearch(q)]"),"Wikipedia and Wikidata should remain concurrent baseline indexes");
+assert.ok(researchUncachedSource.includes("const searchTasks=[wikiSearch(searchTarget),wikidataSearch(searchTarget)]"),"Wikipedia and Wikidata should remain concurrent baseline indexes");
 assert.ok(researchUncachedSource.includes("if(scholarlyRequested)searchTasks.push(openAlexSearch(q),crossrefSearch(q))"),"technical queries should also query the scholarly index");
 assert.ok(researchUncachedSource.includes("const liveNewsOffset=liveNewsRequested?searchTasks.length:-1;")&&researchUncachedSource.includes("settled[liveNewsOffset]?.status")&&researchUncachedSource.includes("const openAlexOffset=scholarlyRequested?searchTasks.length:-1;")&&researchUncachedSource.includes("settled[openAlexOffset]?.status")&&researchUncachedSource.includes("settled[crossrefOffset]?.status"),"dynamic research-source offsets must preserve correct independent result mapping");
 assert.ok(html.includes("OpenAlex（学術文献索引）"),"scholarly records must be clearly labeled");
