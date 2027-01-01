@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1166</title>
+<title>NEMU TEST · 3.1167</title>
 <script src="./nemu-question-understanding.js?v=1.2.0"></script>
 
 <style>
@@ -7038,7 +7038,10 @@ function setVoiceConversationMode(enabled){
   voiceConversationMode=false;
   voiceSessionActive=false;
   clearTimeout(voiceRestartTimer);voiceRestartTimer=null;
-  try{if(listening&&recognition)recognition.stop();}catch(error){}
+  voiceRecognitionStarting=false;
+  try{recognition?.abort?.();}catch(error){}
+  try{recognition?.stop?.();}catch(error){}
+  listening=false;
   if(voiceExitAnnouncementCompleted)voiceExitAnnouncementCompleted=false;
   else stopNemuSpeech();
   /* 通常チャットへ戻ったら音声出力・常時待機をともにOFFにする。 */
@@ -7091,6 +7094,11 @@ function isVoiceConversationExitCommand(value){
 function announceVoiceConversationExit(){
  if(!voiceConversationMode)return;
  voiceSessionActive=false;clearTimeout(voiceRestartTimer);voiceRestartTimer=null;
+ /* 終了案内の再生中もマイクは即時停止する。iOS Safariでstop待ちの認識が残る場合はabortで破棄し、終了案内中の再起動競合を防ぐ。 */
+ voiceRecognitionStarting=false;
+ try{recognition?.abort?.();}catch(error){}
+ try{recognition?.stop?.();}catch(error){}
+ listening=false;
  voiceOn=true;syncVoiceOutputUI();
  if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined"){setVoiceConversationMode(false);return;}
  const generation=++nemuVoiceGeneration;
