@@ -82,7 +82,7 @@ assert.equal(currentRouteSandbox.isTimeSensitiveResultQuestion("2026年のノー
 assert.equal(currentRouteSandbox.isLiveNewsQuestion("昨日のニュースは？"),true,"yesterday's news must trigger live news search");
 assert.equal(currentRouteSandbox.isLiveNewsQuestion("今週のニュースを教えて"),true,"this week's news must trigger live news search");
 assert.equal(currentRouteSandbox.isLiveNewsQuestion("ニュースって何？"),false,"general news definitions must not trigger live search");
-assert.equal(currentRouteSandbox.buildResearchSearchQuery("今年の漢字は？"),"2026年 今年の漢字 発表");
+assert.equal(currentRouteSandbox.buildResearchSearchQuery("今年の漢字は？"),new Date().getFullYear()+"年 今年の漢字 発表","current-year queries must follow the test runtime year");
 assert.equal(currentRouteSandbox.buildResearchSearchQuery("昨日のニュースは？"),"日本 昨日のニュースは 最新");
 assert.ok(html.includes("const liveNewsOffset=liveNewsRequested?searchTasks.length:-1;"),"live news result offset must be computed from actual task ordering");
 assert.ok(html.includes("const openAlexOffset=scholarlyRequested?searchTasks.length:-1;"),"scholarly result offset must remain correct when news search is included");
