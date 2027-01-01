@@ -5015,6 +5015,39 @@ function researchFreshnessScore(item,now=Date.now()){
  if(days<=horizon)return .05*(1-days/horizon);
  return Math.max(-.08,-.06*Math.min(1,(days-horizon)/horizon));
 }
+function researchSourceSearchStrategy(attribute){
+ const strategies={
+  birthdate:{primary:"公式プロフィール 生年月日",corroboration:"本人公式サイト インタビュー 生年月日",reference:"百科事典 生年月日"},
+  age:{primary:"公式プロフィール 生年月日",corroboration:"本人公式サイト 年齢 プロフィール",reference:"百科事典 年齢"},
+  origin:{primary:"公式プロフィール 出身地",corroboration:"自治体 公式 出身地",reference:"人物紹介 出身地"},
+  "real-name":{primary:"公式プロフィール 本名",corroboration:"所属事務所 公式 本名",reference:"人物紹介 本名"},
+  career:{primary:"公式プロフィール 経歴",corroboration:"所属機関 公式 略歴",reference:"人物紹介 経歴"},
+  affiliation:{primary:"公式サイト 所属 組織",corroboration:"組織 公式 メンバー",reference:"人物紹介 所属"},
+  occupation:{primary:"公式プロフィール 職業",corroboration:"所属機関 公式 職務",reference:"人物紹介 職業"},
+  price:{primary:"公式価格 料金表 製品ページ",corroboration:"販売元 価格 公表",reference:"価格 比較 解説"},
+  "release-date":{primary:"公式発表 発売日 公開日",corroboration:"メーカー プレスリリース 発売日",reference:"発売日 報道"},
+  specification:{primary:"メーカー公式 仕様書 カタログ 定格",corroboration:"規格 試験成績 技術資料",reference:"仕様 解説"},
+  performance:{primary:"公式試験結果 性能データ",corroboration:"学術論文 実験結果 性能",reference:"性能 解説"},
+  duration:{primary:"規格 試験方法 寿命 耐用年数",corroboration:"メーカー 技術資料 耐久試験",reference:"寿命 解説"},
+  capacity:{primary:"公式仕様 最大容量 定員 荷重",corroboration:"規格 試験データ 容量",reference:"容量 解説"},
+  safety:{primary:"公的機関 安全基準 リスク 評価",corroboration:"事故調査報告 試験結果 安全",reference:"安全性 解説"},
+  material:{primary:"メーカー公式 材料 材質 仕様書",corroboration:"規格 材料試験 成分",reference:"材質 解説"},
+  award:{primary:"主催者 公式 受賞結果",corroboration:"公式発表 受賞者",reference:"受賞 報道"},
+  standard:{primary:"規格発行機関 法令 原文",corroboration:"政府 公的機関 規格 解説",reference:"規格 解説"},
+  statistics:{primary:"政府統計 公的データ 原資料",corroboration:"調査機関 統計報告 方法",reference:"統計 解説"},
+  cause:{primary:"公的調査 原因 調査報告書",corroboration:"学術論文 原因 分析",reference:"原因 解説"},
+  mechanism:{primary:"技術資料 原理 仕組み メーカー",corroboration:"学術論文 技術解説 原理",reference:"仕組み 解説"},
+  method:{primary:"公式手順 技術資料 規格 試験方法",corroboration:"学術論文 手法 検証",reference:"方法 解説"},
+  definition:{primary:"公的機関 定義 原文",corroboration:"専門機関 用語 定義",reference:"辞典 定義"},
+  meaning:{primary:"国語辞典 用語辞典 語源",corroboration:"専門辞典 用語 解説",reference:"百科事典 意味"},
+  history:{primary:"公式沿革 一次資料 年表",corroboration:"公的記録 アーカイブ",reference:"歴史 解説"},
+  result:{primary:"主催者 公式 結果 発表",corroboration:"公的記録 結果",reference:"結果 報道"},
+  location:{primary:"公式所在地 公式住所",corroboration:"自治体 公的施設情報",reference:"所在地 案内"},
+  hours:{primary:"公式サイト 営業時間",corroboration:"公式店舗情報 営業時間",reference:"営業時間 案内"},
+  comparison:{primary:"メーカー公式 仕様 比較",corroboration:"規格 試験結果 比較",reference:"比較 解説"}
+ };
+ return strategies[String(attribute||"general")]||{primary:"公式情報 公的資料 原資料",corroboration:"学術資料 専門機関 解説",reference:"百科事典 一般解説"};
+}
 function buildGeneralResearchQueryPlan(query){
  const overview=parseOverviewRequest(query);
  const semantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||null;
@@ -5022,6 +5055,7 @@ function buildGeneralResearchQueryPlan(query){
  const compact=String(subject||"").normalize("NFKC").replace(/\s+/g," ").trim().slice(0,120);
  if(!compact)return {subject:"",queries:[],kind:"fact",attribute:semantic?.requestedAttribute||"general"};
  const attribute=semantic?.requestedAttribute||"general";
+ const sourceStrategy=researchSourceSearchStrategy(attribute);
  const hints={
   birthdate:["生年月日 公式プロフィール","born date biography"],
   age:["年齢 プロフィール 生年月日"],
@@ -5054,8 +5088,9 @@ function buildGeneralResearchQueryPlan(query){
   method:["方法 手順 技術資料"]
  };
  const attributeQueries=(hints[attribute]||["信頼できる資料 根拠"]).map(h=>compact+" "+h);
-  const queries=[compact,...attributeQueries,compact+" 公式情報",compact+" 概要",compact+" 特徴 仕組み 歴史"];
- return {subject:compact,queries:[...new Set(queries)].slice(0,8),kind:overview?"overview":"fact",attribute};
+ const prioritizedQueries=[compact,compact+" "+sourceStrategy.primary,compact+" "+sourceStrategy.corroboration,...attributeQueries,compact+" "+sourceStrategy.reference,compact+" 概要"];
+ const queries=[...new Set(prioritizedQueries)];
+ return {subject:compact,queries:queries.slice(0,8),kind:overview?"overview":"fact",attribute,sourceStrategy};
 }
 /* 一次検索の結果が薄い場合にだけ使う、対象語中心の汎用再検索計画。
    質問の丁寧語・依頼語を除き、表記揺れと英語索引向け候補を作る。 */
