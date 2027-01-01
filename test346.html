@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1075</title>
+<title>NEMU TEST · 3.1076</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1075</footer>
+<footer>NEMU TEST · 3.1076</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1075";
+const VERSION="3.1076";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3141,7 +3141,42 @@ async function googleNewsResearchSearch(query){
   try{const u=new URL(item.source);const key=normalizeText(item.title)+"|"+u.hostname;if(!item.title||u.protocol!=="https:"||seen.has(key))return false;seen.add(key);return true;}catch(e){return false;}
  }).slice(0,12);
 }
- async function wikiSearch(query){
+ /* 人物属性の追加検索：Google News RSSを検索入口として、公式プロフィール・報道・専門媒体などの公開ページを幅広く発見する。 */
+async function googlePersonFactResearchSearch(subject){
+ const info=window.NEMU_LIVING_INFO_1;
+ if(!info||typeof info.fetchFeed!=="function")throw new Error("公開ウェブ検索コアが読み込まれていません");
+ const queries=[
+  '"'+subject+'" 生年月日',
+  '"'+subject+'" 誕生日 生まれ',
+  '"'+subject+'" birthday date of birth'
+ ];
+ const unique=[...new Set(queries)];
+ const batches=await Promise.allSettled(unique.map((q,index)=>{
+  const params=new URLSearchParams({q,hl:"ja",gl:"JP",ceid:"JP:ja"});
+  return info.fetchFeed({id:"google-person-"+index,name:"人物情報の公開ウェブ検索",url:"https://news.google.com/rss/search?"+params.toString(),category:"general",edition:"JP"},{limit:12,timeoutMs:18000});
+ }));
+ const rows=batches.filter(x=>x.status==="fulfilled").flatMap(x=>Array.isArray(x.value)?x.value:[]);
+ const seen=new Set(),out=[];
+ for(const row of rows){
+  const title=String(row.title||"").trim();
+  const summary=String(row.summary||"").trim().slice(0,2400);
+  const publisher=String(row.publisher||"").trim();
+  const publisherUrl=String(row.publisherUrl||"").trim();
+  let source=String(row.link||"");
+  if(/^https:\/\//i.test(publisherUrl))source=publisherUrl;
+  try{
+   const u=new URL(source);
+   const host=u.hostname.toLowerCase().replace(/^www\./,"");
+   const key=host+"|"+normalizeText(title);
+   const body=normalizeText(title+" "+summary);
+   if(u.protocol!=="https:"||!title||!body.includes(normalizeText(subject))||seen.has(key))continue;
+   seen.add(key);
+   out.push({title,summary,source,sourceName:publisher||host,publishedAt:row.publishedAt||"",retrievedAt:date(),verification:"single_source",informationType:"person-web-search",publisher:publisher||host,host});
+  }catch(e){}
+ }
+ return out.slice(0,18);
+}
+async function wikiSearch(query){
  const url=
   "https://ja.wikipedia.org/w/api.php?"+
   new URLSearchParams({
@@ -3496,22 +3531,31 @@ async function researchUncached(query){
   const focusedFact=parseQuestionFactRequest(query);
   if(focusedFact){
    try{
-    const [wikiPage,wikidataItems]=await Promise.allSettled([wikiSummary(focusedFact.subject),wikidataPersonFactSearch(focusedFact.subject)]);
+    $("searchStatus").textContent="人物情報を複数の公開情報源から並列検索しています…";
+    const [wikiPage,wikidataItems,webItems]=await Promise.allSettled([
+     wikiSummary(focusedFact.subject),
+     wikidataPersonFactSearch(focusedFact.subject),
+     googlePersonFactResearchSearch(focusedFact.subject)
+    ]);
     const personSources=[];
-    if(wikiPage.status==="fulfilled")personSources.push({...wikiPage.value,relevance:1,verification:"exact-page-title",informationType:"person-reference"});
+    if(wikiPage.status==="fulfilled")personSources.push({...wikiPage.value,relevance:1,verification:"reference-only",informationType:"person-reference"});
     if(wikidataItems.status==="fulfilled")personSources.push(...wikidataItems.value);
-    /* WikipediaとWikidataは相互依存し得るため、独立した2情報源として数えない。
-       一致する一次・独立資料を取得できない場合、人物質問を一般検索へ流さず保留する。 */
+    if(webItems.status==="fulfilled")personSources.push(...webItems.value);
+    /* Wikipedia/Wikidataは発見・照合補助に限定。異なる公開元のページを別途確認する。 */
     const answer=buildQuestionFocusedFactReply(query,personSources);
     if(answer){
      researchResultCache.set(cacheKey,{at:Date.now(),items:personSources});
-     $("searchStatus").textContent="人物名と生年月日の一致を確認しました。";
+     $("searchStatus").textContent="人物名と生年月日の一致を複数の公開元で確認しました。";
      return personSources;
     }
-    $("searchStatus").textContent="人物名は特定しましたが、生年月日を独立した資料で照合できませんでした。";
+    if(personSources.length){
+     researchResultCache.set(cacheKey,{at:Date.now(),items:personSources});
+     $("searchStatus").textContent="人物に関する検索結果を取得しました。生年月日の一致は未確認です。";
+     return personSources;
+    }
+    $("searchStatus").textContent="複数の公開情報源から人物情報を取得できませんでした。";
     return [];
-
-   }catch(e){console.warn("Exact person article lookup failed",e);}
+   }catch(e){console.warn("Person multi-source research failed",e);}
   }
   /* Wikipedia検索とWikidataのエンティティ検索を並列化。
      Wikidataは補助索引であり、単独結果を独立検証済みとは扱わない。 */
@@ -4603,7 +4647,8 @@ function buildQuestionFocusedFactReply(query,items){
  const matching=list.filter(x=>{
   const title=normalizeText(x.title||"");
   const body=normalizeText(String(x.summary||"").replace(/<[^>]*>/g," "));
-  return title===subject&&body.includes(subject);
+  /* 記事タイトルが人物名そのものとは限らないため、本文で対象名を確認。別人混入を避けるため完全な正規化名を要求。 */
+  return (title===subject||body.includes(subject))&&body.includes(subject);
  });
  if(request.fact==="birthdate"){
   const evidence=new Map();
