@@ -242,8 +242,7 @@ assert.ok(html.includes("newsRegion"));
 assert.ok(html.includes("weatherCountryCode"));
 assert.ok(html.includes("timeout:30000"));
 assert.ok(html.includes("weatherCurrentLocationButton"));
-assert.ok(html.includes('return lines.join("
-")'), "weather reply should use compact line breaks");
+assert.ok(html.includes('return lines.join("\\n")'), "weather reply should use compact line breaks");
 assert.ok(html.includes('locationLabel=result.requestedPlace==="現在地"?"現在地"'), "current location label should be concise");
 assert.ok(!html.includes('info.fetchBriefing({region:q,limit:6'), "generic fact research must not mix in unrelated news feeds");
 assert.ok(html.includes("if(!reply&&decision.research&&!sources.length)"), "unverified factual questions must not be answered from model memory alone");
@@ -640,8 +639,7 @@ const ddgHtml = '<a class="result__a" href="https://duckduckgo.com/l/?uddg=https
 const ddgRows = info.parseSearchResults(ddgHtml,"DuckDuckGo Search",10);
 assert.equal(ddgRows.length,1);
 assert.equal(ddgRows[0].source,"https://example.com/about");
-const markdownRows=info.parseSearchResults("[Example Topic](https://example.com/topic)
-[Another useful result](https://another.example/page)","Google Search",10);
+const markdownRows=info.parseSearchResults("[Example Topic](https://example.com/topic)\\n[Another useful result](https://another.example/page)","Google Search",10);
 assert.equal(markdownRows.length,2);
 assert.equal(markdownRows[0].source,"https://example.com/topic");
 const jinaRows=info.parseJinaSearchResults("Title: Official profile\nURL Source: https://example.org/profile\nMarkdown Content: Official biography and details.\n\nTitle: Research page\nURL Source: https://research.example/paper\nMarkdown Content: Abstract and findings.",10);
