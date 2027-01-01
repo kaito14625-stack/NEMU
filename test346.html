@@ -5767,7 +5767,7 @@ function formatResearchEvidenceFallback(query,items){
  const usable=(Array.isArray(items)?items:[]).filter(item=>item&&String(item.title||"").trim()&&String(item.summary||"").trim()&&item.verification!=="search-snippet-only"&&item.informationType!=="search-result-snippet");
  if(!usable.length)return "検索候補は取得しましたが、確認できるページ本文がありませんでした。質問への結論は未確認です。検索結果の抜粋だけからは断定しません。";
  const passages=extractRelevantEvidencePassages(query,usable,12);
- const selected=passages.filter(x=>x.snippet&&x.score>=0.24).sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0));
+ const selected=passages.filter(x=>x.snippet&&x.score>=0.18).sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0));
  if(!selected.length)return "関連資料は取得できましたが、質問に直接答える本文の記述を確認できませんでした。未確認の内容を推測で補わず、回答を保留します。";
  const best=selected[0];
  const snippet=String(best.snippet||"").replace(/^[-・•\\s]+/,"").trim();
