@@ -5014,7 +5014,7 @@ function assessResearchEvidenceCoverage(items,subject=""){
   if(body.length<100)continue;
   substantiveCount++;
   let host="";
-  try{host=new URL(item?.publisherSource||item?.source||"").hostname.toLowerCase().replace(/^www\\./,"")}catch(e){}
+  try{host=new URL(item?.publisherSource||item?.source||"").hostname.toLowerCase().replace(/^www[.]/,"")}catch(e){}
   if(!host)continue;
   if(item?.verification==="reference-only"||item?.informationType==="entity-overview")referenceHosts.add(host);
   else hosts.set(host,(hosts.get(host)||0)+1);
