@@ -51,8 +51,6 @@ targets:
       path: NEMUWidget-Info.plist
     sources:
       - path: NEMUWidget.swift
-    resources:
-      - path: NEMUWidgetAssets.xcassets
       - path: NEMUWidgetPresenceState.swift
       - path: NEMUVoiceRecording.swift
       - path: NEMUVoiceSpeechServices.swift
@@ -61,6 +59,8 @@ targets:
       - path: NEMUVoiceTurnState.swift
       - path: NEMUVoiceAutoContinuePolicy.swift
       - path: NEMUVoiceSpeechDurationPolicy.swift
+    resources:
+      - path: NEMUWidgetAssets.xcassets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kaito14625stack.nemu.widget
