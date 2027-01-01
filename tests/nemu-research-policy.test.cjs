@@ -801,3 +801,22 @@ test("検索計画の先頭3件は対象属性を含み、一般語だけの検�
  assert.ok(plan.queries[2].includes("販売元"),"3番目の検索は独立した照合先を狙う");
  assert.ok(!plan.queries[0].trim().endsWith("製品A"),"対象名だけの一般検索を先頭に置かない");
 });
+
+test("調査回答の属性値ゲートは価格根拠を回答から落とした場合に不合格にする",()=>{
+ const start=html.indexOf("function assessRequestedAnswerCoverage");
+ const end=html.indexOf("\nfunction assessResponseQuality",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({requestedAttribute:"price"})}}};
+ vm.runInNewContext(html.slice(start,end)+"\nthis.check=assessRequestedAnswerCoverage;",context);
+ const evidence=[{snippet:"標準モデルの価格は税込1,200円です。"}];
+ assert.equal(context.check("製品Aの価格は？","標準モデルが販売されています。",evidence).ok,false);
+ assert.equal(context.check("製品Aの価格は？","標準モデルは税込1,200円です。",evidence).ok,true);
+});
+
+test("属性値ゲートは直接根拠がない場合に過剰な不合格を出さない",()=>{
+ const start=html.indexOf("function assessRequestedAnswerCoverage");
+ const end=html.indexOf("\nfunction assessResponseQuality",start);
+ const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({requestedAttribute:"price"})}}};
+ vm.runInNewContext(html.slice(start,end)+"\nthis.check=assessRequestedAnswerCoverage;",context);
+ assert.equal(context.check("価格は？","資料では確認できません。",[]).ok,true);
+});
