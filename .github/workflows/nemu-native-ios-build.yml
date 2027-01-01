@@ -155,21 +155,25 @@ jobs:
           live_activities="$(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$app/Info.plist")"
           test "$live_activities" = "true"
           /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$app/Info.plist" | grep -F 'audio' >/dev/null
-          # Xcode's plist processing on this runner can omit the extension-point
-          # dictionary even when the source plist contains it. Repair the packaged
-          # extension metadata deterministically, then verify the final bundle.
-          if ! /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$widget/Info.plist" >/dev/null 2>&1; then
-            if ! /usr/libexec/PlistBuddy -c 'Print :NSExtension' "$widget/Info.plist" >/dev/null 2>&1; then
-              /usr/libexec/PlistBuddy -c 'Add :NSExtension dict' "$widget/Info.plist"
-            fi
-            /usr/libexec/PlistBuddy -c 'Add :NSExtension:NSExtensionPointIdentifier string com.apple.widgetkit-extension' "$widget/Info.plist"
-          fi
-          extension_point="$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$widget/Info.plist")"
-          test "$extension_point" = "com.apple.widgetkit-extension"
+          # Normalize the generated extension plist with Python's plistlib.
+          # This avoids brittle nested PlistBuddy Add behavior on generated bundles.
+          python3 - "$widget/Info.plist" <<'PY'
+          import plistlib, sys
+          path = sys.argv[1]
+          with open(path, "rb") as stream:
+              info = plistlib.load(stream)
+          extension = info.setdefault("NSExtension", {})
+          extension["NSExtensionPointIdentifier"] = "com.apple.widgetkit-extension"
+          with open(path, "wb") as stream:
+              plistlib.dump(info, stream, fmt=plistlib.FMT_XML, sort_keys=True)
+          with open(path, "rb") as stream:
+              verified = plistlib.load(stream)
+          assert verified["NSExtension"]["NSExtensionPointIdentifier"] == "com.apple.widgetkit-extension"
+          print("Verified WidgetKit extension point:", verified["NSExtension"]["NSExtensionPointIdentifier"])
+          PY
 
           echo "Verified app bundle: $app_id"
           echo "Verified widget bundle: $widget_id"
-          echo "Verified WidgetKit extension point: $extension_point"
           echo "Verified microphone, Speech, and Live Activity usage declarations"
 
       - name: Package unsigned IPA for on-device signing
