@@ -80,7 +80,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1116"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1117"), "TEST app version should be current");
 assert.ok(html.includes('wikiSearchLanguage(term,"en")'), "general research should include an English encyclopedia fallback");
 assert.ok(html.includes('wikiSummaryLanguage(x.title,"en")'), "English encyclopedia candidates should be resolved to article summaries");
 assert.ok(html.includes("englishWikiBatches"), "general research should merge English encyclopedia evidence");
@@ -454,8 +454,8 @@ assert.ok(html.includes("【かんたん確認②】"), "news instructions shoul
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
 const testVersion = html.match(/const VERSION="([^"]+)"/)?.[1];
 assert.ok(testVersion, "NEMU TEST version constant should exist");
-assert.ok(html.includes("<title>NEMU TEST · 3.1116</title>"), "NEMU TEST title should match release");
-assert.ok(html.includes("<footer>NEMU TEST · 3.1116</footer>"), "NEMU TEST footer should match release");
+assert.ok(html.includes("<title>NEMU TEST · 3.1117</title>"), "NEMU TEST title should match release");
+assert.ok(html.includes("<footer>NEMU TEST · 3.1117</footer>"), "NEMU TEST footer should match release");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
@@ -668,3 +668,11 @@ assert.ok(sendMessageStart>=0&&sendMessageEnd>sendMessageStart,"sendMessage sour
 const sendMessageSource=html.slice(sendMessageStart,sendMessageEnd);
 assert.ok(sendMessageSource.indexOf("let sources=[];")<sendMessageSource.indexOf("try{"),"research sources must be declared outside try so catch recovery can access them");
 assert.ok(sendMessageSource.includes("const evidenceFallback=requiresExternalResearch&&Array.isArray(sources)&&sources.length?formatResearchEvidenceFallback(text,sources):\"\""),"catch recovery must safely inspect acquired evidence");
+
+test("検索・モデル起動・回答生成に段階別タイムアウトを設定",()=>{
+ const source=html.slice(html.indexOf("async function sendMessage(){"),html.indexOf("\n/* =========================================\n   CHARACTER / EMOTION"));
+ assert.ok(source.includes('awaitNemuStage("公開情報の検索"'),"research must have a bounded wait");
+ assert.ok(source.includes('awaitNemuStage("会話モデルの起動"'),"model load must have a bounded wait");
+ assert.ok(source.includes('awaitNemuStage("回答文の生成"'),"answer generation must have a bounded wait");
+ assert.ok(source.includes("NEMU_STAGE_TIMEOUT"),"timeout must produce an identifiable error");
+});
