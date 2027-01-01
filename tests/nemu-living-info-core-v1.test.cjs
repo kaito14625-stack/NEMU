@@ -80,12 +80,15 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1114"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1115"), "TEST app version should be current");
 assert.ok(html.includes('wikiSearchLanguage(term,"en")'), "general research should include an English encyclopedia fallback");
 assert.ok(html.includes('wikiSummaryLanguage(x.title,"en")'), "English encyclopedia candidates should be resolved to article summaries");
 assert.ok(html.includes("englishWikiBatches"), "general research should merge English encyclopedia evidence");
 assert.ok(html.includes("const researchResultCache=new Map();"), "research results should use a bounded in-memory cache");
 assert.ok(html.includes("const RESEARCH_CACHE_TTL=5*60*1000;"), "research cache must have a short five-minute TTL");
+assert.ok(html.includes('setThinking(true);\\n updateAIHealthStrip();'),"thinking state must start immediately after a send");
+assert.ok(html.includes('await new Promise(resolve=>{\\n   if(typeof requestAnimationFrame==="function")'),"send flow must yield a frame so the thinking indicator is painted before heavy work");
+assert.ok(html.includes('chat.setAttribute("aria-busy",thinking?"true":"false")'),"chat region must expose its active thinking state");
 assert.ok(html.includes("function researchStaleCacheFallback(cached){"),"expired research cache should provide a controlled fallback when fresh retrieval fails");
 const currentRouteStart=html.indexOf("function isTimeSensitiveResultQuestion(value){");
 const currentRouteEnd=html.indexOf("\nfunction classifyIntent(text)",currentRouteStart);
@@ -451,8 +454,8 @@ assert.ok(html.includes("【かんたん確認②】"), "news instructions shoul
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
 const testVersion = html.match(/const VERSION="([^"]+)"/)?.[1];
 assert.ok(testVersion, "NEMU TEST version constant should exist");
-assert.ok(html.includes("<title>NEMU TEST · 3.1114</title>"), "NEMU TEST title should match release");
-assert.ok(html.includes("<footer>NEMU TEST · 3.1114</footer>"), "NEMU TEST footer should match release");
+assert.ok(html.includes("<title>NEMU TEST · 3.1115</title>"), "NEMU TEST title should match release");
+assert.ok(html.includes("<footer>NEMU TEST · 3.1115</footer>"), "NEMU TEST footer should match release");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
