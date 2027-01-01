@@ -951,3 +951,5 @@ test("複数属性回答の監査は各属性の根拠と回答内容を個別�
  assert.equal(context.check("友近由紀子の生年月日と出身地を教えて",answer,complete).ok,true);
  assert.equal(context.check("友近由紀子の生年月日と出身地を教えて","生年月日は1973年8月2日です。",complete).ok,false);
 });
+
+// 3.1151: regression coverage for independent verification of every requested attribute.
