@@ -2194,14 +2194,14 @@ function assessRequestedAnswerCoverage(query,answer,evidence){
   if(attribute==="general"||!candidates.length)return {ok:true,reason:candidates.length?"direct_candidate_present":"attribute_not_value_gated",attribute};
   /* 直接根拠があるだけでなく、回答に根拠の中核語句が反映されているかを確認する。
      日本語は文字n-gram、英語・数値は単語単位で比較し、固有名・依頼定型句の一致だけでは合格させない。 */
-  const subject=String(semantic.subject||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"");
+  const subject=String(semantic.subject||"").normalize("NFKC").toLowerCase().replace(/[\s　]/g,"");
   const stop=new Set(["これ","それ","ため","こと","もの","など","です","ます","ある","いる","する","した","して","から","まで","について","による","として","場合","また","及び","the","and","for","with","that","this","from","are","was","were"]);
   const tokens=value=>{
    const normalized=String(value||"").normalize("NFKC").toLowerCase();
-   const compact=normalized.replace(/[\\s　]/g,"");
+   const compact=normalized.replace(/[\s　]/g,"");
    const clean=subject?compact.split(subject).join(" "):compact;
    const out=new Set();
-   for(const run of clean.match(/[\\u3040-\\u30ff\\u3400-\\u9fff]{2,}/g)||[]){
+   for(const run of clean.match(/[\u3040-\u30ff\u3400-\u9fff]{2,}/g)||[]){
     for(let n=2;n<=Math.min(4,run.length);n++)for(let i=0;i<=run.length-n;i++){
      const token=run.slice(i,i+n);if(!stop.has(token))out.add(token);
     }
