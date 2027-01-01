@@ -10837,13 +10837,14 @@ function init(){
  }
 
  setupMic();
- /* 起動時から呼びかけ待機を有効化。初回だけ画面の空白部分をタップしてマイク許可を与える。 */
- safeWrite("nemu_wake_word_armed",true);
- document.addEventListener("pointerdown",armWakeWordFromGesture,{passive:true});
- document.addEventListener("keydown",event=>{
-  if((event.key==="Enter"||event.key===" ")&&!event.target?.closest?.("input,textarea,button,select,a,[contenteditable='true']"))armWakeWordFromGesture(event);
- },{passive:true});
- $("searchStatus").textContent="画面の空白部分を一度タップするとマイク待機を開始します。「音声会話開始」または「Hey NEMU」で起動できます。";
+ /* 起動直後・通常チャットではマイクを完全停止。音声会話ボタンを押したセッション内だけ認識を開始する。 */
+ wakeWordArmed=false;
+ wakeWordListening=false;
+ initialVoiceCommandWaiting=false;
+ clearTimeout(wakeWordTimer);wakeWordTimer=null;
+ clearTimeout(initialVoiceCommandTimer);initialVoiceCommandTimer=null;
+ safeWrite("nemu_wake_word_armed",false);
+ $("searchStatus").textContent="マイクは音声会話中だけ有効です。「音声会話」ボタンで開始してください。";
 
  if(window.speechSynthesis){
   loadVoices();
@@ -10937,10 +10938,9 @@ window.addEventListener("message",event=>{
 });
 
 document.addEventListener("visibilitychange",()=>{
- /* Safariがバックグラウンドの間はマイクを回し続けず、復帰後に再開する。 */
- if(document.visibilityState==="hidden"&&(voiceConversationMode||wakeWordListening)&&listening){wakeWordListening=false;try{recognition?.stop();}catch(error){}}
+ /* 音声会話セッション以外ではマイクを起動・再開しない。 */
+ if(document.visibilityState==="hidden"&&listening){wakeWordListening=false;try{recognition?.stop();}catch(error){}}
  if(document.visibilityState==="visible"&&voiceConversationMode&&voiceSessionActive&&!speaking&&!sending)scheduleVoiceRecognitionRestart(900);
- else if(document.visibilityState==="visible"&&wakeWordArmed&&!voiceConversationMode)scheduleWakeWordRecognition(1100);
 });
 
 const safeBoot=()=>{
