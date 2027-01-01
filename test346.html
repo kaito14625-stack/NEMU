@@ -5769,8 +5769,8 @@ function formatResearchEvidenceFallback(query,items){
  const passages=extractRelevantEvidencePassages(query,usable,12);
  /* 人物の直接事実（生年月日・年齢）では、関連語だけの一致を回答根拠にしない。
     対象名と質問属性の両方が本文中で確認できない場合は回答を保留する。 */
- const personFact=parseQuestionFactRequest(query);
- const compoundFact=parseCompoundPersonAttributeRequest(query);
+ const personFact=typeof parseQuestionFactRequest==="function"?parseQuestionFactRequest(query):null;
+ const compoundFact=typeof parseCompoundPersonAttributeRequest==="function"?parseCompoundPersonAttributeRequest(query):null;
  const directFact=personFact||compoundFact;
  const factCues={
   birthdate:["生年月日","誕生日","生まれ","born","date of birth"],
