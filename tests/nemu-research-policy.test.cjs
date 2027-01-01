@@ -33,7 +33,7 @@ test("「〜について教えてください」は一般情報の調査モー�
   const overviewStart=html.indexOf("function parseOverviewRequest(query){");
   const overviewEnd=html.indexOf("\nfunction parseQuestionFactRequest",overviewStart);
   assert.ok(overviewStart>=0&&overviewEnd>overviewStart);
-  const vm=require("node:vm"),context={};
+  const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:questionUnderstanding}};
   vm.runInNewContext(html.slice(overviewStart,overviewEnd)+";this.parse=parseOverviewRequest;",context);
   assert.deepEqual(JSON.parse(JSON.stringify(context.parse("フジテックについて教えてください"))),{subject:"フジテック",kind:"overview"});
   assert.ok(html.includes("googleGeneralResearchSearch(plan)"));
