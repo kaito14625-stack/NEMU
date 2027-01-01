@@ -46,22 +46,18 @@ const self=core.selfTest();
 assert.equal(self.filter(x=>x.ok).length,self.length,self.filter(x=>!x.ok).map(x=>x.name).join(", "));
 console.log("NEMU WEATHER LOCATION CORE 1.2 tests passed");
 
-test("天気・ニュース・アラームは一般調査ルートより生活情報コマンドを優先する",()=>{
- const helper=html.slice(html.indexOf("function isLifeCommandRequest"),html.indexOf("function isExplicitNewsRequest"));
- const send=html.slice(html.indexOf("function sendMessage()"),html.indexOf("CHARACTER / EMOTION"));
- assert.match(helper,/天気|気温|降水確率/);
- assert.match(helper,/isExplicitNewsRequest\(text\)/);
- assert.match(send,/isLifeCommandRequest\(text\)\?\{research:false,reason:"life_command"/);
- assert.match(send,/await handleLifeCommand\(text\)/);
-});
-test("保存地域がない一般的な天気質問は現在地取得へフォールバックする",()=>{
- const life=html.slice(html.indexOf("async function handleLifeCommand"),html.indexOf("function weatherConversationSummary"));
- assert.match(life,/if\(wantsCurrent\|\|!place\)/);
- assert.match(life,/fetchWeatherAtCurrentLocation\(\)/);
- assert.match(life,/地名を指定してもう一度聞いてね/);
-});
-test("天気の日時指定がない質問は当日を対象にし、過去の日付エラーにしない",()=>{
- const fn=html.slice(html.indexOf("function weatherDateFromMessage"),html.indexOf("function localDateString"));
- assert.match(fn,/let target=new Date\(now.getFullYear\(\),now.getMonth\(\),now.getDate\(\)\)/);
- assert.match(fn,/return localDateString\(target\)/);
-});
+const html=fs.readFileSync(path.join(__dirname,"..","test346.html"),"utf8");
+const lifeRoute=html.slice(html.indexOf("function isLifeCommandRequest"),html.indexOf("function isExplicitNewsRequest"));
+const sendRoute=html.slice(html.indexOf("function sendMessage()"),html.indexOf("CHARACTER / EMOTION"));
+assert.match(lifeRoute,/天気|気温|降水確率/);
+assert.match(lifeRoute,/isExplicitNewsRequest\\(text\\)/);
+assert.match(sendRoute,/isLifeCommandRequest\\(text\\)\\?\\{research:false,reason:"life_command"/);
+assert.match(sendRoute,/await handleLifeCommand\\(text\\)/);
+const lifeHandler=html.slice(html.indexOf("async function handleLifeCommand"),html.indexOf("function weatherConversationSummary"));
+assert.match(lifeHandler,/if\\(wantsCurrent\\|\\|!place\\)/);
+assert.match(lifeHandler,/fetchWeatherAtCurrentLocation\\(\\)/);
+assert.match(lifeHandler,/地名を指定してもう一度聞いてね/);
+const weatherDate=html.slice(html.indexOf("function weatherDateFromMessage"),html.indexOf("function localDateString"));
+assert.match(weatherDate,/let target=new Date\\(now.getFullYear\\(\\),now.getMonth\\(\\),now.getDate\\(\\)\\)/);
+assert.match(weatherDate,/return localDateString\\(target\\)/);
+console.log("NEMU weather conversation routing tests passed");
