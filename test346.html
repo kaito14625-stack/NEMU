@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1142</title>
+<title>NEMU TEST · 3.1143</title>
 <script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
@@ -869,7 +869,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1142</footer>
+<footer>NEMU TEST · 3.1143</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1530,7 +1530,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1142";
+const VERSION="3.1143";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3765,7 +3765,9 @@ async function researchUncached(query){
     if(webItems.status==="fulfilled")overviewSources.push(...(webItems.value||[]));
     /* 一次検索が空振り・低関連なら、対象語を再構成して二次検索する。通常時は追加通信しない。 */
     const firstPassCoverage=assessResearchEvidenceCoverage(overviewSources,subject);
-    if(firstPassCoverage.independentSourceCount<2||firstPassCoverage.relevantCount<2){
+    const firstPassAttributeEvidence=extractRequestedAttributeEvidence(query,overviewSources);
+    const attributeEvidenceRequired=String(plan.attribute||"general")!=="general";
+    if(shouldRetryResearchForAttribute(firstPassCoverage,firstPassAttributeEvidence,plan.attribute)){
      const fallbackQueries=buildAdaptiveResearchFallbackQueries(plan);
      if(fallbackQueries.length){
       const retryPlan={...plan,queries:fallbackQueries};
@@ -5167,6 +5169,13 @@ function buildGeneralResearchQueryPlan(query){
 }
 /* 一次検索の結果が薄い場合にだけ使う、対象語中心の汎用再検索計画。
    質問の丁寧語・依頼語を除き、表記揺れと英語索引向け候補を作る。 */
+/* 検索件数だけでなく、質問された属性の直接根拠が欠けている場合も再検索する。 */
+function shouldRetryResearchForAttribute(coverage,attributeEvidence,attribute){
+ const attributeKey=String(attribute||"general");
+ const hasAttributeEvidence=Array.isArray(attributeEvidence)&&attributeEvidence.length>0;
+ const thinCoverage=!coverage||Number(coverage.independentSourceCount||0)<2||Number(coverage.relevantCount||0)<2;
+ return thinCoverage||(attributeKey!=="general"&&!hasAttributeEvidence);
+}
 function buildAdaptiveResearchFallbackQueries(plan){
  const subject=String(plan?.subject||"").normalize("NFKC").replace(/[「」『』]/g," ").replace(/\s+/g," ").trim();
  if(!subject)return [];
