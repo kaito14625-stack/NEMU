@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1138</title>
+<title>NEMU TEST · 3.1139</title>
 <script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
@@ -869,7 +869,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1138</footer>
+<footer>NEMU TEST · 3.1139</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1530,7 +1530,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1138";
+const VERSION="3.1139";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -5202,54 +5202,57 @@ function extractRequestedAttributeEvidence(query,items){
  const attribute=String(semantic.requestedAttribute||"general");
  const subject=String(semantic.subject||"").normalize("NFKC").replace(/\s+/g," ").trim();
  const rules={
-  birthdate:[/(?:生年月日|誕生日|born(?:\s+on)?)[^。\n]{0,48}/i],
-  age:[/(?:年齢|現在\s*\d+\s*歳|\d+\s*歳)[^。\n]{0,48}/],
-  origin:[/(?:出身地|出身|born\s+in)[^。\n]{0,64}/i],
-  price:[/(?:価格|料金|値段|price|cost)[^。\n]{0,72}/i],
-  location:[/(?:所在地|住所|address|located\s+in)[^。\n]{0,72}/i],
-  "release-date":[/(?:発売日|公開日|施行日|開始日|released\s+on)[^。\n]{0,72}/i],
-  specification:[/(?:仕様|定格|スペック|rated|specification)[^。\n]{0,96}/i],
-  performance:[/(?:性能|能力|効率|performance|output)[^。\n]{0,96}/i],
-  duration:[/(?:寿命|耐用年数|期間|service\s+life|duration)[^。\n]{0,96}/i],
-  capacity:[/(?:容量|定員|最大荷重|積載量|capacity|maximum\s+load)[^。\n]{0,96}/i],
-  safety:[/(?:安全性|危険性|リスク|safety|risk)[^。\n]{0,96}/i],
-  material:[/(?:材質|材料|素材|material)[^。\n]{0,72}/i],
-  author:[/(?:作者|著者|作詞|作曲|author|written\s+by)[^。\n]{0,72}/i],
-  award:[/(?:受賞|年間大賞|優勝|winner|award)[^。\n]{0,72}/i],
-  definition:[/(?:とは|定義|defined\s+as|refers\s+to)[^。\n]{0,96}/i],
-  meaning:[/(?:意味|語源|由来|meaning|originates\s+from)[^。\n]{0,96}/i],
-  cause:[/(?:原因|理由|要因|cause|because)[^。\n]{0,96}/i],
-  mechanism:[/(?:仕組み|原理|動作|mechanism|principle|works\s+by)[^。\n]{0,110}/i],
-  history:[/(?:歴史|沿革|設立|創業|history|founded|established)[^。\n]{0,96}/i],
-  result:[/(?:結果|成績|記録|result|outcome)[^。\n]{0,96}/i],
-  standard:[/(?:規格|法令|基準|standard|regulation)[^。\n]{0,96}/i],
-  hours:[/(?:営業時間|営業|open(?:ing)?\s+hours)[^。\n]{0,72}/i],
-  statistics:[/(?:統計|割合|確率|人口|調査結果|statistics|percentage)[^。\n]{0,96}/i],
-  method:[/(?:方法|手順|やり方|手法|method|procedure|steps?)[^。\n]{0,110}/i],
-  comparison:[/(?:違い|比較|一方|対して|difference|compared\s+with)[^。\n]{0,110}/i]
+  birthdate:[/(?:生年月日|誕生日|born(?:\s+on)?)[^。\n]{0,80}/i],
+  age:[/(?:年齢|現在\s*\d+\s*歳|\d+\s*歳)[^。\n]{0,80}/],
+  origin:[/(?:出身地|出身|born\s+in)[^。\n]{0,90}/i],
+  price:[/(?:価格|料金|値段|price|cost)[^。\n]{0,120}/i],
+  location:[/(?:所在地|住所|address|located\s+in)[^。\n]{0,100}/i],
+  "release-date":[/(?:発売日|公開日|施行日|開始日|released\s+on)[^。\n]{0,100}/i],
+  specification:[/(?:仕様|定格|スペック|rated|specification)[^。\n]{0,140}/i],
+  performance:[/(?:性能|能力|効率|performance|output)[^。\n]{0,140}/i],
+  duration:[/(?:寿命|耐用年数|期間|service\s+life|duration)[^。\n]{0,140}/i],
+  capacity:[/(?:容量|定員|最大荷重|積載量|capacity|maximum\s+load)[^。\n]{0,140}/i],
+  safety:[/(?:安全性|危険性|リスク|safety|risk)[^。\n]{0,140}/i],
+  material:[/(?:材質|材料|素材|material)[^。\n]{0,100}/i],
+  author:[/(?:作者|著者|作詞|作曲|author|written\s+by)[^。\n]{0,100}/i],
+  award:[/(?:受賞|年間大賞|優勝|winner|award)[^。\n]{0,100}/i],
+  definition:[/(?:とは|定義|defined\s+as|refers\s+to)[^。\n]{0,140}/i],
+  meaning:[/(?:意味|語源|由来|meaning|originates\s+from)[^。\n]{0,120}/i],
+  cause:[/(?:原因|理由|要因|cause|because)[^。\n]{0,140}/i],
+  mechanism:[/(?:仕組み|原理|動作|mechanism|principle|works\s+by)[^。\n]{0,160}/i],
+  history:[/(?:歴史|沿革|設立|創業|history|founded|established)[^。\n]{0,140}/i],
+  result:[/(?:結果|成績|記録|result|outcome)[^。\n]{0,140}/i],
+  standard:[/(?:規格|法令|基準|standard|regulation)[^。\n]{0,140}/i],
+  hours:[/(?:営業時間|営業|open(?:ing)?\s+hours)[^。\n]{0,100}/i],
+  statistics:[/(?:統計|割合|確率|人口|調査結果|statistics|percentage)[^。\n]{0,140}/i],
+  method:[/(?:方法|手順|やり方|手法|method|procedure|steps?)[^。\n]{0,160}/i],
+  comparison:[/(?:違い|比較|一方|対して|difference|compared\s+with)[^。\n]{0,160}/i]
  };
  const patterns=rules[attribute]||[];
  const out=[],seen=new Set();
  for(const item of (Array.isArray(items)?items:[])){
   const title=String(item?.title||"");
   const body=String(item?.summary||"").replace(/<[^>]*>/g," ").replace(/&nbsp;/g," ").replace(/\s+/g," ").trim();
-  if(!body)continue;
-  /* 検索結果の短い抜粋は候補発見用。質問属性を直接裏付ける本文証拠にはしない。 */
-  if(item?.verification==="search-snippet-only"||item?.informationType==="search-result-snippet")continue;
-  const subjectNorm=subject.toLowerCase().replace(/[\s　]/g,"");
-  const bodyNorm=body.toLowerCase().replace(/[\s　]/g,"");
+  if(!body||item?.verification==="search-snippet-only"||item?.informationType==="search-result-snippet")continue;
   const structuredExact=(item?.verification==="structured-entity-exact-label"||item?.verification==="structured-entity-exact-name")&&item?.requestedNameMatch===true;
-  /* 通常ページは本文中に対象名が必要。見出しだけの一致では別製品・別人物の本文を誤採用しない。 */
-  const identityMatch=!subjectNorm||bodyNorm.includes(subjectNorm)||structuredExact;
-  /* 類似タイトル・関連語だけの一致は、直接証拠の候補から除外する。 */
-  if(!identityMatch)continue;
-  for(const re of patterns){
-   const match=body.match(re);if(!match)continue;
-   const sentence=match[0].trim().slice(0,180);
-   const key=normalizeText(sentence)+"|"+String(item.source||"");
-   if(seen.has(key))continue;seen.add(key);
-   out.push({attribute,subject,snippet:sentence,title,source:String(item.source||""),publisher:researchPublisherIdentity(item),identityMatch,verification:String(item.verification||"unverified")});
-   break;
+  /* 一文単位だけでなく、共通抽出器が連結した前後文も候補にする。 */
+  const contextual=extractRelevantEvidencePassages(query,[item],12).map(x=>String(x.snippet||""));
+  const evidenceBodies=[...new Set([body,...contextual])];
+  for(const evidenceBody of evidenceBodies){
+   const compact=evidenceBody.toLowerCase().normalize("NFKC").replace(/[\s　]/g,"");
+   const subjectNorm=subject.toLowerCase().normalize("NFKC").replace(/[\s　]/g,"");
+   const identityMatch=!subjectNorm||compact.includes(subjectNorm)||structuredExact;
+   if(!identityMatch)continue;
+   for(const re of patterns){
+    const match=evidenceBody.match(re);if(!match)continue;
+    const sentence=match[0].trim().slice(0,240);
+    const key=normalizeText(sentence)+"|"+String(item.source||"");
+    if(seen.has(key))continue;
+    seen.add(key);
+    out.push({attribute,subject,snippet:sentence,title,source:String(item.source||""),publisher:researchPublisherIdentity(item),identityMatch,verification:String(item.verification||"unverified")});
+    break;
+   }
+   if(out.length>=8)break;
   }
   if(out.length>=8)break;
  }
