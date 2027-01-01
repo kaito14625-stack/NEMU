@@ -954,3 +954,15 @@ test("複数属性回答の監査は各属性の根拠と回答内容を個別�
 });
 
 // 3.1151: regression coverage for independent verification of every requested attribute.
+
+test("複数要求のうち根拠不足の属性だけを対象に追加検索を組み立てる",()=>{
+ const start=html.indexOf("function buildMultiAttributeRetryQueries(plan,missingAttributes){");
+ const end=html.indexOf("\nfunction buildAdaptiveResearchFallbackQueries",start);
+ assert.ok(start>=0&&end>start);
+ const helper=html.slice(start,end);
+ assert.match(helper,/attributes\.flatMap\(attribute=>/);
+ assert.match(helper,/\.slice\(2,4\)/);
+ const research=html.slice(html.indexOf("async function researchUncached"),html.indexOf("function research(query)"));
+ assert.match(research,/missingAttributes=requestedAttributes\.filter/);
+ assert.match(research,/buildMultiAttributeRetryQueries\(plan,missingAttributes\.length\?missingAttributes:/);
+});
