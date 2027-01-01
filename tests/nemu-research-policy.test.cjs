@@ -76,7 +76,7 @@ test("人物属性質問は対象人物と要求項目だけを回答する", ()
   assert.ok(start >= 0 && end > start, "question-focused fact resolver must exist");
   const vm = require("node:vm");
   const context = { URL, Date };
-  vm.runInNewContext("function normalizeText(v){return String(v||'').normalize('NFKC').toLowerCase().replace(/[^\\p{L}\\p{N}]/gu,'');}\\n" + html.slice(start, end) + ";this.parse=parseQuestionFactRequest;this.answer=buildQuestionFocusedFactReply;", context);
+  const birthStart=html.indexOf("function extractBirthDateFact(value){");\n  const birthEnd=html.indexOf("\\nasync function wikiSummary", birthStart);\n  assert.ok(birthStart >= 0 && birthEnd > birthStart);\n  vm.runInNewContext("function normalizeText(v){return String(v||'').normalize('NFKC').toLowerCase().replace(/[^\\\\p{L}\\\\p{N}]/gu,'');}\\n" + html.slice(birthStart, birthEnd) + "\\n" + html.slice(start, end) + ";this.parse=parseQuestionFactRequest;this.answer=buildQuestionFocusedFactReply;", context);
   assert.deepEqual(JSON.parse(JSON.stringify(context.parse("中島みゆきの生年月日は？"))), {subject:"中島みゆき",fact:"birthdate"});
   const answer = context.answer("中島みゆきの生年月日は？", [
     {title:"中島みゆき",summary:"中島 みゆき（なかじま みゆき、1952年2月23日 - ）は、日本のシンガーソングライター。",source:"https://ja.wikipedia.org/wiki/中島みゆき"}
@@ -85,4 +85,13 @@ test("人物属性質問は対象人物と要求項目だけを回答する", ()
   assert.equal(context.answer("中島みゆきの生年月日は？", [
     {title:"みゆき (漫画)",summary:"『みゆき』は、あだち充による日本の漫画作品。",source:"https://ja.wikipedia.org/wiki/みゆき"}
   ]), "");
+});
+
+test("人物調査はWikidataの完全一致エンティティから構造化された生年月日を取得する", () => {
+  const code = html.slice(html.indexOf("async function wikidataPersonFactSearch"), html.indexOf("async function wikiSummary"));
+  assert.match(code, /normalizeText\(x\.label\|\|""\)===normalizeText\(subject\)/);
+  assert.match(code, /claims\?\.P569/);
+  assert.match(code, /structured-entity-exact-label/);
+  const extract = html.slice(html.indexOf("function extractBirthDateFact"), html.indexOf("async function wikiSummary"));
+  assert.match(extract, /〈\[\^〉\]\+〉/);
 });
