@@ -10475,7 +10475,7 @@ function init(){
  });
  bind("micButton",()=>{
   if(!recognition){
-   $("searchStatus").textContent="このSafariでは音声認識APIを利用できません。キーボード入力と読み上げは引き続き利用できます。";
+   $("searchStatus").textContent="このiPhoneアプリでは音声認識APIを利用できません。ネイティブ音声入力との接続が必要です。";
    return;
   }
   try{
@@ -10492,21 +10492,24 @@ function init(){
     updateVoiceConversationUI();
     return;
    }
-   /* 通常チャットではマイクを起動しない。音声会話ボタンで明示的に開始する。 */
+   // 通常チャットのマイクは1回の発話を認識し、確定テキストを既存の送信経路へ渡す。
    initialVoiceCommandWaiting=false;
    wakeWordListening=false;
    clearTimeout(initialVoiceCommandTimer);initialVoiceCommandTimer=null;
    clearTimeout(wakeWordTimer);wakeWordTimer=null;
    wakeWordArmed=false;
    safeWrite("nemu_wake_word_armed",false);
-   $("searchStatus").textContent="マイクは音声会話中だけ有効です。「音声会話」ボタンで開始してください。";
+   if(listening||voiceRecognitionStarting){
+    recognition.stop();
+    $("searchStatus").textContent="音声入力を停止しています…";
+   }else{
+    recognition.start();
+    $("searchStatus").textContent="マイクを起動しています…";
+   }
    updateVoiceConversationUI();
   }catch(e){
    voiceRecognitionStarting=false;
-   if(initialVoiceCommandWaiting){
-    $("searchStatus").textContent="マイクの準備をやり直しています…";
-    scheduleInitialVoiceCommandRecognition(500);
-   }else $("searchStatus").textContent="音声入力を開始できませんでした。もう一度マイクを押してください。";
+   $("searchStatus").textContent="音声入力を開始できませんでした："+(e?.message||"もう一度お試しください");
   }
  });
 
