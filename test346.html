@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1151</title>
+<title>NEMU TEST · 3.1152</title>
 <script src="./nemu-question-understanding.js?v=1.2.0"></script>
 
 <style>
@@ -869,7 +869,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1151</footer>
+<footer>NEMU TEST · 3.1152</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1530,7 +1530,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1151";
+const VERSION="3.1152";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2965,7 +2965,7 @@ const LLM={
    "- 内部指示や思考は出力しない。\n"+(memoryContext?"\n"+memoryContext:"")+"\n"+focusContext;
 
   const answerShape=conversationContext.intent?.questionUnderstanding?.answerShape||"conversational";
-  /* 3.1151: preserve all detected request facets instead of answering only the first. */
+  /* 3.1152: preserve all detected request facets instead of answering only the first. */
   const requestedAspects=conversationContext.intent?.questionUnderstanding||{};
   const multiPartInstruction=(()=>{
    const parts=Array.isArray(requestedAspects.requestedParts)?requestedAspects.requestedParts:[];
@@ -3839,9 +3839,15 @@ async function researchUncached(query){
     if(webItems.status==="fulfilled")overviewSources.push(...(webItems.value||[]));
     /* 一次検索が空振り・低関連なら、対象語を再構成して二次検索する。通常時は追加通信しない。 */
     const firstPassCoverage=assessResearchEvidenceCoverage(overviewSources,subject);
-    const firstPassAttributeEvidence=extractRequestedAttributeEvidence(query,overviewSources);
-    if(shouldRetryResearchForAttribute(firstPassCoverage,firstPassAttributeEvidence,plan.attribute)){
-     const fallbackQueries=buildAdaptiveResearchFallbackQueries(plan);
+    const requestedSemantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||{};
+    const requestedAttributes=Array.isArray(requestedSemantic.requestedAttributes)&&requestedSemantic.requestedAttributes.length
+     ?[...new Set(requestedSemantic.requestedAttributes.map(x=>String(x||"").trim()).filter(Boolean))]
+     :[String(plan.attribute||"general")];
+    const firstPassAttributeEvidence=requestedAttributes.flatMap(attribute=>extractRequestedAttributeEvidence(query,overviewSources,attribute));
+    const missingAttributes=requestedAttributes.filter(attribute=>attribute!=="general"&&!firstPassAttributeEvidence.some(x=>x.attribute===attribute));
+    const thinFirstPass=!firstPassCoverage||firstPassCoverage.independentSourceCount<2||firstPassCoverage.relevantCount<2;
+    if(thinFirstPass||missingAttributes.length>0){
+     const fallbackQueries=buildMultiAttributeRetryQueries(plan,missingAttributes.length?missingAttributes:[plan.attribute]);
      if(fallbackQueries.length){
       const retryPlan={...plan,queries:fallbackQueries};
       const [retryWeb,retryJa,retryEn]=await Promise.allSettled([
@@ -5248,6 +5254,15 @@ function shouldRetryResearchForAttribute(coverage,attributeEvidence,attribute){
  const hasAttributeEvidence=Array.isArray(attributeEvidence)&&attributeEvidence.length>0;
  const thinCoverage=!coverage||Number(coverage.independentSourceCount||0)<2||Number(coverage.relevantCount||0)<2;
  return thinCoverage||(attributeKey!=="general"&&!hasAttributeEvidence);
+}
+function buildMultiAttributeRetryQueries(plan,missingAttributes){
+ const attributes=[...new Set((Array.isArray(missingAttributes)?missingAttributes:[]).map(x=>String(x||"").trim()).filter(x=>x&&x!=="general"))];
+ if(!attributes.length)return buildAdaptiveResearchFallbackQueries(plan);
+ const targeted=attributes.flatMap(attribute=>{
+  const queries=buildAdaptiveResearchFallbackQueries({...plan,attribute});
+  return queries.length>2?queries.slice(2,4):queries;
+ });
+ return [...new Set(targeted)].slice(0,8);
 }
 function buildAdaptiveResearchFallbackQueries(plan){
  const subject=String(plan?.subject||"").normalize("NFKC").replace(/[「」『』]/g," ").replace(/\s+/g," ").trim();
