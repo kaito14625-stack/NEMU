@@ -533,3 +533,20 @@ test("根拠文の順位付けは質問の要求属性も反映する",()=>{
  assert.ok(rows.length>=1);
  assert.match(rows[0].snippet,/巻上機|仕組み|制御装置/);
 });
+
+
+test("複数サイトに転載された同一根拠文は重複表示せず出典数を保持する",()=>{
+ const start=html.indexOf("function extractRelevantEvidencePassages(query,items,limit=10){");
+ const end=html.indexOf("\\nfunction parseQuestionFactRequest",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"量子コンピューター"})}},researchTitleScore:()=>0,normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"")};
+ vm.runInNewContext(html.slice(start,end)+";this.extract=extractRelevantEvidencePassages;",context);
+ const sentence="量子コンピューターは量子ビットを利用して重ね合わせの性質を計算に活用する技術です。";
+ const rows=context.extract("量子コンピューターの仕組みを教えて",[
+  {title:"量子計算の仕組み",source:"https://a.example.jp/a",sourceName:"資料A",summary:sentence},
+  {title:"量子計算の仕組み",source:"https://b.example.org/b",sourceName:"資料B",summary:sentence}
+ ]);
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].corroborationCount,2);
+ assert.equal(rows[0].corroboratingSources.length,2);
+});
