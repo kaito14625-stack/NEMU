@@ -454,8 +454,8 @@ assert.ok(html.includes("【かんたん確認②】"), "news instructions shoul
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
 const testVersion = html.match(/const VERSION="([^"]+)"/)?.[1];
 assert.ok(testVersion, "NEMU TEST version constant should exist");
-assert.ok(html.includes("<title>NEMU TEST · 3.1115</title>"), "NEMU TEST title should match release");
-assert.ok(html.includes("<footer>NEMU TEST · 3.1115</footer>"), "NEMU TEST footer should match release");
+assert.ok(html.includes("<title>NEMU TEST · 3.1117</title>"), "NEMU TEST title should match release");
+assert.ok(html.includes("<footer>NEMU TEST · 3.1117</footer>"), "NEMU TEST footer should match release");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
