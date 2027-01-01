@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1155</title>
+<title>NEMU TEST · 3.1156</title>
 <script src="./nemu-question-understanding.js?v=1.2.0"></script>
 
 <style>
@@ -876,7 +876,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1155</footer>
+<footer>NEMU TEST · 3.1156</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1553,7 +1553,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1155";
+const VERSION="3.1156";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2989,7 +2989,7 @@ const LLM={
    "- 内部指示や思考は出力しない。\n"+(memoryContext?"\n"+memoryContext:"")+"\n"+focusContext;
 
   const answerShape=conversationContext.intent?.questionUnderstanding?.answerShape||"conversational";
-  /* 3.1155: preserve all detected request facets instead of answering only the first. */
+  /* 3.1156: preserve all detected request facets instead of answering only the first. */
   const requestedAspects=conversationContext.intent?.questionUnderstanding||{};
   const multiPartInstruction=(()=>{
    const parts=Array.isArray(requestedAspects.requestedParts)?requestedAspects.requestedParts:[];
@@ -3925,7 +3925,7 @@ async function researchUncached(query){
 
   /* 人物属性質問は質問文全体で検索せず、対象人物名を取り出して完全一致に近い記事を取得する。 */
   const focusedFact=parseQuestionFactRequest(query);
-  const personAttributeRequest=focusedFact?{subject:focusedFact.subject,attributes:[focusedFact.fact]}:compoundPersonRequest;
+  const personAttributeRequest=compoundPersonRequest|| (focusedFact?{subject:focusedFact.subject,attributes:[focusedFact.fact]}:null);
   if(personAttributeRequest){
    try{
     $("searchStatus").textContent="人物情報を複数の公開情報源から並列検索しています…";
@@ -3959,7 +3959,7 @@ async function researchUncached(query){
     if(wikidataItems.status==="fulfilled")personSources.push(...wikidataItems.value);
     if(webItems.status==="fulfilled")personSources.push(...webItems.value);
     /* Wikipedia/Wikidataは発見・照合補助に限定。異なる公開元のページを別途確認する。 */
-    const answer=focusedFact?buildQuestionFocusedFactReply(query,personSources):buildPersonAttributeFactReply(query,personSources,personAttributeRequest);
+    const answer=compoundPersonRequest?buildPersonAttributeFactReply(query,personSources,compoundPersonRequest):(focusedFact?buildQuestionFocusedFactReply(query,personSources):buildPersonAttributeFactReply(query,personSources,personAttributeRequest));
     if(answer){
      researchResultCache.set(cacheKey,{at:Date.now(),items:personSources});
      $("searchStatus").textContent="人物名と要求された属性を公開プロフィール・リンク先本文で照合しました。";
@@ -5886,13 +5886,14 @@ async function sendMessage(){
 
   /* 調査資料から結論を直接抽出できる定型的な年次賞は、LLMの推測回答より証拠ベースの回答を優先する。 */
   if(!reply&&decision.research&&sources.length){
-   const focusedAnswer=buildQuestionFocusedFactReply(text,sources);
-   if(focusedAnswer)reply=focusedAnswer;
-   /* 複数属性の人物質問も専用抽出器の結果を回答文へ接続する。 */
+   /* 複数属性の人物質問を単一属性抽出より優先し、質問された全項目を回答へ含める。 */
    const compoundPersonRequest=parseCompoundPersonAttributeRequest(text);
-   if(!reply&&compoundPersonRequest){
+   if(compoundPersonRequest){
     const personAnswer=buildPersonAttributeFactReply(text,sources,compoundPersonRequest);
     if(personAnswer)reply=personAnswer;
+   }else{
+    const focusedAnswer=buildQuestionFocusedFactReply(text,sources);
+    if(focusedAnswer)reply=focusedAnswer;
    }
    /* 人物属性は根拠の確度と未確認項目を明示し、未検証の一般LLM回答へ流さない。 */
    if(!parseQuestionFactRequest(text)&&!compoundPersonRequest){
