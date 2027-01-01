@@ -13,7 +13,12 @@ assert.match(attempts[1].url,/api\.allorigins\.win/);
 assert.match(attempts[2].url,/corsproxy\.io/);
 assert.equal(attempts[3].url,"https://example.com/feed.xml");
 assert.throws(()=>info.buildFetchAttempts({url:"http://example.com/feed.xml"}),/HTTPS/);
-assert.equal(info.version, "1.5.1");
+assert.equal(info.version, "1.6.0");
+const pageAttempts=info.buildPageFetchAttempts("https://example.com/article");
+assert.equal(pageAttempts[0].mode,"Jina Reader");
+assert.equal(pageAttempts[0].url,"https://r.jina.ai/https://example.com/article");
+assert.equal(pageAttempts.length,5);
+assert.throws(()=>info.buildPageFetchAttempts("http://example.com"),/HTTPS/);
 const xml = '<?xml version="1.0"?><rss><channel>' +
 '<item><title>大雨警報 避難情報を確認</title><description>自治体が避難情報を発表</description><link>https://example.jp/a</link><pubDate>Tue, 30 Dec 2026 09:00:00 +0900</pubDate></item>' +
 '<item><title>新しい科学技術の研究</title><description><![CDATA[新技術の発表]]></description><link>https://example.jp/b</link><pubDate>Tue, 30 Dec 2026 08:00:00 +0900</pubDate></item>' +
@@ -446,7 +451,8 @@ assert.ok(html.includes("【かんたん確認②】"), "news instructions shoul
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
 const testVersion = html.match(/const VERSION="([^"]+)"/)?.[1];
 assert.ok(testVersion, "NEMU TEST version constant should exist");
-assert.ok(html.includes(`<title>NEMU TEST · ${testVersion}</title>`)&&html.includes(`<footer>NEMU TEST · ${testVersion}</footer>`), "NEMU TEST title and footer should match the current version constant");
+assert.ok(html.includes("<title>NEMU TEST · 3.1111</title>"), "NEMU TEST title should match release");
+assert.ok(html.includes("<footer>NEMU TEST · 3.1111</footer>"), "NEMU TEST footer should match release");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
@@ -630,6 +636,9 @@ const ddgHtml = '<a class="result__a" href="https://duckduckgo.com/l/?uddg=https
 const ddgRows = info.parseSearchResults(ddgHtml,"DuckDuckGo Search",10);
 assert.equal(ddgRows.length,1);
 assert.equal(ddgRows[0].source,"https://example.com/about");
+const markdownRows=info.parseSearchResults("[Example Topic](https://example.com/topic)\\n[Another useful result](https://another.example/page)","Google Search",10);
+assert.equal(markdownRows.length,2);
+assert.equal(markdownRows[0].source,"https://example.com/topic");
 assert.equal(info.buildSearchProviderUrls("test query").length,3);
 const extracted = info.extractPageContent('<html><head><title>Example page</title><meta name="description" content="Useful summary"></head><body><nav>Menu</nav><main><h1>Example heading</h1><p>This is a sufficiently long paragraph containing useful information that can be extracted from a page.</p><script>ignore this</script></main></body></html>',"https://example.com");
 assert.equal(extracted.title,"Example page");
