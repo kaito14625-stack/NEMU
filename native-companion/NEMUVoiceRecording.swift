@@ -25,6 +25,8 @@ final class NEMUVoiceCaptureService {
     private var interruptionObserver: NSObjectProtocol?
     private var mediaServicesResetObserver: NSObjectProtocol?
     private var speechService: NEMUJapaneseSpeechRecognizer?
+    private var lastPartialTranscript = ""
+    private var lastPartialPublishedAt = Date.distantPast
     private var voiceActivityDetector = NEMUVoiceActivityDetector()
     private var isStopping = false
     // Keep the voice session alive across successful AI/TTS turns. Explicit stop,
@@ -110,7 +112,12 @@ final class NEMUVoiceCaptureService {
             voiceActivityDetector = NEMUVoiceActivityDetector()
             isStopping = false
             speechService = speech
+            lastPartialTranscript = ""
+            lastPartialPublishedAt = .distantPast
             let speechRequest = try speech.start(
+                onPartialTranscript: { [weak self] transcript in
+                    await self?.receivePartialTranscriptIfCurrent(transcript, generation: expectedGeneration)
+                },
                 onFinalTranscript: { [weak self] transcript in
                     // Ignore a delayed result from a superseded microphone session.
                     await self?.receiveTranscriptIfCurrent(transcript, generation: expectedGeneration)
@@ -247,6 +254,19 @@ final class NEMUVoiceCaptureService {
             speechService = nil
             await finishActivity()
         }
+    }
+
+    /// Publish throttled partial Japanese recognition so the Home Screen can show
+    /// that microphone audio is actually reaching Speech before the final handoff.
+    private func receivePartialTranscriptIfCurrent(_ transcript: String, generation: UUID) async {
+        let normalized = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard sessionGeneration == generation, shouldAutoContinue,
+              !normalized.isEmpty, normalized != lastPartialTranscript else { return }
+        let now = Date.now
+        guard now.timeIntervalSince(lastPartialPublishedAt) >= 1.2 else { return }
+        lastPartialTranscript = normalized
+        lastPartialPublishedAt = now
+        await publish(phase: "listening", message: "認識中：" + String(normalized.prefix(120)))
     }
 
     /// Consume one microphone frame through the pure elapsed-time VAD.
