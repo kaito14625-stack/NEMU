@@ -5566,7 +5566,7 @@ function parseCompoundPersonAttributeRequest(query){
  const text=String(query||"").normalize("NFKC").replace(/[「」『』]/g,"").replace(/[？?。!！]+$/,"").trim();
  if(!text)return null;
  const semantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(text)||{};
- const known=[["birthdate",/(?:生年月日|誕生日)/g],["age",/(?:年齢|何歳)/g],["origin",/(?:出身地|出身)/g],["real-name",/(?:本名)/g],["career",/(?:経歴|略歴)/g],["affiliation",/(?:所属|所属先)/g],["occupation",/(?:職業|肩書き)/g],["award",/(?:受賞歴|受賞)/g]];
+ const known=[["birthdate",/(?:生年月日|誕生日)/g],["age",/(?:年齢|何歳)/g],["origin",/(?:出身地|出身)/g],];
  const found=known.map(([attribute,re])=>({attribute,index:text.search(re)})).filter(x=>x.index>=0).sort((a,b)=>a.index-b.index);
  const semanticAttributes=Array.isArray(semantic.requestedAttributes)?semantic.requestedAttributes:[];
  const attributes=[...new Set([...found.map(x=>x.attribute),...semanticAttributes.filter(x=>known.some(k=>k[0]===x))])];
