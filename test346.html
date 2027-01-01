@@ -3113,18 +3113,21 @@ async function googleNewsResearchSearch(query){
  const feed={id:"google-research",name:"Google News検索結果",url:"https://news.google.com/rss/search?"+params.toString(),category:"general",edition:"JP"};
  const items=await info.fetchFeed(feed,{limit:12,timeoutMs:15000});
  const now=new Date().toISOString();
- return (items||[]).slice(0,8).map(item=>({
-  title:String(item.title||"").trim(),
-  summary:String(item.summary||"").trim().slice(0,1800),
-  source:String(item.link||""),
-  sourceName:"Google News検索結果（記事配信元の一次性は個別確認）",
-  publishedAt:item.publishedAt||"",
-  retrievedAt:now,
-  verification:"single_source",
-  informationType:"news-search-result"
- })).filter(item=>{try{return !!item.title&&new URL(item.source).protocol==="https:";}catch(e){return false;}});
-}
-async function wikiSearch(query){
+ return (items||[]).filter(item=>{
+   const published=Date.parse(item.publishedAt||"");
+   const age=Date.now()-published;
+   /* 時事結果は公開日時が確認でき、1年以内の検索記事だけを採用する。 */
+   return Number.isFinite(published)&&age>=-86400000&&age<=365*86400000;
+  }).slice(0,8).map(item=>({
+   title:String(item.title||"").trim(),
+   summary:String(item.summary||"").trim().slice(0,1800),
+   source:String(item.link||""),
+   sourceName:"Google News検索結果（記事配信元の一次性は個別確認）",
+   publishedAt:item.publishedAt||"",
+   retrievedAt:now,
+   verification:"single_source",
+   informationType:"news-search-result"
+  })).filter(item=>{try{return !!item.title&&new URL(item.source).protocol==="https:";}catch(e){return false;}});async function wikiSearch(query){
  const url=
   "https://ja.wikipedia.org/w/api.php?"+
   new URLSearchParams({
@@ -3478,12 +3481,21 @@ async function researchUncached(query){
   let uniqueResults=[];
   const seen=new Set();
   const liveNewsItems=liveNewsOffset>=0&&settled[liveNewsOffset]?.status==="fulfilled"?settled[liveNewsOffset].value:[];
-  for(const item of liveNewsItems){const key=normalizeText(item.title);if(!key||seen.has(key))continue;seen.add(key);uniqueResults.push({...item,relevance:1});}
-  for(const item of detailed){
-   const key=normalizeText(item.title);
-   if(!key||seen.has(key)||!item.summary)continue;
-   seen.add(key);
-   uniqueResults.push({...item,verification:"single_source",informationType:"reference"});
+  if(liveNewsRequested){
+   /* 年次受賞・最新結果はニュース検索が成立した場合のみ回答資料にする。
+      Wikipedia/Wikidataの一般説明で検索失敗を埋め合わせない。 */
+   if(!liveNewsItems.length){
+    $("searchStatus").textContent="最新結果を裏付ける公開日時付きニュース資料を取得できませんでした。推測で補完しません。";
+    return [];
+   }
+   for(const item of liveNewsItems){const key=normalizeText(item.title);if(!key||seen.has(key))continue;seen.add(key);uniqueResults.push({...item,relevance:1,verification:"single_source",informationType:"current-result"});}
+  }else{
+   for(const item of detailed){
+    const key=normalizeText(item.title);
+    if(!key||seen.has(key)||!item.summary)continue;
+    seen.add(key);
+    uniqueResults.push({...item,verification:"single_source",informationType:"reference"});
+   }
   }
 
   /* 技術・学術系の質問では、OpenAlexの抄録付き文献を別系統の参考資料として追加。
