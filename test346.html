@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1096</title>
+<title>NEMU TEST · 3.1097</title>
 <script src="./nemu-question-understanding.js?v=1.1.5"></script>
 
 <style>
@@ -865,7 +865,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1096</footer>
+<footer>NEMU TEST · 3.1097</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1526,7 +1526,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1096";
+const VERSION="3.1097";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3654,8 +3654,8 @@ async function researchUncached(query){
     }
     if(webItems.status==="fulfilled")overviewSources.push(...(webItems.value||[]));
     /* 一次検索が空振り・低関連なら、対象語を再構成して二次検索する。通常時は追加通信しない。 */
-    const firstPassRelevant=overviewSources.filter(item=>researchTitleScore(subject,item.title,item.summary)>=.2).length;
-    if(firstPassRelevant<2){
+    const firstPassCoverage=assessResearchEvidenceCoverage(overviewSources,subject);
+    if(firstPassCoverage.independentSourceCount<2||firstPassCoverage.relevantCount<2){
      const fallbackQueries=buildAdaptiveResearchFallbackQueries(plan);
      if(fallbackQueries.length){
       const retryPlan={...plan,queries:fallbackQueries};
@@ -3693,7 +3693,8 @@ async function researchUncached(query){
      return {...item,relevance,sourceQuality,freshness,rankScore:relevance*.66+detail*.19+structured+sourceQuality+freshness};
     }).filter(item=>item.relevance>=.16).sort((a,b)=>b.rankScore-a.rankScore).slice(0,10);
     const evidenceAgreement=analyzeResearchEvidenceAgreement(ranked);
-    const reviewedRanked=ranked.map(item=>({...item,evidenceConflict:evidenceAgreement.hasConflict,evidenceConflictCount:evidenceAgreement.conflicts.length,independentSourceCount:evidenceAgreement.independentSources}));
+    const evidenceCoverage=assessResearchEvidenceCoverage(ranked,subject);
+    const reviewedRanked=ranked.map(item=>({...item,evidenceConflict:evidenceAgreement.hasConflict,evidenceConflictCount:evidenceAgreement.conflicts.length,independentSourceCount:evidenceCoverage.independentSourceCount,evidenceCoverage:evidenceCoverage.level}));
     if(reviewedRanked.length){
      researchResultCache.set(cacheKey,{at:Date.now(),items:reviewedRanked});
      $("searchStatus").textContent="質問対象に関連する公開資料を取得しました。資料の内容を照合して回答します。";
@@ -4998,6 +4999,29 @@ function buildAdaptiveResearchFallbackQueries(plan){
   if(!key||original.has(key)||seen.has(key))return false;
   seen.add(key);return true;
  }).slice(0,5);
+}
+/* 出典の独立性と本文の実質性を分けて評価する。検索件数だけで根拠充足と判定しない。 */
+function assessResearchEvidenceCoverage(items,subject=""){
+ const list=Array.isArray(items)?items:[];
+ const hosts=new Map(),referenceHosts=new Set();
+ let relevantCount=0,substantiveCount=0;
+ for(const item of list){
+  const relevance=Number(item?.relevance)||researchTitleScore(subject,item?.title,item?.summary);
+  if(relevance<.2)continue;
+  relevantCount++;
+  const body=String(item?.summary||"").replace(/<[^>]*>/g," ").trim();
+  if(body.length<100)continue;
+  substantiveCount++;
+  let host="";
+  try{host=new URL(item?.publisherSource||item?.source||"").hostname.toLowerCase().replace(/^www\\./,"")}catch(e){}
+  if(!host)continue;
+  if(item?.verification==="reference-only"||item?.informationType==="entity-overview")referenceHosts.add(host);
+  else hosts.set(host,(hosts.get(host)||0)+1);
+ }
+ const independentSourceCount=hosts.size;
+ const referenceSourceCount=referenceHosts.size;
+ const level=independentSourceCount>=2?"corroborated":independentSourceCount===1?"single-source":substantiveCount>0?"unverified-reference":"insufficient";
+ return {level,independentSourceCount,referenceSourceCount,relevantCount,substantiveCount,sufficient:independentSourceCount>=2};
 }
 function parseQuestionFactRequest(query){
  let t=String(query||"").normalize("NFKC").replace(/[「」『』]/g,"").replace(/[？?。!！]+$/,"").trim();
