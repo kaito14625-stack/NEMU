@@ -26,6 +26,19 @@ test("時事検索に失敗した場合は百科事典や古いキャッシュ�
   assert.ok(staleFallback < 0 || staleFallback > failureGuard);
 });
 
+test("「〜について教えてください」は一般情報の調査モードに分類する", () => {
+  const classifier = html.slice(html.indexOf("function classifyIntent"), html.indexOf("function isCasualConversation"));
+  assert.match(classifier, /について教えて/);
+  const overviewStart=html.indexOf("function parseOverviewRequest(query){");
+  const overviewEnd=html.indexOf("\\nfunction parseQuestionFactRequest",overviewStart);
+  assert.ok(overviewStart>=0&&overviewEnd>overviewStart);
+  const vm=require("node:vm"),context={};
+  vm.runInNewContext(html.slice(overviewStart,overviewEnd)+";this.parse=parseOverviewRequest;",context);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.parse("フジテックについて教えてください"))),{subject:"フジテック"});
+  assert.ok(html.includes("googleGeneralResearchSearch(subject)"));
+  assert.ok(html.includes("対象の概要説明ルール"));
+});
+
 test("人物の年齢などの属性質問は事実調査として分類する", () => {
   const classifier = html.slice(html.indexOf("function classifyIntent"), html.indexOf("function isCasualConversation"));
   assert.match(classifier, /const personFact=/);
@@ -152,5 +165,6 @@ test("人物名の別名・敬称・異なる質問表現に対応するパー�
   assert.match(wikidata, /aliases\.includes\(wanted\)/);
   assert.match(wikidata, /requestedNameMatch:true/);
   assert.match(wikidata, /props:"label\\|description\\|aliases"/);
-  assert.ok(html.includes("wikiSearch(focusedFact.subject)"), "Wikipedia index fallback should resolve exact canonical article titles");
+  assert.ok(html.includes("wikiSearch(name)"), "Wikipedia lookup should retry names without spaces");
+  assert.ok(html.includes("normalizePersonName(item.snippet||"), "Wikipedia snippets should allow a clearly stated legal-name alias to resolve to its canonical person article");
 });
