@@ -481,3 +481,34 @@ test("根拠抽出は質問の依頼定型句を除き、対象・属性に関�
   assert.match(results[0].snippet, /量子ビット/);
   assert.equal(results[0].subjectHit, true);
 });
+
+test("生成失敗時の根拠提示は意味ベースで関連箇所を抽出し、無関係資料を回答扱いしない", () => {
+  const extractStart=html.indexOf("function extractRelevantEvidencePassages(query,items,limit=10){");
+  const extractEnd=html.indexOf("\\nfunction parseQuestionFactRequest",extractStart);
+  const fallbackStart=html.indexOf("function formatResearchEvidenceFallback(query,items){");
+  const fallbackEnd=html.indexOf("\\nasync function sendMessage",fallbackStart);
+  assert.ok(extractStart>=0&&extractEnd>extractStart&&fallbackStart>=0&&fallbackEnd>fallbackStart);
+  const vm=require("node:vm");
+  const context={
+    window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"量子コンピューター"})}},
+    researchTitleScore:()=>0,
+    normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"")
+  };
+  vm.runInNewContext(
+    html.slice(extractStart,extractEnd)+"\\n"+
+    html.slice(fallbackStart,fallbackEnd)+
+    ";this.fallback=formatResearchEvidenceFallback;",
+    context
+  );
+  const relevant=context.fallback("量子コンピューターについて詳しく教えてください",[
+    {title:"量子コンピューターの原理",source:"https://example.jp/quantum",sourceName:"技術資料",summary:"量子コンピューターは量子ビットを利用し、重ね合わせや量子もつれなどの性質を計算に活用する。これは従来型計算機とは異なる計算方式である。"}
+  ]);
+  assert.match(relevant,/量子ビット/);
+  assert.match(relevant,/\\n出典：/);
+  assert.doesNotMatch(relevant,/\\\\n/);
+  const unrelated=context.fallback("量子コンピューターの価格はいくら？",[
+    {title:"一般的な問い合わせ案内",source:"https://example.jp/help",summary:"詳しく教えてくださいという依頼に対して、一般的な案内を説明します。問い合わせ先はこちらです。"}
+  ]);
+  assert.match(unrelated,/回答を保留します/);
+  assert.doesNotMatch(unrelated,/一般的な問い合わせ案内/);
+});
