@@ -1027,3 +1027,34 @@ test("複数属性人物検索は属性別Google検索語でリンク先ペー�
  assert.match(research,/googlePersonFactResearchSearch\(personAttributeRequest\.subject,personAttributeRequest\.attributes\)/);
  assert.match(research,/buildPersonAttributeFactReply\(query,personSources,personAttributeRequest\)/);
 });
+
+test("複数属性人物質問は完全一致したWikidata人物エンティティの生年月日を拾い、未確認属性を明示する",()=>{
+ const start=html.indexOf("function buildPersonAttributeFactReply(query,items,request){");
+ const end=html.indexOf("\\nfunction buildQuestionFocusedFactReply",start);
+ assert.ok(start>=0&&end>start);
+ const context={
+  URL,
+  normalizePersonName:x=>String(x||"").replace(/[\\s　]/g,""),
+  extractBirthDateFact:body=>String(body).match(/1973年8月2日/)?.[0]||"",
+  extractPersonOriginFact:body=>/愛媛県[^。]{0,12}出身/.test(body)?"愛媛県":""
+ };
+ require("node:vm").runInNewContext(html.slice(start,end)+"\\nthis.reply=buildPersonAttributeFactReply;",context);
+ const items=[{
+  title:"友近",summary:"人物。生年月日：1973年8月2日",
+  birthDate:"1973年8月2日",source:"https://www.wikidata.org/wiki/Q11410372",
+  sourceName:"Wikidata（構造化人物データ）",verification:"structured-entity-exact-name",
+  entityId:"Q11410372",requestedNameMatch:true
+ }];
+ const answer=context.reply("友近由紀子の生年月日と出身地を教えて",items,{subject:"友近由紀子",attributes:["birthdate","origin"]});
+ assert.match(answer,/1973年8月2日/);
+ assert.match(answer,/独立した別資料での照合は未完了/);
+ assert.match(answer,/出身地：取得した資料では確認できませんでした/);
+});
+test("複数属性人物質問の抽出回答をsendMessageがLLMより前に採用する",()=>{
+ const start=html.indexOf("/* 調査資料から結論を直接抽出");
+ const end=html.indexOf("/* 外部確認が必要",start);
+ const block=html.slice(start,end);
+ assert.match(block,/parseCompoundPersonAttributeRequest\(text\)/);
+ assert.match(block,/buildPersonAttributeFactReply\(text,sources,compoundPersonRequest\)/);
+ assert.ok(block.indexOf("buildPersonAttributeFactReply")<block.indexOf("LLM.reply"));
+});
