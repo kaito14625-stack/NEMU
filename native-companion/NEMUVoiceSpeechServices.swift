@@ -290,7 +290,12 @@ final class NEMUVoiceConversationPipeline: NSObject {
         lastTranscript = normalized
         lastError = nil
         guard turnState.beginThinking() else { return }
-        await NEMUVoiceCaptureService.shared.publishConversationPhase("thinking")
+        // Publish the actual recognized Japanese words so the Home Screen
+        // widget can confirm that speech reached the AI handoff.
+        await NEMUVoiceCaptureService.shared.publishConversationPhase(
+            "thinking",
+            message: "聞き取った内容：" + String(normalized.prefix(160))
+        )
         // publishConversationPhase() suspends. The user may stop or start a new
         // session while ActivityKit updates; never launch stale model work afterward.
         guard sessionGeneration == expectedSession, !isSessionCancelled else { return }
