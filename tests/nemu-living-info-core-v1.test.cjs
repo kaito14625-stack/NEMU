@@ -6,7 +6,14 @@ const sandbox = { window: {}, console, Date, Map, Set, Object, String, Number, A
 vm.runInNewContext(source, sandbox, { filename: "nemu-living-info-core-v1.js" });
 const info = sandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(info);
-assert.equal(info.version, "1.3.0");
+const attempts = info.buildFetchAttempts({url:"https://example.com/feed.xml"});
+assert.equal(attempts.length,4);
+assert.match(attempts[0].url,/proxy\\.cors\\.dev/);
+assert.match(attempts[1].url,/api\\.allorigins\\.win/);
+assert.match(attempts[2].url,/corsproxy\\.io/);
+assert.equal(attempts[3].url,"https://example.com/feed.xml");
+assert.throws(()=>info.buildFetchAttempts({url:"http://example.com/feed.xml"}),/HTTPS/);
+assert.equal(info.version, "1.4.0");
 const xml = '<?xml version="1.0"?><rss><channel>' +
 '<item><title>大雨警報 避難情報を確認</title><description>自治体が避難情報を発表</description><link>https://example.jp/a</link><pubDate>Tue, 30 Dec 2026 09:00:00 +0900</pubDate></item>' +
 '<item><title>新しい科学技術の研究</title><description><![CDATA[新技術の発表]]></description><link>https://example.jp/b</link><pubDate>Tue, 30 Dec 2026 08:00:00 +0900</pubDate></item>' +
@@ -31,7 +38,7 @@ assert.deepEqual(Array.from(info.weatherAdvice({ daily: { precipitation_probabil
 ]);
 assert.equal(info.shouldRefresh(new Date(Date.now()-61*60000).toISOString()), true);
 assert.equal(info.shouldRefresh(new Date().toISOString()), false);
-console.log("NEMU LIVING INFORMATION CORE 1.2 tests passed");
+console.log("NEMU LIVING INFORMATION CORE 1.4 tests passed");
 
 const now = Date.parse("2026-12-30T02:00:00Z");
 const safetyFresh = info.rankItems([{title:"大雨警報",summary:"避難情報",link:"https://example.jp/alert",publishedAt:new Date(now-2*3600000).toISOString()}],{now})[0];
@@ -68,7 +75,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1105"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1107"), "TEST app version should be current");
 assert.ok(html.includes('wikiSearchLanguage(term,"en")'), "general research should include an English encyclopedia fallback");
 assert.ok(html.includes('wikiSummaryLanguage(x.title,"en")'), "English encyclopedia candidates should be resolved to article summaries");
 assert.ok(html.includes("englishWikiBatches"), "general research should merge English encyclopedia evidence");
