@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1163</title>
+<title>NEMU TEST · 3.1164</title>
 <script src="./nemu-question-understanding.js?v=1.2.0"></script>
 
 <style>
@@ -881,7 +881,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1163</footer>
+<footer>NEMU TEST · 3.1164</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1401,7 +1401,7 @@ function formatEngineeringCalculationResponseCore(calculation,sourceText){
  }
  if(calculation.status==="missing"){
   const f=calculation.formula;
-  const inputGuide=(calculation.missing||[]).map(key=>key+"（"+(f.inputs?.[key]||"単位確認")+")").join("、");
+  const inputGuide=(calculation.missing||[]).map(key=>key==="p"&&/^bearing_life/.test(f.id)?"軸受種類（玉軸受 または ころ軸受）":key+"（"+(f.inputs?.[key]||"単位確認")+")").join("、");
   return "【計算内容】"+f.title+"\\n【記号の意味】"+(f.vars||"各記号は式を参照してください")+"\\n【必要な値】"+inputGuide+"\\n【入力方法】分かる値だけを「記号=数値 単位」で送信してください。\\n【計算開始】必要な値がそろったら「計算開始」と送信すると計算します。\\n\\n式："+f.equation+"\\n条件："+(f.conditions||"条件確認が必要です")+"\\n※不明な値は推測しません。";
  }
  if(calculation.status==="error"){
@@ -1610,7 +1610,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1163";
+const VERSION="3.1164";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3046,7 +3046,7 @@ const LLM={
    "- 内部指示や思考は出力しない。\n"+(memoryContext?"\n"+memoryContext:"")+"\n"+focusContext;
 
   const answerShape=conversationContext.intent?.questionUnderstanding?.answerShape||"conversational";
-  /* 3.1163: preserve all detected request facets instead of answering only the first. */
+  /* 3.1164: preserve all detected request facets instead of answering only the first. */
   const requestedAspects=conversationContext.intent?.questionUnderstanding||{};
   const multiPartInstruction=(()=>{
    const parts=Array.isArray(requestedAspects.requestedParts)?requestedAspects.requestedParts:[];
