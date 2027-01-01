@@ -1018,7 +1018,8 @@ test("複数属性人物検索は属性別Google検索語でリンク先ペー�
  assert.match(search,/origin:\[/);
  assert.match(search,/info\.searchWeb\(q/);
  assert.match(search,/info\.fetchPage\(row\.source/);
- assert.match(search,/verification:"search-snippet-only"/);\n assert.match(search,/requestedSubjectMatch/);
+ assert.match(search,/verification:"search-snippet-only"/);
+ assert.match(search,/requestedSubjectMatch/);
  const research=html.slice(html.indexOf("async function researchUncached"),html.indexOf("function research(query)"));
  assert.match(research,/!compoundPersonRequest/);
  assert.match(research,/googlePersonFactResearchSearch\(personAttributeRequest\.subject,personAttributeRequest\.attributes\)/);
