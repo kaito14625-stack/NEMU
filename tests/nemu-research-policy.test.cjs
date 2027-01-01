@@ -884,3 +884,14 @@ test("列挙質問から要求件数を抽出し、指定件数に満たない�
  assert.equal(context.check("日本の観光地を3つ","1. 京都\\n2. 奈良",[]).ok,false);
  assert.equal(context.check("日本の観光地を3つ","1. 京都\\n2. 奈良\\n3. 金沢",[]).ok,true);
 });
+
+
+test("調査回答の出力形態は質問形式に応じて切り替わり、固定見出しを強制しない",()=>{
+ const mod=require("../nemu-question-understanding.js");
+ assert.equal(mod.analyze("AとBの違いを比較して").answerShape,"comparison");
+ assert.equal(mod.analyze("エレベーターの仕組みについて説明して").answerShape,"explanation");
+ assert.equal(mod.analyze("日本の観光地を5つ紹介して").answerShape,"list");
+ assert.match(html,/answerShapeInstruction/);
+ assert.match(html,/質問の要求形式に合う構造を維持/);
+ assert.doesNotMatch(html,/今回は資料付きの調査回答として、必ず「## 回答」「## 根拠・補足」「## 関連資料一覧」/);
+});
