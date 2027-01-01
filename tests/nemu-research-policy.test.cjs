@@ -584,6 +584,16 @@ test("同一発行元の複数URLは独立した裏付けとして数えない",
  assert.equal(rows[0].corroborationCount,1);
 });
 
+test("短い日本語の事実文も根拠候補から脱落させない",()=>{
+ const start=html.indexOf("function extractRelevantEvidencePassages(query,items,limit=10){");
+ const end=html.indexOf("\\nfunction parseQuestionFactRequest",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"製品A",requestedAttribute:"price"})}},researchTitleScore:()=>0,normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"")};
+ vm.runInNewContext(html.slice(start,end)+";this.extract=extractRelevantEvidencePassages;",context);
+ const rows=context.extract("製品Aの価格はいくら？",[{title:"製品A 公式仕様",source:"https://maker.example/spec",sourceName:"メーカー",summary:"価格は1,200円です。"}]);
+ assert.ok(rows.some(x=>x.snippet==="価格は1,200円です。"),"短い価格記述が抽出されること");
+});
+ 
 test("検索資料の鮮度評価は情報種別に応じて時間軸を変える",()=>{
  const start=html.indexOf("function researchFreshnessScore(item,now=Date.now()){");
  const end=html.indexOf("\nfunction buildGeneralResearchQueryPlan",start);
