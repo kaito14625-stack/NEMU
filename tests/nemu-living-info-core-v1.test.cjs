@@ -87,7 +87,7 @@ assert.ok(html.includes("englishWikiBatches"), "general research should merge En
 assert.ok(html.includes("const researchResultCache=new Map();"), "research results should use a bounded in-memory cache");
 assert.ok(html.includes("const RESEARCH_CACHE_TTL=5*60*1000;"), "research cache must have a short five-minute TTL");
 assert.ok(html.includes("setThinking(true);" + String.fromCharCode(10) + " updateAIHealthStrip();"),"thinking state must start immediately after a send");
-assert.ok(html.includes("await new Promise(resolve=>" + String.fromCharCode(10) + "   if(typeof requestAnimationFrame===\\"function\\""),"send flow must yield a frame so the thinking indicator is painted before heavy work");
+assert.ok(html.includes("await new Promise(resolve=>" + String.fromCharCode(10) + "   if(typeof requestAnimationFrame"),"send flow must yield a frame so the thinking indicator is painted before heavy work");
 assert.ok(html.includes('chat.setAttribute("aria-busy",thinking?"true":"false")'),"chat region must expose its active thinking state");
 assert.ok(html.includes("function researchStaleCacheFallback(cached){"),"expired research cache should provide a controlled fallback when fresh retrieval fails");
 const currentRouteStart=html.indexOf("function isTimeSensitiveResultQuestion(value){");
