@@ -38,3 +38,18 @@ test("調査が必要な質問を生活・デザイン会話ハンドラーが�
   assert.match(send, /lifeReply=\(decision\.research\|\|diagnosticReply/);
   assert.match(send, /!decision\.research&&!contextShare/);
 });
+
+test("調査と日常会話を別モードとして分類する", () => {
+  const classifier = html.slice(html.indexOf("function classifyIntent"), html.indexOf("function isCasualConversation"));
+  assert.match(classifier, /const factualQuestion=/);
+  assert.match(classifier, /const mode=researchRequired\?"research":\(technical\?"specialist":"conversation"\)/);
+  assert.match(classifier, /mode,research:researchRequired/);
+});
+
+test("調査不要の感想・雑談を事実調査へ過剰分類しないための境界を維持する", () => {
+  const classifier = html.slice(html.indexOf("function classifyIntent"), html.indexOf("function isCasualConversation"));
+  assert.match(classifier, /の代表曲/);
+  assert.match(classifier, /の年齢/);
+  assert.match(classifier, /const emotional=/);
+  assert.match(classifier, /!emotional&&!contextShare/);
+});
