@@ -265,3 +265,5 @@ jobs:
           path: /tmp/nemu-build-handoff/
           if-no-files-found: error
           retention-days: 30
+
+# 2027-01-02: Rebuild the current TEST-only unsigned IPA handoff for Windows signing preparation.
