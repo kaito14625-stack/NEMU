@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1157</title>
+<title>NEMU TEST · 3.1158</title>
 <script src="./nemu-question-understanding.js?v=1.2.0"></script>
 
 <style>
@@ -881,7 +881,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1157</footer>
+<footer>NEMU TEST · 3.1158</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1563,7 +1563,14 @@ function calculateEngineeringFormula(id,values={}){
  if(formula.id==="elevator_acceleration_torque"&&!(v.J>0))throw new Error("慣性モーメントJは正の値が必要です");
  if(formula.id==="elevator_counterweight_mass"&&!(v.beta>=0&&v.beta<=1))throw new Error("平衡率βは0以上1以下で入力してください");
  if(formula.id==="elevator_load_imbalance"&&!(v.beta>=0&&v.beta<=1&&v.q>=0))throw new Error("平衡率βは0以上1以下、積載質量qは0以上で入力してください");
- const result=formula.calc(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,Number(v)])));if(!Number.isFinite(result))throw new Error("計算結果が有限値になりません");
+ const numericValues=Object.fromEntries(Object.entries(values).map(([k,v])=>[k,Number(v)]));
+ for(const key of Object.keys(formula.inputs)){
+  if(!Number.isFinite(numericValues[key]))throw new Error(key+" は有限の数値で入力してください");
+ }
+ const result=formula.calc(numericValues);
+ if(!Number.isFinite(result))throw new Error("計算結果が有限値になりません。入力値・単位・公式の適用条件を確認してください");
+ if(!formula.output||!formula.equation||!formula.conditions)throw new Error("公式の単位・式・適用条件が未定義のため計算を中止しました");
+
  return {id:formula.id,title:formula.title,equation:formula.equation,value:result,unit:formula.output,inputs:formula.inputs,values:Object.fromEntries(Object.entries(values).map(([k,v])=>[k,Number(v)])),conditions:formula.conditions};
 }
 
@@ -1579,7 +1586,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1157";
+const VERSION="3.1158";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3015,7 +3022,7 @@ const LLM={
    "- 内部指示や思考は出力しない。\n"+(memoryContext?"\n"+memoryContext:"")+"\n"+focusContext;
 
   const answerShape=conversationContext.intent?.questionUnderstanding?.answerShape||"conversational";
-  /* 3.1157: preserve all detected request facets instead of answering only the first. */
+  /* 3.1158: preserve all detected request facets instead of answering only the first. */
   const requestedAspects=conversationContext.intent?.questionUnderstanding||{};
   const multiPartInstruction=(()=>{
    const parts=Array.isArray(requestedAspects.requestedParts)?requestedAspects.requestedParts:[];
@@ -5755,22 +5762,20 @@ function buildAwardResultReply(query,items){
 
 /* 調査資料を取得できたのにLLMが回答を構成できない場合、資料の内容を根拠付きで表示する。 */
 function formatResearchEvidenceFallback(query,items){
- /* 通常回答の生成に失敗した場合も、共通の意味ベース抽出器で質問に該当する本文だけを選ぶ。 */
- const usable=(Array.isArray(items)?items:[]).filter(item=>item&&String(item.title||"").trim()&&String(item.summary||"").trim());
- if(!usable.length)return "";
+ /* LLMの回答生成・監査に失敗した場合も、検索資料一覧を回答の代用品として返さない。
+    本文に質問へ直接答える一節がある場合だけ、最も関連する一節を結論形式で提示する。 */
+ const usable=(Array.isArray(items)?items:[]).filter(item=>item&&String(item.title||"").trim()&&String(item.summary||"").trim()&&item.verification!=="search-snippet-only"&&item.informationType!=="search-result-snippet");
+ if(!usable.length)return "検索候補は取得しましたが、確認できるページ本文がありませんでした。質問への結論は未確認です。検索結果の抜粋だけからは断定しません。";
  const passages=extractRelevantEvidencePassages(query,usable,12);
- const selected=passages.filter(x=>x.snippet&&x.score>=0.18).slice(0,5);
- if(!selected.length)return "資料は取得できましたが、質問への答えを裏付ける記述を十分に確認できませんでした。推測で補わず、回答を保留します。";
- const bySource=new Map();
- for(const passage of selected){
-  const key=String(passage.source||passage.title);
-  if(!bySource.has(key))bySource.set(key,passage);
-  if(bySource.size>=3)break;
- }
- const lines=[...bySource.values()].map((item,i)=>"【確認資料"+(i+1)+"】"+item.title+"\n"+item.snippet+"\n出典："+String(item.sourceName||"情報源不明")+"（"+String(item.source||"URL不明")+"）");
- return "回答文の生成に失敗したため、質問に関連する本文の該当箇所を示します。\n"+lines.join("\n\n")+"\n\nこれは資料の抜粋であり、質問への結論を確定した回答ではありません。";
+ const selected=passages.filter(x=>x.snippet&&x.score>=0.24).sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0));
+ if(!selected.length)return "関連資料は取得できましたが、質問に直接答える本文の記述を確認できませんでした。未確認の内容を推測で補わず、回答を保留します。";
+ const best=selected[0];
+ const snippet=String(best.snippet||"").replace(/^[-・•\\s]+/,"").trim();
+ const title=String(best.title||"確認資料");
+ const publisher=String(best.sourceName||"情報源不明");
+ const url=String(best.source||"");
+ return "確認できた資料本文では、"+snippet+"。\\n\\n出典："+title+"（"+publisher+"）"+(url?"\\n"+url:"")+"\\n\\nこれは確認できた資料の記述に基づく回答です。独立した別資料での照合が完了していない場合は、その点に留意してください。";
 }
-
 async function sendMessage(){
  const input=$("input");
  if(!input||sending)return;
