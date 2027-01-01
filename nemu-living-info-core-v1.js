@@ -204,7 +204,7 @@
    }
   }
   /* Jina Reader returns search pages as Markdown; extract destination links from that representation. */
-  const markdownLink=new RegExp(String.raw`\[([^\]]{3,220})\]\((https?:\/\/[^)\s]+)(?:\s+[^)]*)?\)`,"g");
+  const markdownLink=/\[([^\]]{3,220})\]\((https?:\/\/[^)\s]+)(?:\s+[^)]*)?\)/g;
   let item;
   while((item=markdownLink.exec(source))&&rows.length<max){
    const title=htmlText(item[1],220),url=unwrapSearchUrl(item[2]);let parsed;
