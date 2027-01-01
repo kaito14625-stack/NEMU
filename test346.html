@@ -1227,13 +1227,18 @@ function tryAutoEngineeringCalculation(text){
  const hasNumericInput=/[A-Za-z][A-Za-z0-9]*\s*[:=]\s*-?(?:\d+(?:\.\d*)?|\.\d+)/.test(source)||/(?:軸径|直径|外径|内径|幅|断面幅|高さ|断面高さ|長さ|軸長|厚さ|荷重|質量|曲げモーメント|トルク)\s*[:=：]?\s*-?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:mm|cm|m|kN|N|kg|N·mm|N·m)?/.test(source);
  const formulaSearchText=pending?.id?source+" "+String(pending.key||""):source;
  const candidates=findEngineeringFormulas(formulaSearchText,5);
+ const detectBearingType=value=>/玉軸受/.test(String(value||""))?"ball":/(?:ころ軸受|ローラ軸受)/.test(String(value||""))?"roller":"";
+ const bearingType=detectBearingType(source)||pending?.bearingType||"";
  if(!hasNumericInput){
   if(!candidates.length)return null;
-  const formula=candidates[0],missing=Object.keys(formula.inputs||{});
-  safeWrite("nemu_engineering_pending_formula",{id:formula.id,key:formula.keys?.[0]||formula.title,startedAt:Date.now()});
+  const formula=candidates[0],isBearing=/^bearing_life/.test(formula.id);
+  const missing=Object.keys(formula.inputs||{}).filter(key=>!isBearing||key!=="p");
+  if(isBearing&&!bearingType)missing.unshift("bearingType");
+  safeWrite("nemu_engineering_pending_formula",{id:formula.id,key:formula.keys?.[0]||formula.title,bearingType,values:pending?.values||{},units:pending?.units||{},startedAt:pending?.startedAt||Date.now()});
   return {status:"missing",formula,missing,quickStart:true};
  }
  const rawValues={...(pending?.values||{})},units={...(pending?.units||{})};
+ if(bearingType)rawValues.p=bearingType==="ball"?3:10/3;
  const assignment=/([A-Za-z][A-Za-z0-9]*)\s*[:=]\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)/g;
  const unitTokens=["kg·m²","kg*m²","rad/s²","rad/s^2","kW","N·mm","kN·m","N·m","N*m","MPa","GPa","kPa","Pa","mm/s^2","m/s^2","mm/s²","m/s²","mm⁴","m⁴","mm4","m4","mm²","m²","mm³","m³","kg/m³","Pa·s","kN/m","N/m","rad/s","rpm","m/s","kg","g","cm","mm","m","Hz","kJ","J","W","K","°C","N","kN"];
  let match;
@@ -1319,14 +1324,16 @@ function tryAutoEngineeringCalculation(text){
   if(volume!==null){geometry.values.V=volume;geometry.steps.push("体積："+expression+" = "+volume.toExponential(6)+" m³");}
  }
  for(const formula of candidates){
-  const required=Object.keys(formula.inputs||{});
+  const isBearing=/^bearing_life/.test(formula.id);
+  const required=Object.keys(formula.inputs||{}).filter(key=>!isBearing||key!=="p");
   if(!required.length)continue;
   const values={...rawValues,...geometry.values};
   const present=required.filter(key=>Object.prototype.hasOwnProperty.call(values,key));
   if(!present.length)continue;
   const missing=required.filter(key=>!Object.prototype.hasOwnProperty.call(values,key));
+  if(isBearing&&!bearingType)missing.unshift("bearingType");
   if(missing.length){
-   safeWrite("nemu_engineering_pending_formula",{id:formula.id,key:formula.keys?.[0]||formula.title,values:rawValues,units,startedAt:pending?.startedAt||Date.now()});
+   safeWrite("nemu_engineering_pending_formula",{id:formula.id,key:formula.keys?.[0]||formula.title,bearingType,values:rawValues,units,startedAt:pending?.startedAt||Date.now()});
    return {status:"missing",formula,missing,derived:geometry.steps};
   }
   if(!explicitStart){
@@ -1343,7 +1350,8 @@ function tryAutoEngineeringCalculation(text){
    values[key]=values[key]*factor;
   }
   try{
-   const cleanValues=Object.fromEntries(required.map(key=>[key,values[key]]));
+   if(isBearing)values.p=bearingType==="ball"?3:10/3;
+   const cleanValues=Object.fromEntries(Object.keys(formula.inputs||{}).map(key=>[key,values[key]]));
    const result=calculateEngineeringFormula(formula.id,cleanValues);
    safeWrite("nemu_engineering_pending_formula",null);
    const derivedLabels={
@@ -1401,7 +1409,7 @@ function formatEngineeringCalculationResponseCore(calculation,sourceText){
  }
  if(calculation.status==="missing"){
   const f=calculation.formula;
-  const inputGuide=(calculation.missing||[]).map(key=>key==="p"&&/^bearing_life/.test(f.id)?"軸受種類（玉軸受 または ころ軸受）":key+"（"+(f.inputs?.[key]||"単位確認")+")").join("、");
+  const inputGuide=(calculation.missing||[]).map(key=>key==="bearingType"?"軸受種類（玉軸受 または ころ軸受）":key+"（"+(f.inputs?.[key]||"単位確認")+")").join("、");
   return "【計算内容】"+f.title+"\\n【記号の意味】"+(f.vars||"各記号は式を参照してください")+"\\n【必要な値】"+inputGuide+"\\n【入力方法】分かる値だけを「記号=数値 単位」で送信してください。\\n【計算開始】必要な値がそろったら「計算開始」と送信すると計算します。\\n\\n式："+f.equation+"\\n条件："+(f.conditions||"条件確認が必要です")+"\\n※不明な値は推測しません。";
  }
  if(calculation.status==="error"){
