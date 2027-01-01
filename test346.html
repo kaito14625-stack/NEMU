@@ -2958,7 +2958,7 @@ const LLM={
     "調査回答は必ず「## 回答」「## 根拠・補足」「## 関連資料一覧」の順で構成し、冒頭で質問に直接答えてください。本文の[資料1]等の番号と資料一覧の番号・タイトル・発行元を一致させ、資料一覧だけで終えないでください。\n"+
     "最終回答だけを自然な日本語で出力してください。";
 
-   const auditInput="【質問】\n"+text+"\n\n【資料本文・質問関連抜粋・属性別根拠候補】\n"+sourceContext+"\n"+relevantPassageContext+"\n\n【回答案】\n"+clean+"\n\n監査指示：質問の要求項目に直接答えているかを最優先で確認する。資料にある回答候補を見落とさず、関係のない説明や検索過程を削る。質問と無関係な資料の記述を回答に混ぜない。";
+   const auditInput="【質問】\n"+text+"\n\n【資料本文・質問関連抜粋・属性別根拠候補】\n"+sourceContext+"\n"+relevantPassageContext+"\n"+requestedEvidenceContext+"\n\n【回答案】\n"+clean+"\n\n監査指示：質問の要求項目に直接答えているかを最優先で確認する。資料にある回答候補を見落とさず、関係のない説明や検索過程を削る。質問と無関係な資料の記述を回答に混ぜない。";
    const audited=lastGenerationWasGpuFailure?null:await this.generate([
     {role:"system",content:auditSystem},
     {role:"user",content:auditInput}
