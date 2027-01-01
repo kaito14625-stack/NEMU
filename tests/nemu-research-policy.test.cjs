@@ -852,10 +852,10 @@ test("属性の直接根拠が不足する場合は独立資料数が多くて�
 
 test("定義・仕組みの回答は根拠の中核語句を反映し、一般的な確認文だけでは合格しない",()=>{
  const start=html.indexOf("function assessRequestedAnswerCoverage");
- const end=html.indexOf("\\nfunction assessResponseQuality",start);
+ const end=html.indexOf("\nfunction assessResponseQuality",start);
  assert.ok(start>=0&&end>start);
  const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"巻上機",requestedAttribute:"mechanism"})}}};
- vm.runInNewContext(html.slice(start,end)+"\\nthis.check=assessRequestedAnswerCoverage;",context);
+ vm.runInNewContext(html.slice(start,end)+"\nthis.check=assessRequestedAnswerCoverage;",context);
  const evidence=[{snippet:"巻上機はモーターの回転を減速機で調整し、シーブを回転させてロープを動かす仕組みです。"}];
  assert.equal(context.check("巻上機の仕組みは？","資料を確認しました。",evidence).ok,false);
  assert.equal(context.check("巻上機の仕組みは？","モーターの回転を減速機で調整し、シーブを回転させてロープを動かします。",evidence).ok,true);
@@ -863,8 +863,8 @@ test("定義・仕組みの回答は根拠の中核語句を反映し、一般�
 
 test("一般的な雑談は要求属性の根拠語句ゲートの対象外",()=>{
  const start=html.indexOf("function assessRequestedAnswerCoverage");
- const end=html.indexOf("\\nfunction assessResponseQuality",start);
+ const end=html.indexOf("\nfunction assessResponseQuality",start);
  const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({requestedAttribute:"general"})}}};
- vm.runInNewContext(html.slice(start,end)+"\\nthis.check=assessRequestedAnswerCoverage;",context);
+ vm.runInNewContext(html.slice(start,end)+"\nthis.check=assessRequestedAnswerCoverage;",context);
  assert.equal(context.check("今日は何してる？","ゆっくり過ごしています。",[]).ok,true);
 });
