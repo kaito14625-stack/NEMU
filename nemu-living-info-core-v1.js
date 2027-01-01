@@ -88,9 +88,9 @@
    const dateText=tagValue(block,"pubDate")||tagValue(block,"published")||tagValue(block,"updated");
    const linkMatch=block.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*\/?\s*>/i);
    const link=tagValue(block,"link")||decodeXml(linkMatch?.[1]||"");
-   const sourceMatch=block.match(/<source\\b([^>]*)>([\\s\\S]*?)<\\/source>/i);
+   const sourceMatch=block.match(/<source\b([^>]*)>([\s\S]*?)<\/source>/i);
    const publisher=stripMarkup(sourceMatch?.[2]||"");
-   const publisherUrl=decodeXml(sourceMatch?.[1]?.match(/\\burl=["']([^"']+)["']/i)?.[1]||"");
+   const publisherUrl=decodeXml(sourceMatch?.[1]?.match(/\burl=["']([^"']+)["']/i)?.[1]||"");
    const timestamp=Date.parse(dateText);
    return {title,summary,link,source:sourceName,publisher,publisherUrl,publishedAt:Number.isFinite(timestamp)?new Date(timestamp).toISOString():null};
   }).filter(x=>x.title&&/^https?:\/\//i.test(x.link)).slice(0,60);
