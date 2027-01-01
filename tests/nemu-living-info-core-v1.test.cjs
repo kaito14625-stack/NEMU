@@ -13,7 +13,7 @@ assert.match(attempts[1].url,/api\.allorigins\.win/);
 assert.match(attempts[2].url,/corsproxy\.io/);
 assert.equal(attempts[3].url,"https://example.com/feed.xml");
 assert.throws(()=>info.buildFetchAttempts({url:"http://example.com/feed.xml"}),/HTTPS/);
-assert.equal(info.version, "1.7.0");
+assert.equal(info.version, "1.8.0");
 const pageAttempts=info.buildPageFetchAttempts("https://example.com/article");
 assert.equal(pageAttempts[0].mode,"Jina Reader");
 assert.equal(pageAttempts[0].url,"https://r.jina.ai/https://example.com/article");
@@ -681,3 +681,14 @@ assert.ok(html.includes("const evidenceAgreement=analyzeResearchEvidenceAgreemen
 assert.ok(html.includes("【複数資料の不一致検出】"),"detected evidence conflicts must be surfaced to the answer model");
 
 assert.ok(!html.includes('?"\\\\n【複数資料の不一致検出】'),"evidence conflict context must use actual line breaks rather than escaped backslash text");
+
+test("Web検索はGoogleを第一経路とし、失敗時にJinaと代替検索へフォールバックする",()=>{
+ const start=core.indexOf("async function searchWeb(query,options={})");
+ const end=core.indexOf("\n function extractPageContent",start);
+ assert.ok(start>=0&&end>start);
+ const search=core.slice(start,end);
+ assert.ok(search.indexOf('provider==="Google Search"')<search.indexOf("searchJina(query"));
+ assert.match(search,/Google Searchを第一経路/);
+ assert.match(search,/fallbackProviders=providers\.filter/);
+ assert.match(search,/Jina Search/);
+});
