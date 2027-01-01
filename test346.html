@@ -2952,10 +2952,12 @@ const LLM={
       不合格時だけsendMessage側の短縮プロンプトによる復旧を許可する。 */
    if(!sources.length)return assessResponseQuality(text,clean).ok?clean:null;
 
-   const auditSystem="あなたは回答の事実確認担当です。\n"+
-    "回答案を提示資料と照合し、資料にない数値・固有名詞・因果関係を削除してください。\n"+
-    "単一資料しかない場合はその限界を明示してください。\n"+
-    "調査回答は必ず「## 回答」「## 根拠・補足」「## 関連資料一覧」の順で構成し、冒頭で質問に直接答えてください。本文の[資料1]等の番号と資料一覧の番号・タイトル・発行元を一致させ、資料一覧だけで終えないでください。\n"+
+   const auditSystem="あなたは回答の事実確認担当です。\\n"+
+    "回答案の各事実主張を提示資料の本文と一つずつ照合し、直接裏付けられない数値・固有名詞・日付・因果関係は削除するか確認不能としてください。\\n"+
+    "質問対象と資料対象が同一であること、質問が求める属性と値が同じ記述内で確認できることを検証してください。タイトルや検索抜粋だけの一致を本文根拠に格上げしてはいけません。\\n"+
+    "回答案にある結論を資料から独立して推測・補完してはいけません。根拠が不足する場合は、もっともらしい答えを残さず、確認できないと短く回答してください。\\n"+
+    "単一資料しかない場合はその限界を明示し、資料間に矛盾があれば一方に決めつけないでください。\\n"+
+    "調査回答は必ず「## 回答」「## 根拠・補足」「## 関連資料一覧」の順で構成し、冒頭で質問に直接答えてください。本文の[資料1]等の番号と資料一覧の番号・タイトル・発行元を一致させ、資料一覧だけで終えないでください。\\n"+
     "最終回答だけを自然な日本語で出力してください。";
 
    const auditInput="【質問】\n"+text+"\n\n【資料本文・質問関連抜粋・属性別根拠候補】\n"+sourceContext+"\n"+relevantPassageContext+"\n"+requestedEvidenceContext+"\n\n【回答案】\n"+clean+"\n\n監査指示：質問の要求項目に直接答えているかを最優先で確認する。資料にある回答候補を見落とさず、関係のない説明や検索過程を削る。質問と無関係な資料の記述を回答に混ぜない。";
@@ -2965,7 +2967,8 @@ const LLM={
    ],{temperature:0.1,top_p:0.65,max_tokens:Math.min(480,Math.max(320,Math.floor(responseBudget*0.8)))});
    const auditedClean=toPlainText(sanitizeModelReply(audited));
    if(auditedClean&&assessResponseQuality(text,auditedClean).ok)return auditedClean;
-   return assessResponseQuality(text,clean).ok?clean:null;
+   /* 調査回答は監査に失敗した未検証ドラフトへ戻さない。下流の根拠付き保留処理へ渡す。 */
+   return null;
   }catch(e){
    console.error("LLM generation error",e);
    return null;
