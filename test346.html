@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1158</title>
+<title>NEMU TEST · 3.1159</title>
 <script src="./nemu-question-understanding.js?v=1.2.0"></script>
 
 <style>
@@ -1442,7 +1442,7 @@ function formatEngineeringCalculationResponseCore(calculation,sourceText){
   bending_stress:"σ = My/I = "+fmt(r.values.M)+" × "+fmt(r.values.y)+" / "+fmt(r.values.I)+" = "+fmt(r.value)+" Pa",
   torsion_stress:"τ = Tr/J = "+fmt(r.values.T)+" × "+fmt(r.values.r)+" / "+fmt(r.values.J)+" = "+fmt(r.value)+" Pa",
   density:"ρ = m/V = "+fmt(r.values.m)+" / "+fmt(r.values.V)+" = "+fmt(r.value)+" kg/m³"
- }[r.id]||"上記の入力値を対象公式へ代入し、SI単位で計算。";
+ }[r.id]||("式："+r.equation+"\\n代入値："+Object.entries(r.values||{}).map(([key,value])=>key+" = "+fmt(value)+" "+(r.inputs?.[key]||"")).join("、")+"\\n上記の値を式の同じ記号へ代入して計算。");
  return "計算しました。\n\n【対象公式】"+r.title+"\n$$"+latex+"$$\n\n【式の導出・形状値の自動計算】\n"+derivation.join("\n")+(derivedLines?"\n"+derivedLines:"")+"\n\n【入力値（SI単位）】\n"+(inputLines||"入力値を取得できませんでした。")+"\n\n【数値代入】\n"+substitution+"\n\n【計算結果】\n$$\\boxed{"+resultValue+"}$$\n\n【適用条件】\n"+r.conditions;
 }
 function buildEngineeringModeGuideReply(){
@@ -1586,7 +1586,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1158";
+const VERSION="3.1159";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -5767,7 +5767,25 @@ function formatResearchEvidenceFallback(query,items){
  const usable=(Array.isArray(items)?items:[]).filter(item=>item&&String(item.title||"").trim()&&String(item.summary||"").trim()&&item.verification!=="search-snippet-only"&&item.informationType!=="search-result-snippet");
  if(!usable.length)return "検索候補は取得しましたが、確認できるページ本文がありませんでした。質問への結論は未確認です。検索結果の抜粋だけからは断定しません。";
  const passages=extractRelevantEvidencePassages(query,usable,12);
- const selected=passages.filter(x=>x.snippet&&x.score>=0.18).sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0));
+ /* 人物の直接事実（生年月日・年齢）では、関連語だけの一致を回答根拠にしない。
+    対象名と質問属性の両方が本文中で確認できない場合は回答を保留する。 */
+ const personFact=parseQuestionFactRequest(query);
+ const compoundFact=parseCompoundPersonAttributeRequest(query);
+ const directFact=personFact||compoundFact;
+ const factCues={
+  birthdate:["生年月日","誕生日","生まれ","born","date of birth"],
+  age:["年齢","何歳","歳","age"],
+  origin:["出身地","出身","生まれ","hometown","born in"]
+ };
+ const requiredFacts=compoundFact?.attributes||(personFact?[personFact.fact]:[]);
+ const factQualified=directFact?passages.filter(x=>{
+  const body=String(x.snippet||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"");
+  const subject=String(directFact.subject||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"");
+  const subjectConfirmed=subject.length>=2&&body.includes(subject);
+  const attributesConfirmed=requiredFacts.every(fact=>(factCues[fact]||[]).some(cue=>body.includes(String(cue).normalize("NFKC").toLowerCase().replace(/[\\s　]/g,""))));
+  return subjectConfirmed&&attributesConfirmed;
+ }):passages;
+ const selected=factQualified.filter(x=>x.snippet&&x.score>=0.18).sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0));
  if(!selected.length)return "関連資料は取得できましたが、質問に直接答える本文の記述を確認できませんでした。未確認の内容を推測で補わず、回答を保留します。";
  const best=selected[0];
  const snippet=String(best.snippet||"").replace(/^[-・•\\s]+/,"").trim().replace(/[。！？!?]+$/,"");
