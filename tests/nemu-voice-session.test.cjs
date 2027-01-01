@@ -210,7 +210,7 @@ test("通常の回答読み上げではiOS Safariの音声解錠を壊すcancel�
 test("通常チャット中はマイクを起動せず、音声会話セッション中だけ認識を許可する",()=>{
  const start=html.slice(html.indexOf("function setVoiceConversationMode(enabled){"),html.indexOf("function parseWakeWordTranscript"));
  const handler=html.slice(html.indexOf('bind("micButton"'),html.indexOf('const voiceSelect=$("voiceSelect")'));
- const visibility=html.slice(html.indexOf('document.addEventListener("visibilitychange"'),html.indexOf("const safeBoot="));
+ const visibility=html.slice(html.indexOf('document.addEventListener("visibilitychange",()=>{'),html.indexOf("const safeBoot="));
  assert.match(start,/wakeWordArmed=false/);
  assert.match(start,/safeWrite\("nemu_wake_word_armed",false\)/);
  assert.match(handler,/if\(voiceConversationMode\)/);
