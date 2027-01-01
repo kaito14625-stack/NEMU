@@ -91,9 +91,14 @@ test("人物属性質問は対象人物と要求項目だけを回答する", ()
     {title:"中島みゆき",summary:"中島 みゆき（なかじま みゆき、1952年2月23日 - ）は、日本のシンガーソングライター。",source:"https://ja.wikipedia.org/wiki/中島みゆき"}
   ]);
   assert.equal(singleSource, "", "one source must not be treated as verified");
-  const answer = context.answer("中島みゆきの生年月日は？", [
+  const wikiOnly = context.answer("中島みゆきの生年月日は？", [
     {title:"中島みゆき",summary:"中島 みゆき（なかじま みゆき、1952年2月23日 - ）は、日本のシンガーソングライター。",source:"https://ja.wikipedia.org/wiki/中島みゆき"},
-    {title:"中島みゆき",summary:"中島みゆきの誕生日は1952年2月23日です。",source:"https://t.pia.jp/artist/11011555/"}
+    {title:"中島みゆき",summary:"中島みゆきの誕生日は1952年2月23日です。",source:"https://www.wikidata.org/wiki/Q193595"}
+  ]);
+  assert.equal(wikiOnly, "", "Wikipedia and Wikidata must not count as independent sources");
+  const answer = context.answer("中島みゆきの生年月日は？", [
+    {title:"中島みゆき",summary:"中島みゆきの生年月日は1952年2月23日です。",source:"https://t.pia.jp/artist/11011555/"},
+    {title:"中島みゆき",summary:"中島みゆきは1952年2月23日生まれです。",source:"https://www.cinemacafe.net/person/12345/"}
   ]);
   assert.equal(answer, "中島みゆきの生年月日は1952年2月23日です。");
   assert.equal(context.answer("中島みゆきの生年月日は？", [
