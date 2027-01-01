@@ -748,8 +748,8 @@ test("三文にまたがる主語・属性・値の連鎖を保持する",()=>{
 });
 
 test("属性別の直接根拠抽出は複数文に分散した対象・属性・値を結合する",()=>{
- const start=html.indexOf("function extractRequestedAttributeEvidence(query,items){");
- const end=html.indexOf("\n/* 質問文と検索本文を文単位で照合",start);
+ const start=html.indexOf("function extractRequestedAttributeEvidence(query,items,attributeOverride){");
+ const end=html.indexOf("\nfunction parseQuestionFactRequest",start);
  assert.ok(start>=0&&end>start);
  const vm=require("node:vm"),context={
   window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"製品A",requestedAttribute:"price"})}},
@@ -768,8 +768,8 @@ test("属性別の直接根拠抽出は複数文に分散した対象・属性�
 });
 
 test("属性別の直接根拠抽出は対象が別文にある場合も対象一致を維持する",()=>{
- const start=html.indexOf("function extractRequestedAttributeEvidence(query,items){");
- const end=html.indexOf("\n/* 質問文と検索本文を文単位で照合",start);
+ const start=html.indexOf("function extractRequestedAttributeEvidence(query,items,attributeOverride){");
+ const end=html.indexOf("\nfunction parseQuestionFactRequest",start);
  const vm=require("node:vm"),context={
   window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"製品A",requestedAttribute:"price"})}},
   normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase(),
@@ -933,7 +933,7 @@ test("専門計算の回答は調査用の複数要求プロンプトから独�
 test("複数属性の直接根拠を属性別に抽出する",()=>{
  assert.match(html,/function extractRequestedAttributeEvidence\(query,items,attributeOverride\)/);
  assert.match(html,/requestedAttributeList\.flatMap\(attribute=>extractRequestedAttributeEvidence\(text,sources,attribute\)\)/);
- assert.match(html,/requestedAttributes_omitted/);
+ assert.match(html,/requested_attributes_omitted/);
  assert.match(html,/missingAttributes:missing\.map\(x=>x\.attribute\)/);
 });
 test("複数属性回答の監査は各属性の根拠と回答内容を個別に確認する",()=>{
