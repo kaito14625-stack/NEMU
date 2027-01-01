@@ -595,3 +595,19 @@ test("情報源の権威区分は公式・規格・学術・参考資料を区�
  assert.equal(context.authority({source:"https://ja.wikipedia.org/wiki/Test",verification:"reference-only"}).tier,"reference");
  assert.equal(context.authority({source:"https://unknown.example/article",informationType:"general-web-search"}).tier,"unclassified");
 });
+
+test("質問属性に応じて一次資料・独立照合資料・参考資料の検索語を切り替える",()=>{
+ const start=html.indexOf("function researchSourceSearchStrategy(attribute){");
+ const end=html.indexOf("function buildGeneralResearchQueryPlan(query){",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={};
+ vm.runInNewContext(html.slice(start,end)+";this.strategy=researchSourceSearchStrategy;",context);
+ const standard=context.strategy("standard");
+ assert.match(standard.primary,/規格発行機関|法令/);
+ assert.match(standard.corroboration,/政府|公的機関/);
+ const person=context.strategy("birthdate");
+ assert.match(person.primary,/公式プロフィール/);
+ assert.match(person.reference,/百科事典/);
+ const unknown=context.strategy("unmapped");
+ assert.ok(unknown.primary&&unknown.corroboration&&unknown.reference);
+});
