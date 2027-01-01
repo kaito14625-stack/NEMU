@@ -5600,7 +5600,7 @@ function buildPersonAttributeFactReply(query,items,request){
    else if(attribute==="origin")value=extractPersonOriginFact(body);
    if(!value)continue;
    let host="";try{host=new URL(item.source).hostname.toLowerCase().replace(/^www\./,"")}catch(e){}
-   if(!host||/(^|\\.)wikipedia\\.org$|(^|\\.)wikidata\\.org$/.test(host))continue;
+   if(!host||/(^|\.)wikipedia\.org$|(^|\.)wikidata\.org$/.test(host))continue;
    facts.push({value,host});
   }
   const groups=new Map();
