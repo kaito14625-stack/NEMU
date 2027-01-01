@@ -915,14 +915,17 @@ test("複数要求の回答指示は生成プロンプトに渡される",()=>{
 });
 
 test("専門計算エンジンは設計会話エンジンより優先される",()=>{
- const source=sendMessage.toString();
- assert.ok(source.indexOf("const engineeringCalculation=")<source.indexOf("const designOSConversation="),"専門計算の判定が設計会話より後になっている");
- assert.ok(source.indexOf("}else if(engineeringCalculation)")<source.indexOf("}else if(designOSConversation)"),"回答分岐で設計会話が計算結果を横取りできる");
- assert.match(source,/formatEngineeringCalculationResponse\(engineeringCalculation,text\)/);
+ const start=html.indexOf("const engineeringCalculation=");
+ const design=html.indexOf("const designOSConversation=",start);
+ const calcBranch=html.indexOf("}else if(engineeringCalculation)",start);
+ const designBranch=html.indexOf("}else if(designOSConversation)",calcBranch);
+ assert.ok(start>=0&&design>start,"専門計算の判定が設計会話より後になっている");
+ assert.ok(calcBranch>=0&&designBranch>calcBranch,"回答分岐で設計会話が計算結果を横取りできる");
+ assert.ok(html.includes("formatEngineeringCalculationResponse(engineeringCalculation,text)"));
 });
 test("専門計算の回答は調査用の複数要求プロンプトから独立している",()=>{
- const source=LLM.reply.toString();
- assert.match(source,/autoEngineeringCalculation=precomputedCalculation!==undefined\?precomputedCalculation:tryAutoEngineeringCalculation\(text\)/);
- assert.match(source,/端末内の数値計算エンジンによる結果/);
- assert.match(source,/if\(!sources\.length\)return assessResponseQuality/);
+ assert.ok(html.includes("async reply(text,sources=[],precomputedCalculation)"));
+ assert.ok(html.includes("autoEngineeringCalculation=precomputedCalculation!==undefined?precomputedCalculation:tryAutoEngineeringCalculation(text)"));
+ assert.ok(html.includes("端末内の数値計算エンジンによる結果"));
+ assert.ok(html.includes("if(!sources.length)return assessResponseQuality(text,clean).ok?clean:null"));
 });
