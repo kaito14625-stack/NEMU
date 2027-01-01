@@ -3456,11 +3456,26 @@ async function researchUncached(query){
    return [verified];
   }
 
+  /* 人物属性質問は質問文全体で検索せず、対象人物名を取り出して完全一致に近い記事を取得する。 */
+  const focusedFact=parseQuestionFactRequest(query);
+  if(focusedFact){
+   try{
+    const page=await wikiSummary(focusedFact.subject);
+    const focused={...page,relevance:1,verification:"single_source",informationType:"person-reference"};
+    const answer=buildQuestionFocusedFactReply(query,[focused]);
+    if(answer){
+     researchResultCache.set(cacheKey,{at:Date.now(),items:[focused]});
+     $("searchStatus").textContent="人物名と質問対象の事実項目を照合しました。";
+     return [focused];
+    }
+   }catch(e){console.warn("Exact person article lookup failed",e);}
+  }
   /* Wikipedia検索とWikidataのエンティティ検索を並列化。
      Wikidataは補助索引であり、単独結果を独立検証済みとは扱わない。 */
   const scholarlyRequested=isScholarlyResearchQuery(q);
   const liveNewsRequested=isTimeSensitiveResultQuestion(q)||isLiveNewsQuestion(q);
-  const searchTasks=[wikiSearch(q),wikidataSearch(q)];
+  const searchTarget=focusedFact?focusedFact.subject:q;
+  const searchTasks=[wikiSearch(searchTarget),wikidataSearch(searchTarget)];
   const liveNewsOffset=liveNewsRequested?searchTasks.length:-1;
   if(liveNewsRequested)searchTasks.push(googleNewsResearchSearch(q));
   const openAlexOffset=scholarlyRequested?searchTasks.length:-1;
@@ -4523,6 +4538,40 @@ function getNemuDiagnosticReply(text){
 }
 
 /* 年次賞の受賞結果は、検索資料から構造化抽出し、小型LLMの推測に委ねない。 */
+function parseQuestionFactRequest(query){
+ const t=String(query||"").normalize("NFKC").trim();
+ const patterns=[
+  {fact:"birthdate",re:/^(.+?)の(?:生年月日|誕生日)(?:は|を)?(?:教えて)?[？?。!！]*$/},
+  {fact:"age",re:/^(.+?)の年齢(?:は|を)?(?:教えて)?[？?。!！]*$/}
+ ];
+ for(const p of patterns){const m=t.match(p.re);if(m&&m[1].length>=2)return {subject:m[1].replace(/[「」『』]/g,"").trim(),fact:p.fact};}
+ return null;
+}
+function buildQuestionFocusedFactReply(query,items){
+ const request=parseQuestionFactRequest(query);if(!request)return "";
+ const list=Array.isArray(items)?items:[];
+ const subject=normalizeText(request.subject);
+ const matching=list.filter(x=>{
+  const title=normalizeText(x.title||"");
+  const body=normalizeText(String(x.summary||"").replace(/<[^>]*>/g," "));
+  return (title===subject||title.includes(subject))&&body.includes(subject);
+ });
+ if(!matching.length)return "";
+ for(const item of matching){
+  const body=String(item.summary||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ");
+  if(request.fact==="birthdate"){
+   const patterns=[/(?:生年月日|誕生日)[は：:\s]*((?:19|20)\d{2}年\d{1,2}月\d{1,2}日)/,/((?:19|20)\d{2})年(\d{1,2})月(\d{1,2})日生まれ/];
+   for(let i=0;i<patterns.length;i++){const m=body.match(patterns[i]);if(m){const date=i===0?m[1]:m[1]+"年"+m[2]+"月"+m[3]+"日";return request.subject+"の生年月日は"+date+"です。";}}
+  }
+  if(request.fact==="age"){
+   const m=body.match(/(?:19|20)\d{2}年\d{1,2}月\d{1,2}日/);
+   if(m){const d=new Date(m[0].replace("年","-").replace("月","-").replace("日",""));if(!Number.isNaN(d.getTime())){const now=new Date();let age=now.getFullYear()-d.getFullYear();if(now.getMonth()<d.getMonth()||(now.getMonth()===d.getMonth()&&now.getDate()<d.getDate()))age--;return request.subject+"は現在"+age+"歳です。";}}
+  }
+ }
+ return "";
+}
+
+/* 質問の要求（誰の・何の事実）を抽出し、資料本文から該当項目だけ回答する。 */
 function buildAwardResultReply(query,items){
  const t=String(query||"").normalize("NFKC");
  const year=t.match(/20\d{2}年/)?.[0]||String(new Date().getFullYear())+"年";
@@ -4696,7 +4745,9 @@ async function sendMessage(){
 
   /* 調査資料から結論を直接抽出できる定型的な年次賞は、LLMの推測回答より証拠ベースの回答を優先する。 */
   if(!reply&&decision.research&&sources.length){
-   const evidenceAnswer=buildAwardResultReply(text,sources);
+   const focusedAnswer=buildQuestionFocusedFactReply(text,sources);
+   if(focusedAnswer)reply=focusedAnswer;
+   const evidenceAnswer=reply||buildAwardResultReply(text,sources);
    if(evidenceAnswer)reply=evidenceAnswer;
   }
 
