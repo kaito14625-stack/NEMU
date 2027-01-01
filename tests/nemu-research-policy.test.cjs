@@ -550,3 +550,20 @@ test("複数サイトに転載された同一根拠文は重複表示せず出�
  assert.equal(rows[0].corroborationCount,2);
  assert.equal(rows[0].corroboratingSources.length,2);
 });
+
+test("同一発行元の複数URLは独立した裏付けとして数えない",()=>{
+ const start=html.indexOf("function extractRelevantEvidencePassages(query,items,limit=10){");
+ const end=html.indexOf("\\nfunction parseQuestionFactRequest",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"量子コンピューター"})}},researchTitleScore:()=>0,normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"")};
+ vm.runInNewContext(html.slice(start,end)+";this.extract=extractRelevantEvidencePassages;",context);
+ const sentence="量子コンピューターは量子ビットを利用して重ね合わせの性質を計算に活用する技術です。";
+ const rows=context.extract("量子コンピューターの仕組みを教えて",[
+  {title:"資料1",source:"https://publisher.example.jp/a",sourceName:"同一出版社",summary:sentence},
+  {title:"資料2",source:"https://publisher.example.jp/mirror/b",sourceName:"同一出版社",summary:sentence}
+ ]);
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].sourceUrlCount,2);
+ assert.equal(rows[0].independentPublisherCount,1);
+ assert.equal(rows[0].corroborationCount,1);
+});
