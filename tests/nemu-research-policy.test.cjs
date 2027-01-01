@@ -1122,3 +1122,17 @@ test("汎用の専門計算は全公式で入力記号と単位を数値代入�
  assert.ok(block.includes("Object.entries(r.values||{})"));
  assert.ok(block.includes("r.inputs?.[key]"));
 });
+
+test("専門計算は目的入力から必要値の確認・値の保持・明示的な計算開始へ誘導する",()=>{
+ const start=html.indexOf("function tryAutoEngineeringCalculation(text){");
+ const end=html.indexOf("\\n\\nfunction isEngineeringCalculationIntent",start);
+ const block=html.slice(start,end);
+ assert.ok(block.includes("nemu_engineering_pending_formula"));
+ assert.ok(block.includes("quickStart:true"));
+ assert.ok(block.includes("explicitStart"));
+ assert.ok(block.includes("status:\"ready\""));
+ assert.ok(block.includes("calculation.status===\"cancelled\""));
+ const formatter=html.slice(html.indexOf("function formatEngineeringCalculationResponseCore"),html.indexOf("function buildEngineeringModeGuideReply"));
+ assert.ok(formatter.includes("【計算開始】"));
+ assert.ok(formatter.includes("【入力値を確認しました】"));
+});
