@@ -359,7 +359,7 @@ test("生年月日以外の質問属性も汎用分類する", () => {
   for (const [query, attribute] of cases) {
     assert.equal(questionUnderstanding.analyze(query).requestedAttribute, attribute, query);
   }
-  assert.equal(questionUnderstanding.version, "1.1.7");
+  assert.equal(questionUnderstanding.version, "1.1.9");
 });
 
 test("質問属性に応じて汎用検索計画の検索語を切り替える", () => {
@@ -448,7 +448,7 @@ test("日付語を含む日常会話を外部検索へ誤分類せず、変動�
   for (const query of ["今日の大阪の天気は？","今日のニュースを教えて","今年の流行語大賞は？","今の株価は？"]) {
     assert.equal(questionUnderstanding.analyze(query).requiresResearch, true, query);
   }
-  assert.equal(questionUnderstanding.version,"1.1.7");
+  assert.equal(questionUnderstanding.version,"1.1.9");
 });
 
 test("調査対象は意味解析フラグの取りこぼしに左右されず一般検索へ送る",()=>{
@@ -875,6 +875,7 @@ test("列挙質問から要求件数を抽出し、指定件数に満たない�
  assert.equal(mod.analyze("日本の観光地を5つ挙げて").requestedItemCount,5);
  assert.equal(mod.analyze("歴史上の人物を三人紹介して").requestedItemCount,3);
  assert.equal(mod.analyze("日本の観光地を挙げて").requestedItemCount,3);
+ assert.equal(mod.analyze("日本の観光地を5つ紹介して").requestedItemCount,5);
  const start=html.indexOf("function assessRequestedAnswerCoverage");
  const end=html.indexOf("\nfunction assessResponseQuality",start);
  assert.ok(start>=0&&end>start);
