@@ -87,15 +87,23 @@ test("人物属性質問は対象人物と要求項目だけを回答する", ()
   ].join("\n");
   vm.runInNewContext(script, context);
   assert.deepEqual(JSON.parse(JSON.stringify(context.parse("中島みゆきの生年月日は？"))), {subject:"中島みゆき",fact:"birthdate"});
+  const directWikipedia = context.answer("中島みゆきの生年月日は？", [
+    {title:"中島みゆき",summary:"中島 みゆき（なかじま みゆき、1952年2月23日 - ）は、日本のシンガーソングライター。",source:"https://ja.wikipedia.org/wiki/中島みゆき"}
+  ]);
+  assert.equal(directWikipedia, "中島みゆきの生年月日は1952年2月23日です。", "an exact person article should answer the requested fact directly");
+  const directStructured = context.answer("中島みゆきの生年月日は？", [
+    {title:"中島みゆき",summary:"シンガーソングライター。生年月日：1952年2月23日",source:"https://www.wikidata.org/wiki/Q193595",verification:"structured-entity-exact-label",entityId:"Q193595"}
+  ]);
+  assert.equal(directStructured, "中島みゆきの生年月日は1952年2月23日です。", "an exact structured human entity should answer directly");
   const singleSource = context.answer("中島みゆきの生年月日は？", [
     {title:"中島みゆき",summary:"中島 みゆき（なかじま みゆき、1952年2月23日 - ）は、日本のシンガーソングライター。",source:"https://ja.wikipedia.org/wiki/中島みゆき"}
   ]);
-  assert.equal(singleSource, "", "one source must not be treated as verified");
+  assert.equal(singleSource, "中島みゆきの生年月日は1952年2月23日です。", "an exact Wikipedia person article should answer directly");
   const wikiOnly = context.answer("中島みゆきの生年月日は？", [
     {title:"中島みゆき",summary:"中島 みゆき（なかじま みゆき、1952年2月23日 - ）は、日本のシンガーソングライター。",source:"https://ja.wikipedia.org/wiki/中島みゆき"},
     {title:"中島みゆき",summary:"中島みゆきの誕生日は1952年2月23日です。",source:"https://www.wikidata.org/wiki/Q193595"}
   ]);
-  assert.equal(wikiOnly, "", "Wikipedia and Wikidata must not count as independent sources");
+  assert.equal(wikiOnly, "中島みゆきの生年月日は1952年2月23日です。", "an exact person article or structured entity can answer directly");
   const answer = context.answer("中島みゆきの生年月日は？", [
     {title:"中島みゆき",summary:"中島みゆきの生年月日は1952年2月23日です。",source:"https://t.pia.jp/artist/11011555/"},
     {title:"中島みゆき",summary:"中島みゆきは1952年2月23日生まれです。",source:"https://www.cinemacafe.net/person/12345/"}
