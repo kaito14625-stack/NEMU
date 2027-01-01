@@ -4858,7 +4858,8 @@ function analyzeResearchEvidenceAgreement(items){
    }
   }
  }
- return {conflicts,hasConflict:conflicts.length>0,independentSources:new Set(rows.map(x=>{try{return new URL(x.source||"").hostname.replace(/^www\./,"").toLowerCase()}catch(e){return ""}}).values().filter(Boolean)).size};
+ const hosts=new Set(rows.map(x=>{try{return new URL(x.source||"").hostname.replace(/^www\./,"").toLowerCase()}catch(e){return ""}}));
+ return {conflicts,hasConflict:conflicts.length>0,independentSources:[...hosts].filter(Boolean).length};
 }
 function researchFreshnessScore(item,now=Date.now()){
  const stamp=Date.parse(item?.publishedAt||"");
