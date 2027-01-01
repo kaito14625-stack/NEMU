@@ -122,6 +122,34 @@ test("一般調査の一次検索が弱い場合に対象語・属性を使っ�
  assert.ok(context.build({subject:"",queries:[]}).length===0);
 });
 
+test("一般調査の根拠充足度は検索件数ではなく独立出典と本文実質性で評価する",()=>{
+ const start=html.indexOf("function assessResearchEvidenceCoverage(items,subject=\"\"){");
+ const end=html.indexOf("\nfunction parseQuestionFactRequest",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={URL,researchTitleScore:()=>.8};
+ vm.runInNewContext(html.slice(start,end)+";this.assess=assessResearchEvidenceCoverage;",context);
+ const duplicate=context.assess([
+  {title:"対象の説明",summary:"x".repeat(160),source:"https://example.com/a"},
+  {title:"対象の詳細",summary:"y".repeat(160),source:"https://www.example.com/b"}
+ ],"対象");
+ assert.equal(duplicate.independentSourceCount,1);
+ assert.equal(duplicate.level,"single-source");
+ assert.equal(duplicate.sufficient,false);
+ const independent=context.assess([
+  {title:"対象の説明",summary:"x".repeat(160),source:"https://example.com/a"},
+  {title:"対象の詳細",summary:"y".repeat(160),publisherSource:"https://agency.jp/b"}
+ ],"対象");
+ assert.equal(independent.independentSourceCount,2);
+ assert.equal(independent.level,"corroborated");
+ assert.equal(independent.sufficient,true);
+ const reference=context.assess([
+  {title:"対象の概要",summary:"z".repeat(200),source:"https://ja.wikipedia.org/wiki/Test",verification:"reference-only",informationType:"entity-overview"}
+ ],"対象");
+ assert.equal(reference.independentSourceCount,0);
+ assert.equal(reference.referenceSourceCount,1);
+ assert.equal(reference.level,"unverified-reference");
+});
+
 test("人物属性質問は対象人物と要求項目だけを回答する", () => {
   const start = html.indexOf("function parseQuestionFactRequest(query){");
   const end = html.indexOf("\nfunction buildAwardResultReply", start);
