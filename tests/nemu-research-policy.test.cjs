@@ -868,3 +868,18 @@ test("一般的な雑談は要求属性の根拠語句ゲートの対象外",()=
  vm.runInNewContext(html.slice(start,end)+"\nthis.check=assessRequestedAnswerCoverage;",context);
  assert.equal(context.check("今日は何してる？","ゆっくり過ごしています。",[]).ok,true);
 });
+
+
+test("列挙質問から要求件数を抽出し、指定件数に満たない回答を不合格にする",()=>{
+ const vm=require("node:vm"),mod=require("../nemu-question-understanding.js");
+ assert.equal(mod.analyze("日本の観光地を5つ挙げて").requestedItemCount,5);
+ assert.equal(mod.analyze("歴史上の人物を三人紹介して").requestedItemCount,3);
+ assert.equal(mod.analyze("日本の観光地を挙げて").requestedItemCount,3);
+ const start=html.indexOf("function assessRequestedAnswerCoverage");
+ const end=html.indexOf("\nfunction assessResponseQuality",start);
+ assert.ok(start>=0&&end>start);
+ const context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({requestedAttribute:"general",requestedItemCount:3})}}};
+ vm.runInNewContext(html.slice(start,end)+"\nthis.check=assessRequestedAnswerCoverage;",context);
+ assert.equal(context.check("日本の観光地を3つ","1. 京都\\n2. 奈良",[]).ok,false);
+ assert.equal(context.check("日本の観光地を3つ","1. 京都\\n2. 奈良\\n3. 金沢",[]).ok,true);
+});
