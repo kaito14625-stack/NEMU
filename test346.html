@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1136</title>
+<title>NEMU TEST · 3.1137</title>
 <script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
@@ -869,7 +869,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1136</footer>
+<footer>NEMU TEST · 3.1137</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1530,7 +1530,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1136";
+const VERSION="3.1137";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4981,8 +4981,24 @@ function extractComparableResearchClaims(item){
   /((?:18|19|20)\d{2})[-/](\d{1,2})[-/](\d{1,2})/g
  ];
  for(const re of datePatterns){let m;while((m=re.exec(body))&&claims.length<12){const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]);const dt=new Date(Date.UTC(y,mo-1,d));if(dt.getUTCFullYear()===y&&dt.getUTCMonth()===mo-1&&dt.getUTCDate()===d)claims.push({type:"date",value:y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0")});}}
- const numberRe=/(価格|金額|人数|容量|速度|出力|最大出力|重量|質量|寸法|長さ|高さ|期間|耐用年数|効率|温度|圧力|回転速度|荷重|定員|面積|売上|人口)[^。\n]{0,18}?(\d+(?:,\d{3})*(?:\.\d+)?)\s*(km\/h|km|mm|cm|m|kg|t|kW|MW|円|人|件|％|%|年|か月|ヶ月|日|時間|倍)/gi;
- let n;while((n=numberRe.exec(body))&&claims.length<24)claims.push({type:"quantity",value:n[1].toLowerCase()+"|"+n[2].replace(/,/g,"")+" "+n[3].toLowerCase()});
+ const numberRe=/(価格|金額|人数|容量|速度|出力|最大出力|重量|質量|寸法|長さ|高さ|期間|耐用年数|効率|温度|圧力|回転速度|荷重|定員|面積|売上|人口)[^。\n]{0,18}?(\d+(?:,\d{3})*(?:\.\d+)?)\s*(km\/h|m\/s|m\/min|km|mm|cm|m|kg|g|t|kW|MW|W|rpm|円|人|件|％|%|年|か月|ヶ月|日|時間|倍)/gi;
+ const canonical=(raw,unit)=>{
+  const value=Number(String(raw).replace(/,/g,"")),u=String(unit).toLowerCase();
+  const map={
+   "km/h":["速度",value/3.6],"m/s":["速度",value],"m/min":["速度",value/60],
+   "km":["長さ",value*1000],"m":["長さ",value],"cm":["長さ",value/100],"mm":["長さ",value/1000],
+   "t":["質量",value*1000],"kg":["質量",value],"g":["質量",value/1000],
+   "mw":["出力",value*1000],"kw":["出力",value],"w":["出力",value/1000],
+   "rpm":["回転速度",value],"円":["金額",value],"人":["人数",value],"件":["件数",value],
+   "%":["割合",value],"％":["割合",value],"年":["期間",value*365],"か月":["期間",value*30],"ヶ月":["期間",value*30],"日":["期間",value],"時間":["時間",value],"倍":["倍率",value]
+  };
+  const entry=map[u];if(!entry)return [u,value];
+  return [entry[0],Number(entry[1].toFixed(8))];
+ };
+ let n;while((n=numberRe.exec(body))&&claims.length<24){
+  const attribute=n[1].toLowerCase(),unit=n[3].toLowerCase(),[dimension,value]=canonical(n[2],unit);
+  claims.push({type:"quantity",attribute,dimension,valueKey:dimension+"|"+value,value:attribute+"|"+dimension+"|"+value});
+ }
  return [...new Map(claims.map(x=>[x.type+"|"+x.value,x])).values()];
 }
 function analyzeResearchEvidenceAgreement(items,query=""){
@@ -4992,7 +5008,7 @@ function analyzeResearchEvidenceAgreement(items,query=""){
   const a=rows[i],b=rows[j];const ua=researchPublisherIdentity(a),ub=researchPublisherIdentity(b);
   if(!ua||!ub||ua===ub)continue;
   const semantic=typeof window!=="undefined"?(window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||{}):{};
-  const subject=String(semantic.subject||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"");
+  const subject=String(semantic.subject||"").normalize("NFKC").toLowerCase().replace(/[\s　]/g,"");
   if(subject){
    const bodyA=String(a.summary||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"");
    const bodyB=String(b.summary||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"");
@@ -5009,9 +5025,18 @@ function analyzeResearchEvidenceAgreement(items,query=""){
   }
   for(const type of ["date","quantity"]){
    const av=a.claims.filter(x=>x.type===type),bv=b.claims.filter(x=>x.type===type);
-   const valuesA=new Set(av.map(x=>x.value)),valuesB=new Set(bv.map(x=>x.value));
-   if(valuesA.size&&valuesB.size&&![...valuesA].some(x=>valuesB.has(x))){
-    conflicts.push({type,title:a.title,otherTitle:b.title,source:a.source,otherSource:b.source,valuesA:[...valuesA],valuesB:[...valuesB]});
+   if(type==="date"){
+    const valuesA=new Set(av.map(x=>x.value)),valuesB=new Set(bv.map(x=>x.value));
+    if(valuesA.size&&valuesB.size&&![...valuesA].some(x=>valuesB.has(x))){
+     conflicts.push({type,title:a.title,otherTitle:b.title,source:a.source,otherSource:b.source,valuesA:[...valuesA],valuesB:[...valuesB]});
+    }
+   }else{
+    const groupsA=new Map(),groupsB=new Map();
+    for(const claim of av){const key=claim.attribute+"|"+claim.dimension;if(!groupsA.has(key))groupsA.set(key,new Set());groupsA.get(key).add(claim.valueKey);}
+    for(const claim of bv){const key=claim.attribute+"|"+claim.dimension;if(!groupsB.has(key))groupsB.set(key,new Set());groupsB.get(key).add(claim.valueKey);}
+    for(const [key,valuesA] of groupsA){const valuesB=groupsB.get(key);if(valuesB?.size&&![...valuesA].some(x=>valuesB.has(x))){
+     conflicts.push({type,attribute:key,title:a.title,otherTitle:b.title,source:a.source,otherSource:b.source,valuesA:[...valuesA],valuesB:[...valuesB]});
+    }}
    }
   }
  }
