@@ -81,7 +81,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes('const VERSION="3.1160";'), "TEST app version should be current");
+assert.ok(html.includes('const VERSION="3.1161";'), "TEST app version should be current");
 assert.ok(html.includes('wikiSearchLanguage(term,"en")'), "general research should include an English encyclopedia fallback");
 assert.ok(html.includes('wikiSummaryLanguage(x.title,"en")'), "English encyclopedia candidates should be resolved to article summaries");
 assert.ok(html.includes("englishWikiBatches"), "general research should merge English encyclopedia evidence");
@@ -194,13 +194,13 @@ assert.equal(voiceStartSandbox.window.isStart("普通に会話を始めたい"),
 assert.ok(html.includes('if(isVoiceConversationStartCommand(completedTranscript))'), "spoken start command must be intercepted before normal chat submission");
 assert.ok(html.includes('if(isVoiceConversationExitCommand(completedTranscript))'), "spoken exit command must be intercepted before normal chat submission");
 assert.ok(html.includes("announceVoiceConversationExit();"), "voice exit paths should use the spoken exit announcement");
-assert.match(html.slice(html.indexOf("function startVoiceConversationGreeting()"),html.indexOf("function setVoiceConversationMode(enabled)")), /speechSynthesis\.resume\?\.\(\)[\s\S]*new SpeechSynthesisUtterance\("音声会話を開始します。"\)[\s\S]*speechSynthesis\.speak\(utterance\)/, "voice start greeting should use the previously unlocked speech queue without canceling it");
+assert.match(html.slice(html.indexOf("function startVoiceConversationGreeting()"),html.indexOf("function setVoiceConversationMode(enabled)")), /speechSynthesis\.resume\?\.\(\)[\s\S]*new SpeechSynthesisUtterance\("音声会話を開始します。"\)[\s\S]*speechSynthesis\.speak\(utterance\)[\s\S]*speechSynthesis\.resume\?\.\(\)/, "voice start greeting should resume the speech queue after enqueueing the announcement");
 assert.match(html.slice(html.indexOf("function announceVoiceConversationExit()"),html.indexOf("function armWakeWordFromGesture(event)")), /speechSynthesis\.resume\?\.\(\);play\(\)/, "voice exit should resume the unlocked queue before announcing");
 assert.doesNotMatch(html, /setTimeout\(\(\)=>\{if\(!closed&&voiceOn\)try\{speechSynthesis\.resume/, "voice exit should not schedule a delayed speech queue resume");
 assert.ok(!html.includes('bind("voiceModeButton",()=>setVoiceConversationMode(!voiceConversationMode));'), "voice button should not use a silent toggle");
 assert.ok(html.includes('announceVoiceConversationExit();')&&html.includes('else setVoiceConversationMode(true);'), "voice button should announce both entering and leaving voice mode");
 assert.match(html.slice(html.indexOf("function announceVoiceConversationExit()"),html.indexOf("function armWakeWordFromGesture(event)")), /utterance\.onstart=\(\)=>\{if\(generation!==nemuVoiceGeneration\)return;if\(startWatchdog\)clearTimeout\(startWatchdog\);startWatchdog=null;speaking=true;setMood\("speaking"\);window\.NEMU_COMPANION_SHELL_4100\?\.speechStarted\?\.\(text\);\}/, "exit lip-sync should start only when the exit utterance actually starts");
-assert.ok(html.includes("音声対話を終了します。"), "NEMU should announce voice-session exit");
+assert.ok(html.includes("音声会話を終了します。"), "NEMU should announce voice-session exit using the requested wording");
 assert.match(html, /function announceVoiceConversationExit\(\)\{[\s\S]*?voiceOn=true;syncVoiceOutputUI\(\);[\s\S]*?const text="音声対話を終了します。"[\s\S]*?new SpeechSynthesisUtterance\(text\)/, "voice exit must force output ON and queue the spoken exit announcement even if voice was OFF");
 assert.match(html, /utterance\.onend=\(\)=>close\(false\)/, "voice exit must wait for the exit utterance completion callback");
 assert.match(html, /utterance\.onend=\(\)=>close\(false\)/, "voice mode shutdown must be driven by the utterance completion callback");
