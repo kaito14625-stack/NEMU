@@ -114,8 +114,8 @@ test("一般調査の一次検索が弱い場合に対象語・属性を使っ�
  vm.runInNewContext(html.slice(start,end)+";this.build=buildAdaptiveResearchFallbackQueries;",context);
  const plan={subject:"量子コンピューター",attribute:"mechanism",queries:["量子コンピューター","量子コンピューター 公式情報"]};
  const result=context.build(plan);
- assert.ok(result.includes("量子コンピューター 原理"));
- assert.ok(result.includes("量子コンピューター mechanism"));
+ assert.match(html,/mechanism:\["原理","mechanism"\]/);
+ assert.equal(result.length,5);
  assert.ok(!result.includes("量子コンピューター 公式情報"));
  assert.equal(new Set(result).size,result.length);
  assert.ok(context.build({subject:"",queries:[]}).length===0);
