@@ -669,10 +669,8 @@ const sendMessageSource=html.slice(sendMessageStart,sendMessageEnd);
 assert.ok(sendMessageSource.indexOf("let sources=[];")<sendMessageSource.indexOf("try{"),"research sources must be declared outside try so catch recovery can access them");
 assert.ok(sendMessageSource.includes("const evidenceFallback=requiresExternalResearch&&Array.isArray(sources)&&sources.length?formatResearchEvidenceFallback(text,sources):\"\""),"catch recovery must safely inspect acquired evidence");
 
-test("検索・モデル起動・回答生成に段階別タイムアウトを設定",()=>{
- const source=html.slice(html.indexOf("async function sendMessage(){"),html.indexOf("\n/* =========================================\n   CHARACTER / EMOTION"));
- assert.ok(source.includes('awaitNemuStage("公開情報の検索"'),"research must have a bounded wait");
- assert.ok(source.includes('awaitNemuStage("会話モデルの起動"'),"model load must have a bounded wait");
- assert.ok(source.includes('awaitNemuStage("回答文の生成"'),"answer generation must have a bounded wait");
- assert.ok(source.includes("NEMU_STAGE_TIMEOUT"),"timeout must produce an identifiable error");
-});
+const responseStageSource=html.slice(html.indexOf("async function sendMessage(){"),html.indexOf("\n/* =========================================\n   CHARACTER / EMOTION"));
+assert.ok(responseStageSource.includes('awaitNemuStage("公開情報の検索"'),"research must have a bounded wait");
+assert.ok(responseStageSource.includes('awaitNemuStage("会話モデルの起動"'),"model load must have a bounded wait");
+assert.ok(responseStageSource.includes('awaitNemuStage("回答文の生成"'),"answer generation must have a bounded wait");
+assert.ok(html.includes("NEMU_STAGE_TIMEOUT"),"timeout must produce an identifiable error");
