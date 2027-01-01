@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1145</title>
+<title>NEMU TEST · 3.1146</title>
 <script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
@@ -869,7 +869,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1145</footer>
+<footer>NEMU TEST · 3.1146</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1530,7 +1530,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1145";
+const VERSION="3.1146";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2174,6 +2174,13 @@ function sanitizeModelReply(value){
 function assessRequestedAnswerCoverage(query,answer,evidence){
  const semantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||{};
  const attribute=String(semantic.requestedAttribute||"general");
+ const requestedItemCount=Math.max(0,Math.min(20,Number(semantic.requestedItemCount)||0));
+ if(requestedItemCount){
+  const lines=String(answer||"").split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+  const listed=lines.filter(x=>/^(?:[-*•・]|\\d+[.)、]|[①-⑳])\\s*/.test(x));
+  if(listed.length<requestedItemCount)return {ok:false,reason:"requested_list_items_omitted",attribute,requestedItemCount,actualItemCount:listed.length};
+ }
+
  const text=String(answer||"").normalize("NFKC");
  const patterns={
   birthdate:[/\b(?:19|20)\d{2}[年./-]\s*\d{1,2}[月./-]\s*\d{1,2}日?\b/g,/\b\d{1,2}月\s*\d{1,2}日\b/g],
