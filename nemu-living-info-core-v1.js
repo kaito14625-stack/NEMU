@@ -242,12 +242,13 @@
   return results.slice(0,limit);
  }
  function extractPageContent(markup,url=""){
-  const source=String(markup||"").slice(0,5000000);let title="",description="",body="";
+  const source=String(markup||"").slice(0,5000000);let title="",description="",body="",publishedAt="";
   if(typeof DOMParser!=="undefined"){
    try{
     const doc=new DOMParser().parseFromString(source,"text/html");
     title=String(doc.querySelector("meta[property='og:title']")?.content||doc.querySelector("title")?.textContent||"").trim();
     description=String(doc.querySelector("meta[name='description']")?.content||doc.querySelector("meta[property='og:description']")?.content||"").trim();
+    publishedAt=String(doc.querySelector("meta[property='article:published_time']")?.content||doc.querySelector("meta[name='datePublished']")?.content||doc.querySelector("time[datetime]")?.getAttribute("datetime")||"").trim();
     doc.querySelectorAll("script,style,noscript,svg,canvas,nav,footer,header,aside,form,button,[aria-hidden='true']").forEach(node=>node.remove());
     const root=doc.querySelector("article")||doc.querySelector("main")||doc.querySelector("[role='main']")||doc.body;
     body=Array.from(root.querySelectorAll("h1,h2,h3,p,li,blockquote,td,th")).map(node=>String(node.textContent||"").replace(/\s+/g," ").trim()).filter(text=>text.length>25).join("\n");
@@ -257,11 +258,13 @@
   if(!body){
    const titleMatch=source.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
    const descMatch=source.match(/<meta\b[^>]*(?:name|property)=["'](?:description|og:description)["'][^>]*content=["']([^"']*)["'][^>]*>/i);
-   title=title||htmlText(titleMatch?.[1]||"",220);description=description||htmlText(descMatch?.[1]||"",500);
+   const publishedMatch=source.match(/(?:article:published_time|datePublished|pubdate)["'\s:=]+([^"'<>\s]+)/i)||source.match(/<time\b[^>]*datetime=["']([^"']+)["']/i);
+   title=title||htmlText(titleMatch?.[1]||"",220);description=description||htmlText(descMatch?.[1]||"",500);publishedAt=publishedAt||String(publishedMatch?.[1]||"").trim();
    body=htmlText(source.replace(/<(script|style|noscript|svg|nav|footer|header|aside|form)\b[^>]*>[\s\S]*?<\/\1>/gi," ").replace(/<\/?(?:p|div|li|h[1-6]|article|main|section|br)\b[^>]*>/gi,"\n"),12000);
   }
   body=clean(body,12000);
-  return {title:title||url,summary:clean([description,body].filter(Boolean).join("\n"),9000),source:url,sourceName:(()=>{try{return new URL(url).hostname.replace(/^www\./,"")}catch(e){return "Webページ"}})(),retrievedAt:new Date().toISOString(),verification:"single_source",informationType:"web-page-content",contentLength:body.length};
+  const publishedStamp=Date.parse(publishedAt);
+  return {title:title||url,summary:clean([description,body].filter(Boolean).join("\n"),9000),source:url,sourceName:(()=>{try{return new URL(url).hostname.replace(/^www\./,"")}catch(e){return "Webページ"}})(),publishedAt:Number.isFinite(publishedStamp)?new Date(publishedStamp).toISOString():"",retrievedAt:new Date().toISOString(),verification:"single_source",informationType:"web-page-content",contentLength:body.length};
  }
  async function fetchPage(url,options={}){
   const parsed=new URL(String(url||""));if(parsed.protocol!=="https:")throw new Error("HTTPSのページのみ取得できます");
