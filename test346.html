@@ -1395,11 +1395,14 @@ function formatEngineeringCalculationResponseCore(calculation,sourceText){
   return "単純支持はりの反力と荷重点曲げモーメントを計算しました。\n\n【使用式】\n$R_A=\frac{P(L-a)}{L},\quad R_B=\frac{Pa}{L}$\n$M_a=\frac{Pa(L-a)}{L}$\n\n【計算結果】\n左支点反力 RA："+fmt(r.RA)+" N\n右支点反力 RB："+fmt(r.RB)+" N\n荷重点曲げモーメント："+fmt(r.Mload)+" N·m\n\n荷重は左支点から距離aに作用し、自重・分布荷重・複数荷重は含めていません。";
  }
  if(calculation.status==="cancelled")return "計算をキャンセルしました。別の計算を始める場合は「〇〇の計算がしたい」と入力してください。";
- if(calculation.status==="ready")return "【入力値を確認しました】"+calculation.formula.title+"に必要な値がそろいました。\\n内容を確認して「計算開始」と送信してください。\\n値の修正・追加もできます。";
+ if(calculation.status==="ready"){
+  const supplied=Object.entries(calculation.values||{}).map(([key,value])=>key+"="+value+" "+(calculation.units?.[key]||"")).join("、");
+  return "【入力値を確認しました】"+calculation.formula.title+"に必要な値がそろいました。\\n【受け取った値】"+supplied+"\\n内容に問題がなければ「計算開始」と送信してください。\\n値の修正・追加もできます。";
+ }
  if(calculation.status==="missing"){
   const f=calculation.formula;
   const inputGuide=(calculation.missing||[]).map(key=>key+"（"+(f.inputs?.[key]||"単位確認")+")").join("、");
-  return "【計算内容】"+f.title+"\\n【必要な値】"+inputGuide+"\\n【入力方法】分かる値だけを「記号=数値 単位」で送信してください。\\n【計算開始】必要な値がそろったら「計算開始」と送信すると計算します。\\n\\n式："+f.equation+"\\n条件："+(f.conditions||"条件確認が必要です")+"\\n※不明な値は推測しません。";
+  return "【計算内容】"+f.title+"\\n【記号の意味】"+(f.vars||"各記号は式を参照してください")+"\\n【必要な値】"+inputGuide+"\\n【入力方法】分かる値だけを「記号=数値 単位」で送信してください。\\n【計算開始】必要な値がそろったら「計算開始」と送信すると計算します。\\n\\n式："+f.equation+"\\n条件："+(f.conditions||"条件確認が必要です")+"\\n※不明な値は推測しません。";
  }
  if(calculation.status==="error"){
   return "計算を中止しました。\n\n"+calculation.formula.title+"："+calculation.message+"\n\n単位と入力条件を確認してください。";
