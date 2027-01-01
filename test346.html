@@ -3012,7 +3012,9 @@ function classifyIntent(text){
  const freshness=/(最新情報|最新の|現在の|今日の天気|今日のニュース|今週のニュース|速報|株価|為替|相場|現在価格|営業時間|運行状況)/.test(t);
  /* 人物の属性・経歴を尋ねる短い疑問形も、雑談ではなく事実調査へ送る。 */
  const personFact=/(?:年齢|生年月日|誕生日|出身地|本名|経歴|プロフィール|身長|所属|職業)/.test(t)&&(/[？?]/.test(t)||/(?:教えて|知りたい|調べて|確認して)/.test(t));
- const factual=isFacilityExistenceQuestion(t)||freshness||isTimeSensitiveResultQuestion(t)||personFact||/(調べて|検索して|確認して|出典|根拠|JIS|ISO|規格|法令|基準|メーカー仕様|カタログ|定格|許容値|について教えて|について知りたい|とは何|とは？|とは|って何|って誰|ってどんな|誰ですか|何ですか|何者|どんな人|どんなもの|どういう仕組み|なぜ起き|どうして起き|いつ生まれ|いつ起き|何年に|何世紀|何歳|何人|いくら|何円|何キロ|何kg|何メートル|どこの国|どこにある|歴史を教えて|仕組みを教えて)/.test(t);
+ /* 疑問形の事実質問を広く拾い、感想・共感の会話は調査へ送らない。 */
+ const factualQuestion=/(?:は誰|は何|はいつ|はどこ|はいくら|は何歳|は何年|は何人|の年齢|の代表曲|の出身|の本名|の経歴|の意味|の由来|の仕組み|の違い|の定義|の価格|の発売日|の結果|の記録|の所在地|の営業時間|のスペック|の性能)/.test(t)&&(/[？?]/.test(t)||/(?:教えて|知りたい|調べて|確認して)/.test(t));
+ const factual=isFacilityExistenceQuestion(t)||freshness||isTimeSensitiveResultQuestion(t)||personFact||factualQuestion||/(調べて|検索して|確認して|出典|根拠|JIS|ISO|規格|法令|基準|メーカー仕様|カタログ|定格|許容値|について教えて|について知りたい|とは何|とは？|とは|って何|って誰|ってどんな|誰ですか|何ですか|何者|どんな人|どんなもの|どういう仕組み|なぜ起き|どうして起き|いつ生まれ|いつ起き|何年に|何世紀|何歳|何人|いくら|何円|何キロ|何kg|何メートル|どこの国|どこにある|歴史を教えて|仕組みを教えて)/.test(t);
  const question=/[？?]$/.test(t)||/(教えて|知りたい|どう思う|なぜ|どうして|いつ|どこ|誰|何が|何を|どれ|どっち)/.test(t);
  const inheritedResearch=followup&&!!lastResearchTopic&&/(なぜ|どうして|詳しく|もっと|その後|いつ|どこ|誰|何)/.test(t);
  let type="conversation";
@@ -3041,7 +3043,9 @@ function classifyIntent(text){
  const actionableSignals=intentSignals.filter(x=>["technical","task","advice","creative","factual","question"].includes(x));
  const multiIntent=actionableSignals.length>=2;
  const confidence=t?Math.min(.96,.58+Math.min(4,intentSignals.length)*.08):0;
- return {type,research:(factual||inheritedResearch)&&!emotional&&!contextShare,followup,emotional,contextShare,technical,advice,task,creative,greeting,farewell,gratitude,acknowledgement,question,intents:intentSignals,actionableIntents:actionableSignals,multiIntent,confidence};
+ const researchRequired=(factual||inheritedResearch)&&!emotional&&!contextShare;
+ const mode=researchRequired?"research":(technical?"specialist":"conversation");
+ return {type,mode,research:researchRequired,followup,emotional,contextShare,technical,advice,task,creative,greeting,farewell,gratitude,acknowledgement,question,intents:intentSignals,actionableIntents:actionableSignals,multiIntent,confidence};
 }
 
 function isCasualConversation(text,sources=[]){
@@ -3055,10 +3059,11 @@ function decideResearch(text){
  if(!t)return {research:false,reason:"empty"};
  const intent=classifyIntent(t);
  if(isSimpleChat(t))return {research:false,reason:"greeting",intent:intent.type};
- if(intent.research)return {research:true,reason:"fact_or_freshness",intent:intent.type};
+ if(intent.mode==="research")return {research:true,mode:"research",reason:"external_fact_check_required",intent:intent.type,confidence:intent.confidence};
+ if(intent.mode==="specialist")return {research:false,mode:"specialist",reason:"specialist_processing",intent:intent.type,confidence:intent.confidence};
  const known=findKnowledge(t);
- if(known.length&&known[0].score>=0.42)return {research:false,reason:"local_knowledge",intent:intent.type};
- return {research:false,reason:intent.type,intent:intent.type};
+ if(known.length&&known[0].score>=0.42)return {research:false,mode:"conversation",reason:"local_knowledge",intent:intent.type,confidence:intent.confidence};
+ return {research:false,mode:"conversation",reason:intent.type,intent:intent.type,confidence:intent.confidence};
 }
 
 /* =========================================
