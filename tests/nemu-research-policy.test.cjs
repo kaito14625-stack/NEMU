@@ -514,3 +514,22 @@ test("生成失敗時の根拠提示は意味ベースで関連箇所を抽出�
   assert.match(unrelated,/回答を保留します/);
   assert.doesNotMatch(unrelated,/一般的な問い合わせ案内/);
 });
+
+test("根拠文の順位付けは質問の要求属性も反映する",()=>{
+ const start=html.indexOf("function extractRelevantEvidencePassages(query,items,limit=10){");
+ const end=html.indexOf("\nfunction parseQuestionFactRequest",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm");
+ const context={
+  window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"エレベーター",requestedAttribute:"mechanism"})}},
+  researchTitleScore:()=>0,
+  normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[\s　]/g,"")
+ };
+ vm.runInNewContext(html.slice(start,end)+";this.extract=extractRelevantEvidencePassages;",context);
+ const rows=context.extract("エレベーターの仕組みを教えてください",[
+  {title:"エレベーターの概要",source:"https://example.jp/a",summary:"エレベーターは建物内で人や荷物を運ぶための設備です。一般的に多くの建物で利用されています。"},
+  {title:"エレベーターの動作原理",source:"https://example.jp/b",summary:"エレベーターは巻上機がロープを介してかごを昇降させる仕組みです。制御装置が速度や停止位置を管理し、安全装置が異常を検知します。"}
+ ],10);
+ assert.ok(rows.length>=1);
+ assert.match(rows[0].snippet,/巻上機|仕組み|制御装置/);
+});
