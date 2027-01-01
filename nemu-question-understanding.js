@@ -21,6 +21,7 @@
  }
  function classifyRequestedAttribute(input){
   const q=norm(input).toLowerCase();
+  if(/(?:計算|確認|評価|測定|算出|実施).{0,8}(?:方法|手順)|(?:方法|手順)/.test(q))return "method";
   const rules=[
    ["birthdate",/生年月日|誕生日|いつ生まれ/],["age",/年齢|何歳/],
    ["origin",/出身地|出身は|どこの出身/],["real-name",/本名|実名/],
