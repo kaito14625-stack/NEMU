@@ -870,6 +870,7 @@ test("一般的な雑談は要求属性の根拠語句ゲートの対象外",()=
 });
 
 
+/* 3.1147: 列挙要求は日本語助数詞・紹介表現も含めて件数を検証する。 */
 test("列挙質問から要求件数を抽出し、指定件数に満たない回答を不合格にする",()=>{
  const vm=require("node:vm"),mod=require("../nemu-question-understanding.js");
  assert.equal(mod.analyze("日本の観光地を5つ挙げて").requestedItemCount,5);
