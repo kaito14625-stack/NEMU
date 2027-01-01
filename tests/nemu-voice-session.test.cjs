@@ -201,3 +201,10 @@ test("音声会話中の回答はvoiceOnの一時的な不整合に関係なく�
  assert.doesNotMatch(send,/if\(voiceOn\)speak\(reply\)/);
  assert.match(send,/speakAssistantReply\(fallback\)/);
 });
+
+test("通常の回答読み上げではiOS Safariの音声解錠を壊すcancelを呼ばない",()=>{
+ const speak=html.slice(html.indexOf("function speak(text){"),html.indexOf("function speakAssistantReply(reply){"));
+ assert.match(speak,/if\(speaking&&\(speechSynthesis\.speaking\|\|speechSynthesis\.pending\)\)speechSynthesis\.cancel\(\)/);
+ assert.doesNotMatch(speak,/const generation=\+\+nemuVoiceGeneration;\s*speechSynthesis\.cancel\(\)/);
+ assert.match(speak,/speechSynthesis\.resume\?\.\(\)/);
+});
