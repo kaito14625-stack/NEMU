@@ -18,7 +18,8 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1081</title>
+<title>NEMU TEST · 3.1082</title>
+<script src="./nemu-question-understanding.js?v=1.0.0"></script>
 
 <style>
 *{box-sizing:border-box}
@@ -3016,8 +3017,9 @@ function classifyIntent(text){
  const personFact=/(?:年齢|生年月日|誕生日|出身地|本名|経歴|プロフィール|身長|所属|職業)/.test(t)&&(/[？?]/.test(t)||/(?:教えて|知りたい|調べて|確認して)/.test(t));
  /* 疑問形の事実質問を広く拾い、感想・共感の会話は調査へ送らない。 */
  const factualQuestion=/(?:は誰|は何|はいつ|はどこ|はいくら|は何歳|は何年|は何人|の年齢|の代表曲|の出身|の本名|の経歴|の意味|の由来|の仕組み|の違い|の定義|の価格|の発売日|の結果|の記録|の所在地|の営業時間|のスペック|の性能)/.test(t)&&(/[？?]/.test(t)||/(?:教えて|知りたい|調べて|確認して)/.test(t));
+ const semanticUnderstanding=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(t)||null;
  const overviewRequest=parseOverviewRequest(t);
- const factual=!!overviewRequest||isFacilityExistenceQuestion(t)||freshness||isTimeSensitiveResultQuestion(t)||personFact||factualQuestion||/(調べて|検索して|確認して|出典|根拠|JIS|ISO|規格|法令|基準|メーカー仕様|カタログ|定格|許容値|について教えて|について知りたい|とは何|とは？|とは|って何|って誰|ってどんな|誰ですか|何ですか|何者|どんな人|どんなもの|どういう仕組み|なぜ起き|どうして起き|いつ生まれ|いつ起き|何年に|何世紀|何歳|何人|いくら|何円|何キロ|何kg|何メートル|どこの国|どこにある|歴史を教えて|仕組みを教えて)/.test(t);
+ const factual=!!semanticUnderstanding?.requiresResearch||!!overviewRequest||isFacilityExistenceQuestion(t)||freshness||isTimeSensitiveResultQuestion(t)||personFact||factualQuestion||/(調べて|検索して|確認して|出典|根拠|JIS|ISO|規格|法令|基準|メーカー仕様|カタログ|定格|許容値|について教えて|について知りたい|とは何|とは？|とは|って何|って誰|ってどんな|誰ですか|何ですか|何者|どんな人|どんなもの|どういう仕組み|なぜ起き|どうして起き|いつ生まれ|いつ起き|何年に|何世紀|何歳|何人|いくら|何円|何キロ|何kg|何メートル|どこの国|どこにある|歴史を教えて|仕組みを教えて)/.test(t);
  const question=/[？?]$/.test(t)||/(教えて|知りたい|どう思う|なぜ|どうして|いつ|どこ|誰|何が|何を|どれ|どっち)/.test(t);
  const inheritedResearch=followup&&!!lastResearchTopic&&/(なぜ|どうして|詳しく|もっと|その後|いつ|どこ|誰|何)/.test(t);
  let type="conversation";
@@ -3048,7 +3050,7 @@ function classifyIntent(text){
  const confidence=t?Math.min(.96,.58+Math.min(4,intentSignals.length)*.08):0;
  const researchRequired=(factual||inheritedResearch)&&!emotional&&!contextShare;
  const mode=researchRequired?"research":(technical?"specialist":"conversation");
- return {type,mode,research:researchRequired,followup,emotional,contextShare,technical,advice,task,creative,greeting,farewell,gratitude,acknowledgement,question,intents:intentSignals,actionableIntents:actionableSignals,multiIntent,confidence};
+ return {type,mode,research:researchRequired,followup,emotional,contextShare,technical,advice,task,creative,greeting,farewell,gratitude,acknowledgement,question,questionUnderstanding:semanticUnderstanding,intents:intentSignals,actionableIntents:actionableSignals,multiIntent,confidence};
 }
 
 function isCasualConversation(text,sources=[]){
@@ -3572,9 +3574,11 @@ async function researchUncached(query){
 
   /* 対象名を固定リストで判定せず、質問文から汎用検索計画を作成して複数索引へ振り分ける。 */
   const overviewRequest=parseOverviewRequest(query);
-  if(overviewRequest){
+  const semanticQuestion=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||null;
+  const genericResearchEligible=!parseQuestionFactRequest(query)&&!isTimeSensitiveResultQuestion(query)&&!isLiveNewsQuestion(query)&&!isFacilityExistenceQuestion(query);
+  if(overviewRequest||(genericResearchEligible&&semanticQuestion?.requiresResearch)){
    try{
-    $("searchStatus").textContent="質問対象を特定し、複数の公開情報索引を横断しています…";
+    $("searchStatus").textContent="質問の形式と意図を解析し、対象に合う公開情報索引を横断しています…";
     const plan=buildGeneralResearchQueryPlan(query);
     const subject=plan.subject;
     const [wikiBatches,wikidataBatches,webItems]=await Promise.allSettled([
@@ -4752,7 +4756,8 @@ function parseOverviewRequest(query){
 }
 function buildGeneralResearchQueryPlan(query){
  const overview=parseOverviewRequest(query);
- const subject=overview?.subject||cleanResearchQuery(query);
+ const semantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||null;
+ const subject=overview?.subject||semantic?.subject||cleanResearchQuery(query);
  const compact=String(subject||"").normalize("NFKC").replace(/\s+/g," ").trim().slice(0,120);
  if(!compact)return {subject:"",queries:[],kind:"fact"};
  const queries=[compact,compact+" 概要",compact+" 公式情報",compact+" 特徴 仕組み 歴史"];
