@@ -110,7 +110,7 @@ test("一般調査の一次検索が弱い場合に対象語・属性を使っ�
  const start=html.indexOf("function buildAdaptiveResearchFallbackQueries(plan){");
  const end=html.indexOf("\nfunction parseQuestionFactRequest",start);
  assert.ok(start>=0&&end>start);
- const vm=require("node:vm"),context={normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^a-z0-9\\u3040-\\u30ff\\u4e00-\\u9fff]/g,""),cleanResearchQuery:value=>String(value||"").replace(/について|教えてください|[？?]/g,"").trim()};
+ const vm=require("node:vm"),context={normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase().replace(/\\s+/g,""),cleanResearchQuery:value=>String(value||"").replace(/について|教えてください|[？?]/g,"").trim()};
  vm.runInNewContext(html.slice(start,end)+";this.build=buildAdaptiveResearchFallbackQueries;",context);
  const plan={subject:"量子コンピューター",attribute:"mechanism",queries:["量子コンピューター","量子コンピューター 公式情報"]};
  const result=context.build(plan);
