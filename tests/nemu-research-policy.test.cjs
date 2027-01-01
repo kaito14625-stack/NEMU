@@ -929,3 +929,25 @@ test("専門計算の回答は調査用の複数要求プロンプトから独�
  assert.ok(html.includes("端末内の数値計算エンジンによる結果"));
  assert.ok(html.includes("if(!sources.length)return assessResponseQuality(text,clean).ok?clean:null"));
 });
+
+test("複数属性の直接根拠を属性別に抽出する",()=>{
+ assert.match(html,/function extractRequestedAttributeEvidence\(query,items,attributeOverride\)/);
+ assert.match(html,/requestedAttributeList\.flatMap\(attribute=>extractRequestedAttributeEvidence\(text,sources,attribute\)\)/);
+ assert.match(html,/requestedAttributes_omitted/);
+ assert.match(html,/missingAttributes:missing\.map\(x=>x\.attribute\)/);
+});
+test("複数属性回答の監査は各属性の根拠と回答内容を個別に確認する",()=>{
+ const start=html.indexOf("function assessRequestedAnswerCoverage(");
+ const end=html.indexOf("\nfunction assessResponseQuality",start);
+ assert.ok(start>=0&&end>start);
+ const semantic={requestedAttribute:"birthdate",requestedAttributes:["birthdate","origin"],subject:"友近由紀子",requestedItemCount:0};
+ const context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>semantic}}};
+ vm.runInNewContext(html.slice(start,end)+"\nthis.check=assessRequestedAnswerCoverage;",context);
+ const complete=[
+  {attribute:"birthdate",snippet:"友近由紀子の生年月日は1973年8月2日です。"},
+  {attribute:"origin",snippet:"友近由紀子は大阪府出身です。"}
+ ];
+ const answer="生年月日は1973年8月2日です。出身地は大阪府です。";
+ assert.equal(context.check("友近由紀子の生年月日と出身地を教えて",answer,complete).ok,true);
+ assert.equal(context.check("友近由紀子の生年月日と出身地を教えて","生年月日は1973年8月2日です。",complete).ok,false);
+});
