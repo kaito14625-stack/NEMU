@@ -5250,8 +5250,9 @@ function extractRequestedAttributeEvidence(query,items){
    const subjectNorm=subject.toLowerCase().normalize("NFKC").replace(/[\s　]/g,"");
    const identityMatch=!subjectNorm||compact.includes(subjectNorm)||structuredExact;
    if(!identityMatch)continue;
+   const searchableBody=evidenceBody.replace(/[。！？.!?]+/g," ");
    for(const re of patterns){
-    const match=evidenceBody.match(re);if(!match)continue;
+    const match=searchableBody.match(re);if(!match)continue;
     const sentence=match[0].trim().slice(0,240);
     const key=normalizeText(sentence)+"|"+String(item.source||"");
     if(seen.has(key))continue;
