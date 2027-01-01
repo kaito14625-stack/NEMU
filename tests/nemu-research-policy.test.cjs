@@ -323,6 +323,12 @@ test("複数資料の日付・数量の食い違いを検出するが正誤は�
   {title:"新型装置の発売日と仕様",summary:"発売日は2026年5月3日。最大出力は150 kW。",source:"https://b.example.com/info"}
  ]);
  assert.equal(result.hasConflict,true);
- assert.ok(result.conflicts.length>=1);
+ assert.ok(result.conflicts.some(item=>item.type==="date"));
+ assert.ok(result.conflicts.some(item=>item.type==="quantity"));
  assert.equal(result.independentSources,2);
+ const unrelated=context.analyze([
+  {title:"研究装置の公開情報",summary:"発表日は2026年4月3日。利用者は120人。",source:"https://c.example.jp/info"},
+  {title:"研究装置の公開情報",summary:"発表日は2026年4月3日。参加者は150人。",source:"https://d.example.com/info"}
+ ]);
+ assert.equal(unrelated.hasConflict,false);
 });
