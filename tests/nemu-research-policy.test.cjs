@@ -782,3 +782,22 @@ test("属性別の直接根拠抽出は対象が別文にある場合も対象�
  ]);
  assert.ok(result.length>0&&result.every(x=>x.identityMatch),"結合後の根拠にも対象名が保持される");
 });
+
+test("検索計画の先頭3件は対象属性を含み、一般語だけの検索枠を消費しない",()=>{
+ const start=html.indexOf("function buildGeneralResearchQueryPlan(query){");
+ const end=html.indexOf("\n/* 一次検索の結果が薄い場合",start);
+ const source=html.slice(start,end);
+ const vm=require("node:vm"),context={
+  window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"製品A",requestedAttribute:"price"})}},
+  parseOverviewRequest:()=>null,cleanResearchQuery:x=>x,
+  researchSourceSearchStrategy:()=>({primary:"公式価格 料金表",corroboration:"販売元 価格 公表",reference:"価格 比較 解説"}),
+  normalizeText:x=>String(x||"").normalize("NFKC").toLowerCase()
+ };
+ vm.runInNewContext(source+"\nthis.plan=buildGeneralResearchQueryPlan;",context);
+ const plan=context.plan("製品Aの価格を教えて");
+ assert.equal(plan.queries.length>=3,true);
+ assert.ok(plan.queries[0].includes("公式価格"),"最初の検索は属性に適した一次資料を狙う");
+ assert.ok(plan.queries[1].includes("価格"),"2番目の検索も要求属性を明示する");
+ assert.ok(plan.queries[2].includes("販売元"),"3番目の検索は独立した照合先を狙う");
+ assert.ok(!plan.queries[0].trim().endsWith("製品A"),"対象名だけの一般検索を先頭に置かない");
+});
