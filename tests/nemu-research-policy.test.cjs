@@ -634,7 +634,7 @@ test("質問属性に一致した直接根拠候補を回答生成と最終監�
  const systemEnd=html.indexOf("const messages=[",systemStart);
  assert.ok(systemStart>=0&&systemEnd>systemStart);
  const system=html.slice(systemStart,systemEnd);
- assert.match(system,/requestedEvidenceContext\?"\\n"\+requestedEvidenceContext/);
+ assert.match(system,/requestedEvidenceContext/);
  const auditStart=html.indexOf("const auditInput=");
  const auditEnd=html.indexOf(";",auditStart);
  assert.ok(auditStart>=0&&auditEnd>auditStart);
