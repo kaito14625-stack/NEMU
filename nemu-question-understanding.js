@@ -99,5 +99,5 @@
   ];
   return cases.map(([q,expected,subject])=>{const x=analyze(q);return {query:q,ok:x.requiresResearch===expected&&(!subject||x.subject===subject),actual:x.requiresResearch,subject:x.subject};});
  }
- return {version:"1.1.1",analyze,extractSubject,selfTest};
+ return {version:"1.1.2",analyze,extractSubject,selfTest};
 });
