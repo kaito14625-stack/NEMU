@@ -19,6 +19,7 @@ const embeddedEnd = engine.indexOf("function tinySdFloat32ToFloat16Bits", embedd
 assert.ok(embeddedStart >= 0 && embeddedEnd > embeddedStart, "embedded ONNX session factory must exist");
 const embedded = engine.slice(embeddedStart, embeddedEnd);
 assert.match(embedded, /preferred=isIOSWebKit\?'wasm'/);
+assert.match(embedded, /navigator\\.platform===["']MacIntel["']&&navigator\\.maxTouchPoints>1/, "iPadOS desktop-mode Safari must force the WASM provider too");
 assert.match(embedded, /executionProviders:\[candidate\.provider\]/);
 assert.match(embedded, /intraOpNumThreads:1/);
 assert.match(embedded, /executionMode:'sequential'/);
