@@ -67,7 +67,7 @@ test("調査資料のフォールバックは質問に関係する要点だけ�
   ]);
   assert.match(result, /年間大賞は「りくりゅう」です/);
   assert.ok(result.length <= 300, "answer must be concise");
-  assert.doesNotMatch(result, /確認できた資料|出典：|情報源：|この記事では/);
+  assert.match(result, /出典：https:\/\/news\.example\.jp\/a/);
 });
 
 test("人物属性質問は対象人物と要求項目だけを回答する", () => {
@@ -84,7 +84,7 @@ test("人物属性質問は対象人物と要求項目だけを回答する", ()
     html.slice(birthStart, birthEnd),
     html.slice(start, end),
     "this.parse=parseQuestionFactRequest;this.answer=buildQuestionFocusedFactReply;"
-  ].join("\\n");
+  ].join("\n");
   vm.runInNewContext(script, context);
   assert.deepEqual(JSON.parse(JSON.stringify(context.parse("中島みゆきの生年月日は？"))), {subject:"中島みゆき",fact:"birthdate"});
   const singleSource = context.answer("中島みゆきの生年月日は？", [
