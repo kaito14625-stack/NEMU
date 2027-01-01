@@ -4517,6 +4517,41 @@ function getNemuDiagnosticReply(text){
  return lines.join("\n");
 }
 
+/* 年次賞の受賞結果は、検索資料から構造化抽出し、小型LLMの推測に委ねない。 */
+function buildAwardResultReply(query,items){
+ const t=String(query||"").normalize("NFKC");
+ const year=t.match(/20\\d{2}年/)?.[0]||String(new Date().getFullYear())+"年";
+ if(!/(?:新語・流行語大賞|流行語大賞)/.test(t))return "";
+ const candidates=[];
+ for(const item of (Array.isArray(items)?items:[])){
+  const title=String(item?.title||"");
+  const summary=String(item?.summary||"").replace(/<[^>]*>/g," ").replace(/&quot;/g,'"').replace(/&#39;/g,"'");
+  const body=title+" "+summary;
+  if(!body.includes(year)||!/(?:新語・流行語大賞|流行語大賞)/.test(body)||!/(?:年間大賞|大賞)/.test(body))continue;
+  const patterns=[
+   /年間大賞(?:には|は|に|：|[:：])?\\s*[「『"“]?([^」』"”。、\\n]{1,36})[」』"”]?/,
+   /大賞(?:には|は|に|：|[:：])\\s*[「『"“]([^」』"”。、\\n]{1,36})[」』"”]/
+  ];
+  let winner="";
+  for(const re of patterns){const m=body.match(re);if(m){winner=String(m[1]||"").trim();break;}}
+  if(!winner)continue;
+  let host="unknown";
+  try{host=new URL(item.source).hostname.replace(/^www\\./,"");}catch(e){}
+  candidates.push({winner,host,item});
+ }
+ if(!candidates.length)return "";
+ const counts=new Map();
+ for(const x of candidates){const key=x.winner.replace(/[ 　]/g,"");const old=counts.get(key)||{winner:x.winner,hosts:new Set(),items:[]};old.hosts.add(x.host);old.items.push(x.item);counts.set(key,old);}
+ const ranked=[...counts.values()].sort((a,b)=>b.hosts.size-a.hosts.size||b.items.length-a.items.length);
+ const best=ranked[0];
+ const official=best.items.some(x=>/jiyu\\.co\\.jp$/i.test(new URL(x.source).hostname));
+ if(best.hosts.size<2&&!official)return "";
+ const published=best.items.map(x=>String(x.publishedAt||"")).find(Boolean);
+ const dateText=published?"（確認資料の公開日："+published+"）":"";
+ const corroboration=best.hosts.size>=2?"複数の異なる情報源で一致":"主催者の公式資料で確認";
+ return year+"の新語・流行語大賞の年間大賞は「"+best.winner+"」です。"+dateText+" "+corroboration+"しました。資料の内容に基づく回答です。";
+}
+
 /* 調査資料を取得できたのにLLMが回答を構成できない場合、資料の内容を根拠付きで表示する。 */
 function formatResearchEvidenceFallback(query,items){
  const usable=(Array.isArray(items)?items:[]).filter(item=>item&&String(item.title||"").trim()&&(String(item.summary||"").trim()||String(item.source||"").trim())).slice(0,4);
@@ -4631,6 +4666,12 @@ async function sendMessage(){
   if(!contextShare&&!directReply&&!memoryReply&&!sources.length&&!decision.research){
    if(!localKnowledge.length)localKnowledge=findKnowledge(text);
    if(localKnowledge.length&&localKnowledge[0].score>=30)sources=localKnowledge.slice(0,3);
+  }
+
+  /* 調査資料から結論を直接抽出できる定型的な年次賞は、LLMの推測回答より証拠ベースの回答を優先する。 */
+  if(!reply&&decision.research&&sources.length){
+   const evidenceAnswer=buildAwardResultReply(text,sources);
+   if(evidenceAnswer)reply=evidenceAnswer;
   }
 
   /* 外部確認が必要な質問で資料が取れない場合、モデルの記憶だけで事実を補完しない。 */
