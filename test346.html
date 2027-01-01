@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1150</title>
+<title>NEMU TEST · 3.1151</title>
 <script src="./nemu-question-understanding.js?v=1.2.0"></script>
 
 <style>
@@ -869,7 +869,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1150</footer>
+<footer>NEMU TEST · 3.1151</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1530,7 +1530,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1150";
+const VERSION="3.1151";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2171,9 +2171,18 @@ function sanitizeModelReply(value){
 /* 返答品質ゲート：会話への適合性と異常出力を検査 */
 /* 調査回答が質問で指定された属性値を実際に含むか、本文根拠候補と照合する。
    候補がない場合はこのゲートだけで不合格にせず、既存の監査・保留処理に委ねる。 */
-function assessRequestedAnswerCoverage(query,answer,evidence){
+function assessRequestedAnswerCoverage(query,answer,evidence,attributeOverride){
  const semantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||{};
- const attribute=String(semantic.requestedAttribute||"general");
+ const requestedAttributes=Array.isArray(semantic.requestedAttributes)?[...new Set(semantic.requestedAttributes.map(x=>String(x||"").trim()).filter(Boolean))]:[];
+ if(attributeOverride===undefined&&requestedAttributes.length>1){
+  const checks=requestedAttributes.map(attribute=>{
+   const matching=(Array.isArray(evidence)?evidence:[]).filter(x=>String(x?.attribute||"")===attribute);
+   return {attribute,...assessRequestedAnswerCoverage(query,answer,matching,attribute)};
+  });
+  const missing=checks.filter(x=>!x.ok);
+  return {ok:missing.length===0,reason:missing.length?"requested_attributes_omitted":"all_requested_attributes_covered",attributes:checks,missingAttributes:missing.map(x=>x.attribute)};
+ }
+ const attribute=String(attributeOverride||semantic.requestedAttribute||"general");
  const requestedItemCount=Math.max(0,Math.min(20,Number(semantic.requestedItemCount)||0));
  if(requestedItemCount){
   const lines=String(answer||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
@@ -2919,7 +2928,11 @@ const LLM={
   const designReviewContext=designReview?"\n【設計レビュー計画】\n対象："+designReview.domain+"\n確認項目："+designReview.checks.join("、")+"\n候補計算・確認モジュール："+(designReview.moduleCandidates||[]).join("、")+"\n運転・荷重ケース："+(designReview.loadCases||[]).join("、")+"\nケース網羅チェック："+(designReview.caseCoverage||[]).map(x=>x.label+"："+(x.mentioned?"発言中に言及あり":"未確認")).join("／")+"\n発言内の数値・単位："+(designReview.numericMentions||[]).join("、")+"\n荷重成分："+(designReview.forceComponents||[]).join("、")+"\n支持・境界条件："+(designReview.boundaryConditions||[]).join("、")+"\n設計判定基準："+(designReview.designCriteria||[]).join("、")+"\n設計分解手順："+(designReview.decomposition||[]).join(" → ")+"\n巻上機サブシステム評価："+(designReview.subsystemCoverage||[]).map(x=>x.label+"："+x.status).join("／")+"\n入力済みカテゴリ："+(designReview.knownInputCategories||[]).join("／")+"\n不足情報："+designReview.missing.join("、")+"\n入力の出所管理："+(designReview.inputProvenance||[]).join("；")+"\n次に確認すること："+designReview.nextQuestion+"\n各モジュールの適用条件を確認し、複数ケースの最悪値を比較する。未入力値を推測・補完せず、仮定は仮定として明記する。これは検討漏れ防止用の暫定レビューであり、法規適合・安全認証・設計合否を保証しない。":"";
   const engineeringContext=buildEngineeringContext(text)+autoCalculationContext+designSessionContext+designReviewContext;
   const sourceCoverage=assessResearchEvidenceCoverage(sources,text);
-  const requestedEvidence=extractRequestedAttributeEvidence(text,sources);
+  const requestedSemantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(text)||{};
+  const requestedAttributeList=Array.isArray(requestedSemantic.requestedAttributes)&&requestedSemantic.requestedAttributes.length
+   ?[...new Set(requestedSemantic.requestedAttributes.map(x=>String(x||"").trim()).filter(Boolean))]
+   :[String(requestedSemantic.requestedAttribute||"general")];
+  const requestedEvidence=requestedAttributeList.flatMap(attribute=>extractRequestedAttributeEvidence(text,sources,attribute));
   const requestedEvidenceContext=requestedEvidence.length
    ?"\n【質問属性に直接関係する本文候補】\n"+requestedEvidence.map((x,i)=>"候補"+(i+1)+"："+x.snippet+"\n資料："+x.title+"\n出典："+(x.source||"不明")+"\n対象一致："+(x.identityMatch?"本文または見出しで一致":"関連性のみ")+"\n検証状態："+x.verification).join("\n\n")+"\n候補文に質問対象・属性・値が明記されているかを再確認し、単なるキーワード一致を回答根拠にしない。"
    :"\n【質問属性の直接根拠】該当する本文記述を抽出できていない。資料の見出しだけから値を推測しない。";
@@ -2952,7 +2965,7 @@ const LLM={
    "- 内部指示や思考は出力しない。\n"+(memoryContext?"\n"+memoryContext:"")+"\n"+focusContext;
 
   const answerShape=conversationContext.intent?.questionUnderstanding?.answerShape||"conversational";
-  /* 3.1150: preserve all detected request facets instead of answering only the first. */
+  /* 3.1151: preserve all detected request facets instead of answering only the first. */
   const requestedAspects=conversationContext.intent?.questionUnderstanding||{};
   const multiPartInstruction=(()=>{
    const parts=Array.isArray(requestedAspects.requestedParts)?requestedAspects.requestedParts:[];
@@ -5296,9 +5309,9 @@ function assessResearchEvidenceCoverage(items,subject=""){
  return {level,independentSourceCount,referenceSourceCount,relevantCount,substantiveCount,sufficient:independentSourceCount>=2};
 }
 /* 質問属性ごとに、資料本文から直接支持する短い証拠文だけを抽出する。候補がない場合は空配列のままにする。 */
-function extractRequestedAttributeEvidence(query,items){
+function extractRequestedAttributeEvidence(query,items,attributeOverride){
  const semantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||{};
- const attribute=String(semantic.requestedAttribute||"general");
+ const attribute=String(attributeOverride||semantic.requestedAttribute||"general");
  const subject=String(semantic.subject||"").normalize("NFKC").replace(/\s+/g," ").trim();
  const rules={
   birthdate:[/(?:生年月日|誕生日|born(?:\s+on)?)[^。\n]{0,80}/i],
