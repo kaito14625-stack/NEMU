@@ -689,7 +689,7 @@ test("Web検索はGoogleを第一経路とし、失敗時にJinaと代替検索�
  assert.ok(start>=0&&end>start);
  const search=source.slice(start,end);
  assert.ok(search.indexOf('provider==="Google Search"')<search.indexOf("searchJina(query"));
- assert.match(search,/Google Searchを第一経路/);
+ assert.match(search,/Google検索を第一経路/);
  assert.match(search,/fallbackProviders=providers\.filter/);
  assert.match(search,/Jina Search/);
 });
