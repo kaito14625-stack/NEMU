@@ -6,7 +6,7 @@
  "use strict";
  const GLOBAL="NEMU_LIVING_INFO_1";
  if(window[GLOBAL])return;
- const VERSION="1.6.0";
+ const VERSION="1.7.0";
  const FEEDS=Object.freeze([
   {id:"nhk-main",name:"NHKニュース・総合",url:"https://news.web.nhk/n-data/conf/na/rss/cat0.xml",category:"general"},
   {id:"nhk-fallback",name:"NHKニュース・総合（予備）",url:"https://www3.nhk.or.jp/rss/news/cat0.xml",category:"general"}
@@ -234,9 +234,10 @@
  }
  async function fetchHtml(url,options={}){
   if(typeof fetch!=="function")throw new Error("この環境ではWebページ取得に対応していません");
-  const timeout=Math.max(2500,Number(options.timeoutMs)||6000),attempts=buildPageFetchAttempts(url,options),errors=[];
+  const timeout=Math.max(2500,Number(options.timeoutMs)||6000),totalTimeout=Math.max(timeout,Number(options.totalTimeoutMs)||11000),deadline=Date.now()+totalTimeout,attempts=buildPageFetchAttempts(url,options),errors=[];
   for(const attempt of attempts){
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
+   const remaining=deadline-Date.now();if(remaining<=0){errors.push("全体タイムアウト");break;}
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),Math.min(timeout,remaining));
    try{
     const response=await fetch(attempt.url,{signal:controller.signal,cache:"no-store",credentials:"omit",headers:{Accept:attempt.mode==="Jina Reader"?"text/plain, text/markdown, */*":options.accept||"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}});
     if(!response.ok)throw new Error("HTTP "+response.status);
@@ -247,24 +248,57 @@
   }
   throw new Error("Webページ取得失敗: "+errors.join(" / "));
  }
+ function parseJinaSearchResults(markup,limit=10){
+  const source=String(markup||"").slice(0,2500000),rows=[],seen=new Set(),max=Math.max(1,Math.min(20,Number(limit)||10));
+  const fromMarkdown=parseSearchResults(source,"Jina Search",max);
+  for(const row of fromMarkdown){const key=row.host+"|"+normalizeSearchText(row.title);if(!seen.has(key)){seen.add(key);rows.push(row);}}
+  const blocks=source.split(/(?=^Title:\s*)/m);
+  for(const block of blocks){
+   if(rows.length>=max)break;
+   const titleMatch=block.match(/^Title:\s*(.+)$/m),urlMatch=block.match(/^URL Source:\s*(https?:\/\/\S+)/m);
+   if(!titleMatch||!urlMatch)continue;
+   const title=clean(titleMatch[1],220),url=unwrapSearchUrl(urlMatch[1]);let parsed;
+   try{parsed=new URL(url)}catch(e){continue}
+   if(parsed.protocol!=="https:"||!title)continue;
+   const host=parsed.hostname.toLowerCase().replace(/^www\./,""),key=host+"|"+normalizeSearchText(title);
+   if(seen.has(key))continue;seen.add(key);
+   const content=block.match(/^Markdown Content:\s*([\s\S]*?)(?=^Title:\s*|$)/m);
+   rows.push({title,summary:clean(content?.[1]||"",1200),source:parsed.toString(),sourceName:host,host,searchProvider:"Jina Search",retrievedAt:new Date().toISOString(),verification:"single_source",informationType:"web-search-result"});
+  }
+  return rows.slice(0,max);
+ }
+ async function searchJina(query,options={}){
+  if(typeof fetch!=="function")throw new Error("この環境ではWeb検索に対応していません");
+  const url="https://s.jina.ai/?"+new URLSearchParams({q:String(query||"").trim()}).toString();
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),Math.max(2500,Number(options.timeoutMs)||6500));
+  try{
+   const response=await fetch(url,{signal:controller.signal,cache:"no-store",credentials:"omit",headers:{Accept:"text/plain","X-Respond-With":"no-content"}});
+   if(!response.ok)throw new Error("Jina Search HTTP "+response.status);
+   const body=await response.text(),rows=parseJinaSearchResults(body,options.limit||10);
+   if(!rows.length)throw new Error("Jina Searchから有効な検索結果を抽出できませんでした");
+   return rows;
+  }finally{clearTimeout(timer);}
+ }
  async function searchWeb(query,options={}){
-  const providers=buildSearchProviderUrls(query),limit=Math.max(1,Math.min(20,Number(options.limit)||10));
+  const limit=Math.max(1,Math.min(20,Number(options.limit)||10)),failures=[];
+  try{return await searchJina(query,{limit,timeoutMs:options.jinaTimeoutMs||6500});}
+  catch(error){failures.push("Jina Search: "+String(error?.message||error));}
+  const providers=buildSearchProviderUrls(query);
   const settled=await Promise.allSettled(providers.map(async item=>{
-   let page=await fetchHtml(item.url,{timeoutMs:options.timeoutMs||6000}),rows=parseSearchResults(page.body,item.provider,limit);
-   /* Readerが検索結果ではなくブロック画面等を返した場合は、従来のHTML中継経路も試す。 */
+   let page=await fetchHtml(item.url,{timeoutMs:options.timeoutMs||4500,totalTimeoutMs:options.totalTimeoutMs||9000}),rows=parseSearchResults(page.body,item.provider,limit);
    if(!rows.length&&page.via==="Jina Reader"){
-    page=await fetchHtml(item.url,{timeoutMs:options.timeoutMs||6000,reader:false});
+    page=await fetchHtml(item.url,{timeoutMs:options.timeoutMs||4500,totalTimeoutMs:options.totalTimeoutMs||9000,reader:false});
     rows=parseSearchResults(page.body,item.provider,limit);
    }
    if(!rows.length)throw new Error("検索結果リンクを抽出できませんでした");
    return rows;
   }));
-  const results=[],seen=new Set(),failures=[];
+  const results=[],seen=new Set();
   settled.forEach((result,index)=>{
    if(result.status==="rejected"){failures.push(providers[index].provider+": "+String(result.reason?.message||result.reason));return;}
    for(const row of result.value||[]){const key=row.host+"|"+normalizeSearchText(row.title);if(seen.has(key))continue;seen.add(key);results.push(row);}
   });
-  if(!results.length)throw new Error("Google・Bing・DuckDuckGoの検索結果を取得できませんでした。"+failures.join(" / "));
+  if(!results.length)throw new Error("すべてのWeb検索経路で結果を取得できませんでした。"+failures.join(" / "));
   return results.slice(0,limit);
  }
  function extractPageContent(markup,url=""){
@@ -342,5 +376,5 @@
   if(!selected.length)throw new Error("ニュース取得元すべてから記事を取得できませんでした。"+failures.map(x=>x.feed+": "+x.error).join(" / "));
   return {items:selected,feedsUsed:feeds.filter((feed,index)=>settled[index].status==="fulfilled").map(x=>x.name),failures,edition:editionFor(options.countryCode||options.region)||EDITIONS.JP,region:clean(options.region||"",100),fetchedAt:new Date(Number(options.now)||Date.now()).toISOString()};
  }
- window[GLOBAL]=Object.freeze({version:VERSION,feeds:FEEDS,editions:EDITIONS,editionFor,buildNewsFeeds,buildFetchAttempts,buildPageFetchAttempts,parseSearchResults,buildSearchProviderUrls,searchWeb,extractPageContent,fetchPage,parseRss,rankItems,classify,maxAgeHours,shouldPresent,selectBriefing,filterByRegion,weatherAdvice,shouldRefresh,fetchFeed,fetchBriefing});
+ window[GLOBAL]=Object.freeze({version:VERSION,feeds:FEEDS,editions:EDITIONS,editionFor,buildNewsFeeds,buildFetchAttempts,buildPageFetchAttempts,parseSearchResults,parseJinaSearchResults,buildSearchProviderUrls,searchWeb,extractPageContent,fetchPage,parseRss,rankItems,classify,maxAgeHours,shouldPresent,selectBriefing,filterByRegion,weatherAdvice,shouldRefresh,fetchFeed,fetchBriefing});
 })();
