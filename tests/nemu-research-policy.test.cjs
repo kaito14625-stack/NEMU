@@ -94,7 +94,7 @@ test("調査不要の感想・雑談を事実調査へ過剰分類しないた�
 
 test("回答を裏付けられない検索資料を回答のように羅列せず保留する", () => {
   const start = html.indexOf("function formatResearchEvidenceFallback(query,items){");
-  const end = html.indexOf("\\n}\\n\\nasync function sendMessage()", start);
+  const end = html.indexOf("\n}\n\nasync function sendMessage()", start);
   assert.ok(start >= 0 && end > start);
   const vm = require("node:vm");
   const context = { URL };
