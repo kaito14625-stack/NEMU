@@ -34,7 +34,7 @@ test("「〜について教えてください」は一般情報の調査モー�
   assert.ok(overviewStart>=0&&overviewEnd>overviewStart);
   const vm=require("node:vm"),context={};
   vm.runInNewContext(html.slice(overviewStart,overviewEnd)+";this.parse=parseOverviewRequest;",context);
-  assert.deepEqual(JSON.parse(JSON.stringify(context.parse("フジテックについて教えてください"))),{subject:"フジテック"});
+  assert.deepEqual(JSON.parse(JSON.stringify(context.parse("フジテックについて教えてください"))),{subject:"フジテック",kind:"overview"});
   assert.ok(html.includes("googleGeneralResearchSearch(plan)"));
   assert.ok(html.includes("対象の概要回答ルール"));
   assert.ok(html.includes("function buildGeneralResearchQueryPlan(query)"));
