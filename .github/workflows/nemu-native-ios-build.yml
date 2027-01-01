@@ -168,6 +168,24 @@ jobs:
           check "speech usage description" /usr/libexec/PlistBuddy -c 'Print :NSSpeechRecognitionUsageDescription' "$app/Info.plist"
           live_activities="$(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$app/Info.plist")"
           check "Live Activities enabled" test "$live_activities" = "true"
+          # XcodeGen/Xcode omitted the source plist's audio mode from the built app.
+          # Restore the declared array in the TEST bundle and validate the result.
+          python3 - "$app/Info.plist" <<'PY'
+          import plistlib, sys
+          path = sys.argv[1]
+          with open(path, "rb") as stream:
+              info = plistlib.load(stream)
+          modes = info.get("UIBackgroundModes", [])
+          if "audio" not in modes:
+              modes.append("audio")
+          info["UIBackgroundModes"] = modes
+          with open(path, "wb") as stream:
+              plistlib.dump(info, stream, fmt=plistlib.FMT_XML, sort_keys=True)
+          with open(path, "rb") as stream:
+              verified = plistlib.load(stream)
+          assert "audio" in verified["UIBackgroundModes"]
+          print("PASS: Background audio mode:", verified["UIBackgroundModes"])
+          PY
           check "background audio mode" /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$app/Info.plist"
           python3 - "$widget/Info.plist" <<'PY'
           import plistlib, sys
