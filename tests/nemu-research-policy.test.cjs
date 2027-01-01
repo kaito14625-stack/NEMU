@@ -1062,3 +1062,23 @@ test("複数属性人物質問の抽出回答をsendMessageがLLMより前に採
  const send=html.slice(html.indexOf("async function sendMessage(){"));
  assert.ok(send.indexOf("buildPersonAttributeFactReply(text,sources,compoundPersonRequest)")<send.indexOf("if(!reply&&llmReady)reply=await LLM.reply"));
 });
+
+test("専門計算モードは計算手順・入力方法・出力構成を説明する",()=>{
+ assert.match(html,/function buildEngineeringModeGuideReply\(\)/);
+ assert.match(html,/計算モデルを決定/);
+ assert.match(html,/公式を選定/);
+ assert.match(html,/SI単位へ換算/);
+ assert.match(html,/数値代入・計算/);
+ assert.match(html,/適用条件・未評価項目/);
+ assert.match(html,/計算方法\|どう計算\|計算の進め方/);
+});
+test("専門計算の不足値案内は変数定義と適用条件を示す",()=>{
+ assert.match(html,/変数の定義・単位：/);
+ assert.match(html,/適用条件：/);
+ assert.match(html,/中実または中空の円形軸に対する曲げ＋ねじり複合応力/);
+ assert.match(html,/両端単純支持・集中荷重1点のはり/);
+});
+test("調査回答は資料抜粋の列挙ではなく結論を先に出すよう監査する",()=>{
+ assert.match(html,/【調査回答の完成条件】検索結果や本文抜粋を並べただけの文章は最終回答ではない/);
+ assert.match(html,/検索結果・資料抜粋・出典URLを並べただけの文章を最終回答として通してはいけません/);
+});
