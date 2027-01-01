@@ -10230,6 +10230,7 @@ function init(){
  bind("stopLLMButton",()=>LLM.stop());
 
  /* 会話 */
+ bind("engineeringModeButton",()=>setEngineeringMode(!engineeringModeActive));
  bind("sendButton",sendMessage);
 
  const chatInput=$("input");
