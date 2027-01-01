@@ -697,7 +697,7 @@ test("矛盾照合は単位換算後の同値を同じ値として扱う",()=>{
 });
 
 test("矛盾照合は異なる属性の数値を誤って比較しない",()=>{
- const start=html.indexOf("function extractComparableResearchClaims(item){");
+ const start=html.indexOf("function researchPublisherIdentity(item){");
  const end=html.indexOf("\nfunction researchFreshnessScore",start);
  assert.ok(start>=0&&end>start);
  const vm=require("node:vm"),context={Date,URL,normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase(),window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"製品A"})}}};
@@ -712,7 +712,7 @@ test("矛盾照合は異なる属性の数値を誤って比較しない",()=>{
 });
 
 test("英語の質問対象名は空白を正規化して資料本文と照合する",()=>{
- const start=html.indexOf("function extractComparableResearchClaims(item){");
+ const start=html.indexOf("function researchPublisherIdentity(item){");
  const end=html.indexOf("\nfunction researchFreshnessScore",start);
  assert.ok(start>=0&&end>start);
  const vm=require("node:vm"),context={Date,URL,normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase(),window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"Open AI"})}}};
