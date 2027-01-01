@@ -306,7 +306,7 @@ test("一般調査の資料順位は関連性に加えて出典種別と公開�
   const vm=require("node:vm"),context={URL,Date};
   vm.runInNewContext(html.slice(start,end)+";this.quality=researchSourceQualityScore;this.fresh=researchFreshnessScore;",context);
   assert.ok(context.quality({source:"https://www.mhlw.go.jp/example"})>context.quality({source:"https://random-blog.example/article"}));
-  assert.ok(context.quality({source:"https://www.iso.org/example"})>0);
+  assert.ok(context.quality({source:"https://news.google.com/rss/item",publisherSource:"https://www.iso.org/example"})>0);
   assert.ok(context.quality({source:"https://ja.wikipedia.org/wiki/example"})>=0);
   assert.ok(context.fresh({publishedAt:new Date().toISOString()})>context.fresh({publishedAt:"2020-01-01T00:00:00Z"}));
   assert.equal(context.quality({source:"not-a-url"}),0);
