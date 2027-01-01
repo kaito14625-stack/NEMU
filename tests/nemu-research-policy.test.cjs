@@ -746,3 +746,39 @@ test("三文にまたがる主語・属性・値の連鎖を保持する",()=>{
  ],8);
  assert.ok(result.some(x=>x.snippet.includes("製品A")&&x.snippet.includes("標準モデル")&&x.snippet.includes("1,200円")),"三文に分散した証拠を保持する");
 });
+
+test("属性別の直接根拠抽出は複数文に分散した対象・属性・値を結合する",()=>{
+ const start=html.indexOf("function extractRequestedAttributeEvidence(query,items){");
+ const end=html.indexOf("\n/* 質問文と検索本文を文単位で照合",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={
+  window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"製品A",requestedAttribute:"price"})}},
+  normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase(),
+  normalizeTextForTest:value=>String(value||"").normalize("NFKC").toLowerCase(),
+  researchPublisherIdentity:()=> "example.com",
+  researchTitleScore:()=>0,
+  URL
+ };
+ const helpers=html.slice(html.indexOf("function extractRelevantEvidencePassages(query,items,limit=10){"),html.indexOf("\nfunction parseQuestionFactRequest"));
+ vm.runInNewContext(helpers+"\n"+html.slice(start,end)+";this.extract=extractRequestedAttributeEvidence;",context);
+ const result=context.extract("製品Aの価格はいくら？",[
+  {title:"製品A仕様",source:"https://example.com/a",sourceName:"Example",summary:"製品Aを紹介します。価格体系は標準モデルに適用されます。税込1,200円で販売されています。"}
+ ]);
+ assert.ok(result.some(x=>x.snippet.includes("価格")&&x.snippet.includes("1,200円")),"属性と価格が別文にある場合も直接根拠候補を抽出する");
+});
+
+test("属性別の直接根拠抽出は対象が別文にある場合も対象一致を維持する",()=>{
+ const start=html.indexOf("function extractRequestedAttributeEvidence(query,items){");
+ const end=html.indexOf("\n/* 質問文と検索本文を文単位で照合",start);
+ const vm=require("node:vm"),context={
+  window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"製品A",requestedAttribute:"price"})}},
+  normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase(),
+  researchPublisherIdentity:()=> "example.com",researchTitleScore:()=>0,URL
+ };
+ const helpers=html.slice(html.indexOf("function extractRelevantEvidencePassages(query,items,limit=10){"),html.indexOf("\nfunction parseQuestionFactRequest"));
+ vm.runInNewContext(helpers+"\n"+html.slice(start,end)+";this.extract=extractRequestedAttributeEvidence;",context);
+ const result=context.extract("製品Aの価格はいくら？",[
+  {title:"製品A仕様",source:"https://example.com/a",summary:"製品Aの概要です。価格は1,200円です。"}
+ ]);
+ assert.ok(result.length>0&&result.every(x=>x.identityMatch),"結合後の根拠にも対象名が保持される");
+});
