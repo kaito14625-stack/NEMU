@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1102</title>
+<title>NEMU TEST · 3.1103</title>
 <script src="./nemu-question-understanding.js?v=1.1.5"></script>
 
 <style>
@@ -865,7 +865,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1102</footer>
+<footer>NEMU TEST · 3.1103</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1526,7 +1526,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1101";
+const VERSION="3.1103";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3662,7 +3662,7 @@ async function researchUncached(query){
   const overviewRequest=parseOverviewRequest(query);
   const semanticQuestion=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||null;
   const genericResearchEligible=!!classifyIntent(query).research&&!parseQuestionFactRequest(query)&&!isTimeSensitiveResultQuestion(query)&&!isLiveNewsQuestion(query)&&!isFacilityExistenceQuestion(query);
-  if(overviewRequest||(genericResearchEligible&&semanticQuestion?.requiresResearch)){
+  if(overviewRequest||genericResearchEligible){
    try{
     $("searchStatus").textContent="質問の形式と意図を解析し、対象に合う公開情報索引を横断しています…";
     const plan=buildGeneralResearchQueryPlan(query);
@@ -3743,6 +3743,7 @@ async function researchUncached(query){
      if(evidenceAgreement.hasConflict)$("searchStatus").textContent="複数資料の数値・日付に食い違いを検出しました。断定を避けて追加照合します。";
      return reviewedRanked;
     }
+    lastResearchFailure={stage:"evidence",kind:"no-relevant-results",message:"質問対象に関連する公開資料が見つかりませんでした。"};
     $("searchStatus").textContent="対象に関する十分な公開資料を取得できませんでした。推測で補完しません。";return [];
    }catch(e){console.warn("General overview research failed",e);}
   }
@@ -3952,6 +3953,7 @@ async function researchUncached(query){
    :"関連する本文資料を取得できませんでした";
   return uniqueResults;
  }catch(e){
+  lastResearchFailure={stage:"research",kind:"providers-unavailable",message:String(e?.message||e||"検索処理エラー")};
   console.error("Research error",e);
   const staleItems=researchStaleCacheFallback(cached);
   if(staleItems.length){
@@ -5266,6 +5268,7 @@ async function sendMessage(){
 
  let assistantCommitted=false;
  let casualConversation=isCasualConversation(text,[]);
+ let requiresExternalResearch=classifyIntent(text).research;
 
  try{
   input.value="";
@@ -5283,6 +5286,7 @@ async function sendMessage(){
   let localKnowledge=[];
   const contextShare=isContextSharingStatement(text);
   const decision=contextShare?{research:false,reason:"context_sharing",intent:"context_share"}:isLifeCommandRequest(text)?{research:false,reason:"life_command",intent:"life_command"}:decideResearch(text);
+  requiresExternalResearch=!!decision.research;
 
   const chatImageRequest=isChatImageRequest(text);
   if(chatImageRequest){
@@ -5332,6 +5336,7 @@ async function sendMessage(){
    reply=empathyReply;
   }else if(lifeReply){
    reply=lifeReply;
+   if(lastLifeCommandSources.length)sources=lastLifeCommandSources.slice(0,8);
   }else if(designOSConversation){
    reply=designOSConversation.reply;
   }else if(engineeringCalculation){
@@ -5366,7 +5371,12 @@ async function sendMessage(){
 
   /* 外部確認が必要な質問で資料が取れない場合、モデルの記憶だけで事実を補完しない。 */
   if(!reply&&decision.research&&!sources.length){
-   reply="ごめんね。今回は確認できる資料を取得できなかったため、事実として断定できないよ。検索に成功したふりをせず、情報を確認できる状態になってから答えるね。";
+   const failure=lastResearchFailure;
+   reply=failure?.kind==="providers-unavailable"
+    ?"検索サービスに接続できませんでした。"+String(failure.message||"公開検索先から応答がありませんでした")+"。接続を確認して再試行してください。未確認の情報は推測で補いません。"
+    :failure?.kind==="no-relevant-results"
+     ?"検索自体は実行しましたが、質問に合致する根拠資料を取得できませんでした。検索対象や表現を変えて再確認する必要があります。未確認の情報は断定しません。"
+     :"今回は質問への回答を裏付ける公開資料を取得できませんでした。検索結果がない状態を事実として扱わず、確認できた時点で回答します。";
   }
   if(!reply&&isFacilityExistenceQuestion(text)&&sources[0]?.verification!=="name-and-location-match"){
    reply="その施設が指定された地名に実在することは、今の検索結果では確認できなかったよ。地図データに見つからないことは不存在の証明ではないけれど、「ある」とは断定できない。公式サイトや別表記も確認する必要があるよ。";
@@ -5457,9 +5467,9 @@ async function sendMessage(){
 
   /* 返信をすでに表示済みなら、エラー用の返信を追加しない */
   if(!assistantCommitted){
-   const fallback=directConversationReply(text)||directMemoryCommand(text)||directEmpathyReply(text)||recoverableTaskReply(text)||(casualConversation
+   const fallback=directConversationReply(text)||directMemoryCommand(text)||directEmpathyReply(text)||recoverableTaskReply(text)||(!requiresExternalResearch
     ?(localReply(text)||"うん、聞いているよ。もう少し話してくれる？")
-    :"ごめんね。今は確認処理がうまく進まなかったよ。質問を少し区切って、一緒に確認していこう。");
+    :"ごめんね。検索サービスまたは情報取得処理で問題が発生し、回答を裏付ける資料を確認できなかったよ。未確認の内容は推測で答えないね。");
    addMessage(fallback,"bot");
    speakAssistantReply(fallback);
    history.push({role:"bot",text:fallback,prompt:text,date:date()});
@@ -6971,6 +6981,7 @@ function localDateString(date){
 }
 
 async function handleLifeCommand(message){
+ lastLifeCommandSources=[];
  const text=String(message||"").trim();
  const weatherIntent=/(天気|気温|降水確率|天候|予報|雨|雪|晴れ|曇り|くもり)/.test(text);
  if(weatherIntent){
@@ -6988,6 +6999,7 @@ async function handleLifeCommand(message){
    }else{
     result=await fetchWeatherForPlace(place,text);
    }
+   lastLifeCommandSources=[{title:"Open-Meteo 天気予報データ",summary:result.place+"の天気予報。取得日時："+String(result.receivedAt||new Date().toISOString())+"。予報値はOpen-Meteo APIから取得。",source:"https://open-meteo.com/en/docs",sourceName:"Open-Meteo",retrievedAt:result.receivedAt||new Date().toISOString(),verification:"api-source",informationType:"weather-data"}];
    return weatherConversationSummary(result,targetDate);
   }catch(error){return "ごめんね、天気を取得できなかったよ："+String(error.message||error);}
  }
@@ -6997,6 +7009,7 @@ async function handleLifeCommand(message){
    const info=window.NEMU_LIVING_INFO_1;if(!info?.fetchBriefing)throw Error("生活情報コアが読み込まれていません");
     const region=extractNewsRegion(text)||"日本";
    const result=await info.fetchBriefing({region,limit:8,timeoutMs:16000});
+   lastLifeCommandSources=(Array.isArray(result.items)?result.items:[]).slice(0,8).map(item=>({title:String(item.title||"ニュース記事"),summary:String(item.summary||"").slice(0,1800),source:String(item.link||item.source||"").trim(),sourceName:String(item.publisher||item.sourceName||"ニュース配信元"),publishedAt:item.publishedAt||"",retrievedAt:new Date().toISOString(),verification:"single_source",informationType:"news-search-result"})).filter(item=>/^https:\/\//i.test(item.source));
    const lines=result.items.slice(0,6).map((item,index)=>{const published=item.publishedAt?new Date(item.publishedAt).toLocaleString("ja-JP"):"配信時刻不明";const detail=String(item.summary||"").trim();
      const usefulDetail=detail&&detail!==item.title?detail.slice(0,360):"配信元RSSに本文要約が含まれていません。記事本文は配信元で確認できます.";
      return (index+1)+". "+item.title+"\n概要："+usefulDetail+"\n配信："+published+"／"+(item.source||"配信元不明")+"\n記事："+item.link;});
