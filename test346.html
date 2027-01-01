@@ -3206,7 +3206,7 @@ async function googleGeneralResearchSearch(subjectOrPlan){
    const u=new URL(source);if(u.protocol!=="https:")continue;
    const host=u.hostname.toLowerCase().replace(/^www\./,""),key=host+"|"+normalizeText(title);
    if(seen.has(key))continue;seen.add(key);
-   out.push({title,summary,source,sourceName:publisher||host,publishedAt:row.publishedAt||"",retrievedAt:date(),verification:"single_source",informationType:"general-web-search",publisher:publisher||host,host,relevance});
+   out.push({title,summary,source,publisherSource:/^https:\/\//i.test(publisherUrl)?publisherUrl:"",sourceName:publisher||host,publishedAt:row.publishedAt||"",retrievedAt:date(),verification:"single_source",informationType:"general-web-search",publisher:publisher||host,host,relevance});
   }catch(e){}
  }
  return out.slice(0,18);
@@ -4828,7 +4828,7 @@ function parseOverviewRequest(query){
 /* 一般調査の出典品質を控えめに評価する。ドメイン種別は信頼性の補助指標であり、内容の正しさを保証しない。 */
 function researchSourceQualityScore(item){
  let host="";
- try{host=new URL(item?.source||"").hostname.toLowerCase().replace(/^www\./,"")}catch(e){return 0;}
+ try{host=new URL(item?.publisherSource||item?.source||"").hostname.toLowerCase().replace(/^www\./,"")}catch(e){return 0;}
  if(item?.verification==="reference-only")return .015;
  if(item?.verification==="structured-entity-exact-label"||item?.verification==="structured-entity-exact-name")return .12;
  if(/\.(?:go\.jp|gov|gov\.[a-z]{2})$/.test(host))return .14;
@@ -4859,7 +4859,7 @@ function analyzeResearchEvidenceAgreement(items){
  const conflicts=[];
  for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
   const a=rows[i],b=rows[j];let ua="",ub="";
-  try{ua=new URL(a.source||"").hostname.replace(/^www\./,"").toLowerCase();ub=new URL(b.source||"").hostname.replace(/^www\./,"").toLowerCase()}catch(e){continue;}
+  try{ua=new URL(a.publisherSource||a.source||"").hostname.replace(/^www\./,"").toLowerCase();ub=new URL(b.publisherSource||b.source||"").hostname.replace(/^www\./,"").toLowerCase()}catch(e){continue;}
   if(!ua||!ub||ua===ub)continue;
   const titleA=normalizeText(a.title||"").replace(/[^a-z0-9一-龯ぁ-んァ-ヶ]/g,"");
   const titleB=normalizeText(b.title||"").replace(/[^a-z0-9一-龯ぁ-んァ-ヶ]/g,"");
@@ -4875,7 +4875,7 @@ function analyzeResearchEvidenceAgreement(items){
    }
   }
  }
- const hosts=new Set(rows.map(x=>{try{return new URL(x.source||"").hostname.replace(/^www\./,"").toLowerCase()}catch(e){return ""}}));
+ const hosts=new Set(rows.map(x=>{try{return new URL(x.publisherSource||x.source||"").hostname.replace(/^www\./,"").toLowerCase()}catch(e){return ""}}));
  return {conflicts,hasConflict:conflicts.length>0,independentSources:[...hosts].filter(Boolean).length};
 }
 function researchFreshnessScore(item,now=Date.now()){
