@@ -79,7 +79,13 @@ test("人物属性質問は対象人物と要求項目だけを回答する", ()
   const birthStart=html.indexOf("function extractBirthDateFact(value){");
   const birthEnd=html.indexOf("\nasync function wikiSummary", birthStart);
   assert.ok(birthStart >= 0 && birthEnd > birthStart);
-  vm.runInNewContext("function normalizeText(v){return String(v||'').normalize('NFKC').toLowerCase().replace(/[^\\\\p{L}\\\\p{N}]/gu,'');}\\n" + html.slice(birthStart, birthEnd) + "\\n" + html.slice(start, end) + ";this.parse=parseQuestionFactRequest;this.answer=buildQuestionFocusedFactReply;", context);
+  const script = [
+    "function normalizeText(v){return String(v||'').normalize('NFKC').toLowerCase().replace(/[^a-z0-9\\u3040-\\u30ff\\u4e00-\\u9fff]/g,'');}",
+    html.slice(birthStart, birthEnd),
+    html.slice(start, end),
+    "this.parse=parseQuestionFactRequest;this.answer=buildQuestionFocusedFactReply;"
+  ].join("\\n");
+  vm.runInNewContext(script, context);
   assert.deepEqual(JSON.parse(JSON.stringify(context.parse("中島みゆきの生年月日は？"))), {subject:"中島みゆき",fact:"birthdate"});
   const singleSource = context.answer("中島みゆきの生年月日は？", [
     {title:"中島みゆき",summary:"中島 みゆき（なかじま みゆき、1952年2月23日 - ）は、日本のシンガーソングライター。",source:"https://ja.wikipedia.org/wiki/中島みゆき"}
