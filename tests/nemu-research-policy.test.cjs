@@ -940,6 +940,7 @@ test("複数属性回答の監査は各属性の根拠と回答内容を個別�
  const start=html.indexOf("function assessRequestedAnswerCoverage(");
  const end=html.indexOf("\nfunction assessResponseQuality",start);
  assert.ok(start>=0&&end>start);
+ const vm=require("node:vm");
  const semantic={requestedAttribute:"birthdate",requestedAttributes:["birthdate","origin"],subject:"友近由紀子",requestedItemCount:0};
  const context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>semantic}}};
  vm.runInNewContext(html.slice(start,end)+"\nthis.check=assessRequestedAnswerCoverage;",context);
