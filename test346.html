@@ -3411,8 +3411,7 @@ async function wikidataPersonFactSearch(subject){
  const wanted=normalizePersonName(subject);
  if(!wanted)return [];
  const raw=String(subject||"").normalize("NFKC").trim();
- const queries=[...new Set([raw,raw.replace(/[\\s　]+/g,"")])].filter(Boolean);
- /* 日本語・英語の両方で検索し、ラベルだけでなく別名も取得する。 */
+ const queries=[...new Set([raw,raw.replace(/[\s　]+/g,"")])].filter(Boolean);
  const searchJobs=[];
  for(const language of ["ja","en"]){
   for(const query of queries){
@@ -3426,7 +3425,7 @@ async function wikidataPersonFactSearch(subject){
  const searches=await Promise.allSettled(searchJobs);
  const hits=searches.filter(x=>x.status==="fulfilled").flatMap(x=>x.value.search||[]);
  const uniqueHits=new Map();
- for(const hit of hits)if(hit?.id) {
+ for(const hit of hits)if(hit?.id){
   const previous=uniqueHits.get(hit.id)||{...hit,aliases:[]};
   const aliases=[...(previous.aliases||[]),...(hit.aliases||[])];
   previous.aliases=[...new Map(aliases.map(a=>[normalizePersonName(a?.value||a),a])).values()];
@@ -3448,26 +3447,28 @@ async function wikidataPersonFactSearch(subject){
   const requestedNameMatch=labels.includes(wanted)||aliases.includes(wanted)||searchAliases.includes(wanted);
   const label=entity.labels?.ja?.value||entity.labels?.en?.value||hit?.label||"";
   const description=entity.descriptions?.ja?.value||entity.descriptions?.en?.value||"";
-  const birthClaims=entity.claims?.P569||[];
-  const birthValues=birthClaims.filter(x=>x.mainsnak?.snaktype==="value").map(x=>x.mainsnak?.datavalue?.value?.time||"").filter(Boolean);
-  const parsed=birthValues.map(value=>String(value).match(/^\\+?(-?\\d{1,6})-(\\d{2})-(\\d{2})T/)).filter(Boolean);
-  const validParsed=parsed.filter(match=>{const y=Number(match[1]),m=Number(match[2]),d=Number(match[3]);const dt=new Date(Date.UTC(y,m-1,d));return y>=1800&&y<=new Date().getFullYear()&&m>=1&&m<=12&&d>=1&&dt.getUTCFullYear()===y&&dt.getUTCMonth()===m-1&&dt.getUTCDate()===d;});
+  const birthValues=(entity.claims?.P569||[]).filter(x=>x.mainsnak?.snaktype==="value").map(x=>x.mainsnak?.datavalue?.value?.time||"").filter(Boolean);
+  const parsed=birthValues.map(value=>String(value).match(/^\+?(-?\d{1,6})-(\d{2})-(\d{2})T/)).filter(Boolean);
+  const validParsed=parsed.filter(match=>{
+   const y=Number(match[1]),m=Number(match[2]),d=Number(match[3]),dt=new Date(Date.UTC(y,m-1,d));
+   return y>=1800&&y<=new Date().getFullYear()&&m>=1&&m<=12&&d>=1&&dt.getUTCFullYear()===y&&dt.getUTCMonth()===m-1&&dt.getUTCDate()===d;
+  });
   const dates=[...new Set(validParsed.map(match=>Number(match[1])+"年"+Number(match[2])+"月"+Number(match[3])+"日"))];
   const isHuman=(entity.claims?.P31||[]).some(x=>x.mainsnak?.datavalue?.value?.id==="Q5");
-  if(!requestedNameMatch||!isHuman||dates.length!==1||Number(validParsed[0][1])<1800)continue;
+  if(!requestedNameMatch||!isHuman||dates.length!==1)continue;
   const birthDate=dates[0];
   out.push({title:label,summary:description+"。生年月日："+birthDate,birthDate,source:"https://www.wikidata.org/wiki/"+id,sourceName:"Wikidata（構造化人物データ）",retrievedAt:date(),verification:"structured-entity-exact-name",entityId:id,requestedNameMatch:true,informationType:"person-birthdate",matchedLabels:labels.filter(Boolean),matchedAliases:[...aliases,...searchAliases].filter(Boolean)});
  }
  return out;
 }
 function extractBirthDateFact(value){
- const text=String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/g," ").replace(/\\s+/g," ");
+ const text=String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/g," ").replace(/\s+/g," ");
  const patterns=[
-  /(?:生年月日|誕生日)[は：:\\s]*((?:18|19|20)\\d{2})年(?:〈[^〉]+〉)?(\\d{1,2})月(\\d{1,2})日/,
-  /((?:18|19|20)\\d{2})年(?:〈[^〉]+〉)?(\\d{1,2})月(\\d{1,2})日(?:生まれ)?/,
-  /((?:18|19|20)\\d{2})年\\s*[（(][^）)]{0,16}[）)]\\s*(\\d{1,2})月(\\d{1,2})日/,
-  /(?:born|birth(?:date)?)[^A-Za-z0-9]{0,24}(January|February|March|April|May|June|July|August|September|October|November|December)\\s+(\\d{1,2}),?\\s+((?:18|19|20)\\d{2})/i,
-  /(?:born|birth(?:date)?)[^0-9]{0,24}((?:18|19|20)\\d{2})[-/](\\d{1,2})[-/](\\d{1,2})/i
+  /(?:生年月日|誕生日)[は：:\s]*((?:18|19|20)\d{2})年(?:〈[^〉]+〉)?(\d{1,2})月(\d{1,2})日/,
+  /((?:18|19|20)\d{2})年(?:〈[^〉]+〉)?(\d{1,2})月(\d{1,2})日(?:生まれ)?/,
+  /((?:18|19|20)\d{2})年\s*[（(][^）)]{0,16}[）)]\s*(\d{1,2})月(\d{1,2})日/,
+  /(?:born|birth(?:date)?)[^A-Za-z0-9]{0,24}(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+((?:18|19|20)\d{2})/i,
+  /(?:born|birth(?:date)?)[^0-9]{0,24}((?:18|19|20)\d{2})[-/](\d{1,2})[-/](\d{1,2})/i
  ];
  const months={january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,september:9,october:10,november:11,december:12};
  for(let index=0;index<patterns.length;index++){
@@ -3476,7 +3477,7 @@ function extractBirthDateFact(value){
   const mo=index===3?months[String(m[1]).toLowerCase()]:Number(m[2]);
   const d=index===3?Number(m[2]):Number(m[3]);
   const dt=new Date(Date.UTC(y,mo-1,d));
-  if(y>=1800&&y<=new Date().getFullYear()&&dt.getUTCFullYear()===y&&dt.getUTCMonth()===mo-1&&dt.getUTCDate()===d)return y+"年"+mo+"月"+d+"日";
+  if(y>=1800&&y<=new Date().getFullYear()&&mo>=1&&mo<=12&&d>=1&&dt.getUTCFullYear()===y&&dt.getUTCMonth()===mo-1&&dt.getUTCDate()===d)return y+"年"+mo+"月"+d+"日";
  }
  return "";
 }
