@@ -68,7 +68,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1075"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1076"), "TEST app version should be current");
 assert.ok(html.includes("const researchResultCache=new Map();"), "research results should use a bounded in-memory cache");
 assert.ok(html.includes("const RESEARCH_CACHE_TTL=5*60*1000;"), "research cache must have a short five-minute TTL");
 assert.ok(html.includes("function researchStaleCacheFallback(cached){"),"expired research cache should provide a controlled fallback when fresh retrieval fails");
