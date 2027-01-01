@@ -311,3 +311,18 @@ test("一般調査の資料順位は関連性に加えて出典種別と公開�
   assert.ok(context.fresh({publishedAt:new Date().toISOString()})>context.fresh({publishedAt:"2020-01-01T00:00:00Z"}));
   assert.equal(context.quality({source:"not-a-url"}),0);
 });
+
+test("複数資料の日付・数量の食い違いを検出するが正誤は断定しない",()=>{
+ const start=html.indexOf("function extractComparableResearchClaims(item){");
+ const end=html.indexOf("function researchFreshnessScore",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={URL,Date,normalizeText:value=>String(value||"").toLowerCase()};
+ vm.runInNewContext(html.slice(start,end)+";this.analyze=analyzeResearchEvidenceAgreement;",context);
+ const result=context.analyze([
+  {title:"新型装置の発売日と仕様",summary:"発売日は2026年4月3日。最大出力は120 kW。",source:"https://a.example.jp/info"},
+  {title:"新型装置の発売日と仕様",summary:"発売日は2026年5月3日。最大出力は150 kW。",source:"https://b.example.com/info"}
+ ]);
+ assert.equal(result.hasConflict,true);
+ assert.ok(result.conflicts.length>=1);
+ assert.equal(result.independentSources,2);
+});
