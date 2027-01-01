@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1077</footer>
+<footer>NEMU TEST · 3.1078</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1077";
+const VERSION="3.1078";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4910,6 +4910,11 @@ async function sendMessage(){
    if(rawResearch)reply=rawResearch;
   }
   if(isBadReply(reply))reply="ごめんね、うまく答えを作れなかったみたい。";
+
+  /* 人物の生年月日・年齢質問では、検証済みの直接回答か短い確認不能回答だけを返す。検索資料一覧へのすり替わりを防ぐ。 */
+  if(decision.research&&parseQuestionFactRequest(text)&&!(/生年月日は\d{4}年\d{1,2}月\d{1,2}日です。|は現在\d+歳です。|確認できませんでした|確認できなかった/.test(String(reply||"")))){
+   reply="対象人物の生年月日を確認できませんでした。誤った情報を避けるため、推測では回答しません。";
+  }
 
   /* 返信を確定した時点でフラグを立て、後続処理の失敗で二重返信しない */
   addMessage(reply,"bot",sources,null,text);
