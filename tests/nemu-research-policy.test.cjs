@@ -454,7 +454,7 @@ test("天気・ニュースの回答に取得元を添付する",()=>{
 test("天気の自然な言い回しも生活情報へ振り分ける",()=>{
  const start=html.indexOf("function isTravelPlanningRequest");
  const end=html.indexOf("function isExplicitNewsRequest",start);
- const vm=require("node:vm"),context={};
+ const vm=require("node:vm"),context={isExplicitNewsRequest:()=>false};
  vm.runInNewContext(html.slice(start,end)+";this.weather=isWeatherRequest;this.life=isLifeCommandRequest;",context);
  assert.equal(context.life("明日雨降る？"),true);
  assert.equal(context.life("週末は雪かな？"),true);
