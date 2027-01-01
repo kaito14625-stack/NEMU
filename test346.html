@@ -2909,7 +2909,7 @@ const LLM={
   const cognitivePlanContext=buildCognitivePlanContext(cognitivePlan);
   const responseSelfCheckContext=buildResponseSelfCheckContext(text,conversationContext.intent||{});
   const factualIntegrityContext="【事実性・根拠の最優先ルール】実在・所在地・営業状況・料金・交通・時刻・制度・ニュースなど、現実世界の事実を回答する際は、会話履歴やモデルの記憶だけを根拠に新しい事実を作らない。取得した情報と推測を明確に分け、出典・確認時点・対象地域を保持する。確認できない場合は「確認できていない」と伝え、存在しない・存在すると断定しない。ユーザーの過去の発言は事実の証拠ではなく、誤りを指摘されたら防御せず訂正し、確認済みの根拠を優先する。旅行では施設名の取り違え、同名施設、地名の混同、古い営業時間・運賃・運行時刻を特に警戒する。";
-  const system=(casual?casualSystem:factualSystem)+"\\n"+factualIntegrityContext+(specialistSkillContext?"\\n"+specialistSkillContext:"")+(livingPlanContext?"\\n"+livingPlanContext:"")+(cognitivePlanContext?"\\n"+cognitivePlanContext:"")+(cognitiveQualityContext?"\\n"+cognitiveQualityContext:"")+(feedbackLearningContext?"\\n"+feedbackLearningContext:"")+(adaptiveLearningContext?"\\n"+adaptiveLearningContext:"")+(knowledgeLedgerContext?"\\n"+knowledgeLedgerContext:"")+(responseSelfCheckContext?"\\n"+responseSelfCheckContext:"")+(engineeringContext?"\\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\\n"+engineeringContext:"")+(structuredTaskContext?"\\n"+structuredTaskContext:"");
+  const questionEvidencePolicy=semanticUnderstanding?.mustAbstainIfUnverified?"【質問単位の証拠必須ルール】この質問は外部事実の確認が必要です。取得資料に直接書かれていない事実をモデルの記憶・一般常識・推測で補ってはいけません。対象の同一性、質問された属性、資料の日付、情報源の独立性を確認してください。根拠が不十分または矛盾する場合は、確認できないと短く答えてください。資料を取得したこと自体を、質問への回答を確認できた証拠として扱わないでください。\\n":"";\n  const system=(casual?casualSystem:factualSystem)+"\\n"+factualIntegrityContext+"\\n"+questionEvidencePolicy+(specialistSkillContext?"\\n"+specialistSkillContext:"")+(livingPlanContext?"\\n"+livingPlanContext:"")+(cognitivePlanContext?"\\n"+cognitivePlanContext:"")+(cognitiveQualityContext?"\\n"+cognitiveQualityContext:"")+(feedbackLearningContext?"\\n"+feedbackLearningContext:"")+(adaptiveLearningContext?"\\n"+adaptiveLearningContext:"")+(knowledgeLedgerContext?"\\n"+knowledgeLedgerContext:"")+(responseSelfCheckContext?"\\n"+responseSelfCheckContext:"")+(engineeringContext?"\\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\\n"+engineeringContext:"")+(structuredTaskContext?"\\n"+structuredTaskContext:"");
   const messages=[
    {role:"system",content:system},
    ...recent,
@@ -4875,16 +4875,10 @@ function buildAwardResultReply(query,items){
 
 /* 調査資料を取得できたのにLLMが回答を構成できない場合、資料の内容を根拠付きで表示する。 */
 function formatResearchEvidenceFallback(query,items){
- /* 調査資料の取得内容をAIで要約・言い換え・補完せず、そのまま表示する。 */
+ /* 資料を取得できても、質問への結論を裏付ける記述を抽出できない場合は資料一覧を回答に偽装しない。 */
  const usable=(Array.isArray(items)?items:[]).filter(item=>item&&String(item.title||"").trim()&&(String(item.summary||"").trim()||String(item.title||"").trim()));
  if(!usable.length)return "";
- return usable.slice(0,8).map((item,index)=>{
-  const title=String(item.title||"");
-  const summary=String(item.summary||"");
-  const source=String(item.source||"");
-  const publishedAt=String(item.publishedAt||"");
-  return "["+(index+1)+"] "+title+(summary?"\n"+summary:"")+(publishedAt?"\n公開日："+publishedAt:"")+(source?"\n出典："+source:"");
- }).join("\n\n");
+ return "資料は取得できましたが、質問への答えを裏付ける記述を十分に確認できませんでした。推測で補わず、回答を保留します。";
 }
 
 async function sendMessage(){
