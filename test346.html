@@ -723,7 +723,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 #sendButton{font-size:0}
 #sendButton:after{content:"➤";font-size:20px;line-height:1}
  #sendButton[data-thinking="true"]:after{content:"🔳";font-size:17px;animation:nemuSendThinking 1.05s ease-in-out infinite}
-.character{z-index:4}
+/* キャラクターの重なり順は本番版の基準値を維持 */
 @media(max-width:380px){
  .voice-controls{gap:5px;padding-left:6px;padding-right:6px}
  .voice-controls button{padding:6px 8px;font-size:10px}
@@ -3026,7 +3026,8 @@ function classifyIntent(text){
  const factualQuestion=/(?:は誰|は何|はいつ|はどこ|はいくら|は何歳|は何年|は何人|の年齢|の代表曲|の出身|の本名|の経歴|の意味|の由来|の仕組み|の違い|の定義|の価格|の発売日|の結果|の記録|の所在地|の営業時間|のスペック|の性能)/.test(t)&&(/[？?]/.test(t)||/(?:教えて|知りたい|調べて|確認して)/.test(t));
  const semanticUnderstanding=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(t)||null;
  const overviewRequest=parseOverviewRequest(t);
- const travelPlanning=isTravelPlanningRequest(t);\n const factual=!!semanticUnderstanding?.requiresResearch||!!overviewRequest||isFacilityExistenceQuestion(t)||travelPlanning||freshness||isTimeSensitiveResultQuestion(t)||personFact||factualQuestion||/(調べて|検索して|確認して|出典|根拠|JIS|ISO|規格|法令|基準|メーカー仕様|カタログ|定格|許容値|について教えて|について知りたい|とは何|とは？|とは|って何|って誰|ってどんな|誰ですか|何ですか|何者|どんな人|どんなもの|どういう仕組み|なぜ起き|どうして起き|いつ生まれ|いつ起き|何年に|何世紀|何歳|何人|いくら|何円|何キロ|何kg|何メートル|どこの国|どこにある|歴史を教えて|仕組みを教えて)/.test(t);
+ const travelPlanning=isTravelPlanningRequest(t);
+ const factual=!!semanticUnderstanding?.requiresResearch||!!overviewRequest||isFacilityExistenceQuestion(t)||travelPlanning||freshness||isTimeSensitiveResultQuestion(t)||personFact||factualQuestion||/(調べて|検索して|確認して|出典|根拠|JIS|ISO|規格|法令|基準|メーカー仕様|カタログ|定格|許容値|について教えて|について知りたい|とは何|とは？|とは|って何|って誰|ってどんな|誰ですか|何ですか|何者|どんな人|どんなもの|どういう仕組み|なぜ起き|どうして起き|いつ生まれ|いつ起き|何年に|何世紀|何歳|何人|いくら|何円|何キロ|何kg|何メートル|どこの国|どこにある|歴史を教えて|仕組みを教えて)/.test(t);
  const question=/[？?]$/.test(t)||/(教えて|知りたい|どう思う|なぜ|どうして|いつ|どこ|誰|何が|何を|どれ|どっち)/.test(t);
  const inheritedResearch=followup&&!!lastResearchTopic&&/(なぜ|どうして|詳しく|もっと|その後|いつ|どこ|誰|何)/.test(t);
  let type="conversation";
@@ -5519,19 +5520,28 @@ function mascotCanRoam(){
   !document.querySelector(".panel.open");
 }
 
+function mascotVisualSize(el){
+ if(!el)return {width:0,height:0};
+ const rect=el.getBoundingClientRect?.();
+ return {
+  width:Number(rect?.width)||Number(el.offsetWidth)||145,
+  height:Number(rect?.height)||Number(el.offsetHeight)||155
+ };
+}
+function mascotPositionBounds(el,viewportWidth=window.innerWidth,viewportHeight=window.innerHeight){
+ const size=mascotVisualSize(el);
+ return {
+  maxX:Math.max(8,viewportWidth-size.width-8),
+  maxY:Math.max(80,viewportHeight-size.height-100)
+ };
+}
 function mascotSetPosition(x,y,animate=true){
  const el=$("mascot");
  if(!el)return;
-
- const margin=8;
- const maxX=Math.max(margin,window.innerWidth-el.offsetWidth- margin);
- const maxY=Math.max(80,window.innerHeight-el.offsetHeight-100);
-
- mascotX=Math.max(margin,Math.min(maxX,x));
- mascotY=Math.max(80,Math.min(maxY,y));
-
+ const bounds=mascotPositionBounds(el);
+ mascotX=Math.max(8,Math.min(bounds.maxX,x));
+ mascotY=Math.max(80,Math.min(bounds.maxY,y));
  el.classList.toggle("roaming",!!animate);
-
  el.style.left=mascotX+"px";
  el.style.top=mascotY+"px";
 }
@@ -5545,11 +5555,10 @@ function mascotScheduleRoam(delay=3500){
   const el=$("mascot");
   if(!el)return;
 
-  const maxX=Math.max(8,window.innerWidth-el.offsetWidth-8);
-  const maxY=Math.max(100,window.innerHeight-el.offsetHeight-110);
-
-  const nx=8+Math.random()*Math.max(1,maxX-8);
-  const ny=100+Math.random()*Math.max(1,maxY-100);
+  const bounds=mascotPositionBounds(el);
+  const minY=Math.min(100,bounds.maxY);
+  const nx=8+Math.random()*Math.max(1,bounds.maxX-8);
+  const ny=minY+Math.random()*Math.max(1,bounds.maxY-minY);
 
   mascotLastX=mascotX;
   mascotLastY=mascotY;
@@ -5649,9 +5658,10 @@ function setupMascot(){
  const el=$("mascot");
  if(!el)return;
 
- const startX=Math.max(8,(window.innerWidth-145)/2);
- const startY=Math.max(95,window.innerHeight*.22);
-
+ const size=mascotVisualSize(el);
+ const bounds=mascotPositionBounds(el);
+ const startX=Math.max(8,(window.innerWidth-size.width)/2);
+ const startY=Math.min(bounds.maxY,Math.max(80,window.innerHeight*.22));
  mascotSetPosition(startX,startY,false);
 
  el.addEventListener("pointerdown",mascotPointerDown);
@@ -9066,6 +9076,10 @@ function runTests(){
 
  test("キャラクター移動",()=>{
   assert(typeof mascotSetPosition==="function");
+  const fake={offsetWidth:145,offsetHeight:155,getBoundingClientRect:()=>({width:101.5,height:108.5})};
+  const bounds=mascotPositionBounds(fake,390,844);
+  assert(bounds.maxX===280.5,"縮小後の横幅で移動範囲を計算していない");
+  assert(bounds.maxY===635.5,"縮小後の高さで移動範囲を計算していない");
  });
 
  test("キャラクタードラッグ",()=>{
@@ -9683,16 +9697,7 @@ function init(){
   $("searchStatus").textContent="前回の応答は途中で中断された可能性があります。会話履歴は保存済みです。必要なら入力欄から再送してください。";
  }
 
- /* 起動時のアニメーションタイマーを停止。操作可能性を優先し、必要時のみ再開する。 */
- const mascotEl=$("mascot");
- if(mascotEl){
-  const visualWidth=145*.7;
-  const startX=Math.max(8,(window.innerWidth-visualWidth)/2);
-  const minY=Math.max(76,Math.round(window.innerHeight*.16));
-  const maxY=Math.max(minY,Math.min(window.innerHeight-145*.7-190,Math.round(window.innerHeight*.58)));
-  const startY=Math.max(minY,Math.min(maxY,Math.round(window.innerHeight*.32)));
-  mascotSetPosition(startX,startY,false);
- }
+ /* 初期位置の決定はsetupMascotに一本化し、起動時の二重配置を防ぐ。 */
  setupMascot();
 
  /* 起動時の隠し画像エンジン検証とLLM先読みを停止。
