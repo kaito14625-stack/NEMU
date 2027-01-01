@@ -20,6 +20,7 @@ on:
       - "tests/nemu-weather-location-core-v1.test.cjs"
       - "tests/nemu-living-info-core-v1.test.cjs"
       - "tests/nemu-voice-session.test.cjs"
+      - "tests/nemu-research-policy.test.cjs"
       - "tests/nemu-living-skill-catalog-v3.test.cjs"
       - "tests/nemu-living-skill-core-v3.test.cjs"
       - "tests/nemu-image-background-resume.test.cjs"
@@ -104,6 +105,9 @@ jobs:
 
       - name: Test NEMU voice session start and exit behavior
         run: node tests/nemu-voice-session.test.cjs
+
+      - name: Test NEMU research evidence policy
+        run: node tests/nemu-research-policy.test.cjs
 
       - name: Check NEMU LIVING CORE 3.0 syntax
         run: node --check nemu-living-core-v3.js
