@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1144</title>
+<title>NEMU TEST · 3.1145</title>
 <script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
@@ -869,7 +869,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1144</footer>
+<footer>NEMU TEST · 3.1145</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1530,7 +1530,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1144";
+const VERSION="3.1145";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2190,7 +2190,36 @@ function assessRequestedAnswerCoverage(query,answer,evidence){
  /* 属性が特定された調査質問では、値抽出対象外の属性も本文の直接根拠を必須にする。
     検索資料があるだけで定義・原因・仕組みなどを回答したことにしない。 */
  if(attribute!=="general"&&!candidates.length)return {ok:false,reason:"no_direct_candidate",attribute};
- if(!rules)return {ok:true,reason:candidates.length?"direct_candidate_present":"attribute_not_value_gated",attribute};
+ if(!rules){
+  if(attribute==="general"||!candidates.length)return {ok:true,reason:candidates.length?"direct_candidate_present":"attribute_not_value_gated",attribute};
+  /* 直接根拠があるだけでなく、回答に根拠の中核語句が反映されているかを確認する。
+     日本語は文字n-gram、英語・数値は単語単位で比較し、固有名・依頼定型句の一致だけでは合格させない。 */
+  const subject=String(semantic.subject||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"");
+  const stop=new Set(["これ","それ","ため","こと","もの","など","です","ます","ある","いる","する","した","して","から","まで","について","による","として","場合","また","及び","the","and","for","with","that","this","from","are","was","were"]);
+  const tokens=value=>{
+   const normalized=String(value||"").normalize("NFKC").toLowerCase();
+   const compact=normalized.replace(/[\\s　]/g,"");
+   const clean=subject?compact.split(subject).join(" "):compact;
+   const out=new Set();
+   for(const run of clean.match(/[\\u3040-\\u30ff\\u3400-\\u9fff]{2,}/g)||[]){
+    for(let n=2;n<=Math.min(4,run.length);n++)for(let i=0;i<=run.length-n;i++){
+     const token=run.slice(i,i+n);if(!stop.has(token))out.add(token);
+    }
+   }
+   for(const word of normalized.match(/[a-z0-9][a-z0-9._-]{1,}/g)||[])if(!stop.has(word))out.add(word);
+   return out;
+  };
+  const answerTokens=tokens(text);
+  const evidenceScores=candidates.map(snippet=>{
+   const evidenceTokens=tokens(snippet);
+   const meaningful=[...evidenceTokens].filter(x=>x.length>=2);
+   const matched=meaningful.filter(x=>answerTokens.has(x));
+   return {total:meaningful.length,matched:matched.length,ratio:meaningful.length?matched.length/meaningful.length:0};
+  }).sort((a,b)=>b.ratio-a.ratio||b.matched-a.matched);
+  const best=evidenceScores[0]||{total:0,matched:0,ratio:0};
+  const covered=best.matched>=2&&best.ratio>=0.12;
+  return {ok:covered,reason:covered?"evidence_concepts_present":"answer_does_not_use_evidence",attribute,matchedConcepts:best.matched,conceptCoverage:best.ratio};
+ }
  const evidenceRequired=new Set(["birthdate","age","price","release-date","specification","capacity","duration","statistics"]);
  if(!candidates.length)return {ok:!evidenceRequired.has(attribute),reason:"no_direct_candidate",attribute};
  const values=[...new Set(candidates.flatMap(s=>rules.flatMap(re=>[...s.normalize("NFKC").matchAll(re)].map(m=>m[0].replace(/\s+/g,"")))))];
