@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1113</title>
+<title>NEMU TEST · 3.1114</title>
 <script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
@@ -865,7 +865,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1113</footer>
+<footer>NEMU TEST · 3.1114</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1526,7 +1526,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1113";
+const VERSION="3.1114";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3225,7 +3225,7 @@ async function googleGeneralResearchSearch(subjectOrPlan){
  })];
  const uniquePages=new Map();
  for(const row of pageDiscoveryRows){const url=String(row.source||"");try{const u=new URL(url);if(u.protocol!=="https:"||/news\.google\.com$/i.test(u.hostname))continue;const key=u.hostname+"|"+u.pathname;if(!uniquePages.has(key))uniquePages.set(key,row);}catch(e){}}
- const pageCandidates=[...uniquePages.values()].slice(0,8);
+ const searchPageCandidates=[...uniquePages.values()].filter(row=>!String(row.searchProvider||"").includes("RSS")).slice(0,4);const rssPageCandidates=[...uniquePages.values()].filter(row=>String(row.searchProvider||"").includes("RSS")).slice(0,4);const pageCandidates=[...searchPageCandidates,...rssPageCandidates,...[...uniquePages.values()].filter(row=>!searchPageCandidates.includes(row)&&!rssPageCandidates.includes(row))].slice(0,8);
  const pageBatches=await Promise.allSettled(pageCandidates.map(row=>info.fetchPage(row.source,{timeoutMs:6500})));
  const pageRows=pageBatches.flatMap((batch,index)=>{
   if(batch.status!=="fulfilled")return [];
@@ -3241,8 +3241,8 @@ async function googleGeneralResearchSearch(subjectOrPlan){
  const merged=[...pageRows,...rssMapped],seen=new Set(),out=[];
  for(const item of merged){const key=(item.host||(()=>{try{return new URL(item.source).hostname}catch(e){return ""}})())+"|"+normalizeText(item.title);if(!item.title||seen.has(key))continue;seen.add(key);out.push(item);}
  if(!out.length){
-  const failures=searchBatches.filter(x=>x.status==="rejected").map(x=>String(x.reason?.message||x.reason));
-  lastResearchFailure={stage:"web-search",kind:searchRows.length?"page-extraction-failed":"providers-unavailable",message:failures.slice(0,3).join(" / ")||"検索結果またはページ本文を十分に取得できませんでした。",providers:["Google Search","Bing Search","DuckDuckGo Search","RSS"]};
+  const failures=[...searchBatches,...rssBatches].filter(x=>x.status==="rejected").map(x=>String(x.reason?.message||x.reason));const failedPages=pageBatches.filter(x=>x.status==="rejected").length;
+  lastResearchFailure={stage:"web-search",kind:searchRows.length||rssRows.length?"page-extraction-failed":"providers-unavailable",message:(failures.slice(0,3).join(" / ")||"検索結果またはページ本文を十分に取得できませんでした。")+(failedPages?"（記事本文取得失敗 "+failedPages+"件）":""),providers:["Google Search","Bing Search","DuckDuckGo Search","Google News RSS"]};
  }else lastResearchFailure=null;
  return out.sort((a,b)=>(Number(b.relevance)||0)-(Number(a.relevance)||0)).slice(0,18);
 }
@@ -5283,6 +5283,7 @@ async function sendMessage(){
  lastSubmittedAt=now;
 
  let assistantCommitted=false;
+ let conversationStage="初期化";
  let casualConversation=isCasualConversation(text,[]);
  let requiresExternalResearch=classifyIntent(text).research;
 
@@ -5300,6 +5301,7 @@ async function sendMessage(){
     let reply="";
   let sources=[];
   let localKnowledge=[];
+  conversationStage="質問の分類";
   const contextShare=isContextSharingStatement(text);
   const decision=contextShare?{research:false,reason:"context_sharing",intent:"context_share"}:isLifeCommandRequest(text)?{research:false,reason:"life_command",intent:"life_command"}:decideResearch(text);
   requiresExternalResearch=!!decision.research;
@@ -5358,6 +5360,7 @@ async function sendMessage(){
   }else if(engineeringCalculation){
    reply=formatEngineeringCalculationResponse(engineeringCalculation,text);
   }else if(decision.research){
+   conversationStage="公開情報の検索";
    sources=await research(resolveFollowup(text));
   }else if(!contextShare){
    localKnowledge=findKnowledge(text);
@@ -5404,6 +5407,7 @@ async function sendMessage(){
   /* Groq未設定・失敗・無料枠超過時は、既存の1.7BローカルLLMへ戻す */
   /* 人物属性質問の未検証回答は、上流で保留済み。 */
 
+  conversationStage="回答文の生成";
   if(!reply&&!llmReady){
    $("searchStatus").textContent=getGroqWorkerUrl()?"サーバーAIを利用できないため、端末内1.7Bモデルへ切り替えています…":"端末内の1.7B会話モデルを準備しています…";
    const ready=await LLM.load();
@@ -5467,6 +5471,7 @@ async function sendMessage(){
   }
 
   extractLearningCandidates(text);
+  conversationStage="会話履歴の保存";
   const conversationSaved=Core.persist();
   if(conversationSaved){try{localStorage.removeItem(PENDING_TURN_KEY)}catch(storageError){console.warn("Pending turn cleanup failed",storageError)}}
   else console.warn("Conversation persistence incomplete; recovery marker retained");
@@ -5476,16 +5481,19 @@ async function sendMessage(){
   speakAssistantReply(reply);
 
  }catch(e){
-  console.error("Conversation error",e);
+  console.error("Conversation error at "+conversationStage,e);
 
   /* 送信に失敗した文章を復元。送信中に入力された新しい文章は保持する */
   try{restoreFailedDraft($("input"),text)}catch(draftError){console.error("Draft restore failed",draftError)}
 
   /* 返信をすでに表示済みなら、エラー用の返信を追加しない */
   if(!assistantCommitted){
-   const fallback=directConversationReply(text)||directMemoryCommand(text)||directEmpathyReply(text)||recoverableTaskReply(text)||(!requiresExternalResearch
+   const evidenceFallback=requiresExternalResearch&&Array.isArray(sources)&&sources.length?formatResearchEvidenceFallback(text,sources):"";
+   const failureDetail=lastResearchFailure?.message?String(lastResearchFailure.message).slice(0,260):"";
+   const fallback=directConversationReply(text)||directMemoryCommand(text)||directEmpathyReply(text)||recoverableTaskReply(text)||evidenceFallback||(!requiresExternalResearch
     ?(localReply(text)||"うん、聞いているよ。もう少し話してくれる？")
-    :"ごめんね。検索サービスまたは情報取得処理で問題が発生し、回答を裏付ける資料を確認できなかったよ。未確認の内容は推測で答えないね。");
+    :"ごめんね。"+(conversationStage==="回答文の生成"&&sources.length?"資料は取得できたけれど、回答文の生成でエラーが発生したよ。出典の内容を確認して再試行してね。":"検索・情報取得の段階（"+conversationStage+"）でエラーが発生したよ。")+(failureDetail?" 詳細："+failureDetail:"")+" 未確認の内容は推測で答えないね。");
+   $("searchStatus").textContent="処理エラー："+conversationStage;
    addMessage(fallback,"bot");
    speakAssistantReply(fallback);
    history.push({role:"bot",text:fallback,prompt:text,date:date()});
