@@ -4559,18 +4559,39 @@ function buildAwardResultReply(query,items){
 
 /* 調査資料を取得できたのにLLMが回答を構成できない場合、資料の内容を根拠付きで表示する。 */
 function formatResearchEvidenceFallback(query,items){
- const usable=(Array.isArray(items)?items:[]).filter(item=>item&&String(item.title||"").trim()&&(String(item.summary||"").trim()||String(item.source||"").trim())).slice(0,4);
+ const q=String(query||"").normalize("NFKC").trim();
+ const usable=(Array.isArray(items)?items:[]).filter(item=>item&&String(item.title||"").trim()&&(String(item.summary||"").trim()||String(item.title||"").trim()));
  if(!usable.length)return "";
- const lines=["質問："+String(query||"").trim(),"確認できた資料："];
+ const terms=[...new Set((q.match(/[一-龠々ぁ-んァ-ヶA-Za-z0-9]{2,}/g)||[]).map(x=>x.toLowerCase()).filter(x=>!["について","教えて","知りたい","ですか","とは","何ですか","ください"].includes(x)))];
+ const candidates=[];
  for(const item of usable){
-  lines.push("・"+String(item.title||"資料").trim());
-  if(item.summary)lines.push(String(item.summary).trim().slice(0,850));
-  if(item.publishedAt)lines.push("公開日："+String(item.publishedAt));
-  if(item.sourceName)lines.push("情報源："+String(item.sourceName));
-  if(item.source)lines.push("出典："+String(item.source));
+  const title=String(item.title||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
+  const summary=String(item.summary||"").replace(/<[^>]*>/g," ").replace(/&(?:nbsp|amp|quot|#39);/g," ").replace(/\s+/g," ").trim();
+  const combined=(title+"。"+summary).replace(/([。！？])\s*/g,"$1\n");
+  for(const raw of combined.split(/\n/)){
+   const sentence=raw.trim().replace(/^[・\-|：:\s]+/,"");
+   if(sentence.length<12||sentence.length>220)continue;
+   if(/^(関連記事|続きを読む|広告|提供|出典|この記事|ニュース|写真)/.test(sentence))continue;
+   let score=0;
+   for(const term of terms)if(sentence.toLowerCase().includes(term))score+=3;
+   if(/大賞|受賞|発表|決定|年齢|生年月日|結果|公式/.test(sentence))score+=2;
+   if(title&&sentence===title)score+=1;
+   candidates.push({sentence,score,publishedAt:String(item.publishedAt||""),source:String(item.source||""),host:(()=>{try{return new URL(item.source).hostname}catch(e){return ""}})()});
+  }
  }
- lines.push("資料の記載から直接確認できる範囲を示しています。資料間で結論が一致しない場合や、答えを裏付ける記述がない場合は断定しません。");
- return lines.join("\n");
+ candidates.sort((a,b)=>b.score-a.score);
+ const chosen=[],hosts=new Set(),seen=new Set();
+ for(const item of candidates){
+  const key=item.sentence.replace(/[ 　]/g,"");
+  if(seen.has(key))continue;
+  if(item.host&&hosts.has(item.host))continue;
+  seen.add(key);if(item.host)hosts.add(item.host);chosen.push(item);
+  if(chosen.length>=2)break;
+ }
+ if(!chosen.length)return "";
+ const answer=chosen.map(x=>x.sentence).join("\n");
+ /* 回答本文は質問に関係する要点だけ。資料一覧や長い抜粋は表示しない。 */
+ return answer.length>300?answer.slice(0,297)+"…":answer;
 }
 
 async function sendMessage(){
