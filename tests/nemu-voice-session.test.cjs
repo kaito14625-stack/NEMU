@@ -190,3 +190,14 @@ test("確定した音声はonendの有無に依存せずトーク送信へ反映
  assert.match(result,/scheduleVoiceTranscriptCommit\(finalTranscript\)/);
  assert.doesNotMatch(result,/input\.value=finalTranscript/);
 });
+
+test("音声会話中の回答はvoiceOnの一時的な不整合に関係なく必ず読み上げ経路へ渡す",()=>{
+ const helper=html.slice(html.indexOf("function speakAssistantReply(reply){"),html.indexOf("/* =========================================\\n   SPEECH RECOGNITION",html.indexOf("function speakAssistantReply(reply){")));
+ const send=html.slice(html.indexOf("function sendMessage()"),html.indexOf("CHARACTER / EMOTION"));
+ assert.match(helper,/voiceConversationMode&&voiceSessionActive/);
+ assert.match(helper,/voiceOn=true/);
+ assert.match(helper,/speak\(message\)/);
+ assert.match(send,/speakAssistantReply\(reply\)/);
+ assert.doesNotMatch(send,/if\(voiceOn\)speak\(reply\)/);
+ assert.match(send,/speakAssistantReply\(fallback\)/);
+});
