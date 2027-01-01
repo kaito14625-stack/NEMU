@@ -251,6 +251,6 @@ test("英語Wikipediaで同名完全一致した人物記事も生年月日の�
   const start=html.indexOf("function buildQuestionFocusedFactReply(query,items){");
   const end=html.indexOf("/* 質問の要求",start);
   const code=html.slice(start,end);
-  assert.ok(code.includes("host===\\"ja.wikipedia.org\\"||host===\\"en.wikipedia.org\\""));
+  assert.ok(code.includes('host==="ja.wikipedia.org"||host==="en.wikipedia.org"'));
   assert.match(code,/const exactTitle=normalizeText\\(item\\.title\\|\\|""\\)===subject/);
 });
