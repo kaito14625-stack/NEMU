@@ -723,3 +723,26 @@ test("英語の質問対象名は空白を正規化して資料本文と照合�
  ],"Open AI speed?");
  assert.equal(result.hasConflict,true);
 });
+
+test("複数文に分散した対象・属性・数値を一つの根拠単位として抽出する",()=>{
+ const start=html.indexOf("function extractRelevantEvidencePassages(query,items,limit=10){");
+ const end=html.indexOf("\nfunction parseQuestionFactRequest",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"製品A",requestedAttribute:"price"})}},normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase(),researchTitleScore:()=>0,URL};
+ vm.runInNewContext(html.slice(start,end)+";this.extract=extractRelevantEvidencePassages;",context);
+ const result=context.extract("製品Aの価格はいくら？",[
+  {title:"製品Aの仕様",source:"https://example.com/a",sourceName:"Example",summary:"製品Aの価格について説明します。標準モデルは税込1,200円です。"}
+ ],8);
+ assert.ok(result.some(x=>x.snippet.includes("税込1,200円")&&x.snippet.includes("価格")),"前文の属性と後続文の価格を結合して抽出する");
+});
+
+test("三文にまたがる主語・属性・値の連鎖を保持する",()=>{
+ const start=html.indexOf("function extractRelevantEvidencePassages(query,items,limit=10){");
+ const end=html.indexOf("\nfunction parseQuestionFactRequest",start);
+ const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"製品A",requestedAttribute:"price"})}},normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase(),researchTitleScore:()=>0,URL};
+ vm.runInNewContext(html.slice(start,end)+";this.extract=extractRelevantEvidencePassages;",context);
+ const result=context.extract("製品Aの価格はいくら？",[
+  {title:"製品A概要",source:"https://example.com/a",sourceName:"Example",summary:"製品Aを紹介します。価格体系は標準モデルに適用されます。税込1,200円で販売されています。"}
+ ],8);
+ assert.ok(result.some(x=>x.snippet.includes("製品A")&&x.snippet.includes("標準モデル")&&x.snippet.includes("1,200円")),"三文に分散した証拠を保持する");
+});
