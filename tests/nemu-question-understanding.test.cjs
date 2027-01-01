@@ -41,3 +41,14 @@ test("依頼された文章変換や計算を事実検索と混同しない",()=
   assert.equal(api.analyze(q).requiresResearch,false,q);
  }
 });
+
+
+test("質問の要求形式に応じて回答形態を分類する",()=>{
+ assert.equal(api.analyze("友近由紀子の生年月日は？").answerShape,"direct-fact");
+ assert.equal(api.analyze("日本の観光地を5つ挙げて").answerShape,"list");
+ assert.equal(api.analyze("AとBの違いを比較して").answerShape,"comparison");
+ assert.equal(api.analyze("ベアリング交換の手順を教えて").answerShape,"steps");
+ assert.equal(api.analyze("エレベーターの仕組みについて説明して").answerShape,"explanation");
+ assert.match(html,/answerShapeInstruction/);
+ assert.match(html,/全質問に同じ見出し構成を強制しない/);
+});
