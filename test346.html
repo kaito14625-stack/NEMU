@@ -2855,8 +2855,8 @@ const LLM={
    :"\n【質問属性の直接根拠】該当する本文記述を抽出できていない。資料の見出しだけから値を推測しない。";
   const evidenceAgreement=analyzeResearchEvidenceAgreement(sources);
   const evidenceAgreementContext=evidenceAgreement.hasConflict
-   ?"\\n【複数資料の不一致検出】同一論点について独立した出典間で日付または数値の不一致候補を検出しました。正誤は自動判定できません。矛盾する値を両方示し、結論を一方に断定しないでください。\n"+evidenceAgreement.conflicts.slice(0,6).map((x,i)=>"不一致"+(i+1)+"："+x.type+"／"+x.title+"："+x.valuesA.join("・")+"（"+x.source+"） 対 "+x.valuesB.join("・")+"（"+x.otherSource+"）").join("\\n")
-   :"\\n【複数資料の照合】検出可能な日付・数量の明確な不一致はありません。ただし、不一致がないこと自体は正しさの証明ではありません。";
+   ?"\n【複数資料の不一致検出】同一論点について独立した出典間で日付または数値の不一致候補を検出しました。正誤は自動判定できません。矛盾する値を両方示し、結論を一方に断定しないでください。\n"+evidenceAgreement.conflicts.slice(0,6).map((x,i)=>"不一致"+(i+1)+"："+x.type+"／"+x.title+"："+x.valuesA.join("・")+"（"+x.source+"） 対 "+x.valuesB.join("・")+"（"+x.otherSource+"）").join("\n")
+   :"\n【複数資料の照合】検出可能な日付・数量の明確な不一致はありません。ただし、不一致がないこと自体は正しさの証明ではありません。";
   const sourceContext=sources.slice(0,6).map((item,i)=>{
    const freshness=knowledgeFreshnessLabel(item,text);
    const verification=knowledgeVerificationLabel(item);
