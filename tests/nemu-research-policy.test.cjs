@@ -284,6 +284,20 @@ test("文章変換・計算・感想は外部事実検索へ誤分類しない",
   assert.ok(questionUnderstanding.selfTest().every(x => x.ok));
 });
 
+test("質問属性に対応する本文証拠だけを出典付きで抽出し、見出しだけの一致を除外する",()=>{
+ const start=html.indexOf("function extractRequestedAttributeEvidence");
+ const end=html.indexOf("function parseQuestionFactRequest",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({requestedAttribute:"price",subject:"製品A"})}},researchTitleScore:()=>.8,normalizeText:value=>String(value||"").toLowerCase(),researchPublisherIdentity:item=>new URL(item.source).hostname};
+ vm.runInNewContext(html.slice(start,end)+";this.extract=extractRequestedAttributeEvidence;",context);
+ const found=context.extract("製品Aの価格はいくら？",[
+  {title:"製品A 価格と仕様",summary:"製品Aの価格は税込12,000円です。",source:"https://maker.example/product-a"},
+  {title:"製品A 価格",summary:"製品Aの紹介ページです。",source:"https://other.example/product-a"}
+ ]);
+ assert.equal(found.length,1);
+ assert.match(found[0].snippet,/12,000円/);
+ assert.equal(found[0].source,"https://maker.example/product-a");
+});
 test("人物の生年月日抽出は日本語・英語の公開プロフィール表記に対応する", () => {
   const start=html.indexOf("function extractBirthDateFact(value){");
   const end=html.indexOf("async function wikiSummary(title){",start);
