@@ -913,3 +913,16 @@ test("複数要求の回答指示は生成プロンプトに渡される",()=>{
  assert.match(html,/質問に含まれる要求項目をすべて回答する/);
  assert.match(html,/multiPartInstruction/);
 });
+
+test("専門計算エンジンは設計会話エンジンより優先される",()=>{
+ const source=sendMessage.toString();
+ assert.ok(source.indexOf("const engineeringCalculation=")<source.indexOf("const designOSConversation="),"専門計算の判定が設計会話より後になっている");
+ assert.ok(source.indexOf("}else if(engineeringCalculation)")<source.indexOf("}else if(designOSConversation)"),"回答分岐で設計会話が計算結果を横取りできる");
+ assert.match(source,/formatEngineeringCalculationResponse\(engineeringCalculation,text\)/);
+});
+test("専門計算の回答は調査用の複数要求プロンプトから独立している",()=>{
+ const source=LLM.reply.toString();
+ assert.match(source,/autoEngineeringCalculation=precomputedCalculation!==undefined\?precomputedCalculation:tryAutoEngineeringCalculation\(text\)/);
+ assert.match(source,/端末内の数値計算エンジンによる結果/);
+ assert.match(source,/if\(!sources\.length\)return assessResponseQuality/);
+});
