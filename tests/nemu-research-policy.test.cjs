@@ -49,7 +49,7 @@ test("概要調査の対象・表現が変わっても同じ汎用検索計画�
   const parserEnd=html.indexOf("\nfunction parseQuestionFactRequest",parserStart);
   assert.ok(start>=0&&end>start&&parserStart>=0&&parserEnd>parserStart);
   const vm=require("node:vm"),context={};
-  vm.runInNewContext(html.slice(start,end)+"\n"+html.slice(parserStart,parserEnd)+"\nthis.parse=parseOverviewRequest;this.plan=buildGeneralResearchQueryPlan;",context);
+  vm.runInNewContext("const window={NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>null}};"+html.slice(start,end)+"\n"+html.slice(parserStart,parserEnd)+"\nthis.parse=parseOverviewRequest;this.plan=buildGeneralResearchQueryPlan;",context);
   const examples=[
     ["フジテックについて教えてください","フジテック"],
     ["量子コンピューターについて詳しく説明してください","量子コンピューター"],
