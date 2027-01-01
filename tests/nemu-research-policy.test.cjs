@@ -567,3 +567,18 @@ test("同一発行元の複数URLは独立した裏付けとして数えない",
  assert.equal(rows[0].independentPublisherCount,1);
  assert.equal(rows[0].corroborationCount,1);
 });
+
+test("検索資料の鮮度評価は情報種別に応じて時間軸を変える",()=>{
+ const start=html.indexOf("function researchFreshnessScore(item,now=Date.now()){");
+ const end=html.indexOf("\nfunction buildGeneralResearchQueryPlan",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={};
+ vm.runInNewContext(html.slice(start,end)+";this.score=researchFreshnessScore;",context);
+ const now=Date.parse("2027-01-01T00:00:00Z");
+ const recentNews=context.score({publishedAt:"2026-12-20T00:00:00Z",informationType:"news-search-result"},now);
+ const oldNews=context.score({publishedAt:"2026-09-01T00:00:00Z",informationType:"news-search-result"},now);
+ const oldScholarly=context.score({publishedAt:"2024-01-01T00:00:00Z",informationType:"scholarly-abstract"},now);
+ assert.ok(recentNews>oldNews);
+ assert.ok(oldScholarly>oldNews);
+ assert.equal(context.score({informationType:"general-web-search"},now),0);
+});
