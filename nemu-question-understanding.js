@@ -37,6 +37,14 @@
   ];
   return rules.find(([,re])=>re.test(q))?.[0]||"general";
  }
+ function extractRequestedAspects(input){
+  const q=norm(input);
+  const rules=[["birthdate",/生年月日|誕生日|いつ生まれ/],["age",/年齢|何歳/],["origin",/出身地|出身は|どこの出身/],["career",/経歴|職歴|キャリア/],["affiliation",/所属|勤務先|在籍/],["location",/所在地|住所|どこにある/],["price",/価格|値段|料金|いくら|何円/],["release-date",/発売日|公開日|リリース日/],["specification",/仕様|スペック|定格/],["performance",/性能|能力|処理速度/],["capacity",/容量|定員|収容人数|最大荷重/],["safety",/安全性|危険性|リスク/],["material",/材質|材料|素材/],["author",/作者|著者|作詞|作曲/],["award",/受賞|賞を取|優勝/],["definition",/定義|とは何|って何/],["meaning",/意味|どういう意味/],["cause",/原因|理由|なぜ|どうして/],["mechanism",/仕組み|原理|どう動く/],["history",/歴史|沿革/],["result",/結果|成績|記録/],["standard",/規格|法令|基準/],["hours",/営業時間|何時から|何時まで/],["statistics",/統計|割合|確率|何人|何件|何％/],["comparison",/違い|比較|どちら|どっち/],["method",/方法|手順|やり方|どうすれば/]];
+  const attributes=rules.filter(([,re])=>re.test(q)).map(([name])=>name);
+  const parts=q.split(/(?:[。！？?;；\n]+|、(?:また|さらに|加えて)|(?:また|さらに|加えて|それと))/).map(x=>x.trim()).filter(x=>x.length>=3);
+  const actionable=parts.filter(x=>/(?:教えて|説明|解説|調べ|確認|比較|まとめ|知りたい|何|誰|いつ|どこ|いくら|なぜ|どう|方法|手順|生年月日|年齢|価格|性能|仕組み|原因|理由|出身|経歴|所在地|仕様|違い)/.test(x));
+  return {attributes:[...new Set(attributes)],parts:actionable.length>1?actionable.slice(0,6):[]};
+ }
  function analyze(input){
   const raw=norm(input),lower=raw.toLowerCase();
   if(!raw)return {speechAct:"empty",mode:"conversation",requiresResearch:false,subject:"",confidence:1,cues:[],answerShape:"conversational",evidencePolicy:"none"};
@@ -87,6 +95,7 @@
   else if(interrogative)speechAct="question";
   const subject=extractSubject(raw);
   const requestedAttribute=classifyRequestedAttribute(raw);
+  const requestedAspects=extractRequestedAspects(raw);
   if(factRequest)cues.push("fact-request");
   if(freshness)cues.push("freshness");
   if(explicitSearch)cues.push("explicit-search");
@@ -99,7 +108,7 @@
   const mode=factRequest?"research":creative?"creative":task||procedural?"task":opinion?"opinion":emotional?"support":"conversation";
   const answerShape=listingRequest?"list":compare?"comparison":procedural?"steps":/(?:何歳|生年月日|誕生日|いつ|何年|いくら|何人|どこ|\b(?:what|when|where|who|how much|how many)\b)/i.test(raw)?"direct-fact":task?"deliverable":explanatory?"explanation":"conversational";
   return {
-   speechAct,mode,requiresResearch:!!factRequest,subject,requestedAttribute,
+   speechAct,mode,requiresResearch:!!factRequest,subject,requestedAttribute,requestedAttributes:requestedAspects.attributes,requestedParts:requestedAspects.parts,
    freshness:!!freshness,interrogative:!!interrogative,requestVerb:!!requestVerb,
    comparison:!!compare,procedural:!!procedural,creative:!!creative,
    emotional:!!emotional,subjective:!!opinion||!!emotional,
@@ -139,5 +148,5 @@
   ];
   return cases.map(([q,expected,subject])=>{const x=analyze(q);return {query:q,ok:x.requiresResearch===expected&&(!subject||x.subject===subject),actual:x.requiresResearch,subject:x.subject};});
  }
- return {version:"1.1.9",analyze,extractSubject,selfTest};
+ return {version:"1.2.0",analyze,extractSubject,selfTest};
 });
