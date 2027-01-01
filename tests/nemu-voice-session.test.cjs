@@ -92,7 +92,7 @@ test("音声会話中の確定音声はトーク入力欄へ即時反映する",
   assert.match(commit, /resizeChatInput\(\)/);
   assert.match(commit, /setTimeout\(\(\)=>/);
   assert.match(commit, /sendMessage\(\)/);
-  assert.match(commit, /pendingVoiceTranscript=value/);
+  assert.match(commit, /pendingVoiceTranscriptQueue\.push\(value\)/);
 });
 
 
@@ -115,7 +115,7 @@ test("返答生成中に受け取った音声発話は送信完了後にキュ�
   assert.match(commit, /pendingVoiceTranscriptQueue\.includes\(value\)/);
   assert.match(send, /pendingVoiceTranscriptQueue\.length&&voiceConversationMode&&voiceSessionActive/);
   assert.match(send, /pendingVoiceTranscriptQueue\.shift\(\)/);
-  assert.match(send, /pendingVoiceTranscriptQueue\.length>=8/);
+  assert.match(commit, /pendingVoiceTranscriptQueue\.length>=8/);
   assert.match(send, /sendMessage\(\)/);
 });
 
@@ -183,7 +183,7 @@ test("確定した音声はonendの有無に依存せずトーク送信へ反映
  assert.match(commit,/input\.value=value/);
  assert.match(commit,/setTimeout\(\(\)=>/);
  assert.match(commit,/sendMessage\(\)/);
- assert.match(commit,/pendingVoiceTranscript=value/);
+ assert.match(commit,/pendingVoiceTranscriptQueue\.push\(value\)/);
  assert.match(commit,/lastVoiceTranscriptCommitAt/);
  const mic=html.slice(html.indexOf("function setupMic(){"),html.indexOf("DIARY \/ TASKS"));
  const result=mic.slice(mic.indexOf("recognition.onresult=e=>"),mic.indexOf("recognition.onerror=e=>"));
