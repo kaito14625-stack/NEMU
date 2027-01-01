@@ -95,6 +95,10 @@ test("人物属性質問は対象人物と要求項目だけを回答する", ()
     {title:"中島みゆき",summary:"中島 みゆき（なかじま みゆき、1952年2月23日 - ）は、日本のシンガーソングライター。",source:"https://ja.wikipedia.org/wiki/中島みゆき"}
   ]);
   assert.equal(directWikipedia, "中島みゆきの生年月日は1952年2月23日です。", "an exact person article should answer the requested fact directly");
+  const spacedNameAnswer = context.answer("中島 みゆきさんの生年月日は？", [
+    {title:"中島みゆき",summary:"中島みゆき（1952年2月23日生まれ）。",source:"https://ja.wikipedia.org/wiki/中島みゆき"}
+  ]);
+  assert.equal(spacedNameAnswer, "中島 みゆきの生年月日は1952年2月23日です。", "spacing and honorific variants should resolve to the same person");
   const directStructured = context.answer("中島みゆきの生年月日は？", [
     {title:"中島みゆき",summary:"シンガーソングライター。生年月日：1952年2月23日",source:"https://www.wikidata.org/wiki/Q193595",verification:"structured-entity-exact-label",entityId:"Q193595"}
   ]);
