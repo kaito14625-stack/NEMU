@@ -86,8 +86,10 @@ assert.ok(html.includes('wikiSummaryLanguage(x.title,"en")'), "English encyclope
 assert.ok(html.includes("englishWikiBatches"), "general research should merge English encyclopedia evidence");
 assert.ok(html.includes("const researchResultCache=new Map();"), "research results should use a bounded in-memory cache");
 assert.ok(html.includes("const RESEARCH_CACHE_TTL=5*60*1000;"), "research cache must have a short five-minute TTL");
-assert.ok(html.includes('setThinking(true);\\n updateAIHealthStrip();'),"thinking state must start immediately after a send");
-assert.ok(html.includes('await new Promise(resolve=>{\\n   if(typeof requestAnimationFrame==="function")'),"send flow must yield a frame so the thinking indicator is painted before heavy work");
+assert.ok(html.includes('setThinking(true);
+ updateAIHealthStrip();'),"thinking state must start immediately after a send");
+assert.ok(html.includes('await new Promise(resolve=>{
+   if(typeof requestAnimationFrame==="function")'),"send flow must yield a frame so the thinking indicator is painted before heavy work");
 assert.ok(html.includes('chat.setAttribute("aria-busy",thinking?"true":"false")'),"chat region must expose its active thinking state");
 assert.ok(html.includes("function researchStaleCacheFallback(cached){"),"expired research cache should provide a controlled fallback when fresh retrieval fails");
 const currentRouteStart=html.indexOf("function isTimeSensitiveResultQuestion(value){");
@@ -242,7 +244,8 @@ assert.ok(html.includes("newsRegion"));
 assert.ok(html.includes("weatherCountryCode"));
 assert.ok(html.includes("timeout:30000"));
 assert.ok(html.includes("weatherCurrentLocationButton"));
-assert.ok(html.includes('return lines.join("\\n")'), "weather reply should use compact line breaks");
+assert.ok(html.includes('return lines.join("
+")'), "weather reply should use compact line breaks");
 assert.ok(html.includes('locationLabel=result.requestedPlace==="現在地"?"現在地"'), "current location label should be concise");
 assert.ok(!html.includes('info.fetchBriefing({region:q,limit:6'), "generic fact research must not mix in unrelated news feeds");
 assert.ok(html.includes("if(!reply&&decision.research&&!sources.length)"), "unverified factual questions must not be answered from model memory alone");
@@ -639,7 +642,8 @@ const ddgHtml = '<a class="result__a" href="https://duckduckgo.com/l/?uddg=https
 const ddgRows = info.parseSearchResults(ddgHtml,"DuckDuckGo Search",10);
 assert.equal(ddgRows.length,1);
 assert.equal(ddgRows[0].source,"https://example.com/about");
-const markdownRows=info.parseSearchResults("[Example Topic](https://example.com/topic)\\n[Another useful result](https://another.example/page)","Google Search",10);
+const markdownRows=info.parseSearchResults("[Example Topic](https://example.com/topic)
+[Another useful result](https://another.example/page)","Google Search",10);
 assert.equal(markdownRows.length,2);
 assert.equal(markdownRows[0].source,"https://example.com/topic");
 const jinaRows=info.parseJinaSearchResults("Title: Official profile\nURL Source: https://example.org/profile\nMarkdown Content: Official biography and details.\n\nTitle: Research page\nURL Source: https://research.example/paper\nMarkdown Content: Abstract and findings.",10);
