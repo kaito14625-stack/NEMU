@@ -537,7 +537,7 @@ test("根拠文の順位付けは質問の要求属性も反映する",()=>{
 
 test("複数サイトに転載された同一根拠文は重複表示せず出典数を保持する",()=>{
  const start=html.indexOf("function extractRelevantEvidencePassages(query,items,limit=10){");
- const end=html.indexOf("\\nfunction parseQuestionFactRequest",start);
+ const end=html.indexOf("\nfunction parseQuestionFactRequest",start);
  assert.ok(start>=0&&end>start);
  const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"量子コンピューター"})}},researchTitleScore:()=>0,normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"")};
  vm.runInNewContext(html.slice(start,end)+";this.extract=extractRelevantEvidencePassages;",context);
