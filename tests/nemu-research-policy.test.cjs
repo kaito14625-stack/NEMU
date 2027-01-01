@@ -1024,7 +1024,7 @@ test("複数属性人物検索は属性別Google検索語でリンク先ペー�
  assert.match(search,/requestedSubjectMatch/);
  const research=html.slice(html.indexOf("async function researchUncached"),html.indexOf("function research(query)"));
  assert.match(research,/!compoundPersonRequest/);
- assert.match(research,/subject:focusedFact\.subject,attributes:\[focusedFact\.fact\]/);
+ assert.match(research,/personAttributeRequest=compoundPersonRequest\|\|/);
  assert.match(research,/lastResearchFailure=\{stage:"person-search"/);
  assert.match(research,/googlePersonFactResearchSearch\(personAttributeRequest\.subject,personAttributeRequest\.attributes\)/);
  assert.match(research,/buildPersonAttributeFactReply\(query,personSources,personAttributeRequest\)/);
