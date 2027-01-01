@@ -5786,6 +5786,16 @@ function formatResearchEvidenceFallback(query,items){
     本文に質問へ直接答える一節がある場合だけ、最も関連する一節を結論形式で提示する。 */
  const usable=(Array.isArray(items)?items:[]).filter(item=>item&&String(item.title||"").trim()&&String(item.summary||"").trim()&&item.verification!=="search-snippet-only"&&item.informationType!=="search-result-snippet");
  if(!usable.length)return "検索候補は取得しましたが、確認できるページ本文がありませんでした。質問への結論は未確認です。検索結果の抜粋だけからは断定しません。";
+ const agreement=typeof analyzeResearchEvidenceAgreement==="function"?analyzeResearchEvidenceAgreement(usable,query):{hasConflict:false,conflicts:[]};
+ if(agreement.hasConflict){
+  const details=(agreement.conflicts||[]).slice(0,4).map(conflict=>
+   (conflict.type==="date"?"日付":"数値")+(conflict.attribute?"（"+conflict.attribute+"）":"")+"："+
+   String(conflict.title||"資料A")+"は"+(conflict.valuesA||[]).join(" / ")+"、"+
+   String(conflict.otherTitle||"資料B")+"は"+(conflict.valuesB||[]).join(" / ")
+  );
+  return "複数の資料で日付または数値が一致しないため、結論を一つに断定しません。\\n\\n【確認された不一致】\\n"+details.join("\\n")+
+   "\\n\\n資料間の定義・対象時点・条件の違いを確認する必要があります。各資料を照合してから判断してください。";
+ }
  const passages=extractRelevantEvidencePassages(query,usable,12);
  /* 人物の直接事実（生年月日・年齢）では、関連語だけの一致を回答根拠にしない。
     対象名と質問属性の両方が本文中で確認できない場合は回答を保留する。 */
