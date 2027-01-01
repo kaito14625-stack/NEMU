@@ -5196,11 +5196,16 @@ function extractRequestedAttributeEvidence(query,items){
   const title=String(item?.title||"");
   const body=String(item?.summary||"").replace(/<[^>]*>/g," ").replace(/&nbsp;/g," ").replace(/\s+/g," ").trim();
   if(!body)continue;
-  const titleScore=researchTitleScore(subject,title,body);
+  /* 検索結果の短い抜粋は候補発見用。質問属性を直接裏付ける本文証拠にはしない。 */
+  if(item?.verification==="search-snippet-only"||item?.informationType==="search-result-snippet")continue;
   const subjectNorm=subject.toLowerCase().replace(/[\s　]/g,"");
   const bodyNorm=body.toLowerCase().replace(/[\s　]/g,"");
-  const identityMatch=!subjectNorm||bodyNorm.includes(subjectNorm)||normalizeText(title).includes(normalizeText(subject));
-  if(!identityMatch&&titleScore<.42)continue;
+  const normalizedSubject=normalizeText(subject);
+  const normalizedTitle=normalizeText(title);
+  const structuredExact=(item?.verification==="structured-entity-exact-label"||item?.verification==="structured-entity-exact-name")&&item?.requestedNameMatch===true;
+  const identityMatch=!subjectNorm||bodyNorm.includes(subjectNorm)||!!normalizedSubject&&normalizedTitle.includes(normalizedSubject)||structuredExact;
+  /* 類似タイトル・関連語だけの一致は、直接証拠の候補から除外する。 */
+  if(!identityMatch)continue;
   for(const re of patterns){
    const match=body.match(re);if(!match)continue;
    const sentence=match[0].trim().slice(0,180);
