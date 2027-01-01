@@ -100,8 +100,8 @@ test("回答を裏付けられない検索資料を回答のように羅列せ�
   const end = html.indexOf("\n}\n\nasync function sendMessage()", start);
   assert.ok(extractStart>=0&&extractEnd>extractStart&&start>=0&&end>start);
   const vm = require("node:vm");
-  const context = { URL,window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"2026年流行語大賞"})}},researchTitleScore:()=>0,normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"") };
-  vm.runInNewContext(html.slice(extractStart,extractEnd)+"\\n"+html.slice(start,end+2)+";this.summarize=formatResearchEvidenceFallback;", context);
+  const context = { URL,window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"2026年流行語大賞"})}},researchTitleScore:()=>0,normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[\s　]/g,"") };
+  vm.runInNewContext(html.slice(extractStart,extractEnd)+"\n"+html.slice(start,end+2)+";this.summarize=formatResearchEvidenceFallback;", context);
   const result = context.summarize("2026年の流行語大賞は？", [
     {title:"2026年新語・流行語大賞 候補発表",summary:"候補語の一覧を紹介します。",source:"https://news.example.jp/a"}
   ]);
@@ -486,9 +486,9 @@ test("根拠抽出は質問の依頼定型句を除き、対象・属性に関�
 
 test("生成失敗時の根拠提示は意味ベースで関連箇所を抽出し、無関係資料を回答扱いしない", () => {
   const extractStart=html.indexOf("function extractRelevantEvidencePassages(query,items,limit=10){");
-  const extractEnd=html.indexOf("\\nfunction parseQuestionFactRequest",extractStart);
+  const extractEnd=html.indexOf("\nfunction parseQuestionFactRequest",extractStart);
   const fallbackStart=html.indexOf("function formatResearchEvidenceFallback(query,items){");
-  const fallbackEnd=html.indexOf("\\nasync function sendMessage",fallbackStart);
+  const fallbackEnd=html.indexOf("\n}\n\nasync function sendMessage()",fallbackStart);
   assert.ok(extractStart>=0&&extractEnd>extractStart&&fallbackStart>=0&&fallbackEnd>fallbackStart);
   const vm=require("node:vm");
   const context={
@@ -506,7 +506,7 @@ test("生成失敗時の根拠提示は意味ベースで関連箇所を抽出�
     {title:"量子コンピューターの原理",source:"https://example.jp/quantum",sourceName:"技術資料",summary:"量子コンピューターは量子ビットを利用し、重ね合わせや量子もつれなどの性質を計算に活用する。これは従来型計算機とは異なる計算方式である。"}
   ]);
   assert.match(relevant,/量子ビット/);
-  assert.match(relevant,/\\n出典：/);
+  assert.match(relevant,/\n出典：/);
   assert.doesNotMatch(relevant,/\\\\n/);
   const unrelated=context.fallback("量子コンピューターの価格はいくら？",[
     {title:"一般的な問い合わせ案内",source:"https://example.jp/help",summary:"詳しく教えてくださいという依頼に対して、一般的な案内を説明します。問い合わせ先はこちらです。"}
