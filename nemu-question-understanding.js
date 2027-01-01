@@ -75,7 +75,8 @@
   else if(task)speechAct="task";
   else if(requestVerb)speechAct="request";
   else if(interrogative)speechAct="question";
-  const subject=extractSubject(raw);\n  const requestedAttribute=classifyRequestedAttribute(raw);
+  const subject=extractSubject(raw);
+  const requestedAttribute=classifyRequestedAttribute(raw);
   if(factRequest)cues.push("fact-request");
   if(freshness)cues.push("freshness");
   if(explicitSearch)cues.push("explicit-search");
