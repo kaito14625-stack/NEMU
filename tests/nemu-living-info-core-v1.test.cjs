@@ -678,3 +678,5 @@ const normalReplyHistoryPushes=[...sendMessageSource.matchAll(/history\.push\(\{
 assert.equal(normalReplyHistoryPushes.length,1,"normal reply history must persist the exact source snapshot");
 assert.ok(sendMessageSource.includes("const evidenceAgreement=analyzeResearchEvidenceAgreement(sources)"),"answer generation must inspect cross-source date and quantity conflicts");
 assert.ok(sendMessageSource.includes("【複数資料の不一致検出】"),"detected evidence conflicts must be surfaced to the answer model");
+
+assert.ok(!sendMessageSource.includes('?"\\\\n【複数資料の不一致検出】'),"evidence conflict context must use actual line breaks rather than escaped backslash text");
