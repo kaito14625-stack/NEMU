@@ -5564,7 +5564,7 @@ async function sendMessage(){
     ?(localReply(text)||"うん、聞いているよ。もう少し話してくれる？")
     :"ごめんね。"+(conversationStage==="回答文の生成"&&sources.length?"資料は取得できたけれど、回答文の生成でエラーが発生したよ。出典の内容を確認して再試行してね。":"検索・情報取得の段階（"+conversationStage+"）でエラーが発生したよ。")+(failureDetail?" 詳細："+failureDetail:"")+" 未確認の内容は推測で答えないね。");
    $("searchStatus").textContent="処理エラー："+conversationStage;
-   addMessage(fallback,"bot");
+   addMessage(fallback,"bot",sources,null,text);
    speakAssistantReply(fallback);
    history.push({role:"bot",text:fallback,prompt:text,date:date()});
    history=history.slice(-240);
