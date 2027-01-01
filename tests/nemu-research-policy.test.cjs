@@ -640,3 +640,15 @@ test("質問属性に一致した直接根拠候補を回答生成と最終監�
  assert.ok(auditStart>=0&&auditEnd>auditStart);
  assert.match(html.slice(auditStart,auditEnd),/requestedEvidenceContext/);
 });
+
+
+test("最終監査に失敗した調査回答は未検証ドラフトへ戻さず保留する",()=>{
+ const start=html.indexOf("const auditSystem=");
+ const end=html.indexOf("}catch(e){",start);
+ assert.ok(start>=0&&end>start);
+ const audit=html.slice(start,end);
+ assert.match(audit,/各事実主張を提示資料の本文と一つずつ照合/);
+ assert.match(audit,/検索抜粋だけの一致を本文根拠に格上げしてはいけません/);
+ assert.match(audit,/return null;/);
+ assert.doesNotMatch(audit,/return assessResponseQuality\(text,clean\)\.ok\?clean:null/);
+});
