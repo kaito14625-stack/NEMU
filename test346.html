@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1119</title>
+<title>NEMU TEST · 3.1120</title>
 <script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
@@ -869,7 +869,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1119</footer>
+<footer>NEMU TEST · 3.1120</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1530,7 +1530,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1119";
+const VERSION="3.1120";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -5160,11 +5160,17 @@ function extractRequestedAttributeEvidence(query,items){
 }
 /* 質問文と検索本文を文単位で照合し、属性ラベルの固定辞書に依存せず関連箇所を抽出する。 */
 function extractRelevantEvidencePassages(query,items,limit=10){
- const q=String(query||"").normalize("NFKC").toLowerCase();
+ const original=String(query||"").normalize("NFKC").toLowerCase();
  const semantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||{};
- const subject=String(semantic.subject||"").normalize("NFKC").toLowerCase().replace(/[\s　]/g,"");
- const stop=new Set(["について","教えて","ください","知りたい","調べて","検索して","何ですか","とは","ですか","お願い","please","tell","about","what","when","where","who","which"]);
- const rawTokens=q.split(/[^\p{L}\p{N}]+/u).concat(q.match(/[\p{L}\p{N}]{2,}/gu)||[]).map(x=>x.trim()).filter(x=>x.length>=2&&!stop.has(x));
+ const subject=String(semantic.subject||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"");
+ /* 「について教えてください」などの依頼定型句を除き、対象・属性語を優先する。 */
+ const q=original
+  .replace(/(?:について|に関して)?(?:詳しく|簡単に|具体的に)?(?:教えて(?:ください|下さい)?|説明して(?:ください|下さい)?|知りたい|調べて(?:ください|下さい)?|検索して(?:ください|下さい)?)/g," ")
+  .replace(/(?:何ですか|とは何か|とは|ですか|お願い(?:します)?|please|tell me|about|what is|who is|when is|where is)/g," ")
+  .replace(/[？?。！!]+/g," ").trim();
+ const stop=new Set(["について","に関して","教えて","ください","下さい","知りたい","調べて","検索して","説明して","詳しく","簡単に","具体的に","何ですか","とは","ですか","お願い","します","please","tell","about","what","when","where","who","which","is"]);
+ const rawTokens=q.split(/[^\\p{L}\\p{N}]+/u).concat(q.match(/[\\p{L}\\p{N}]{2,}/gu)||[]).map(x=>x.trim()).filter(x=>x.length>=2&&!stop.has(x));
+ if(subject)rawTokens.push(subject);
  const japaneseRuns=q.match(/[\u3040-\u30ff\u3400-\u9fff]{2,}/g)||[];
  for(const run of japaneseRuns){
   if(run.length<=8)rawTokens.push(run);
