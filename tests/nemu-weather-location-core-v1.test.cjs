@@ -46,7 +46,7 @@ const self=core.selfTest();
 assert.equal(self.filter(x=>x.ok).length,self.length,self.filter(x=>!x.ok).map(x=>x.name).join(", "));
 console.log("NEMU WEATHER LOCATION CORE 1.2 tests passed");
 
-const html=fs.readFileSync(path.join(__dirname,"..","test346.html"),"utf8");
+const html=fs.readFileSync("test346.html","utf8");
 const lifeRoute=html.slice(html.indexOf("function isLifeCommandRequest"),html.indexOf("function isExplicitNewsRequest"));
 const sendRoute=html.slice(html.indexOf("function sendMessage()"),html.indexOf("CHARACTER / EMOTION"));
 assert.match(lifeRoute,/天気|気温|降水確率/);
