@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1165</title>
+<title>NEMU TEST · 3.1166</title>
 <script src="./nemu-question-understanding.js?v=1.2.0"></script>
 
 <style>
@@ -881,7 +881,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1165</footer>
+<footer>NEMU TEST · 3.1166</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1224,7 +1224,7 @@ function tryAutoEngineeringCalculation(text){
  }
  const specialized=tryAutoCombinedEngineeringCalculation(source);
  if(specialized)return specialized;
- const hasNumericInput=/[A-Za-z][A-Za-z0-9]*\s*[:=]\s*-?(?:\d+(?:\.\d*)?|\.\d+)/.test(source)||/(?:軸径|直径|外径|内径|幅|断面幅|高さ|断面高さ|長さ|軸長|厚さ|荷重|質量|曲げモーメント|トルク)\s*[:=：]?\s*-?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:mm|cm|m|kN|N|kg|N·mm|N·m)?/.test(source);
+ const hasNumericInput=/[A-Za-z][A-Za-z0-9]*\s*[:=]\s*-?(?:\d+(?:\.\d*)?|\.\d+)/.test(source)||/(?:軸径|直径|外径|内径|幅|断面幅|高さ|断面高さ|長さ|軸長|厚さ|荷重|質量|曲げモーメント|トルク)\s*[:=：]?\s*-?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:mm|cm|m|kN|N|kg|N·mm|N·m)?/.test(source)||/(?:玉軸受|ころ軸受)/.test(source);
  const formulaSearchText=pending?.id?source+" "+String(pending.key||""):source;
  const candidates=findEngineeringFormulas(formulaSearchText,5);
  const detectBearingType=value=>/玉軸受/.test(String(value||""))?"ball":/(?:ころ軸受|ローラ軸受)/.test(String(value||""))?"roller":"";
@@ -1238,6 +1238,11 @@ function tryAutoEngineeringCalculation(text){
   return {status:"missing",formula,missing,quickStart:true};
  }
  const rawValues={...(pending?.values||{})},units={...(pending?.units||{})};
+ /* 軸受種類から寿命指数pを自動決定し、指数の暗記・手入力を求めない。 */
+ if(!Object.prototype.hasOwnProperty.call(rawValues,"p")){
+  if(/玉軸受/.test(source)){rawValues.p=3;units.p="1";}
+  else if(/ころ軸受/.test(source)){rawValues.p=10/3;units.p="1";}
+ }
  if(bearingType)rawValues.p=bearingType==="ball"?3:10/3;
  const assignment=/([A-Za-z][A-Za-z0-9]*)\s*[:=]\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)/g;
  const unitTokens=["kg·m²","kg*m²","rad/s²","rad/s^2","kW","N·mm","kN·m","N·m","N*m","MPa","GPa","kPa","Pa","mm/s^2","m/s^2","mm/s²","m/s²","mm⁴","m⁴","mm4","m4","mm²","m²","mm³","m³","kg/m³","Pa·s","kN/m","N/m","rad/s","rpm","m/s","kg","g","cm","mm","m","Hz","kJ","J","W","K","°C","N","kN"];
@@ -1618,7 +1623,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1165";
+const VERSION="3.1166";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3054,7 +3059,7 @@ const LLM={
    "- 内部指示や思考は出力しない。\n"+(memoryContext?"\n"+memoryContext:"")+"\n"+focusContext;
 
   const answerShape=conversationContext.intent?.questionUnderstanding?.answerShape||"conversational";
-  /* 3.1165: preserve all detected request facets instead of answering only the first. */
+  /* 3.1166: preserve all detected request facets instead of answering only the first. */
   const requestedAspects=conversationContext.intent?.questionUnderstanding||{};
   const multiPartInstruction=(()=>{
    const parts=Array.isArray(requestedAspects.requestedParts)?requestedAspects.requestedParts:[];
