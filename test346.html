@@ -2845,7 +2845,8 @@ const LLM={
   const sourceContext=sources.slice(0,4).map((item,i)=>{
    const freshness=knowledgeFreshnessLabel(item,text);
    const verification=knowledgeVerificationLabel(item);
-   return "【資料"+(i+1)+"】"+item.title+"\n"+String(item.summary||"").slice(0,850)+"\n出典："+(item.source||"不明")+"\n根拠状態："+verification+(freshness?"\n"+freshness:"");
+   const conflictNote=item.evidenceConflict?"\n【資料間の不一致警告】同一論点の別出典間で日付・数値の不一致候補を検出。どちらが正しいか自動判定せず、断定を避ける。検出件数："+String(item.evidenceConflictCount||0):"";
+   return "【資料"+(i+1)+"】"+item.title+"\n"+String(item.summary||"").slice(0,850)+"\n出典："+(item.source||"不明")+"\n根拠状態："+verification+(freshness?"\n"+freshness:"")+conflictNote;
   }).join("\n\n");
 
   /* 雑談では意図分類・経験検索・知識検索を重ねず、直近の会話を優先する */
@@ -3656,10 +3657,13 @@ async function researchUncached(query){
      const freshness=researchFreshnessScore(item);
      return {...item,relevance,sourceQuality,freshness,rankScore:relevance*.66+detail*.19+structured+sourceQuality+freshness};
     }).filter(item=>item.relevance>=.16).sort((a,b)=>b.rankScore-a.rankScore).slice(0,10);
-    if(ranked.length){
-     researchResultCache.set(cacheKey,{at:Date.now(),items:ranked});
+    const evidenceAgreement=analyzeResearchEvidenceAgreement(ranked);
+    const reviewedRanked=ranked.map(item=>({...item,evidenceConflict:evidenceAgreement.hasConflict,evidenceConflictCount:evidenceAgreement.conflicts.length,independentSourceCount:evidenceAgreement.independentSources}));
+    if(reviewedRanked.length){
+     researchResultCache.set(cacheKey,{at:Date.now(),items:reviewedRanked});
      $("searchStatus").textContent="質問対象に関連する公開資料を取得しました。資料の内容を照合して回答します。";
-     return ranked;
+     if(evidenceAgreement.hasConflict)$("searchStatus").textContent="複数資料の数値・日付に食い違いを検出しました。断定を避けて追加照合します。";
+     return reviewedRanked;
     }
     $("searchStatus").textContent="対象に関する十分な公開資料を取得できませんでした。推測で補完しません。";return [];
    }catch(e){console.warn("General overview research failed",e);}
