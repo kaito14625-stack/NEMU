@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1140</title>
+<title>NEMU TEST · 3.1141</title>
 <script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
@@ -869,7 +869,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1140</footer>
+<footer>NEMU TEST · 3.1141</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1530,7 +1530,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1140";
+const VERSION="3.1141";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2169,6 +2169,33 @@ function sanitizeModelReply(value){
 }
 
 /* 返答品質ゲート：会話への適合性と異常出力を検査 */
+/* 調査回答が質問で指定された属性値を実際に含むか、本文根拠候補と照合する。
+   候補がない場合はこのゲートだけで不合格にせず、既存の監査・保留処理に委ねる。 */
+function assessRequestedAnswerCoverage(query,answer,evidence){
+ const semantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||{};
+ const attribute=String(semantic.requestedAttribute||"general");
+ const text=String(answer||"").normalize("NFKC");
+ const patterns={
+  birthdate:[/\b(?:19|20)\d{2}[年./-]\s*\d{1,2}[月./-]\s*\d{1,2}日?\b/g,/\b\d{1,2}月\s*\d{1,2}日\b/g],
+  age:[/\b\d{1,3}\s*歳\b/g],
+  price:[/[￥¥]?\s*[\d,]+\s*(?:円|万円|億円)/g,/\b(?:無料|無償)\b/g],
+  "release-date":[/\b(?:19|20)\d{2}[年./-]\s*\d{1,2}[月./-]\s*\d{1,2}日?\b/g,/\b\d{1,2}月\s*\d{1,2}日\b/g],
+  specification:[/\b\d+(?:\.\d+)?\s*(?:mm|cm|m|kg|t|kW|W|V|A|Hz|rpm|人|台|階|％|%)\b/gi],
+  capacity:[/\b\d+(?:\.\d+)?\s*(?:kg|t|人|台|個|L|m3|m³)\b/gi],
+  duration:[/\b\d+(?:\.\d+)?\s*(?:年|か月|ヶ月|月|日|時間|h|分|km)\b/gi],
+  statistics:[/\b\d+(?:\.\d+)?\s*(?:％|%|人|件|万|億)\b/g]
+ };
+ const rules=patterns[attribute];
+ if(!rules)return {ok:true,reason:"attribute_not_value_gated",attribute};
+ const candidates=(Array.isArray(evidence)?evidence:[]).map(x=>String(x?.snippet||"")).filter(Boolean);
+ if(!candidates.length)return {ok:true,reason:"no_direct_candidate",attribute};
+ const values=[...new Set(candidates.flatMap(s=>rules.flatMap(re=>[...s.normalize("NFKC").matchAll(re)].map(m=>m[0].replace(/\s+/g,"")))))];
+ if(!values.length)return {ok:true,reason:"no_extractable_value",attribute};
+ const normalizedAnswer=text.replace(/\s+/g,"");
+ const covered=values.some(value=>normalizedAnswer.includes(value));
+ return {ok:covered,reason:covered?"requested_value_present":"requested_value_omitted",attribute,values};
+}
+
 function assessResponseQuality(userText,replyText){
  const user=String(userText||"").trim();
  const answer=String(replyText||"").trim();
@@ -2966,7 +2993,7 @@ const LLM={
     {role:"user",content:auditInput}
    ],{temperature:0.1,top_p:0.65,max_tokens:Math.min(480,Math.max(320,Math.floor(responseBudget*0.8)))});
    const auditedClean=toPlainText(sanitizeModelReply(audited));
-   if(auditedClean&&assessResponseQuality(text,auditedClean).ok)return auditedClean;
+   if(auditedClean&&assessResponseQuality(text,auditedClean).ok&&assessRequestedAnswerCoverage(text,auditedClean,requestedEvidence).ok)return auditedClean;
    /* 調査回答は監査に失敗した未検証ドラフトへ戻さない。下流の根拠付き保留処理へ渡す。 */
    return null;
   }catch(e){
