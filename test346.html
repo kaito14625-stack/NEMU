@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1095</title>
+<title>NEMU TEST · 3.1096</title>
 <script src="./nemu-question-understanding.js?v=1.1.5"></script>
 
 <style>
@@ -865,7 +865,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1095</footer>
+<footer>NEMU TEST · 3.1096</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1526,7 +1526,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1095";
+const VERSION="3.1096";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3653,6 +3653,32 @@ async function researchUncached(query){
      for(const page of pages)if(page.status==="fulfilled")overviewSources.push({...page.value,relevance:chosen.find(x=>normalizeText(x.title)===normalizeText(page.value.title))?.relevance||.15,verification:"reference-only",informationType:"entity-overview"});
     }
     if(webItems.status==="fulfilled")overviewSources.push(...(webItems.value||[]));
+    /* 一次検索が空振り・低関連なら、対象語を再構成して二次検索する。通常時は追加通信しない。 */
+    const firstPassRelevant=overviewSources.filter(item=>researchTitleScore(subject,item.title,item.summary)>=.2).length;
+    if(firstPassRelevant<2){
+     const fallbackQueries=buildAdaptiveResearchFallbackQueries(plan);
+     if(fallbackQueries.length){
+      const retryPlan={...plan,queries:fallbackQueries};
+      const [retryWeb,retryJa,retryEn]=await Promise.allSettled([
+       googleGeneralResearchSearch(retryPlan),
+       Promise.allSettled(fallbackQueries.slice(0,2).map(term=>wikiSearch(term))),
+       Promise.allSettled(fallbackQueries.slice(0,2).map(term=>wikiSearchLanguage(term,"en")))
+      ]);
+      if(retryWeb.status==="fulfilled")overviewSources.push(...retryWeb.value.map(item=>({...item,retrievalPass:"adaptive-retry"})));
+      if(retryJa.status==="fulfilled"){
+       const matches=retryJa.value.filter(x=>x.status==="fulfilled").flatMap(x=>x.value||[]);
+       const scored=matches.map(x=>({...x,relevance:researchTitleScore(subject,x.title,x.snippet)})).filter(x=>x.relevance>=.18).sort((a,b)=>b.relevance-a.relevance).slice(0,3);
+       const pages=await Promise.allSettled(scored.map(x=>wikiSummary(x.title)));
+       for(const page of pages)if(page.status==="fulfilled")overviewSources.push({...page.value,relevance:researchTitleScore(subject,page.value.title,page.value.summary),verification:"reference-only",informationType:"entity-overview",retrievalPass:"adaptive-retry"});
+      }
+      if(retryEn.status==="fulfilled"){
+       const matches=retryEn.value.filter(x=>x.status==="fulfilled").flatMap(x=>x.value||[]);
+       const scored=matches.map(x=>({...x,relevance:researchTitleScore(subject,x.title,x.snippet)})).filter(x=>x.relevance>=.14).sort((a,b)=>b.relevance-a.relevance).slice(0,2);
+       const pages=await Promise.allSettled(scored.map(x=>wikiSummaryLanguage(x.title,"en")));
+       for(const page of pages)if(page.status==="fulfilled")overviewSources.push({...page.value,relevance:researchTitleScore(subject,page.value.title,page.value.summary),verification:"reference-only",informationType:"entity-overview",retrievalPass:"adaptive-retry"});
+      }
+     }
+    }
     const unique=new Map();
     for(const item of overviewSources){
      let host="";try{host=new URL(item.source).hostname.toLowerCase().replace(/^www\./,"")}catch(e){}
@@ -4935,6 +4961,40 @@ function buildGeneralResearchQueryPlan(query){
  };
  const queries=[compact,compact+" 公式情報",compact+" 概要",compact+" 特徴 仕組み 歴史",...(hints[attribute]||["信頼できる資料 根拠"]) .map(h=>compact+" "+h)];
  return {subject:compact,queries:[...new Set(queries)].slice(0,8),kind:overview?"overview":"fact",attribute};
+}
+/* 一次検索の結果が薄い場合にだけ使う、対象語中心の汎用再検索計画。
+   質問の丁寧語・依頼語を除き、表記揺れと英語索引向け候補を作る。 */
+function buildAdaptiveResearchFallbackQueries(plan){
+ const subject=String(plan?.subject||"").normalize("NFKC").replace(/[「」『』]/g," ").replace(/\\s+/g," ").trim();
+ if(!subject)return [];
+ const compact=subject.replace(/[\\s　]+/g,"");
+ const clean=cleanResearchQuery(subject);
+ const attribute=String(plan?.attribute||"general");
+ const generic=["情報","解説","概要","facts"];
+ const attributeTerms={
+  birthdate:["生年月日","born"],
+  age:["年齢","age"],
+  origin:["出身地","origin"],
+  price:["価格","price"],
+  location:["所在地","address"],
+  specification:["仕様","specification"],
+  performance:["性能","performance"],
+  duration:["寿命","service life"],
+  method:["方法","method"],
+  history:["歴史","history"],
+  result:["結果","result"],
+  award:["受賞結果","winner"],
+  standard:["規格","standard"]
+ };
+ const terms=attributeTerms[attribute]||generic;
+ const candidates=[compact,clean,subject+" "+terms[0],subject+" "+terms[1],compact+" "+terms[0]];
+ const original=new Set((Array.isArray(plan?.queries)?plan.queries:[]).map(x=>normalizeText(x)));
+ const seen=new Set();
+ return candidates.map(x=>String(x||"").trim()).filter(x=>{
+  const key=normalizeText(x);
+  if(!key||original.has(key)||seen.has(key))return false;
+  seen.add(key);return true;
+ }).slice(0,5);
 }
 function parseQuestionFactRequest(query){
  let t=String(query||"").normalize("NFKC").replace(/[「」『』]/g,"").replace(/[？?。!！]+$/,"").trim();
