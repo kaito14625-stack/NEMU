@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1141</title>
+<title>NEMU TEST · 3.1142</title>
 <script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
@@ -869,7 +869,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1141</footer>
+<footer>NEMU TEST · 3.1142</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1530,7 +1530,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1141";
+const VERSION="3.1142";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2188,12 +2188,15 @@ function assessRequestedAnswerCoverage(query,answer,evidence){
  const rules=patterns[attribute];
  if(!rules)return {ok:true,reason:"attribute_not_value_gated",attribute};
  const candidates=(Array.isArray(evidence)?evidence:[]).map(x=>String(x?.snippet||"")).filter(Boolean);
- if(!candidates.length)return {ok:true,reason:"no_direct_candidate",attribute};
+ const evidenceRequired=new Set(["birthdate","age","price","release-date","specification","capacity","duration","statistics"]);
+ if(!candidates.length)return {ok:!evidenceRequired.has(attribute),reason:"no_direct_candidate",attribute};
  const values=[...new Set(candidates.flatMap(s=>rules.flatMap(re=>[...s.normalize("NFKC").matchAll(re)].map(m=>m[0].replace(/\s+/g,"")))))];
- if(!values.length)return {ok:true,reason:"no_extractable_value",attribute};
+ if(!values.length)return {ok:!evidenceRequired.has(attribute),reason:"no_extractable_value",attribute};
  const normalizedAnswer=text.replace(/\s+/g,"");
- const covered=values.some(value=>normalizedAnswer.includes(value));
- return {ok:covered,reason:covered?"requested_value_present":"requested_value_omitted",attribute,values};
+ /* 同じ要求属性に複数の根拠値がある場合、どれか一つだけを選んで矛盾を隠さない。 */
+ const missing=values.filter(value=>!normalizedAnswer.includes(value));
+ const covered=missing.length===0;
+ return {ok:covered,reason:covered?"requested_values_present":"requested_values_omitted",attribute,values,missing};
 }
 
 function assessResponseQuality(userText,replyText){
