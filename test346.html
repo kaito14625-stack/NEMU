@@ -4674,7 +4674,7 @@ function buildAwardResultReply(query,items){
 
 /* 調査資料を取得できたのにLLMが回答を構成できない場合、資料の内容を根拠付きで表示する。 */
 function formatResearchEvidenceFallback(query,items){
- /* 調査結果を要約・言い換え・切り詰めず、取得したタイトルと本文をそのまま提示する。 */
+ /* 調査資料の取得内容をAIで要約・言い換え・補完せず、そのまま表示する。 */
  const usable=(Array.isArray(items)?items:[]).filter(item=>item&&String(item.title||"").trim()&&(String(item.summary||"").trim()||String(item.title||"").trim()));
  if(!usable.length)return "";
  return usable.slice(0,8).map((item,index)=>{
@@ -4684,39 +4684,7 @@ function formatResearchEvidenceFallback(query,items){
   const publishedAt=String(item.publishedAt||"");
   return "["+(index+1)+"] "+title+(summary?"\\n"+summary:"")+(publishedAt?"\\n公開日："+publishedAt:"")+(source?"\\n出典："+source:"");
  }).join("\\n\\n");
- /*
- const q=String(query||"").normalize("NFKC").trim();
- const terms=[...new Set((q.match(/[一-龠々ぁ-んァ-ヶA-Za-z0-9]{2,}/g)||[]).map(x=>x.toLowerCase()).filter(x=>!["について","教えて","知りたい","ですか","とは","何ですか","ください"].includes(x)))];
- const candidates=[];
- for(const item of usable){
-  const title=String(item.title||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
-  const summary=String(item.summary||"").replace(/<[^>]*>/g," ").replace(/&(?:nbsp|amp|quot|#39);/g," ").replace(/\s+/g," ").trim();
-  const combined=(summary||title).replace(/([。！？])\s*/g,"$1\n");
-  for(const raw of combined.split(/\n/)){
-   const sentence=raw.trim().replace(/^[・\-|：:\s]+/,"");
-   if(sentence.length<12||sentence.length>220)continue;
-   if(/^(関連記事|続きを読む|広告|提供|出典|この記事|ニュース|写真)/.test(sentence))continue;
-   let score=0;
-   for(const term of terms)if(sentence.toLowerCase().includes(term))score+=3;
-   if(/(?:年間大賞|大賞|受賞者|生年月日|誕生日|年齢|結果).{0,18}(?:は|が|:|：)/.test(sentence))score+=8;
-   if(/大賞|受賞|発表|決定|年齢|生年月日|結果|公式/.test(sentence))score+=2;
-   if(title&&sentence===title)score-=5;
-   candidates.push({sentence,score,publishedAt:String(item.publishedAt||""),source:String(item.source||""),host:(()=>{try{return new URL(item.source).hostname}catch(e){return ""}})()});
-  }
- }
- candidates.sort((a,b)=>b.score-a.score);
- const chosen=[],hosts=new Set(),seen=new Set();
- for(const item of candidates){
-  const key=item.sentence.replace(/[ 　]/g,"");
-  if(seen.has(key))continue;
-  if(item.host&&hosts.has(item.host))continue;
-  seen.add(key);if(item.host)hosts.add(item.host);chosen.push(item);
-  if(chosen.length>=2)break;
- }
- if(!chosen.length)return "";
- const answer=chosen.map(x=>x.sentence).join("\n");
- return answer;
- }
+}
 
 async function sendMessage(){
  const input=$("input");
