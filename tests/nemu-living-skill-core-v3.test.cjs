@@ -14,7 +14,7 @@ assert.equal(core.selfTest().ok, true);
 core.register({
   id: "engineering",
   name: "Engineering",
-  domains: ["機械設計"],
+  domains: ["機械設計", "engineering"],
   keywords: ["軸受", "寿命", "計算", "応力", "エレベーター"],
   priority: 90,
   handler: async ({ query }) => ({ accepted: true, query })
