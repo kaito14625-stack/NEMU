@@ -5157,7 +5157,13 @@ function extractRelevantEvidencePassages(query,items,limit=10){
  const semantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||{};
  const subject=String(semantic.subject||"").normalize("NFKC").toLowerCase().replace(/[\s　]/g,"");
  const stop=new Set(["について","教えて","ください","知りたい","調べて","検索して","何ですか","とは","ですか","お願い","please","tell","about","what","when","where","who","which"]);
- const tokens=[...new Set(q.split(/[^\p{L}\p{N}]+/u).concat(q.match(/[\p{L}\p{N}]{2,}/gu)||[]).map(x=>x.trim()).filter(x=>x.length>=2&&!stop.has(x)))].slice(0,24);
+ const rawTokens=q.split(/[^\p{L}\p{N}]+/u).concat(q.match(/[\p{L}\p{N}]{2,}/gu)||[]).map(x=>x.trim()).filter(x=>x.length>=2&&!stop.has(x));
+ const japaneseRuns=q.match(/[\u3040-\u30ff\u3400-\u9fff]{2,}/g)||[];
+ for(const run of japaneseRuns){
+  if(run.length<=8)rawTokens.push(run);
+  for(let i=0;i<run.length-1;i++)rawTokens.push(run.slice(i,i+2));
+ }
+ const tokens=[...new Set(rawTokens)].sort((a,b)=>b.length-a.length).slice(0,36);
  const rows=[];
  for(const item of (Array.isArray(items)?items:[])){
   const title=String(item?.title||"").trim(),body=String(item?.summary||"").replace(/<[^>]*>/g," ").replace(/&nbsp;/g," ").replace(/\s+/g," ").trim();
