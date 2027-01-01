@@ -684,10 +684,10 @@ assert.ok(html.includes("【複数資料の不一致検出】"),"detected eviden
 assert.ok(!html.includes('?"\\\\n【複数資料の不一致検出】'),"evidence conflict context must use actual line breaks rather than escaped backslash text");
 
 test("Web検索はGoogleを第一経路とし、失敗時にJinaと代替検索へフォールバックする",()=>{
- const start=core.indexOf("async function searchWeb(query,options={})");
- const end=core.indexOf("\n function extractPageContent",start);
+ const start=source.indexOf("async function searchWeb(query,options={})");
+ const end=source.indexOf("\n function extractPageContent",start);
  assert.ok(start>=0&&end>start);
- const search=core.slice(start,end);
+ const search=source.slice(start,end);
  assert.ok(search.indexOf('provider==="Google Search"')<search.indexOf("searchJina(query"));
  assert.match(search,/Google Searchを第一経路/);
  assert.match(search,/fallbackProviders=providers\.filter/);
