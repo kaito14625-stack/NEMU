@@ -983,3 +983,44 @@ test("専門計算モードは通常会話へ戻る指示で解除でき、計�
  assert.match(html,/setEngineeringMode\(false\)/);
  assert.match(html,/placeholder=engineeringModeActive\?/);
 });
+
+test("複数属性の人物質問は人物名を分離して専用検索へ振り分ける",()=>{
+ const start=html.indexOf("function parseCompoundPersonAttributeRequest(query){");
+ const end=html.indexOf("\nfunction buildQuestionFocusedFactReply",start);
+ assert.ok(start>=0&&end>start);
+ const context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({requestedAttributes:["birthdate","origin"]})}}};
+ require("node:vm").runInNewContext(html.slice(start,end)+"\nthis.parse=parseCompoundPersonAttributeRequest;this.origin=extractPersonOriginFact;",context);
+ const request=context.parse("友近由紀子の生年月日と出身地を教えて");
+ assert.equal(request.subject,"友近由紀子");
+ assert.deepEqual(Array.from(request.attributes),["birthdate","origin"]);
+ assert.equal(context.origin("友近由紀子は愛媛県松山市出身です。"),"愛媛県");
+});
+test("人物の複数属性はリンク先本文の独立した発行元で一致した場合だけ回答する",()=>{
+ const start=html.indexOf("function buildPersonAttributeFactReply(query,items,request){");
+ const end=html.indexOf("\nfunction buildQuestionFocusedFactReply",start);
+ assert.ok(start>=0&&end>start);
+ const context={normalizePersonName:x=>String(x||"").replace(/[\s　]/g,""),extractBirthDateFact:()=>"",extractPersonOriginFact:body=>/愛媛県[^。]{0,12}出身/.test(body)?"愛媛県":""};
+ require("node:vm").runInNewContext(html.slice(start,end)+"\nthis.reply=buildPersonAttributeFactReply;",context);
+ const items=[
+  {title:"友近",summary:"友近由紀子は1973年8月2日生まれ、愛媛県松山市出身です。",source:"https://profile-a.example/profile"},
+  {title:"友近由紀子",summary:"友近由紀子は1973年8月2日生まれ、愛媛県出身です。",source:"https://profile-b.example/tomochika"},
+  {title:"友近由紀子",summary:"友近由紀子は1974年8月2日生まれ、東京都出身です。",source:"https://snippet.example/result",verification:"search-snippet-only"}
+ ];
+ const answer=context.reply("友近由紀子の生年月日と出身地を教えて",items,{subject:"友近由紀子",attributes:["birthdate","origin"]});
+ assert.match(answer,/1973年8月2日/);
+ assert.match(answer,/愛媛県/);
+ assert.doesNotMatch(answer,/東京都/);
+ assert.equal(context.reply("友近由紀子の生年月日と出身地を教えて",items.slice(0,1),{subject:"友近由紀子",attributes:["birthdate","origin"]}),"");
+});
+test("複数属性人物検索は属性別Google検索語でリンク先ページを取得し、スニペットを根拠から除外する",()=>{
+ const search=html.slice(html.indexOf("async function googlePersonFactResearchSearch(subject,attributes"),html.indexOf("\nfunction buildGeneralResearchFeedDescriptors"));
+ assert.match(search,/queryHints/);
+ assert.match(search,/origin:\[/);
+ assert.match(search,/info\.searchWeb\(q/);
+ assert.match(search,/info\.fetchPage\(row\.source/);
+ assert.match(search,/verification:"search-snippet-only"/);
+ const research=html.slice(html.indexOf("async function researchUncached"),html.indexOf("function research(query)"));
+ assert.match(research,/!compoundPersonRequest/);
+ assert.match(research,/googlePersonFactResearchSearch\(personAttributeRequest\.subject,personAttributeRequest\.attributes\)/);
+ assert.match(research,/buildPersonAttributeFactReply\(query,personSources,personAttributeRequest\)/);
+});
