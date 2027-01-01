@@ -246,3 +246,11 @@ test("人物検索は日本語・英語のWikidata索引と別名を統合し、
   assert.match(code,/dates\.length!==1/);
   assert.match(code,/isHuman/);
 });
+
+test("英語Wikipediaで同名完全一致した人物記事も生年月日の抽出対象に含める", () => {
+  const start=html.indexOf("function buildQuestionFocusedFactReply(query,items){");
+  const end=html.indexOf("/* 質問の要求",start);
+  const code=html.slice(start,end);
+  assert.match(code,/host==="ja\\.wikipedia\\.org"\\|\\|host==="en\\.wikipedia\\.org"/);
+  assert.match(code,/const exactTitle=normalizeText\\(item\\.title\\|\\|""\\)===subject/);
+});
