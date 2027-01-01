@@ -11,6 +11,7 @@ final class NEMUJapaneseSpeechRecognizer {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var finishTimeoutTask: Task<Void, Never>?
+    private var onPartialTranscriptHandler: ((String) async -> Void)?
     private var onFinalTranscriptHandler: ((String) async -> Void)?
     private var onFinishedHandler: (() -> Void)?
     private var onFailureHandler: ((String) -> Void)?
@@ -32,6 +33,7 @@ final class NEMUJapaneseSpeechRecognizer {
     }
 
     func start(
+        onPartialTranscript: @escaping (String) async -> Void,
         onFinalTranscript: @escaping (String) async -> Void,
         onFinished: @escaping () -> Void,
         onFailure: @escaping (String) -> Void
@@ -48,6 +50,7 @@ final class NEMUJapaneseSpeechRecognizer {
         audioRequest.requiresOnDeviceRecognition = true
         request = audioRequest
         didFinish = false
+        onPartialTranscriptHandler = onPartialTranscript
         onFinalTranscriptHandler = onFinalTranscript
         onFinishedHandler = onFinished
         onFailureHandler = onFailure
@@ -62,6 +65,15 @@ final class NEMUJapaneseSpeechRecognizer {
                     await self?.complete(transcript: transcript)
                 }
                 return
+            }
+            if let result {
+                let partial = result.bestTranscription.formattedString
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                if !partial.isEmpty {
+                    Task { @MainActor [weak self] in
+                        await self?.onPartialTranscriptHandler?(partial)
+                    }
+                }
             }
             if let error {
                 Task { @MainActor [weak self] in
@@ -132,6 +144,7 @@ final class NEMUJapaneseSpeechRecognizer {
     }
 
     private func clearCallbacks() {
+        onPartialTranscriptHandler = nil
         onFinalTranscriptHandler = nil
         onFinishedHandler = nil
         onFailureHandler = nil
