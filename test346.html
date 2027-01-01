@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1101</title>
+<title>NEMU TEST · 3.1102</title>
 <script src="./nemu-question-understanding.js?v=1.1.5"></script>
 
 <style>
@@ -865,7 +865,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1101</footer>
+<footer>NEMU TEST · 3.1102</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -3189,32 +3189,46 @@ async function googlePersonFactResearchSearch(subject){
  }
  return out.slice(0,18);
 }
+function buildGeneralResearchFeedDescriptors(plan){
+ const subject=String(plan?.subject||"").trim();
+ const queries=[...new Set((Array.isArray(plan?.queries)?plan.queries:[subject,subject+" 公式情報",subject+" 概要"]).map(x=>String(x||"").trim()).filter(Boolean))].slice(0,4);
+ return queries.flatMap((q,index)=>{
+  const googleParams=new URLSearchParams({q,hl:"ja",gl:"JP",ceid:"JP:ja"});
+  const bingParams=new URLSearchParams({q,format:"rss",setlang:"ja-JP"});
+  return [
+   {id:"bing-web-"+index,name:"Bingウェブ検索",url:"https://www.bing.com/search?"+bingParams.toString(),category:"general",edition:"JP",searchProvider:"Bing Web"},
+   {id:"google-news-"+index,name:"Google News検索",url:"https://news.google.com/rss/search?"+googleParams.toString(),category:"general",edition:"JP",searchProvider:"Google News"}
+  ];
+ });
+}
 async function googleGeneralResearchSearch(subjectOrPlan){
  const info=window.NEMU_LIVING_INFO_1;
  if(!info||typeof info.fetchFeed!=="function")throw Error("公開ウェブ検索コアが読み込まれていません");
  const plan=typeof subjectOrPlan==="string"?buildGeneralResearchQueryPlan(subjectOrPlan):subjectOrPlan;
  const subject=String(plan?.subject||"").trim();
- const queries=Array.isArray(plan?.queries)?plan.queries:[subject,subject+" 概要",subject+" 公式情報"];
- const unique=[...new Set(queries.map(x=>String(x||"").trim()).filter(Boolean))];
- const batches=await Promise.allSettled(unique.map((q,index)=>{
-  const params=new URLSearchParams({q,hl:"ja",gl:"JP",ceid:"JP:ja"});
-  return info.fetchFeed({id:"google-general-"+index,name:"一般情報の公開ウェブ検索",url:"https://news.google.com/rss/search?"+params.toString(),category:"general",edition:"JP"},{limit:12,timeoutMs:18000});
- }));
- const rows=batches.filter(x=>x.status==="fulfilled").flatMap(x=>Array.isArray(x.value)?x.value:[]);
+ const feeds=buildGeneralResearchFeedDescriptors(plan);
+ const batches=await Promise.allSettled(feeds.map(feed=>info.fetchFeed(feed,{limit:12,timeoutMs:10000})));
+ const failed=batches.filter(x=>x.status==="rejected");
+ const rows=batches.flatMap((x,index)=>x.status==="fulfilled"&&Array.isArray(x.value)?x.value.map(row=>({...row,searchProvider:feeds[index].searchProvider})):[]);
+ if(!rows.length&&failed.length===feeds.length){
+  lastResearchFailure={stage:"web-search",kind:"providers-unavailable",message:failed.slice(0,4).map(x=>String(x.reason?.message||x.reason||"接続失敗")).join(" / "),providers:[...new Set(feeds.map(x=>x.searchProvider))]};
+  throw new Error("Bingウェブ検索・Google News検索の両方から検索結果を取得できませんでした");
+ }
  const seen=new Set(),out=[];
  for(const row of rows){
   const title=String(row.title||"").trim(),summary=String(row.summary||"").trim().slice(0,2600);
   const publisher=String(row.publisher||"").trim(),publisherUrl=String(row.publisherUrl||"").trim(),link=String(row.link||"").trim();
   const relevance=researchTitleScore(subject,title,summary);
-  if(!title||relevance<0.16)continue;
-  let source=/^https:\/\//i.test(link)?link:publisherUrl;
+  if(!title||relevance<0.12)continue;
+  const source=/^https:\/\//i.test(link)?link:publisherUrl;
   try{
    const u=new URL(source);if(u.protocol!=="https:")continue;
    const host=u.hostname.toLowerCase().replace(/^www\./,""),key=host+"|"+normalizeText(title);
    if(seen.has(key))continue;seen.add(key);
-   out.push({title,summary,source,publisherSource:/^https:\/\//i.test(publisherUrl)?publisherUrl:"",sourceName:publisher||host,publishedAt:row.publishedAt||"",retrievedAt:date(),verification:"single_source",informationType:"general-web-search",publisher:publisher||host,host,relevance});
+   out.push({title,summary,source,publisherSource:/^https:\/\//i.test(publisherUrl)?publisherUrl:"",sourceName:publisher||host,publishedAt:row.publishedAt||"",retrievedAt:date(),verification:"single_source",informationType:"general-web-search",publisher:publisher||host,host,relevance,searchProvider:row.searchProvider||"public RSS search"});
   }catch(e){}
  }
+ if(!out.length)lastResearchFailure={stage:"web-search",kind:"no-relevant-results",message:"検索接続は成立しましたが、質問対象に十分関連するページを抽出できませんでした。",providers:[...new Set(feeds.map(x=>x.searchProvider))]};
  return out.slice(0,18);
 }
 async function wikiSearchLanguage(query,language){
@@ -3609,6 +3623,8 @@ async function verifyFacilityExistence(query){
 }
 
 const researchResultCache=new Map();
+let lastResearchFailure=null;
+let lastLifeCommandSources=[];
 const RESEARCH_CACHE_TTL=5*60*1000;
 const RESEARCH_CACHE_MAX=40;
 const researchInFlight=new Map();
@@ -3620,6 +3636,7 @@ function researchStaleCacheFallback(cached){
 async function researchUncached(query){
  const q=cleanResearchQuery(query);
  if(!q)return [];
+ lastResearchFailure=null;
  const cacheKey=normalizeText(q);
  const cached=researchResultCache.get(cacheKey);
  const cacheAge=cached?Date.now()-cached.at:NaN;
@@ -3644,7 +3661,7 @@ async function researchUncached(query){
   /* 対象名を固定リストで判定せず、質問文から汎用検索計画を作成して複数索引へ振り分ける。 */
   const overviewRequest=parseOverviewRequest(query);
   const semanticQuestion=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||null;
-  const genericResearchEligible=!parseQuestionFactRequest(query)&&!isTimeSensitiveResultQuestion(query)&&!isLiveNewsQuestion(query)&&!isFacilityExistenceQuestion(query);
+  const genericResearchEligible=!!classifyIntent(query).research&&!parseQuestionFactRequest(query)&&!isTimeSensitiveResultQuestion(query)&&!isLiveNewsQuestion(query)&&!isFacilityExistenceQuestion(query);
   if(overviewRequest||(genericResearchEligible&&semanticQuestion?.requiresResearch)){
    try{
     $("searchStatus").textContent="質問の形式と意図を解析し、対象に合う公開情報索引を横断しています…";
@@ -4994,7 +5011,8 @@ function buildGeneralResearchQueryPlan(query){
   comparison:["比較 違い 仕様 根拠"],
   method:["方法 手順 技術資料"]
  };
- const queries=[compact,compact+" 公式情報",compact+" 概要",compact+" 特徴 仕組み 歴史",...(hints[attribute]||["信頼できる資料 根拠"]) .map(h=>compact+" "+h)];
+ const attributeQueries=(hints[attribute]||["信頼できる資料 根拠"]).map(h=>compact+" "+h);
+  const queries=[compact,...attributeQueries,compact+" 公式情報",compact+" 概要",compact+" 特徴 仕組み 歴史"];
  return {subject:compact,queries:[...new Set(queries)].slice(0,8),kind:overview?"overview":"fact",attribute};
 }
 /* 一次検索の結果が薄い場合にだけ使う、対象語中心の汎用再検索計画。
