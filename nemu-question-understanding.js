@@ -32,12 +32,12 @@
   const interrogative=/(?:[？?]|ですか(?:ね)?$|でしょうか$|ますか$|なの\?$|かな\?$|だっけ\?$|かどうか|教えて(?:ください)?$|知りたい$|調べて(?:ください)?$|確認して(?:ください)?$)/.test(raw);
   const explanatory=/(?:とは|って何|どういう|どのような|について|に関して|の仕組み|の意味|の原因|の理由|の違い|の方法|の手順)/.test(raw);
   const compare=/(?:比較|違い|どちら|どっち|優劣|メリット|デメリット|長所|短所)/.test(raw);
-  const procedural=/(?:どうすれば|どうしたら|やり方|方法|手順|設定方法|作り方|直し方|解決方法)/.test(raw);
+  const procedural=/(?:どうすれば|どうしたら|どう.{0,8}(?:すれば|したら)|やり方|方法|手順|設定方法|作り方|直し方|解決方法)/.test(raw);
   const task=/(?:作って|作成して|書いて|まとめて|翻訳して|計算して|設計して|修正して|直して|実装して|計画して|予約して|送って|登録して)/.test(raw);
   const creative=/(?:物語|小説|詩を|歌詞|アイデア|ネーミング|創作|架空の|想像して)/.test(raw);
   const explicitSearch=/(?:調べて|検索して|確認して|検証して|根拠|出典|事実確認)/.test(raw);
   const subjectiveOnly=opinion||emotional||greeting;
-  const factRequest=!subjectiveOnly&&(freshness||explicitSearch||factWords&&(interrogative||requestVerb||explanatory)||interrogative&&explanatory);
+  const factRequest=!subjectiveOnly&&(freshness||explicitSearch||procedural||factWords&&(interrogative||requestVerb||explanatory)||interrogative&&explanatory);
   let speechAct="conversation";
   if(greeting)speechAct="greeting";
   else if(emotional)speechAct="emotional-support";
