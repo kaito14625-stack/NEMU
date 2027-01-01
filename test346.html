@@ -1610,7 +1610,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1160";
+const VERSION="3.1161";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -6948,7 +6948,7 @@ function startVoiceConversationGreeting(){
   startVoiceRecognition();return false;
  }
  let settled=false,retryCount=0,startWatchdog=null;
- let fallbackTimer=setTimeout(()=>finish("開始案内の再生を確認できませんでした。聞き取りを再開します。"),9000);
+ let fallbackTimer=setTimeout(()=>finish("開始案内の再生を確認できませんでした。聞き取りを再開します。"),16000);
  const finish=(message)=>{
   if(settled)return;settled=true;clearTimeout(fallbackTimer);if(startWatchdog)clearTimeout(startWatchdog);
   speaking=false;finishMood();
@@ -6977,13 +6977,15 @@ function startVoiceConversationGreeting(){
     else finish("開始案内を再生できなかったため、音声認識を続けます。");
    };
    window.speechSynthesis.speak(utterance);
+   /* iOS Safariはキュー登録後にresumeしないと、案内音声だけ保留状態になる場合がある。 */
+   window.speechSynthesis.resume?.();
    if(startWatchdog)clearTimeout(startWatchdog);
    startWatchdog=setTimeout(()=>{
     startWatchdog=null;
     if(settled)return;
     if(retryCount<1){retryCount++;try{window.speechSynthesis.resume?.();}catch(error){};setTimeout(play,250);}
     else finish("開始案内を再生できなかったため、聞き取りを再開します。");
-   },2600);
+   },6500);
   }catch(error){
    if(retryCount<1){retryCount++;setTimeout(play,350);}
    else finish("開始案内を再生できなかったため、音声認識を続けます。");
@@ -7077,7 +7079,7 @@ function announceVoiceConversationExit(){
  if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined"){setVoiceConversationMode(false);return;}
  const generation=++nemuVoiceGeneration;
  let closed=false,retried=false,watchdog=null,startWatchdog=null,finishDelay=null;
- const text="音声対話を終了します。";
+ const text="音声会話を終了します。";
  const close=(failed=false)=>{
   if(closed||generation!==nemuVoiceGeneration)return;
   closed=true;if(watchdog)clearTimeout(watchdog);if(startWatchdog)clearTimeout(startWatchdog);if(finishDelay)clearTimeout(finishDelay);
@@ -7108,10 +7110,10 @@ function announceVoiceConversationExit(){
     if(closed||generation!==nemuVoiceGeneration)return;
     if(!retried){retried=true;try{window.speechSynthesis.resume?.();}catch(error){};setTimeout(()=>{if(!closed&&generation===nemuVoiceGeneration)play();},250);}
     else close(true);
-   },3000);
+   },7000);
   }catch(error){close(true);}
  };
- watchdog=setTimeout(()=>close(true),20000);
+ watchdog=setTimeout(()=>close(true),28000);
  /* iOS Safariではcancel()が後続の読み上げまで止めることがあるため、直接登録する。 */
  try{window.speechSynthesis.resume?.();play();}
  catch(error){close(true);}
