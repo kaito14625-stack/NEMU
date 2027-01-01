@@ -3329,11 +3329,11 @@ async function googlePersonFactResearchSearch(subject,attributes=["birthdate"]){
  for(let i=0;i<pageBatches.length;i++){
   const batch=pageBatches[i];if(batch.status!=="fulfilled")continue;
   const page=batch.value,row=pageCandidates[i],summary=String(page.summary||"");
-  const combined=normalizePersonName(page.title+" "+summary+" "+row.title);
+  const combined=normalizePersonName(page.title+" "+summary+" "+row.title+" "+row.summary);
   if(!combined.includes(wanted)||summary.length<80)continue;
   const host=new URL(page.source).hostname.toLowerCase().replace(/^www\./,""),key=host+"|"+normalizeText(page.title);
   if(seen.has(key))continue;seen.add(key);
-  out.push({...page,title:page.title||row.title,summary:summary.slice(0,9000),relevance:researchTitleScore(subject,page.title,summary),searchProvider:row.searchProvider,verification:"single_source",informationType:"person-web-page",publisher:host});
+  out.push({...page,title:page.title||row.title,summary:summary.slice(0,9000),relevance:researchTitleScore(subject,page.title,summary),searchProvider:row.searchProvider,verification:"single_source",informationType:"person-web-page",publisher:host,requestedSubjectMatch:normalizePersonName(row.title+" "+row.summary).includes(wanted)});
  }
  const rssRows=rssBatches.flatMap(x=>x.status==="fulfilled"?(x.value||[]):[]);
  for(const row of rssRows){
@@ -5589,7 +5589,7 @@ function buildPersonAttributeFactReply(query,items,request){
  const list=(Array.isArray(items)?items:[]).filter(item=>{
   if(item?.verification==="search-snippet-only"||item?.informationType==="search-result-snippet")return false;
   const title=normalizePersonName(item?.title||""),body=normalizePersonName(item?.summary||"");
-  return !!subject&&(title===subject||body.includes(subject));
+  return !!subject&&(title===subject||body.includes(subject)||item?.requestedSubjectMatch===true);
  });
  const outputs=[],labels={birthdate:"生年月日",age:"年齢",origin:"出身地","real-name":"本名",career:"経歴",affiliation:"所属",occupation:"職業",award:"受賞歴"};
  for(const attribute of request.attributes||[]){
