@@ -1,4 +1,4 @@
-/* NEMU LIVING INFORMATION CORE 1.5.0
+/* NEMU LIVING INFORMATION CORE 1.5.1
  * TEST-only life-information policy and RSS normalization.
  * No background polling, location access, notifications, or external calls unless invoked.
  */
@@ -6,7 +6,7 @@
  "use strict";
  const GLOBAL="NEMU_LIVING_INFO_1";
  if(window[GLOBAL])return;
- const VERSION="1.5.0";
+ const VERSION="1.5.1";
  const FEEDS=Object.freeze([
   {id:"nhk-main",name:"NHKニュース・総合",url:"https://news.web.nhk/n-data/conf/na/rss/cat0.xml",category:"general"},
   {id:"nhk-fallback",name:"NHKニュース・総合（予備）",url:"https://www3.nhk.or.jp/rss/news/cat0.xml",category:"general"}
@@ -258,7 +258,7 @@
   if(!body){
    const titleMatch=source.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
    const descMatch=source.match(/<meta\b[^>]*(?:name|property)=["'](?:description|og:description)["'][^>]*content=["']([^"']*)["'][^>]*>/i);
-   const publishedMatch=source.match(/(?:article:published_time|datePublished|pubdate)["'\s:=]+([^"'<>\s]+)/i)||source.match(/<time\b[^>]*datetime=["']([^"']+)["']/i);
+   const publishedMatch=source.match(/<meta\b[^>]*(?:property|name)=["'](?:article:published_time|datePublished|pubdate)["'][^>]*content=["']([^"']+)["']/i)||source.match(/<meta\b[^>]*content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:article:published_time|datePublished|pubdate)["']/i)||source.match(/<time\b[^>]*datetime=["']([^"']+)["']/i)||source.match(/"datePublished"\s*:\s*"([^"]+)"/i);
    title=title||htmlText(titleMatch?.[1]||"",220);description=description||htmlText(descMatch?.[1]||"",500);publishedAt=publishedAt||String(publishedMatch?.[1]||"").trim();
    body=htmlText(source.replace(/<(script|style|noscript|svg|nav|footer|header|aside|form)\b[^>]*>[\s\S]*?<\/\1>/gi," ").replace(/<\/?(?:p|div|li|h[1-6]|article|main|section|br)\b[^>]*>/gi,"\n"),12000);
   }
