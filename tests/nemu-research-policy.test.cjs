@@ -306,11 +306,15 @@ test("質問属性に対応する本文証拠だけを出典付きで抽出し�
  vm.runInNewContext(html.slice(start,end)+";this.extract=extractRequestedAttributeEvidence;",context);
  const found=context.extract("製品Aの価格はいくら？",[
   {title:"製品A 価格と仕様",summary:"製品Aの価格は税込12,000円です。",source:"https://maker.example/product-a"},
-  {title:"製品A 価格",summary:"製品Aの紹介ページです。",source:"https://other.example/product-a"}
+  {title:"製品A 価格",summary:"製品Aの紹介ページです。",source:"https://other.example/product-a"},
+  {title:"製品A 価格・関連製品",summary:"製品Bの価格は税込8,000円です。",source:"https://related.example/product-b"},
+  {title:"製品A 価格",summary:"製品Aの価格は税込9,000円です。",source:"https://snippet.example/result",verification:"search-snippet-only",informationType:"search-result-snippet"}
  ]);
  assert.equal(found.length,1);
  assert.match(found[0].snippet,/12,000円/);
  assert.equal(found[0].source,"https://maker.example/product-a");
+ assert.ok(!found.some(x=>x.source.includes("related.example")),"related subject must not be treated as the requested entity");
+ assert.ok(!found.some(x=>x.source.includes("snippet.example")),"search snippets must not be direct attribute evidence");
 });
 test("人物の生年月日抽出は日本語・英語の公開プロフィール表記に対応する", () => {
   const start=html.indexOf("function extractBirthDateFact(value){");
