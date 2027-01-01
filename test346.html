@@ -865,7 +865,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1105</footer>
+<footer>NEMU TEST · 3.1109</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1526,7 +1526,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1105";
+const VERSION="3.1109";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3157,48 +3157,45 @@ async function googleNewsResearchSearch(query){
  /* 人物属性の追加検索：Google News RSSを検索入口として、公式プロフィール・報道・専門媒体などの公開ページを幅広く発見する。 */
 async function googlePersonFactResearchSearch(subject){
  const info=window.NEMU_LIVING_INFO_1;
- if(!info||typeof info.fetchFeed!=="function")throw new Error("公開ウェブ検索コアが読み込まれていません");
- const queries=[
-  '"'+subject+'" 生年月日',
-  '"'+subject+'" 誕生日 生まれ',
-  '"'+subject+'" birthday date of birth'
- ];
- const unique=[...new Set(queries)];
- const batches=await Promise.allSettled(unique.map((q,index)=>{
-  const params=new URLSearchParams({q,hl:"ja",gl:"JP",ceid:"JP:ja"});
-  return info.fetchFeed({id:"google-person-"+index,name:"人物情報の公開ウェブ検索",url:"https://news.google.com/rss/search?"+params.toString(),category:"general",edition:"JP"},{limit:12,timeoutMs:18000});
- }));
- const rows=batches.filter(x=>x.status==="fulfilled").flatMap(x=>Array.isArray(x.value)?x.value:[]);
- const seen=new Set(),out=[];
- for(const row of rows){
-  const title=String(row.title||"").trim();
-  const summary=String(row.summary||"").trim().slice(0,2400);
-  const publisher=String(row.publisher||"").trim();
-  const publisherUrl=String(row.publisherUrl||"").trim();
-  let source=String(row.link||"");
-  if(/^https:\/\//i.test(publisherUrl))source=publisherUrl;
+ if(!info||typeof info.fetchFeed!=="function"||typeof info.searchWeb!=="function")throw new Error("公開ウェブ検索コアが読み込まれていません");
+ const queries=[...new Set(['"'+subject+'" 生年月日','"'+subject+'" 誕生日 生まれ','"'+subject+'" birthday date of birth'])].slice(0,2);
+ const rssFeeds=queries.map((q,index)=>({id:"google-person-"+index,name:"人物情報の公開ウェブ検索",url:"https://news.google.com/rss/search?"+new URLSearchParams({q,hl:"ja",gl:"JP",ceid:"JP:ja"}).toString(),category:"general",edition:"JP"}));
+ const [webBatches,rssBatches]=await Promise.all([
+  Promise.allSettled(queries.map(q=>info.searchWeb(q,{limit:8,timeoutMs:5500}))),
+  Promise.allSettled(rssFeeds.map(feed=>info.fetchFeed(feed,{limit:12,timeoutMs:8500})))
+ ]);
+ const webRows=webBatches.flatMap(x=>x.status==="fulfilled"?(x.value||[]):[]);
+ const pageMap=new Map();
+ for(const row of webRows){try{const u=new URL(row.source);const key=u.hostname+"|"+u.pathname;if(u.protocol==="https:"&&!pageMap.has(key))pageMap.set(key,row);}catch(e){}}
+ const pageCandidates=[...pageMap.values()].slice(0,6);
+ const pageBatches=await Promise.allSettled(pageCandidates.map(row=>info.fetchPage(row.source,{timeoutMs:6500})));
+ const out=[],seen=new Set(),wanted=normalizePersonName(subject);
+ for(let i=0;i<pageBatches.length;i++){
+  const batch=pageBatches[i];if(batch.status!=="fulfilled")continue;
+  const page=batch.value,row=pageCandidates[i],combined=normalizePersonName(page.title+" "+page.summary+" "+row.title);
+  if(!combined.includes(wanted))continue;
+  const host=new URL(page.source).hostname.toLowerCase().replace(/^www\./,""),key=host+"|"+normalizeText(page.title);
+  if(seen.has(key))continue;seen.add(key);
+  out.push({...page,title:page.title||row.title,summary:page.summary.slice(0,9000),relevance:researchTitleScore(subject,page.title,page.summary),searchProvider:row.searchProvider,verification:"single_source",informationType:"person-web-page"});
+ }
+ const rssRows=rssBatches.flatMap(x=>x.status==="fulfilled"?(x.value||[]):[]);
+ for(const row of rssRows){
+  const title=String(row.title||"").trim(),summary=String(row.summary||"").trim().slice(0,2400),publisher=String(row.publisher||"").trim(),publisherUrl=String(row.publisherUrl||"").trim();
+  const source=/^https:\/\//i.test(publisherUrl)?publisherUrl:String(row.link||"");
   try{
-   const u=new URL(source);
-   const host=u.hostname.toLowerCase().replace(/^www\./,"");
-   const key=host+"|"+normalizeText(title);
-   const body=normalizePersonName(title+" "+summary);
-   if(u.protocol!=="https:"||!title||!body.includes(normalizeText(subject))||seen.has(key))continue;
-   seen.add(key);
-   out.push({title,summary,source,sourceName:publisher||host,publishedAt:row.publishedAt||"",retrievedAt:date(),verification:"single_source",informationType:"person-web-search",publisher:publisher||host,host});
+   const u=new URL(source),host=u.hostname.toLowerCase().replace(/^www\./,""),key=host+"|"+normalizeText(title),body=normalizePersonName(title+" "+summary);
+   if(u.protocol!=="https:"||!title||!body.includes(wanted)||seen.has(key))continue;
+   seen.add(key);out.push({title,summary,source,sourceName:publisher||host,publishedAt:row.publishedAt||"",retrievedAt:date(),verification:"single_source",informationType:"person-web-search",publisher:publisher||host,host});
   }catch(e){}
  }
  return out.slice(0,18);
 }
 function buildGeneralResearchFeedDescriptors(plan){
  const subject=String(plan?.subject||"").trim();
- const queries=[...new Set((Array.isArray(plan?.queries)?plan.queries:[subject,subject+" 公式情報",subject+" 概要"]).map(x=>String(x||"").trim()).filter(Boolean))].slice(0,4);
- return queries.flatMap((q,index)=>{
+ const queries=[...new Set((Array.isArray(plan?.queries)?plan.queries:[subject,subject+" 公式情報",subject+" 概要"]).map(x=>String(x||"").trim()).filter(Boolean))].slice(0,3);
+ return queries.map((q,index)=>{
   const googleParams=new URLSearchParams({q,hl:"ja",gl:"JP",ceid:"JP:ja"});
-  const bingParams=new URLSearchParams({q,format:"rss",setlang:"ja-JP"});
-  return [
-   {id:"bing-web-"+index,name:"Bingウェブ検索",url:"https://www.bing.com/search?"+bingParams.toString(),category:"general",edition:"JP",searchProvider:"Bing Web"},
-   {id:"google-news-"+index,name:"Google News検索",url:"https://news.google.com/rss/search?"+googleParams.toString(),category:"general",edition:"JP",searchProvider:"Google News"}
-  ];
+  return {id:"google-news-"+index,name:"Google News補助検索",url:"https://news.google.com/rss/search?"+googleParams.toString(),category:"general",edition:"JP",searchProvider:"Google News"};
  });
 }
 async function googleGeneralResearchSearch(subjectOrPlan){
