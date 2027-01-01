@@ -3924,16 +3924,16 @@ async function researchUncached(query){
 
   /* 人物属性質問は質問文全体で検索せず、対象人物名を取り出して完全一致に近い記事を取得する。 */
   const focusedFact=parseQuestionFactRequest(query);
-  const personAttributeRequest=focusedFact?{subject:focusedFact.subject,attributes:[focusedFact.fact]}:compoundPersonRequest;
+  const personAttributeRequest=focusedFact?{subject:personAttributeRequest.subject,attributes:[focusedFact.fact]}:compoundPersonRequest;
   if(personAttributeRequest){
    try{
     $("searchStatus").textContent="人物情報を複数の公開情報源から並列検索しています…";
-    const wikiQueries=[...new Set([focusedFact.subject,String(focusedFact.subject||"").normalize("NFKC").replace(/[\s　]+/g,"")])];
+    const wikiQueries=[...new Set([personAttributeRequest.subject,String(personAttributeRequest.subject||"").normalize("NFKC").replace(/[\s　]+/g,"")])];
     const [wikiPage,wikiMatchBatches,englishMatchBatches,wikidataItems,webItems]=await Promise.allSettled([
-     wikiSummary(focusedFact.subject),
+     wikiSummary(personAttributeRequest.subject),
      Promise.allSettled(wikiQueries.map(name=>wikiSearchLanguage(name,"ja"))),
      Promise.allSettled(wikiQueries.map(name=>wikiSearchLanguage(name,"en"))),
-     wikidataPersonFactSearch(focusedFact.subject),
+     wikidataPersonFactSearch(personAttributeRequest.subject),
      googlePersonFactResearchSearch(personAttributeRequest.subject,personAttributeRequest.attributes)
     ]);
     const personSources=[];
@@ -3977,7 +3977,7 @@ async function researchUncached(query){
      Wikidataは補助索引であり、単独結果を独立検証済みとは扱わない。 */
   const scholarlyRequested=isScholarlyResearchQuery(q);
   const liveNewsRequested=isTimeSensitiveResultQuestion(q)||isLiveNewsQuestion(q);
-  const searchTarget=focusedFact?focusedFact.subject:q;
+  const searchTarget=focusedFact?personAttributeRequest.subject:q;
   const searchTasks=[wikiSearch(searchTarget),wikidataSearch(searchTarget)];
   const liveNewsOffset=liveNewsRequested?searchTasks.length:-1;
   if(liveNewsRequested)searchTasks.push(googleNewsResearchSearch(q));
@@ -3993,7 +3993,7 @@ async function researchUncached(query){
   })).filter(item=>{
    if(item.relevance<0.24)return false;
    if(focusedFact){
-    const subject=normalizeText(focusedFact.subject);
+    const subject=normalizeText(personAttributeRequest.subject);
     return normalizeText(item.title||"").includes(subject)||normalizeText(item.snippet||"").includes(subject);
    }
    return true;
@@ -5599,7 +5599,8 @@ function buildPersonAttributeFactReply(query,items,request){
    else if(attribute==="origin")value=extractPersonOriginFact(body);
    if(!value)continue;
    let host="";try{host=new URL(item.source).hostname.toLowerCase().replace(/^www\./,"")}catch(e){}
-   if(host)facts.push({value,host});
+   if(!host||/(^|\\.)wikipedia\\.org$|(^|\\.)wikidata\\.org$/.test(host))continue;
+   facts.push({value,host});
   }
   const groups=new Map();
   for(const fact of facts){if(!groups.has(fact.value))groups.set(fact.value,new Set());groups.get(fact.value).add(fact.host);}
