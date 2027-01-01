@@ -53,7 +53,8 @@ assert.ok(lifeRoute.includes("天気")&&lifeRoute.includes("気温")&&lifeRoute.
 assert.ok(lifeRoute.includes("isExplicitNewsRequest(text)"));
 assert.ok(sendRoute.includes('isLifeCommandRequest(text)?{research:false,reason:"life_command"'));
 assert.ok(sendRoute.includes("await handleLifeCommand(text)"));
-const lifeHandler=html.slice(html.indexOf("async function handleLifeCommand"),html.indexOf("function weatherConversationSummary"));
+const lifeHandlerStart=html.indexOf("async function handleLifeCommand");
+const lifeHandler=html.slice(lifeHandlerStart,lifeHandlerStart+3500);
 assert.ok(lifeHandler.includes("if(wantsCurrent||!place)"));
 assert.ok(lifeHandler.includes("fetchWeatherAtCurrentLocation()"));
 assert.ok(lifeHandler.includes("地名を指定してもう一度聞いてね"));
