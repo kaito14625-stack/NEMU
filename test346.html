@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1122</title>
+<title>NEMU TEST · 3.1123</title>
 <script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
@@ -869,7 +869,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1122</footer>
+<footer>NEMU TEST · 3.1123</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1530,7 +1530,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1122";
+const VERSION="3.1123";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2853,12 +2853,16 @@ const LLM={
   const requestedEvidenceContext=requestedEvidence.length
    ?"\n【質問属性に直接関係する本文候補】\n"+requestedEvidence.map((x,i)=>"候補"+(i+1)+"："+x.snippet+"\n資料："+x.title+"\n出典："+(x.source||"不明")+"\n対象一致："+(x.identityMatch?"本文または見出しで一致":"関連性のみ")+"\n検証状態："+x.verification).join("\n\n")+"\n候補文に質問対象・属性・値が明記されているかを再確認し、単なるキーワード一致を回答根拠にしない。"
    :"\n【質問属性の直接根拠】該当する本文記述を抽出できていない。資料の見出しだけから値を推測しない。";
+  const evidenceAgreement=analyzeResearchEvidenceAgreement(sources);
+  const evidenceAgreementContext=evidenceAgreement.hasConflict
+   ?"\\n【複数資料の不一致検出】同一論点について独立した出典間で日付または数値の不一致候補を検出しました。正誤は自動判定できません。矛盾する値を両方示し、結論を一方に断定しないでください。\n"+evidenceAgreement.conflicts.slice(0,6).map((x,i)=>"不一致"+(i+1)+"："+x.type+"／"+x.title+"："+x.valuesA.join("・")+"（"+x.source+"） 対 "+x.valuesB.join("・")+"（"+x.otherSource+"）").join("\\n")
+   :"\\n【複数資料の照合】検出可能な日付・数量の明確な不一致はありません。ただし、不一致がないこと自体は正しさの証明ではありません。";
   const sourceContext=sources.slice(0,6).map((item,i)=>{
    const freshness=knowledgeFreshnessLabel(item,text);
    const verification=knowledgeVerificationLabel(item);
    const conflictNote=item.evidenceConflict?"\n【資料間の不一致警告】同一論点の別出典間で日付・数値の不一致候補を検出。どちらが正しいか自動判定せず、断定を避ける。検出件数："+String(item.evidenceConflictCount||0):"";
    return "【資料"+(i+1)+"】"+item.title+"\n"+String(item.summary||"").slice(0,3600)+"\n出典："+(item.source||"不明")+"\n発行元："+String(item.sourceName||item.publisher||"不明")+"\n根拠状態："+verification+(freshness?"\n"+freshness:"")+conflictNote;
-  }).join("\n\n")+(sources.length?"\n\n【根拠充足度】"+sourceCoverage.level+"。独立した実質的出典："+sourceCoverage.independentSourceCount+"件、参考索引："+sourceCoverage.referenceSourceCount+"件。出典の件数や百科事典の説明だけで事実確認済みと判定しない。":"");
+  }).join("\n\n")+(sources.length?"\n\n【根拠充足度】"+sourceCoverage.level+"。独立した実質的出典："+sourceCoverage.independentSourceCount+"件、参考索引："+sourceCoverage.referenceSourceCount+"件。出典の件数や百科事典の説明だけで事実確認済みと判定しない。":"")+evidenceAgreementContext;
   const relevantPassages=extractRelevantEvidencePassages(text,sources,12);
   const relevantPassageContext=relevantPassages.length?"\n【質問に関連する本文の抜粋（質問との関連度順）】\n"+relevantPassages.map((x,i)=>"候補"+(i+1)+"："+x.snippet+"\n資料："+x.title+"\n出典："+x.source+"\n対象一致："+(x.subjectHit?"対象名を本文で確認":"関連語の一致")+"\n根拠状態："+x.verification).join("\n\n")+"\nこの抜粋群から、質問が求める対象・属性・結論を特定する。質問に直接答える一文を先頭に置き、根拠が薄い箇所は断定しない。":"\n【質問関連本文】関連する本文抜粋を抽出できていない。タイトルだけから答えを作らない。";
 
@@ -5561,7 +5565,7 @@ async function sendMessage(){
   window.nemuEurekaTimer=setTimeout(()=>{
    if(!speaking&&!listening&&!thinking)setMood("idle");
   },1700);
-  history.push({role:"bot",text:reply,prompt:text,date:date()});
+  history.push({role:"bot",text:reply,prompt:text,date:date(),sources:snapshotResearchSources(sources)});
   history=history.slice(-240);
   assistantCommitted=true;
 
