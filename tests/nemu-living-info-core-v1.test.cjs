@@ -14,6 +14,10 @@ const xml = '<?xml version="1.0"?><rss><channel>' +
 const items = info.parseRss(xml, "test");
 assert.equal(items.length, 2);
 assert.equal(items[0].title, "大雨警報 避難情報を確認");
+const publisherItem = info.parseRss('<rss><channel><item><title>2026年流行語大賞 年間大賞は「りくりゅう」</title><description>2026年12月1日に年間大賞が発表されました。</description><source url="https://publisher.example.jp/news">公式配信元</source><link>https://news.google.com/rss/articles/example</link><pubDate>Tue, 01 Dec 2026 14:00:00 +0900</pubDate></item></channel></rss>', "Google News");
+assert.equal(publisherItem.length, 1);
+assert.equal(publisherItem[0].publisher, "公式配信元");
+assert.equal(publisherItem[0].publisherUrl, "https://publisher.example.jp/news");
 assert.equal(info.classify(items[0].title), "safety");
 const ranked = info.rankItems(items, { now: Date.parse("2026-12-30T02:00:00Z") });
 assert.equal(ranked[0].category, "safety");
