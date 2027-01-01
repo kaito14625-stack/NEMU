@@ -80,7 +80,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1113"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1114"), "TEST app version should be current");
 assert.ok(html.includes('wikiSearchLanguage(term,"en")'), "general research should include an English encyclopedia fallback");
 assert.ok(html.includes('wikiSummaryLanguage(x.title,"en")'), "English encyclopedia candidates should be resolved to article summaries");
 assert.ok(html.includes("englishWikiBatches"), "general research should merge English encyclopedia evidence");
@@ -451,8 +451,8 @@ assert.ok(html.includes("【かんたん確認②】"), "news instructions shoul
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
 const testVersion = html.match(/const VERSION="([^"]+)"/)?.[1];
 assert.ok(testVersion, "NEMU TEST version constant should exist");
-assert.ok(html.includes("<title>NEMU TEST · 3.1113</title>"), "NEMU TEST title should match release");
-assert.ok(html.includes("<footer>NEMU TEST · 3.1113</footer>"), "NEMU TEST footer should match release");
+assert.ok(html.includes("<title>NEMU TEST · 3.1114</title>"), "NEMU TEST title should match release");
+assert.ok(html.includes("<footer>NEMU TEST · 3.1114</footer>"), "NEMU TEST footer should match release");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
@@ -651,6 +651,9 @@ assert.match(extracted.summary,/sufficiently long paragraph/);
 assert.doesNotMatch(extracted.summary,/ignore this/);
 assert.ok(html.includes("info.searchWeb(q"),"general research should use browser-style search engine results");
 assert.ok(html.includes("info.fetchPage(row.source"),"general research should open result pages and extract their content");
+assert.ok(html.includes("const rssPageCandidates=[...uniquePages.values()].filter(row=>String(row.searchProvider||\"\").includes(\"RSS\")).slice(0,4)"),"RSS article pages must receive dedicated fetch slots even when search results fill the candidate list");
+assert.ok(html.includes("conversationStage=\"回答文の生成\""),"conversation failures must retain the processing stage");
+assert.ok(html.includes("const evidenceFallback=requiresExternalResearch&&Array.isArray(sources)&&sources.length?formatResearchEvidenceFallback(text,sources):\"\""),"a response-generation error must fall back to the acquired evidence instead of discarding it");
 
 const datedPage = info.extractPageContent('<html><head><title>Dated article</title><meta property="article:published_time" content="2026-12-31T10:30:00+09:00"></head><body><main><p>This article has enough readable content to be extracted for verification and source review.</p></main></body></html>',"https://example.com/news");
 assert.equal(datedPage.publishedAt,"2026-12-31T01:30:00.000Z");
