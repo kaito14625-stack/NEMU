@@ -464,7 +464,7 @@ test("天気の自然な言い回しも生活情報へ振り分ける",()=>{
 
 test("根拠抽出は質問の依頼定型句を除き、対象・属性に関連する本文を優先する", () => {
   const start = html.indexOf("function extractRelevantEvidencePassages(query,items,limit=10){");
-  const end = html.indexOf("\\nfunction parseQuestionFactRequest", start);
+  const end = html.indexOf("\nfunction parseQuestionFactRequest", start);
   assert.ok(start >= 0 && end > start);
   const vm = require("node:vm");
   const context = {
