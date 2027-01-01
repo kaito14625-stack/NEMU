@@ -3114,28 +3114,33 @@ async function fetchTimeout(url,options={},ms=12000){
 
 async function googleNewsResearchSearch(query){
  const info=window.NEMU_LIVING_INFO_1;
- if(!info||typeof info.fetchFeed!=="function")return [];
- const searchQuery=buildResearchSearchQuery(query);
- const params=new URLSearchParams({q:searchQuery,hl:"ja",gl:"JP",ceid:"JP:ja"});
- const feed={id:"google-research",name:"Google News検索結果",url:"https://news.google.com/rss/search?"+params.toString(),category:"general",edition:"JP"};
- const items=await info.fetchFeed(feed,{limit:12,timeoutMs:15000});
- const now=new Date().toISOString();
- return (items||[]).filter(item=>{
-   const published=Date.parse(item.publishedAt||"");
-   const age=Date.now()-published;
-   /* 時事結果は公開日時が確認でき、1年以内の検索記事だけを採用する。 */
-   return Number.isFinite(published)&&age>=-86400000&&age<=365*86400000;
-  }).slice(0,8).map(item=>({
-   title:String(item.title||"").trim(),
-   summary:String(item.summary||"").trim().slice(0,1800),
-   source:String(item.link||""),
-   sourceName:"Google News検索結果（記事配信元の一次性は個別確認）",
-   publishedAt:item.publishedAt||"",
-   retrievedAt:now,
-   verification:"single_source",
-   informationType:"news-search-result"
-  })).filter(item=>{try{return !!item.title&&new URL(item.source).protocol==="https:";}catch(e){return false;}});
- }
+ if(!info||typeof info.fetchFeed!=="function")throw new Error("ニュース検索コアが読み込まれていません");
+ const primary=buildResearchSearchQuery(query);
+ const year=String(query||"").match(/20\d{2}年/)?.[0]||String(new Date().getFullYear())+"年";
+ const queries=[primary,year+" 新語 流行語大賞 年間大賞 受賞 発表",year+" 流行語大賞 結果 年間大賞 12月"];
+ const uniqueQueries=[...new Set(queries.map(x=>String(x||"").trim()).filter(Boolean))];
+ const batches=await Promise.allSettled(uniqueQueries.map((searchQuery,index)=>{
+  const params=new URLSearchParams({q:searchQuery,hl:"ja",gl:"JP",ceid:"JP:ja"});
+  const feed={id:"google-research-"+index,name:"Google News検索結果",url:"https://news.google.com/rss/search?"+params.toString(),category:"general",edition:"JP"};
+  return info.fetchFeed(feed,{limit:15,timeoutMs:18000});
+ }));
+ const failed=batches.filter(x=>x.status==="rejected");
+ const raw=batches.filter(x=>x.status==="fulfilled").flatMap(x=>Array.isArray(x.value)?x.value:[]);
+ if(!raw.length&&failed.length===batches.length)throw new Error("複数の検索語でニュース取得に失敗しました："+String(failed[0].reason?.message||failed[0].reason||"原因不明"));
+ const now=new Date().toISOString(),seen=new Set();
+ return raw.filter(item=>{
+  const published=Date.parse(item.publishedAt||"");
+  const age=Date.now()-published;
+  return Number.isFinite(published)&&age>=-86400000&&age<=365*86400000;
+ }).map(item=>{
+  const publisherUrl=String(item.publisherUrl||"");
+  let source=String(item.link||"");
+  if(/^https:\/\//i.test(publisherUrl))source=publisherUrl;
+  return {title:String(item.title||"").trim(),summary:String(item.summary||"").trim().slice(0,1800),source,sourceName:String(item.publisher||"").trim()||"Google News検索結果（配信元未特定）",publishedAt:item.publishedAt||"",retrievedAt:now,verification:"single_source",informationType:"news-search-result"};
+ }).filter(item=>{
+  try{const u=new URL(item.source);const key=normalizeText(item.title)+"|"+u.hostname;if(!item.title||u.protocol!=="https:"||seen.has(key))return false;seen.add(key);return true;}catch(e){return false;}
+ }).slice(0,12);
+}
  async function wikiSearch(query){
  const url=
   "https://ja.wikipedia.org/w/api.php?"+
