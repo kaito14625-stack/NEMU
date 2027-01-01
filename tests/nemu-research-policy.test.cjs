@@ -439,7 +439,7 @@ test("調査対象は意味解析フラグの取りこぼしに左右されず�
 });
 
 test("日常会話の例外処理は検索失敗メッセージを使わない",()=>{
-  assert.match(html,/let requiresExternalResearch=classifyIntent\(text\)\.research/);
+  assert.match(html,/let requiresExternalResearch=false[\s\S]{0,700}requiresExternalResearch=classifyIntent\(text\)\.research/);
   assert.match(html,/!requiresExternalResearch[\s\S]{0,100}localReply\(text\)/);
   assert.match(html,/if\(lastLifeCommandSources\.length\)sources=lastLifeCommandSources/);
 });
