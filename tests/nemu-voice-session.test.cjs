@@ -33,7 +33,7 @@ test("終了案内は単一utteranceを再試行可能にし、終了前に700ms
   assert.match(exit, /utterance\.onend=\(\)=>close\(false\)/);
   assert.match(exit, /retried=true/);
   assert.match(exit, /finishDelay=setTimeout\(\(\)=>\{if\(generation===nemuVoiceGeneration\)setVoiceConversationMode\(false\);\},700\)/);
-  assert.match(exit, /watchdog=setTimeout\(\(\)=>close\(true\),20000\)/);
+  assert.match(exit, /watchdog=setTimeout\(\(\)=>close\(true\),28000\)/);
 });
 
 test("一時的な音声認識エラーで確定済みテキストを破棄しない", () => {
