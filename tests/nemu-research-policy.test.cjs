@@ -1103,12 +1103,4 @@ test("専門計算は入力値・公式メタデータ・計算結果の妥当�
  assert.ok(block.includes("!formula.output||!formula.equation||!formula.conditions"));
  assert.ok(block.includes("!Number.isFinite(result)"));
 });
-test("専門計算は入力値・公式メタデータ・計算結果の妥当性を確認してから返す",()=>{
- const start=html.indexOf("function calculateEngineeringFormula(id,values={}){");
- const end=html.indexOf("\n}\n\n</script>",start);
- assert.ok(start>=0&&end>start);
- const block=html.slice(start,end);
- assert.match(block,/Number\\.isFinite\\(numericValues\\[key\\]\\)/);
- assert.match(block,/!formula\\.output\\|\\|!formula\\.equation\\|\\|!formula\\.conditions/);
- assert.match(block,/!Number\\.isFinite\\(result\\)/);
-});
+
