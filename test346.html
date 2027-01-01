@@ -3451,9 +3451,10 @@ async function wikidataPersonFactSearch(subject){
   const birthClaims=entity.claims?.P569||[];
   const birthValues=birthClaims.filter(x=>x.mainsnak?.snaktype==="value").map(x=>x.mainsnak?.datavalue?.value?.time||"").filter(Boolean);
   const parsed=birthValues.map(value=>String(value).match(/^\\+?(-?\\d{1,6})-(\\d{2})-(\\d{2})T/)).filter(Boolean);
-  const dates=[...new Set(parsed.map(match=>Number(match[1])+"年"+Number(match[2])+"月"+Number(match[3])+"日"))];
+  const validParsed=parsed.filter(match=>{const y=Number(match[1]),m=Number(match[2]),d=Number(match[3]);const dt=new Date(Date.UTC(y,m-1,d));return y>=1800&&y<=new Date().getFullYear()&&m>=1&&m<=12&&d>=1&&dt.getUTCFullYear()===y&&dt.getUTCMonth()===m-1&&dt.getUTCDate()===d;});
+  const dates=[...new Set(validParsed.map(match=>Number(match[1])+"年"+Number(match[2])+"月"+Number(match[3])+"日"))];
   const isHuman=(entity.claims?.P31||[]).some(x=>x.mainsnak?.datavalue?.value?.id==="Q5");
-  if(!requestedNameMatch||!isHuman||dates.length!==1||Number(parsed[0][1])<1800)continue;
+  if(!requestedNameMatch||!isHuman||dates.length!==1||Number(validParsed[0][1])<1800)continue;
   const birthDate=dates[0];
   out.push({title:label,summary:description+"。生年月日："+birthDate,birthDate,source:"https://www.wikidata.org/wiki/"+id,sourceName:"Wikidata（構造化人物データ）",retrievedAt:date(),verification:"structured-entity-exact-name",entityId:id,requestedNameMatch:true,informationType:"person-birthdate",matchedLabels:labels.filter(Boolean),matchedAliases:[...aliases,...searchAliases].filter(Boolean)});
  }
