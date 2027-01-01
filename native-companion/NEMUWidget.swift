@@ -103,6 +103,15 @@ struct NEMUHomeCompanionWidgetView: View {
                 }
                 Spacer(minLength: 0)
             }
+            // Show the recognized utterance, spoken reply, or actionable error
+            // directly on the Home Screen. This is plain text, not a speech bubble.
+            if !entry.message.isEmpty && ["thinking", "speaking", "error"].contains(entry.state) {
+                Text(entry.message)
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.95))
+                    .lineLimit(family == .systemMedium ? 3 : 2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             if ["user", "thinking", "speaking"].contains(entry.state) {
                 Button(intent: NEMUStopVoiceRecordingIntent()) {
                     Label(family == .systemSmall ? "停止" : "会話を停止",
