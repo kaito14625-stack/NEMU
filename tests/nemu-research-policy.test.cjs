@@ -553,7 +553,7 @@ test("複数サイトに転載された同一根拠文は重複表示せず出�
 
 test("同一発行元の複数URLは独立した裏付けとして数えない",()=>{
  const start=html.indexOf("function extractRelevantEvidencePassages(query,items,limit=10){");
- const end=html.indexOf("\\nfunction parseQuestionFactRequest",start);
+ const end=html.indexOf("\nfunction parseQuestionFactRequest",start);
  assert.ok(start>=0&&end>start);
  const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"量子コンピューター"})}},researchTitleScore:()=>0,normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"")};
  vm.runInNewContext(html.slice(start,end)+";this.extract=extractRelevantEvidencePassages;",context);
