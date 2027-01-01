@@ -226,3 +226,23 @@ test("文章変換・計算・感想は外部事実検索へ誤分類しない",
   ]) assert.equal(questionUnderstanding.analyze(query).requiresResearch, false, query);
   assert.ok(questionUnderstanding.selfTest().every(x => x.ok));
 });
+
+test("人物の生年月日抽出は日本語・英語の公開プロフィール表記に対応する", () => {
+  const start=html.indexOf("function extractBirthDateFact(value){");
+  const end=html.indexOf("async function wikiSummary(title){",start);
+  assert.ok(start>=0&&end>start);
+  const vm=require("node:vm"),context={};
+  vm.runInNewContext(html.slice(start,end)+";this.extract=extractBirthDateFact;",context);
+  assert.equal(context.extract("生年月日：1980年4月12日"),"1980年4月12日");
+  assert.equal(context.extract("She was born March 17, 1955 in Tokyo."),"1955年3月17日");
+  assert.equal(context.extract("born 1980-04-12"),"1980年4月12日");
+  assert.equal(context.extract("born February 31, 1980"),"");
+});
+test("人物検索は日本語・英語のWikidata索引と別名を統合し、同名誤認を避ける", () => {
+  const code=html.slice(html.indexOf("async function wikidataPersonFactSearch"),html.indexOf("function extractBirthDateFact"));
+  assert.match(code,/for\(const language of \["ja","en"\]\)/);
+  assert.match(code,/Object\.values\(entity\.aliases\|\|\{\}\)/);
+  assert.match(code,/labels\.includes\(wanted\)\|\|aliases\.includes\(wanted\)\|\|searchAliases\.includes\(wanted\)/);
+  assert.match(code,/dates\.length!==1/);
+  assert.match(code,/isHuman/);
+});
