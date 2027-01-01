@@ -182,36 +182,35 @@
  }
  function parseSearchResults(markup,provider="Google",limit=10){
   const source=String(markup||"").slice(0,2500000),rows=[],seen=new Set(),patterns=[];
-  if(/duck/i.test(provider))patterns.push(/<a\\b(?=[^>]*class=["'][^"']*result__a)[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi);
-  if(/bing/i.test(provider))patterns.push(/<li\\b(?=[^>]*class=["'][^"']*b_algo)[^>]*>[\\s\\S]*?<\\/li>/gi);
-  if(/google/i.test(provider))patterns.push(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi);
-  if(!patterns.length)patterns.push(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi);
+  if(/duck/i.test(provider))patterns.push(/<a\b(?=[^>]*class=["'][^"']*result__a)[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi);
+  if(/bing/i.test(provider))patterns.push(/<li\b(?=[^>]*class=["'][^"']*b_algo)[^>]*>[\s\S]*?<\/li>/gi);
+  if(/google/i.test(provider))patterns.push(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi);
+  if(!patterns.length)patterns.push(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi);
   const max=Math.max(1,Number(limit)||10);
   for(const re of patterns){
    let match;
    while((match=re.exec(source))&&rows.length<max){
     let href="",inner="",context="";
     if(/bing/i.test(provider)){
-     const block=match[0],a=block.match(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/i);
-     if(!a)continue;href=a[1];inner=a[2];context=block;
+     const block=match[0],link=block.match(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
+     if(!link)continue;href=link[1];inner=link[2];context=block;
     }else{href=match[1];inner=match[2];context=source.slice(Math.max(0,match.index-260),Math.min(source.length,re.lastIndex+1000));}
     const url=unwrapSearchUrl(href),title=htmlText(inner,220);
     if(!url||title.length<3||title.length>200)continue;
-    const host=new URL(url).hostname.toLowerCase().replace(/^www\\./,""),key=host+"|"+normalizeSearchText(title);
+    const host=new URL(url).hostname.toLowerCase().replace(/^www\./,""),key=host+"|"+normalizeSearchText(title);
     if(seen.has(key))continue;seen.add(key);
     const summary=htmlText(context,650).replace(title,"").trim().slice(0,520);
     rows.push({title,summary,source:url,sourceName:host,host,searchProvider:provider,retrievedAt:new Date().toISOString(),verification:"single_source",informationType:"web-search-result"});
    }
   }
-  /* Jina Reader returns search pages as Markdown; extract destination links from that representation. */
   const markdownLink=/\[([^\]]{3,220})\]\((https?:\/\/[^)\s]+)(?:\s+[^)]*)?\)/g;
   let item;
   while((item=markdownLink.exec(source))&&rows.length<max){
    const title=htmlText(item[1],220),url=unwrapSearchUrl(item[2]);let parsed;
    if(!url||title.length<3||/^(Google|Bing|DuckDuckGo|Sign in|Images|Videos)/i.test(title))continue;
    try{parsed=new URL(url)}catch(e){continue}
-   if(parsed.protocol!=="https:"||/^(www\\.)?(google|bing|duckduckgo)\\.com$/i.test(parsed.hostname))continue;
-   const host=parsed.hostname.toLowerCase().replace(/^www\\./,""),key=host+"|"+normalizeSearchText(title);
+   if(parsed.protocol!=="https:"||/^(www\.)?(google|bing|duckduckgo)\.com$/i.test(parsed.hostname))continue;
+   const host=parsed.hostname.toLowerCase().replace(/^www\./,""),key=host+"|"+normalizeSearchText(title);
    if(seen.has(key))continue;seen.add(key);
    rows.push({title,summary:"",source:parsed.toString(),sourceName:host,host,searchProvider:provider,retrievedAt:new Date().toISOString(),verification:"single_source",informationType:"web-search-result"});
   }
