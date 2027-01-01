@@ -94,7 +94,7 @@ assert.ok(html.includes("settled[liveNewsOffset]?.status"),"news results must us
 assert.equal(currentRouteSandbox.buildResearchSearchQuery("2026年の流行語大賞は？"),"2026年 新語・流行語大賞 年間大賞 発表");
 assert.ok(html.includes("async function googleNewsResearchSearch(query){"),"time-sensitive fact lookup should use a live news search feed");
 assert.ok(html.includes("if(liveNewsRequested)searchTasks.push(googleNewsResearchSearch(q));"),"current-result and live-news questions must launch live search before answer generation");
-assert.ok(html.includes("Google News検索結果（記事配信元の一次性は個別確認）"),"news-index results must not be presented as independently verified primary sources");
+assert.ok(html.includes('sourceName:String(item.publisher||"").trim()||"Google News検索結果（配信元未特定）"'),"news-index results must preserve publisher identity without claiming primary-source verification");
 const staleStart=html.indexOf("function researchStaleCacheFallback(cached){");
 const staleEnd=html.indexOf("\nasync function researchUncached(query)",staleStart);
 assert.ok(staleStart>=0&&staleEnd>staleStart,"stale cache fallback helper should be isolated");
