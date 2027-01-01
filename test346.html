@@ -4937,18 +4937,20 @@ function parseOverviewRequest(query){
  return null;
 }
 /* 一般調査の出典品質を控えめに評価する。ドメイン種別は信頼性の補助指標であり、内容の正しさを保証しない。 */
-function researchSourceQualityScore(item){
+function researchSourceAuthority(item){
  let host="";
- try{host=new URL(item?.publisherSource||item?.source||"").hostname.toLowerCase().replace(/^www\./,"")}catch(e){return 0;}
- if(item?.verification==="reference-only")return .015;
- if(item?.verification==="structured-entity-exact-label"||item?.verification==="structured-entity-exact-name")return .12;
- if(/\.(?:go\.jp|gov|gov\.[a-z]{2})$/.test(host))return .14;
- if(/\.(?:ac\.jp|edu|edu\.[a-z]{2})$/.test(host))return .10;
- if(/(?:iso\.org|iec\.ch|jis\.go\.jp|jisc\.go\.jp)$/.test(host))return .13;
- if(/(?:who\.int|un\.org|oecd\.org|worldbank\.org|europa\.eu)$/.test(host))return .12;
- if(/wikipedia\.org$/.test(host))return .025;
- if(/wikidata\.org$/.test(host))return .035;
- return 0;
+ try{host=new URL(item?.publisherSource||item?.source||"").hostname.toLowerCase().replace(/^www\./,"")}catch(e){return {tier:"unknown",label:"発行元未確認",score:0};}
+ const type=String(item?.informationType||"").toLowerCase();
+ if(item?.verification==="reference-only"||/wikipedia\.org$/.test(host)||/wikidata\.org$/.test(host))return {tier:"reference",label:"参考索引",score:.02};
+ if(/(?:iso\.org|iec\.ch|jis\.go\.jp|jisc\.go\.jp)$/.test(host)||/standard|regulation/.test(type))return {tier:"standards",label:"規格・基準資料",score:.14};
+ if(/\.(?:go\.jp|gov|gov\.[a-z]{2})$/.test(host)||/(?:who\.int|un\.org|oecd\.org|worldbank\.org|europa\.eu)$/.test(host))return {tier:"official",label:"公的機関資料",score:.14};
+ if(/\.(?:ac\.jp|edu|edu\.[a-z]{2})$/.test(host)||/scholarly/.test(type))return {tier:"academic",label:"学術・教育機関資料",score:.10};
+ if(item?.verification==="structured-entity-exact-label"||item?.verification==="structured-entity-exact-name")return {tier:"structured",label:"構造化データ照合",score:.08};
+ if(/news|press-release|person-web-search/.test(type))return {tier:"secondary",label:"報道・二次資料",score:.025};
+ return {tier:"unclassified",label:"一般公開資料（発行元の権威性未判定）",score:0};
+}
+function researchSourceQualityScore(item){
+ return researchSourceAuthority(item).score;
 }
 
 /* 同じ論点を扱う資料間で、日付・数値の明確な食い違いを検出する。
