@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1091</title>
+<title>NEMU TEST · 3.1092</title>
 <script src="./nemu-question-understanding.js?v=1.1.4"></script>
 
 <style>
@@ -865,7 +865,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1091</footer>
+<footer>NEMU TEST · 3.1092</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1526,7 +1526,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1091";
+const VERSION="3.1092";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4821,6 +4821,44 @@ function researchSourceQualityScore(item){
  if(/wikipedia\.org$/.test(host))return .025;
  if(/wikidata\.org$/.test(host))return .035;
  return 0;
+}
+
+/* 同じ論点を扱う資料間で、日付・数値の明確な食い違いを検出する。
+   自動的に正誤を決めず、追加確認が必要な警告としてのみ利用する。 */
+function extractComparableResearchClaims(item){
+ const body=String(item?.summary||"").replace(/<[^>]*>/g," ").replace(/&nbsp;/g," ");
+ const claims=[];
+ const datePatterns=[
+  /(?:発表|公表|施行|開始|発売|設立|就任|受賞|開催|更新)(?:日|日付)?[は：:]?\s*((?:18|19|20)\d{2})年(\d{1,2})月(\d{1,2})日/g,
+  /((?:18|19|20)\d{2})[-/](\d{1,2})[-/](\d{1,2})/g
+ ];
+ for(const re of datePatterns){let m;while((m=re.exec(body))&&claims.length<12){const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]);const dt=new Date(Date.UTC(y,mo-1,d));if(dt.getUTCFullYear()===y&&dt.getUTCMonth()===mo-1&&dt.getUTCDate()===d)claims.push({type:"date",value:y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0")});}}
+ const numberRe=/(?:約|およそ)?\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*(km\/h|km|mm|cm|m|kg|t|kW|MW|円|人|件|％|%|年|か月|ヶ月|日|時間|倍)/gi;
+ let n;while((n=numberRe.exec(body))&&claims.length<24)claims.push({type:"quantity",value:n[1].replace(/,/g,"")+" "+n[2].toLowerCase()});
+ return [...new Map(claims.map(x=>[x.type+"|"+x.value,x])).values()];
+}
+function analyzeResearchEvidenceAgreement(items){
+ const rows=(Array.isArray(items)?items:[]).map(item=>({...item,claims:extractComparableResearchClaims(item)}));
+ const conflicts=[];
+ for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
+  const a=rows[i],b=rows[j];let ua="",ub="";
+  try{ua=new URL(a.source||"").hostname.replace(/^www\./,"").toLowerCase();ub=new URL(b.source||"").hostname.replace(/^www\./,"").toLowerCase()}catch(e){continue;}
+  if(!ua||!ub||ua===ub)continue;
+  const titleA=normalizeText(a.title||"").replace(/[^a-z0-9一-龯ぁ-んァ-ヶ]/g,"");
+  const titleB=normalizeText(b.title||"").replace(/[^a-z0-9一-龯ぁ-んァ-ヶ]/g,"");
+  if(!titleA||!titleB)continue;
+  const common=[...titleA].filter(ch=>titleB.includes(ch)).length;
+  const similarity=common/Math.max(titleA.length,titleB.length);
+  if(similarity<.55)continue;
+  for(const type of ["date","quantity"]){
+   const av=a.claims.filter(x=>x.type===type),bv=b.claims.filter(x=>x.type===type);
+   const valuesA=new Set(av.map(x=>x.value)),valuesB=new Set(bv.map(x=>x.value));
+   if(valuesA.size&&valuesB.size&&![...valuesA].some(x=>valuesB.has(x))){
+    conflicts.push({type,title:a.title,otherTitle:b.title,source:a.source,otherSource:b.source,valuesA:[...valuesA],valuesB:[...valuesB]});
+   }
+  }
+ }
+ return {conflicts,hasConflict:conflicts.length>0,independentSources:new Set(rows.map(x=>{try{return new URL(x.source||"").hostname.replace(/^www\./,"").toLowerCase()}catch(e){return ""}}).values().filter(Boolean)).size};
 }
 function researchFreshnessScore(item,now=Date.now()){
  const stamp=Date.parse(item?.publishedAt||"");
