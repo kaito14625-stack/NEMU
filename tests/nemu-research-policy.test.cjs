@@ -999,7 +999,7 @@ test("人物の複数属性はリンク先本文の独立した発行元で一�
  const start=html.indexOf("function buildPersonAttributeFactReply(query,items,request){");
  const end=html.indexOf("\nfunction buildQuestionFocusedFactReply",start);
  assert.ok(start>=0&&end>start);
- const context={normalizePersonName:x=>String(x||"").replace(/[\s　]/g,""),extractBirthDateFact:body=>String(body).match(/1973年8月2日/)?.[0]||"",extractPersonOriginFact:body=>/愛媛県[^。]{0,12}出身/.test(body)?"愛媛県":""};
+ const context={URL,normalizePersonName:x=>String(x||"").replace(/[\s　]/g,""),extractBirthDateFact:body=>String(body).match(/1973年8月2日/)?.[0]||"",extractPersonOriginFact:body=>/愛媛県[^。]{0,12}出身/.test(body)?"愛媛県":""};
  require("node:vm").runInNewContext(html.slice(start,end)+"\nthis.reply=buildPersonAttributeFactReply;",context);
  const items=[
   {title:"友近",summary:"生年月日：1973年8月2日。愛媛県松山市出身。",source:"https://profile-a.example/profile",requestedSubjectMatch:true},
