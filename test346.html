@@ -5310,26 +5310,20 @@ function buildAwardResultReply(query,items){
 
 /* 調査資料を取得できたのにLLMが回答を構成できない場合、資料の内容を根拠付きで表示する。 */
 function formatResearchEvidenceFallback(query,items){
- /* LLM生成に失敗しても、質問と関連する取得済み本文の該当箇所を提示する。
-    一律の回答保留文で検索成果を捨てず、根拠と未確定部分を明確に分ける。 */
+ /* 通常回答の生成に失敗した場合も、共通の意味ベース抽出器で質問に該当する本文だけを選ぶ。 */
  const usable=(Array.isArray(items)?items:[]).filter(item=>item&&String(item.title||"").trim()&&String(item.summary||"").trim());
  if(!usable.length)return "";
- const terms=String(query||"").normalize("NFKC").toLowerCase().split(/[\s　、。？！?!,:：()（）「」『』]+/).filter(x=>x.length>=2);
- const ranked=usable.map(item=>{
-  const body=String(item.summary||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
-  const title=String(item.title||"");
-  const sentences=body.split(/(?<=[。.!?！？])\s*/).filter(Boolean);
-  const scored=sentences.map(sentence=>{
-   const normalized=sentence.toLowerCase();
-   const hits=terms.reduce((n,term)=>n+(normalized.includes(term)?1:0),0);
-   return {sentence,score:hits/Math.max(1,Math.min(terms.length,5))};
-  }).sort((a,b)=>b.score-a.score);
-  return {...item,excerpt:(scored[0]?.sentence||body).slice(0,420),score:scored[0]?.score||0};
- }).sort((a,b)=>b.score-a.score);
- const selected=ranked.slice(0,3).filter(x=>x.excerpt&&x.score>=0.2);
+ const passages=extractRelevantEvidencePassages(query,usable,12);
+ const selected=passages.filter(x=>x.snippet&&x.score>=0.18).slice(0,5);
  if(!selected.length)return "資料は取得できましたが、質問への答えを裏付ける記述を十分に確認できませんでした。推測で補わず、回答を保留します。";
- const lines=selected.map((item,i)=>"【確認資料"+(i+1)+"】"+item.title+"\\n"+item.excerpt+"\\n出典："+String(item.sourceName||"情報源不明")+"（"+String(item.source||"URL不明")+"）");
- return "質問への回答文の生成に失敗したため、質問に関連する資料の該当箇所を示します。\\n"+lines.join("\\n\\n")+"\\n\\n上記は資料の記述であり、質問への結論としての照合は未完了です.";
+ const bySource=new Map();
+ for(const passage of selected){
+  const key=String(passage.source||passage.title);
+  if(!bySource.has(key))bySource.set(key,passage);
+  if(bySource.size>=3)break;
+ }
+ const lines=[...bySource.values()].map((item,i)=>"【確認資料"+(i+1)+"】"+item.title+"\n"+item.snippet+"\n出典："+String(item.sourceName||"情報源不明")+"（"+String(item.source||"URL不明")+"）");
+ return "回答文の生成に失敗したため、質問に関連する本文の該当箇所を示します。\n"+lines.join("\n\n")+"\n\nこれは資料の抜粋であり、質問への結論を確定した回答ではありません。";
 }
 
 async function sendMessage(){
