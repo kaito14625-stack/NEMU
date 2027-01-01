@@ -4641,7 +4641,7 @@ function getNemuDiagnosticReply(text){
 function normalizePersonName(value){
  return String(value||"").normalize("NFKC").toLowerCase()
   .replace(/(?:さん|氏|先生|様)$/,"")
-  .replace(/[\\s　・･.,，．·•‐‑‒–—−_「」『』（）()【】\\[\\]{}]/g,"")
+  .replace(/[\s　・･.,，．·•‐‑‒–—−_「」『』（）()【】]/g,"")
   .trim();
 }
 function parseQuestionFactRequest(query){
