@@ -229,42 +229,83 @@ struct NEMUVoiceLiveActivityWidget: Widget {
 /// Widget rendition aligned with the in-app TEST mascot: pearl body, cyan halo,
 /// navy eyes, pink cheeks, and the same small arms and feet.
 private struct NEMUMascotGlyph: View {
+    private let pearl = Color(red: 0.96, green: 0.985, blue: 1.0)
+    private let shadowBlue = Color(red: 0.51, green: 0.78, blue: 0.96)
+    private let navy = Color(red: 0.09, green: 0.15, blue: 0.30)
+    private let pink = Color(red: 1.0, green: 0.55, blue: 0.68)
+
     var body: some View {
         ZStack {
-            Capsule().stroke(Color(red: 0.46, green: 0.86, blue: 1), lineWidth: 3)
-                .frame(width: 39, height: 10).rotationEffect(.degrees(-8))
-                .offset(y: -27).shadow(color: .cyan.opacity(0.8), radius: 5)
-            HStack(spacing: 0) {
-                Capsule().fill(LinearGradient(colors: [.white, Color(red: 0.62, green: 0.82, blue: 0.96)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: 8, height: 23).rotationEffect(.degrees(24))
-                Spacer(minLength: 0)
-                Capsule().fill(LinearGradient(colors: [.white, Color(red: 0.62, green: 0.82, blue: 0.96)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: 8, height: 23).rotationEffect(.degrees(-24))
-            }.frame(width: 57).offset(y: 5)
-            HStack(spacing: 13) {
-                Capsule().fill(Color(red: 0.72, green: 0.87, blue: 0.98)).frame(width: 10, height: 11)
-                Capsule().fill(Color(red: 0.72, green: 0.87, blue: 0.98)).frame(width: 10, height: 11)
-            }.offset(y: 28)
             Ellipse()
-                .fill(RadialGradient(colors: [.white, Color(red: 0.95, green: 0.98, blue: 1), Color(red: 0.72, green: 0.87, blue: 0.98)], center: .init(x: 0.34, y: 0.22), startRadius: 2, endRadius: 43))
-                .frame(width: 55, height: 53)
-                .overlay(alignment: .bottom) {
-                    Ellipse().fill(Color.white.opacity(0.92)).frame(width: 31, height: 21).offset(y: -4)
-                }
+                .fill(Color(red: 0.45, green: 0.82, blue: 1).opacity(0.20))
+                .frame(width: 64, height: 62)
+                .blur(radius: 7)
+                .offset(y: 5)
+
+            Capsule()
+                .stroke(Color(red: 0.46, green: 0.86, blue: 1), lineWidth: 3)
+                .frame(width: 29, height: 9)
+                .rotationEffect(.degrees(-5))
+                .offset(y: -27)
+                .shadow(color: .cyan.opacity(0.85), radius: 5)
+            Capsule()
+                .fill(Color(red: 0.46, green: 0.86, blue: 1))
+                .frame(width: 2.5, height: 7)
+                .offset(x: -1, y: -19)
+
+            HStack(spacing: 0) {
+                Capsule()
+                    .fill(LinearGradient(colors: [.white, shadowBlue], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 8, height: 20)
+                    .rotationEffect(.degrees(24))
+                Spacer(minLength: 0)
+                Capsule()
+                    .fill(LinearGradient(colors: [.white, shadowBlue], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 8, height: 20)
+                    .rotationEffect(.degrees(-24))
+            }
+            .frame(width: 66)
+            .offset(y: 10)
+
+            HStack(spacing: 23) {
+                Capsule().fill(LinearGradient(colors: [pearl, shadowBlue], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 10, height: 10)
+                Capsule().fill(LinearGradient(colors: [pearl, shadowBlue], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 10, height: 10)
+            }
+            .offset(y: 31)
+
+            Ellipse()
+                .fill(RadialGradient(
+                    colors: [.white, pearl, Color(red: 0.80, green: 0.91, blue: 1), shadowBlue],
+                    center: .init(x: 0.34, y: 0.22), startRadius: 1, endRadius: 48
+                ))
+                .frame(width: 57, height: 57)
                 .overlay {
                     ZStack {
-                        HStack(spacing: 18) {
-                            Circle().fill(Color(red: 0.09, green: 0.15, blue: 0.30)).frame(width: 5, height: 7)
-                            Circle().fill(Color(red: 0.09, green: 0.15, blue: 0.30)).frame(width: 5, height: 7)
-                        }.offset(y: -7)
+                        HStack(spacing: 17) {
+                            Capsule().fill(navy).frame(width: 6, height: 10)
+                            Capsule().fill(navy).frame(width: 6, height: 10)
+                        }
+                        .offset(y: -5)
+
                         HStack(spacing: 27) {
-                            Circle().fill(Color(red: 1, green: 0.55, blue: 0.68).opacity(0.65)).frame(width: 8, height: 5)
-                            Circle().fill(Color(red: 1, green: 0.55, blue: 0.68).opacity(0.65)).frame(width: 8, height: 5)
-                        }.offset(y: 4)
-                        Capsule().fill(Color(red: 0.64, green: 0.30, blue: 0.47)).frame(width: 8, height: 2).offset(y: 10)
+                            Ellipse().fill(pink.opacity(0.58)).frame(width: 10, height: 6)
+                            Ellipse().fill(pink.opacity(0.58)).frame(width: 10, height: 6)
+                        }
+                        .blur(radius: 1.2)
+                        .offset(y: 7)
+
+                        Ellipse()
+                            .trim(from: 0.08, to: 0.92)
+                            .stroke(Color(red: 0.64, green: 0.30, blue: 0.47), lineWidth: 1.8)
+                            .frame(width: 9, height: 5)
+                            .rotationEffect(.degrees(180))
+                            .offset(y: 14)
                     }
                 }
-                .shadow(color: Color.cyan.opacity(0.42), radius: 8)
+                .shadow(color: Color.cyan.opacity(0.42), radius: 9)
+                .offset(y: 3)
         }
         .frame(width: 68, height: 68)
         .accessibilityLabel("NEMU")
