@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1090</title>
+<title>NEMU TEST · 3.1091</title>
 <script src="./nemu-question-understanding.js?v=1.1.4"></script>
 
 <style>
@@ -865,7 +865,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1090</footer>
+<footer>NEMU TEST · 3.1091</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1526,7 +1526,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1090";
+const VERSION="3.1091";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3651,8 +3651,10 @@ async function researchUncached(query){
     const ranked=[...unique.values()].map(item=>{
      const relevance=Number(item.relevance)||researchTitleScore(subject,item.title,item.summary);
      const detail=Math.min(1,String(item.summary||"").length/900);
-     const structured=item.sourceName==="Wikidata"?.05:0;
-     return {...item,relevance,rankScore:relevance*.72+detail*.23+structured};
+     const structured=item.sourceName==="Wikidata"?.035:0;
+     const sourceQuality=researchSourceQualityScore(item);
+     const freshness=researchFreshnessScore(item);
+     return {...item,relevance,sourceQuality,freshness,rankScore:relevance*.66+detail*.19+structured+sourceQuality+freshness};
     }).filter(item=>item.relevance>=.16).sort((a,b)=>b.rankScore-a.rankScore).slice(0,10);
     if(ranked.length){
      researchResultCache.set(cacheKey,{at:Date.now(),items:ranked});
@@ -4805,6 +4807,28 @@ function parseOverviewRequest(query){
   if(subject.length>=2&&subject.length<=120&&!/^(これ|それ|あれ|こと|もの|概要)$/.test(subject))return {subject,kind:"overview"};
  }
  return null;
+}
+/* 一般調査の出典品質を控えめに評価する。ドメイン種別は信頼性の補助指標であり、内容の正しさを保証しない。 */
+function researchSourceQualityScore(item){
+ let host="";
+ try{host=new URL(item?.source||"").hostname.toLowerCase().replace(/^www\\./,"")}catch(e){return 0;}
+ if(item?.verification==="reference-only")return .015;
+ if(item?.verification==="structured-entity-exact-label"||item?.verification==="structured-entity-exact-name")return .12;
+ if(/\\.(?:go\\.jp|gov|gov\\.[a-z]{2})$/.test(host))return .14;
+ if(/\\.(?:ac\\.jp|edu|edu\\.[a-z]{2})$/.test(host))return .10;
+ if(/(?:iso\\.org|iec\\.ch|jis\\.go\\.jp|jisc\\.go\\.jp)$/.test(host))return .13;
+ if(/(?:who\\.int|un\\.org|oecd\\.org|worldbank\\.org|europa\\.eu)$/.test(host))return .12;
+ if(/wikipedia\\.org$/.test(host))return .025;
+ if(/wikidata\\.org$/.test(host))return .035;
+ return 0;
+}
+function researchFreshnessScore(item,now=Date.now()){
+ const stamp=Date.parse(item?.publishedAt||"");
+ if(!Number.isFinite(stamp))return 0;
+ const age=now-stamp;
+ if(age< -86400000)return -.08;
+ const days=Math.max(0,age/86400000);
+ return Math.max(-.06,.04*(1-Math.min(days,365)/365));
 }
 function buildGeneralResearchQueryPlan(query){
  const overview=parseOverviewRequest(query);
