@@ -1088,11 +1088,20 @@ test("調査回答の生成失敗時に資料一覧を最終回答として返�
  const end=html.indexOf("\nasync function sendMessage(){",start);
  assert.ok(start>=0&&end>start);
  const block=html.slice(start,end);
- assert.match(block,/item\\.verification!=="search-snippet-only"/);
- assert.match(block,/質問へ直接答える一節/);
- assert.match(block,/const best=selected\\[0\\]/);
- assert.doesNotMatch(block,/【確認資料/);
- assert.doesNotMatch(block,/lines\\.join/);
+ assert.ok(block.includes('item.verification!=="search-snippet-only"'));
+ assert.ok(block.includes("質問へ直接答える一節"));
+ assert.ok(block.includes("const best=selected[0]"));
+ assert.ok(!block.includes("【確認資料"));
+ assert.ok(!block.includes("lines.join"));
+});
+test("専門計算は入力値・公式メタデータ・計算結果の妥当性を確認してから返す",()=>{
+ const start=html.indexOf("function calculateEngineeringFormula(id,values={}){");
+ const end=html.indexOf("\n}\n\n</script>",start);
+ assert.ok(start>=0&&end>start);
+ const block=html.slice(start,end);
+ assert.ok(block.includes("Number.isFinite(numericValues[key])"));
+ assert.ok(block.includes("!formula.output||!formula.equation||!formula.conditions"));
+ assert.ok(block.includes("!Number.isFinite(result)"));
 });
 test("専門計算は入力値・公式メタデータ・計算結果の妥当性を確認してから返す",()=>{
  const start=html.indexOf("function calculateEngineeringFormula(id,values={}){");
