@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1112</title>
+<title>NEMU TEST · 3.1113</title>
 <script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
@@ -865,7 +865,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1112</footer>
+<footer>NEMU TEST · 3.1113</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1526,7 +1526,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1112";
+const VERSION="3.1113";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3211,16 +3211,21 @@ async function googleGeneralResearchSearch(subjectOrPlan){
  const plan=typeof subjectOrPlan==="string"?buildGeneralResearchQueryPlan(subjectOrPlan):subjectOrPlan;
  const subject=String(plan?.subject||"").trim(),feeds=buildGeneralResearchFeedDescriptors(plan);
  /* 検索結果ページを横断し、候補サイトを発見。上位ページを実際に開いて本文を抽出する。 */
- const searchQueries=[...new Set((Array.isArray(plan?.queries)?plan.queries:[subject]).map(x=>String(x||"").trim()).filter(Boolean))].slice(0,2);
+ const searchQueries=[...new Set((Array.isArray(plan?.queries)?plan.queries:[subject]).map(x=>String(x||"").trim()).filter(Boolean))].slice(0,3);
  const [searchBatches,rssBatches]=await Promise.all([
-  Promise.allSettled(searchQueries.map(q=>info.searchWeb(q,{limit:8,timeoutMs:5500}))),
+  Promise.allSettled(searchQueries.map(q=>info.searchWeb(q,{limit:8,timeoutMs:4500,totalTimeoutMs:9000}))),
   Promise.allSettled(feeds.slice(0,4).map(feed=>info.fetchFeed(feed,{limit:12,timeoutMs:8500})))
  ]);
  const searchRows=searchBatches.flatMap((batch,index)=>batch.status==="fulfilled"?(batch.value||[]).map(row=>({...row,query:searchQueries[index]})):[]);
  const rssRows=rssBatches.flatMap((batch,index)=>batch.status==="fulfilled"&&Array.isArray(batch.value)?batch.value.map(row=>({...row,searchProvider:feeds[index].searchProvider})):[]);
+ /* 通常の検索結果だけでなく、RSS検索で見つかった記事も本文取得候補へ昇格させる。 */
+ const pageDiscoveryRows=[...searchRows,...rssRows.map(row=>{
+  const source=/^https:\/\//i.test(String(row.publisherUrl||""))?String(row.publisherUrl):String(row.link||"");
+  return {...row,source,sourceName:row.publisher||row.sourceName||"RSS search",searchProvider:row.searchProvider||"RSS search"};
+ })];
  const uniquePages=new Map();
- for(const row of searchRows){const url=String(row.source||"");try{const u=new URL(url);if(u.protocol!=="https:")continue;const key=u.hostname+"|"+u.pathname;if(!uniquePages.has(key))uniquePages.set(key,row);}catch(e){}}
- const pageCandidates=[...uniquePages.values()].slice(0,6);
+ for(const row of pageDiscoveryRows){const url=String(row.source||"");try{const u=new URL(url);if(u.protocol!=="https:"||/news\.google\.com$/i.test(u.hostname))continue;const key=u.hostname+"|"+u.pathname;if(!uniquePages.has(key))uniquePages.set(key,row);}catch(e){}}
+ const pageCandidates=[...uniquePages.values()].slice(0,8);
  const pageBatches=await Promise.allSettled(pageCandidates.map(row=>info.fetchPage(row.source,{timeoutMs:6500})));
  const pageRows=pageBatches.flatMap((batch,index)=>{
   if(batch.status!=="fulfilled")return [];
