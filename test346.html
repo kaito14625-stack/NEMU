@@ -5241,8 +5241,8 @@ function extractRelevantEvidencePassages(query,items,limit=10){
   }
   row.corroboratingSources=[{title:row.title,source:row.source,sourceName:row.sourceName}];
   row.corroborationCount=1;
+  if(unique.size>=Math.max(1,limit))continue;
   unique.set(key,row);
-  if(unique.size>=Math.max(1,limit))break;
  }
  return [...unique.values()];
 }
