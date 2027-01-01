@@ -5776,6 +5776,7 @@ function formatResearchEvidenceFallback(query,items){
  const url=String(best.source||"");
  return "確認できた資料本文では、"+snippet+"。\\n\\n出典："+title+"（"+publisher+"）"+(url?"\\n"+url:"")+"\\n\\nこれは確認できた資料の記述に基づく回答です。独立した別資料での照合が完了していない場合は、その点に留意してください。";
 }
+
 async function sendMessage(){
  const input=$("input");
  if(!input||sending)return;
