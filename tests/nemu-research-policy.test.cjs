@@ -1065,16 +1065,17 @@ test("複数属性人物質問の抽出回答をsendMessageがLLMより前に採
 
 test("専門計算モードは計算手順・入力方法・出力構成を説明する",()=>{
  assert.match(html,/function buildEngineeringModeGuideReply\(\)/);
- assert.match(html,/計算モデルを決定/);
- assert.match(html,/公式を選定/);
- assert.match(html,/SI単位へ換算/);
- assert.match(html,/数値代入・計算/);
- assert.match(html,/適用条件・未評価項目/);
+ assert.match(html,/専門計算は4ステップです/);
+ assert.match(html,/必要な値と単位だけを提示/);
+ assert.match(html,/計算開始/);
+ assert.match(html,/値を推測して計算することはありません/);
  assert.match(html,/計算方法\|どう計算\|計算の進め方/);
 });
 test("専門計算の不足値案内は変数定義と適用条件を示す",()=>{
- assert.match(html,/変数の定義・単位：/);
- assert.match(html,/適用条件：/);
+ assert.match(html,/【必要な値】/);
+ assert.match(html,/【入力方法】/);
+ assert.match(html,/【計算開始】/);
+ assert.match(html,/条件：/);
  assert.match(html,/中実または中空の円形軸に対する曲げ＋ねじり複合応力/);
  assert.match(html,/両端単純支持・集中荷重1点のはり/);
 });
