@@ -262,7 +262,7 @@ test("生年月日以外の質問属性も汎用分類する", () => {
     ["巻上機の定格仕様を教えて", "specification"],
     ["軸受の疲労寿命の計算方法は？", "method"],
     ["量子コンピューターの仕組みを説明して", "mechanism"],
-    ["この法律の施行日はいつ？", "general"],
+    ["この法律の施行日はいつ？", "release-date"],
     ["会社の沿革を教えて", "history"],
     ["営業時間は何時まで？", "hours"],
     ["二つの方式の違いは？", "comparison"]
@@ -270,5 +270,25 @@ test("生年月日以外の質問属性も汎用分類する", () => {
   for (const [query, attribute] of cases) {
     assert.equal(questionUnderstanding.analyze(query).requestedAttribute, attribute, query);
   }
-  assert.equal(questionUnderstanding.version, "1.1.3");
+  assert.equal(questionUnderstanding.version, "1.1.4");
+});
+
+test("質問属性に応じて汎用検索計画の検索語を切り替える", () => {
+  const start=html.indexOf("function buildGeneralResearchQueryPlan(query){");
+  const end=html.indexOf("\nfunction parseQuestionFactRequest",start);
+  assert.ok(start>=0&&end>start);
+  const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:questionUnderstanding}};
+  vm.runInNewContext(html.slice(start,end)+";this.plan=buildGeneralResearchQueryPlan;",context);
+  const cases=[
+    ["巻上機の定格仕様を教えて","specification","定格"],
+    ["この製品の価格はいくら？","price","価格"],
+    ["この法律の施行日はいつ？","release-date","施行日"],
+    ["軸受の寿命について教えて","duration","耐用年数"],
+    ["この施設の所在地は？","location","所在地"]
+  ];
+  for(const [query,attribute,hint] of cases){
+    const plan=context.plan(query);
+    assert.equal(plan.attribute,attribute,query);
+    assert.ok(plan.queries.some(q=>q.includes(hint)),query);
+  }
 });
