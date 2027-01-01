@@ -6066,8 +6066,12 @@ function speak(text){
  if(voiceConversationMode&&voiceSessionActive&&!voiceOn){voiceOn=true;syncVoiceOutputUI();}
  if(!voiceOn||!window.speechSynthesis||!String(text||"").trim())return;
  const generation=++nemuVoiceGeneration;
- speechSynthesis.cancel();
- try{speechSynthesis.resume?.();}catch(error){}
+ /* 通常の連続応答ではcancel()を呼ばない。iOS Safariでは音声解錠状態を壊し、無音になる場合がある。
+    実際に前の発話が残っている場合だけ重複を止める。 */
+ try{
+  if(speaking&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel();
+  speechSynthesis.resume?.();
+ }catch(error){}
  speaking=true;setMood("speaking");
  window.NEMU_COMPANION_SHELL_4100?.speechStarted?.(String(text));
  const selected=voices.find(v=>v.voiceURI===voice.voiceURI&&/^ja(?:-|$)/i.test(v.lang||""));
