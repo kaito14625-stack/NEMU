@@ -348,11 +348,12 @@ test("生年月日以外の質問属性も汎用分類する", () => {
 });
 
 test("質問属性に応じて汎用検索計画の検索語を切り替える", () => {
+  const strategyStart=html.indexOf("function researchSourceSearchStrategy(attribute){");
   const start=html.indexOf("function buildGeneralResearchQueryPlan(query){");
   const end=html.indexOf("\nfunction parseQuestionFactRequest",start);
-  assert.ok(start>=0&&end>start);
+  assert.ok(strategyStart>=0&&start>strategyStart&&end>start);
   const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:questionUnderstanding},parseOverviewRequest:()=>null,cleanResearchQuery:q=>q.replace(/[？?]/g,"").trim()};
-  vm.runInNewContext(html.slice(start,end)+";this.plan=buildGeneralResearchQueryPlan;",context);
+  vm.runInNewContext(html.slice(strategyStart,start)+html.slice(start,end)+";this.plan=buildGeneralResearchQueryPlan;",context);
   const cases=[
     ["巻上機の定格仕様を教えて","specification","定格"],
     ["この製品の価格はいくら？","price","価格"],
