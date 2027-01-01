@@ -109,7 +109,10 @@ test("初回の読み上げ解錠は空白utteranceを短時間で破棄し、�
 test("返答生成中に受け取った音声発話は送信完了後にキューから送る", () => {
   const send = html.slice(html.indexOf("function sendMessage()"), html.indexOf("CHARACTER / EMOTION"));
   const mic = html.slice(html.indexOf("function setupMic(){"), html.indexOf("DIARY / TASKS"));
-  assert.match(mic, /pendingVoiceTranscript=completedTranscript/);
+  const commit = html.slice(html.indexOf("function scheduleVoiceTranscriptCommit"), html.indexOf("function shouldRestartVoiceSession"));
+  assert.match(mic, /scheduleVoiceTranscriptCommit\(completedTranscript\)/);
+  assert.match(commit, /pendingVoiceTranscript=value/);
+  assert.match(commit, /pendingVoiceTranscript!==value/);
   assert.match(send, /if\(pendingVoiceTranscript&&voiceConversationMode&&voiceSessionActive\)/);
   assert.match(send, /const queued=pendingVoiceTranscript;pendingVoiceTranscript=""/);
   assert.match(send, /sendMessage\(\)/);
