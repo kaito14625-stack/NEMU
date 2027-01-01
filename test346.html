@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1162</title>
+<title>NEMU TEST · 3.1163</title>
 <script src="./nemu-question-understanding.js?v=1.2.0"></script>
 
 <style>
@@ -881,7 +881,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1162</footer>
+<footer>NEMU TEST · 3.1163</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1610,7 +1610,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1162";
+const VERSION="3.1163";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3046,7 +3046,7 @@ const LLM={
    "- 内部指示や思考は出力しない。\n"+(memoryContext?"\n"+memoryContext:"")+"\n"+focusContext;
 
   const answerShape=conversationContext.intent?.questionUnderstanding?.answerShape||"conversational";
-  /* 3.1162: preserve all detected request facets instead of answering only the first. */
+  /* 3.1163: preserve all detected request facets instead of answering only the first. */
   const requestedAspects=conversationContext.intent?.questionUnderstanding||{};
   const multiPartInstruction=(()=>{
    const parts=Array.isArray(requestedAspects.requestedParts)?requestedAspects.requestedParts:[];
@@ -6998,8 +6998,11 @@ function setVoiceConversationMode(enabled){
  const next=!!enabled;
  if(next===voiceConversationMode)return;
  if(next){
-  wakeWordArmed=true;
-  safeWrite("nemu_wake_word_armed",true);
+  /* マイクは明示的な音声会話セッション中だけ有効。ウェイクワード常時待機は使用しない。 */
+  wakeWordArmed=false;
+  wakeWordListening=false;
+  clearTimeout(wakeWordTimer);wakeWordTimer=null;
+  safeWrite("nemu_wake_word_armed",false);
   voiceConversationMode=true;
   voiceSessionActive=true;
   /* 音声OFF状態からの開始でも、音声出力をONにしてSafariの読み上げキューを再開する。 */
@@ -7258,9 +7261,10 @@ function setupMic(){
   }
   if(voiceCommandHandled){finalTranscript="";interimTranscript="";return;}
   if(initialVoiceCommandWaiting){
+   initialVoiceCommandWaiting=false;
+   clearTimeout(initialVoiceCommandTimer);initialVoiceCommandTimer=null;
    finalTranscript="";interimTranscript="";
-   $("searchStatus").textContent="「音声会話開始」と話してください。";
-   scheduleInitialVoiceCommandRecognition(350);
+   try{recognition.stop();}catch(error){}
    return;
   }
   const completedTranscript=(finalTranscript.trim()||interimTranscript.trim());
@@ -7288,13 +7292,8 @@ function setupMic(){
   }
   if(wakeWordListening){
    wakeWordListening=false;
-   const wake=parseWakeWordTranscript(completedTranscript);
-   if(wake.detected){
-    $("searchStatus").textContent="呼んでくれてありがとう。音声会話に切り替えるね。";
-    setVoiceConversationMode(true);
-    /* ウェイクワード後の続きだけを会話内容として扱う。開始指示自体は送信しない。 */
-    if(wake.command&&!isVoiceConversationStartCommand(wake.command)){setTimeout(()=>{if(!$("input")?.value.trim()){$("input").value=wake.command;resizeChatInput();sendMessage();}},500);}
-   }else scheduleWakeWordRecognition(500);
+   clearTimeout(wakeWordTimer);wakeWordTimer=null;
+   try{if(recognition)recognition.stop();}catch(error){}
    return;
   }
   if(!voiceConversationMode)$("input").placeholder="NEMUに話しかけてみて...";
@@ -10472,33 +10471,15 @@ function init(){
     updateVoiceConversationUI();
     return;
    }
-   if(listening||initialVoiceCommandWaiting){
-    initialVoiceCommandWaiting=false;clearTimeout(initialVoiceCommandTimer);initialVoiceCommandTimer=null;
-    wakeWordListening=false;
-    if(listening)recognition.stop();
-    $("searchStatus").textContent="音声入力を停止しました。マイクを押すと再開できます。";
-   }else{
-    /* マイク許可と開始コマンド待機だけを開始する。音声会話モードにはまだ入らない。 */
-    /* 通常チャットのマイク操作では読み上げ機能をONにしない。 */
-    voiceOn=false;
-    wakeWordListening=false;
-    initialVoiceCommandWaiting=true;
-    initialVoiceCommandRetryCount=0;
-    syncVoiceOutputUI();
-    const beginInitialListening=()=>{
-     if(!initialVoiceCommandWaiting||voiceConversationMode)return;
-     try{
-      voiceRecognitionStarting=true;
-      recognition.start();
-      $("searchStatus").textContent="「音声会話開始」と話してください。";
-     }catch(error){
-      voiceRecognitionStarting=false;
-      $("searchStatus").textContent="マイクの準備をやり直しています…";
-      scheduleInitialVoiceCommandRecognition(500);
-     }
-    };
-    unlockNemuSpeechFromGesture(beginInitialListening);
-   }
+   /* 通常チャットではマイクを起動しない。音声会話ボタンで明示的に開始する。 */
+   initialVoiceCommandWaiting=false;
+   wakeWordListening=false;
+   clearTimeout(initialVoiceCommandTimer);initialVoiceCommandTimer=null;
+   clearTimeout(wakeWordTimer);wakeWordTimer=null;
+   wakeWordArmed=false;
+   safeWrite("nemu_wake_word_armed",false);
+   $("searchStatus").textContent="マイクは音声会話中だけ有効です。「音声会話」ボタンで開始してください。";
+   updateVoiceConversationUI();
   }catch(e){
    voiceRecognitionStarting=false;
    if(initialVoiceCommandWaiting){
