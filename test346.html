@@ -2416,6 +2416,7 @@ function findRelevantProfileMemories(query,maxItems=5){
 function knowledgeVerificationLabel(item){
  const state=String(item?.verification||"");
  const count=Math.max(0,Number(item?.evidenceCount)||0);
+ if(state==="search-snippet-only"||item?.informationType==="search-result-snippet")return "検索結果の抜粋のみ・ページ本文未取得";
  if(state==="multi_source_verified"&&count>=2)return "複数出典で照合済み";
  if(state==="single_source")return "単一出典・独立照合なし";
  if(state==="user_supplied")return "ユーザー提供情報・外部照合なし";
@@ -2860,8 +2861,9 @@ const LLM={
   const sourceContext=sources.slice(0,6).map((item,i)=>{
    const freshness=knowledgeFreshnessLabel(item,text);
    const verification=knowledgeVerificationLabel(item);
+   const evidenceTypeNote=item.verification==="search-snippet-only"||item.informationType==="search-result-snippet"?"\n【資料種別】検索結果の抜粋のみ。リンク先ページ本文は未取得のため、本文確認済みの根拠・独立した裏付けとして扱わない。":"";
    const conflictNote=item.evidenceConflict?"\n【資料間の不一致警告】同一論点の別出典間で日付・数値の不一致候補を検出。どちらが正しいか自動判定せず、断定を避ける。検出件数："+String(item.evidenceConflictCount||0):"";
-   return "【資料"+(i+1)+"】"+item.title+"\n"+String(item.summary||"").slice(0,3600)+"\n出典："+(item.source||"不明")+"\n発行元："+String(item.sourceName||item.publisher||"不明")+"\n根拠状態："+verification+(freshness?"\n"+freshness:"")+conflictNote;
+   return "【資料"+(i+1)+"】"+item.title+"\n"+String(item.summary||"").slice(0,3600)+"\n出典："+(item.source||"不明")+"\n発行元："+String(item.sourceName||item.publisher||"不明")+"\n根拠状態："+verification+evidenceTypeNote+(freshness?"\n"+freshness:"")+conflictNote;
   }).join("\n\n")+(sources.length?"\n\n【根拠充足度】"+sourceCoverage.level+"。独立した実質的出典："+sourceCoverage.independentSourceCount+"件、参考索引："+sourceCoverage.referenceSourceCount+"件。出典の件数や百科事典の説明だけで事実確認済みと判定しない。":"")+evidenceAgreementContext;
   const relevantPassages=extractRelevantEvidencePassages(text,sources,12);
   const relevantPassageContext=relevantPassages.length?"\n【質問に関連する本文の抜粋（質問との関連度順）】\n"+relevantPassages.map((x,i)=>"候補"+(i+1)+"："+x.snippet+"\n資料："+x.title+"\n出典："+x.source+"\n対象一致："+(x.subjectHit?"対象名を本文で確認":"関連語の一致")+"\n根拠状態："+x.verification).join("\n\n")+"\nこの抜粋群から、質問が求める対象・属性・結論を特定する。質問に直接答える一文を先頭に置き、根拠が薄い箇所は断定しない。":"\n【質問関連本文】関連する本文抜粋を抽出できていない。タイトルだけから答えを作らない。";
@@ -2885,7 +2887,7 @@ const LLM={
    "【最優先：ダイレクト回答】質問された項目の結論を最初の一文で答える。生年月日なら「YYYY年M月D日です。」、年齢なら「XX歳です。」、場所なら場所名、数値なら数値と単位を先に示す。聞かれていない説明・検索過程・資料の羅列・長い前置きを先に出さない。必要な補足や根拠は結論の後に短く添える。質問が複数なら項目ごとに直接答える。依頼は依頼された成果物・作業を中心に返す。\n"+
    "自然で分かりやすい日本語を使い、不要な前置きや質問返しを避けてください。\n"+
    "根拠がない情報を事実として断定せず、資料に書かれた事実と推測を区別してください。\n"+
-   "単一出典の資料は独立検証済みとして扱わない。出典に記載のない数値・規格・許容値を補完しない。資料間で矛盾があれば両方を示し、判断保留とする。\n"+
+   "単一出典の資料は独立検証済みとして扱わない。検索結果の抜粋だけの資料はページ本文を確認した根拠として扱わず、抜粋にない情報を推測しない。出典に記載のない数値・規格・許容値を補完しない。資料間で矛盾があれば両方を示し、判断保留とする。\n"+
    "数式はLaTeX形式を使い、分数は必ず\\frac{分子}{分母}で記述する。分子と分母は上下に配置される教科書形式で表示する。例：\\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]。式は独立した行に置き、直後に記号の意味と単位を説明する。数式をASCIIのスラッシュ分数へ置き換えない。\n"+
    "軸受寿命を L = N × t / k と表現してはならない。基本定格寿命は玉軸受L10 = (C / P)^3 × 10^6 [回転]、ころ軸受L10 = (C / P)^(10/3) × 10^6 [回転]。時間寿命はL10h = L10 / (60 × n) [時間]。Cは基本動定格荷重、Pは動等価荷重、nは回転速度[rpm]。適用条件と補正係数の有無を明示する。\n"+
    "資料が単一情報源なら独立検証済みと表現しないでください。\n"+
@@ -4086,7 +4088,8 @@ function answerWithSources(items){
   }catch(e){}
   const verification=String(x.verification||"");
   const evidence=Math.max(0,Math.floor(Number(x.evidenceCount)||0));
-  const trustLabel=verification==="multi_source_verified"&&evidence>=2
+  const trustLabel=verification==="search-snippet-only"||x.informationType==="search-result-snippet"?"検索結果の抜粋のみ・本文未取得"
+   :verification==="multi_source_verified"&&evidence>=2
    ?`複数出典で照合済み（${evidence}件）`
    :verification==="single_source"?"単一出典・独立照合なし"
    :verification==="name-and-location-match"?"地図データで名称・所在地を照合"
