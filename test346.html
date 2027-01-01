@@ -5004,7 +5004,14 @@ function researchFreshnessScore(item,now=Date.now()){
  const age=now-stamp;
  if(age< -86400000)return -.08;
  const days=Math.max(0,age/86400000);
- return Math.max(-.06,.04*(1-Math.min(days,365)/365));
+ const type=String(item?.informationType||"").toLowerCase();
+ /* ニュースは短期間で陳腐化する一方、規格・学術書誌は長期参照できるため、種別ごとに鮮度の時間軸を変える。 */
+ const horizon=/news|press-release|breaking/.test(type)?30
+  :/general-web-search|dated-web-page|person-web-search/.test(type)?180
+  :/scholarly|standard|regulation|official-document/.test(type)?1825
+  :365;
+ if(days<=horizon)return .05*(1-days/horizon);
+ return Math.max(-.08,-.06*Math.min(1,(days-horizon)/horizon));
 }
 function buildGeneralResearchQueryPlan(query){
  const overview=parseOverviewRequest(query);
