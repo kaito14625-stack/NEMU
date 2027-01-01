@@ -582,3 +582,16 @@ test("検索資料の鮮度評価は情報種別に応じて時間軸を変え�
  assert.ok(oldScholarly>oldNews);
  assert.equal(context.score({informationType:"general-web-search"},now),0);
 });
+
+test("情報源の権威区分は公式・規格・学術・参考資料を区別する",()=>{
+ const start=html.indexOf("function researchSourceAuthority(item){");
+ const end=html.indexOf("\n\n/* 同じ論点を扱う資料間",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={};
+ vm.runInNewContext(html.slice(start,end)+";this.authority=researchSourceAuthority;",context);
+ assert.equal(context.authority({source:"https://www.meti.go.jp/policy/a",informationType:"general-web-search"}).tier,"official");
+ assert.equal(context.authority({source:"https://www.iso.org/standard/1.html",informationType:"standard"}).tier,"standards");
+ assert.equal(context.authority({source:"https://www.example.ac.jp/paper",informationType:"scholarly-abstract"}).tier,"academic");
+ assert.equal(context.authority({source:"https://ja.wikipedia.org/wiki/Test",verification:"reference-only"}).tier,"reference");
+ assert.equal(context.authority({source:"https://unknown.example/article",informationType:"general-web-search"}).tier,"unclassified");
+});
