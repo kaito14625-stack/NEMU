@@ -6934,10 +6934,12 @@ async function handleLifeCommand(message){
   let place=weatherPlaceCandidates(text).filter(value=>!/(現在地|今いる場所|近く|周辺|ここ)/.test(value))[0]||"";
   try{
    let result;
-   if(wantsCurrent){result=await fetchWeatherAtCurrentLocation();if(!result)throw Error($("weatherStatus")?.textContent||"現在地を取得できませんでした");}
-   else{
-    if(!place)place=safeRead(WEATHER_LOCATION_KEY,"");
-    if(!place)return "どこの天気を調べようか？「明日の京都は雨？」「大阪の気温は？」のように、地名を入れて話しかけてね。";
+   if(!place)place=safeRead(WEATHER_LOCATION_KEY,"");
+   if(wantsCurrent||!place){
+    /* 地名も保存地域もない「今日の天気は？」は、まず端末の現在地で解決する。 */
+    result=await fetchWeatherAtCurrentLocation();
+    if(!result)throw Error($("weatherStatus")?.textContent||"現在地を取得できませんでした。地名を指定してもう一度聞いてね。");
+   }else{
     result=await fetchWeatherForPlace(place,text);
    }
    return weatherConversationSummary(result,targetDate);
