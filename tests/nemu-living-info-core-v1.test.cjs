@@ -677,7 +677,7 @@ assert.ok(sendMessageSource.includes("sources:snapshotResearchSources(sources)")
 const normalReplyHistoryPushes=[...sendMessageSource.matchAll(/history\.push\(\{role:"bot",text:reply,prompt:text,date:date\(\),sources:snapshotResearchSources\(sources\)\}\)/g)];
 assert.ok(normalReplyHistoryPushes.length>=2,"image and normal replies must persist their exact source snapshots");
 assert.ok(sendMessageSource.indexOf('addMessage(reply,"bot",sources,null,text)')<normalReplyHistoryPushes[normalReplyHistoryPushes.length-1].index,"normal reply must persist sources after rendering the answer");
-assert.ok(sendMessageSource.includes("const evidenceAgreement=analyzeResearchEvidenceAgreement(sources)"),"answer generation must inspect cross-source date and quantity conflicts");
-assert.ok(sendMessageSource.includes("【複数資料の不一致検出】"),"detected evidence conflicts must be surfaced to the answer model");
+assert.ok(html.includes("const evidenceAgreement=analyzeResearchEvidenceAgreement(sources)"),"answer generation must inspect cross-source date and quantity conflicts");
+assert.ok(html.includes("【複数資料の不一致検出】"),"detected evidence conflicts must be surfaced to the answer model");
 
-assert.ok(!sendMessageSource.includes('?"\\\\n【複数資料の不一致検出】'),"evidence conflict context must use actual line breaks rather than escaped backslash text");
+assert.ok(!html.includes('?"\\\\n【複数資料の不一致検出】'),"evidence conflict context must use actual line breaks rather than escaped backslash text");
