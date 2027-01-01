@@ -10515,7 +10515,8 @@ function runTests(){
  test("回転計算の自己テストが利用者の入力状態を保存・復元する",()=>window.NEMU_ROTATIONAL_CHAT_3680_API?.selfTest?.toString().includes("const snapshot=localStorage.getItem(KEY)")&&window.NEMU_ROTATIONAL_CHAT_3680_API?.selfTest?.toString().includes("localStorage.setItem(KEY,snapshot)"));
  test("LLM再起動時に既存モデル保存データを削除しない",()=>LLM.load.toString().includes("保存済みモデルデータは削除していません")&&LLM.load.toString().includes("indexeddb"));
  test("音声認識の確定結果を自動送信する",()=>shouldAutoSubmitVoiceTranscript("こんにちは",false)&&!shouldAutoSubmitVoiceTranscript("   ",false)&&!shouldAutoSubmitVoiceTranscript("こんにちは",true));
- test("音声認識終了後に既存会話処理へ引き渡す",()=>setupMic.toString().includes("completedTranscript")&&setupMic.toString().includes("sendMessage()"));
+ test("音声認識終了後に既存会話処理へ引き渡す",()=>setupMic.toString().includes("completedTranscript")&&setupMic.toString().includes("scheduleVoiceTranscriptCommit"));
+ test("音声認識のonresultとonendで同一発話を二重送信しない",()=>scheduleVoiceTranscriptCommit.toString().includes("pendingVoiceTranscript!==value")&&setupMic.toString().includes("scheduleVoiceTranscriptCommit(completedTranscript)"));
  test("音声割り込み時に発話状態を解除",()=>speak.toString().includes('event?.error==="interrupted"){finish();return;}'));
  test("音声API例外時に次の文節へ進む",()=>speak.toString().includes("Speech segment failed")&&speak.toString().includes("setTimeout(next,80)"));
  test("画像スタジオがCanvas描画とモード選択を備える",()=>typeof drawArtwork==="function"&&!!$("artCanvas")&&!!$("artMode"));
