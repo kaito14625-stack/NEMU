@@ -1233,7 +1233,7 @@ function tryAutoEngineeringCalculation(text){
   safeWrite("nemu_engineering_pending_formula",{id:formula.id,key:formula.keys?.[0]||formula.title,startedAt:Date.now()});
   return {status:"missing",formula,missing,quickStart:true};
  }
- const rawValues={},units={};
+ const rawValues={...(pending?.values||{})},units={...(pending?.units||{})};
  const assignment=/([A-Za-z][A-Za-z0-9]*)\s*[:=]\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)/g;
  const unitTokens=["kg·m²","kg*m²","rad/s²","rad/s^2","kW","N·mm","kN·m","N·m","N*m","MPa","GPa","kPa","Pa","mm/s^2","m/s^2","mm/s²","m/s²","mm⁴","m⁴","mm4","m4","mm²","m²","mm³","m³","kg/m³","Pa·s","kN/m","N/m","rad/s","rpm","m/s","kg","g","cm","mm","m","Hz","kJ","J","W","K","°C","N","kN"];
  let match;
