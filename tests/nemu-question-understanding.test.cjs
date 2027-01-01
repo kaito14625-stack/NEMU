@@ -27,3 +27,17 @@ test("NEMUの意図分類と検索計画が汎用質問理解エンジンを利�
  assert.match(html,/genericResearchEligible&&semanticQuestion\?\.requiresResearch/);
  assert.match(html,/NEMU TEST · 3\.1082/);
 });
+
+test("外部事実が必要な質問には未検証時の保留ポリシーを付与する",()=>{
+ for(const q of ["誰が発明したの？","この制度の条件を教えて","How does a heat pump work?"]){
+  const x=api.analyze(q);
+  assert.equal(x.requiresResearch,true,q);
+  assert.equal(x.mustAbstainIfUnverified,true,q);
+  assert.equal(x.evidencePolicy,"external-evidence-required",q);
+ }
+});
+test("依頼された文章変換や計算を事実検索と混同しない",()=>{
+ for(const q of ["この文章を英語に翻訳して","次の文章を要約して","12×13を計算して"]){
+  assert.equal(api.analyze(q).requiresResearch,false,q);
+ }
+});
