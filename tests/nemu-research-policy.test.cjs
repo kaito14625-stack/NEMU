@@ -1085,7 +1085,7 @@ test("調査回答は資料抜粋の列挙ではなく結論を先に出すよ�
 
 test("調査回答の生成失敗時に資料一覧を最終回答として返さず、本文の直接回答または確認保留にする",()=>{
  const start=html.indexOf("function formatResearchEvidenceFallback(query,items){");
- const end=html.indexOf("\\nasync function sendMessage(){",start);
+ const end=html.indexOf("\nasync function sendMessage(){",start);
  assert.ok(start>=0&&end>start);
  const block=html.slice(start,end);
  assert.match(block,/item\\.verification!=="search-snippet-only"/);
@@ -1096,7 +1096,7 @@ test("調査回答の生成失敗時に資料一覧を最終回答として返�
 });
 test("専門計算は入力値・公式メタデータ・計算結果の妥当性を確認してから返す",()=>{
  const start=html.indexOf("function calculateEngineeringFormula(id,values={}){");
- const end=html.indexOf("\\n}\\n\\n</script>",start);
+ const end=html.indexOf("\n}\n\n</script>",start);
  assert.ok(start>=0&&end>start);
  const block=html.slice(start,end);
  assert.match(block,/Number\\.isFinite\\(numericValues\\[key\\]\\)/);
