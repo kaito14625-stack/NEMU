@@ -45,3 +45,17 @@ assert.equal(core.resolveAdministrativeArea("中国"),null);
 const self=core.selfTest();
 assert.equal(self.filter(x=>x.ok).length,self.length,self.filter(x=>!x.ok).map(x=>x.name).join(", "));
 console.log("NEMU WEATHER LOCATION CORE 1.2 tests passed");
+
+test("天気・ニュース・アラームは一般調査ルートより生活情報コマンドを優先する",()=>{
+ const helper=html.slice(html.indexOf("function isLifeCommandRequest"),html.indexOf("function isExplicitNewsRequest"));
+ const send=html.slice(html.indexOf("function sendMessage()"),html.indexOf("CHARACTER / EMOTION"));
+ assert.match(helper,/天気|気温|降水確率/);
+ assert.match(helper,/isExplicitNewsRequest\(text\)/);
+ assert.match(send,/isLifeCommandRequest\(text\)\?\{research:false,reason:"life_command"/);
+ assert.match(send,/await handleLifeCommand\(text\)/);
+});
+test("天気の日時指定がない質問は当日を対象にし、過去の日付エラーにしない",()=>{
+ const fn=html.slice(html.indexOf("function weatherDateFromMessage"),html.indexOf("function localDateString"));
+ assert.match(fn,/let target=new Date\(now.getFullYear\(\),now.getMonth\(\),now.getDate\(\)\)/);
+ assert.match(fn,/return localDateString\(target\)/);
+});
