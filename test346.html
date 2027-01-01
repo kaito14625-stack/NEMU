@@ -5793,8 +5793,8 @@ function formatResearchEvidenceFallback(query,items){
    String(conflict.title||"資料A")+"は"+(conflict.valuesA||[]).join(" / ")+"、"+
    String(conflict.otherTitle||"資料B")+"は"+(conflict.valuesB||[]).join(" / ")
   );
-  return "複数の資料で日付または数値が一致しないため、結論を一つに断定しません。\\n\\n【確認された不一致】\\n"+details.join("\\n")+
-   "\\n\\n資料間の定義・対象時点・条件の違いを確認する必要があります。各資料を照合してから判断してください。";
+  return "複数の資料で日付または数値が一致しないため、結論を一つに断定しません。\n\n【確認された不一致】\n"+details.join("\n")+
+   "\n\n資料間の定義・対象時点・条件の違いを確認する必要があります。各資料を照合してから判断してください。";
  }
  const passages=extractRelevantEvidencePassages(query,usable,12);
  /* 人物の直接事実（生年月日・年齢）では、関連語だけの一致を回答根拠にしない。
