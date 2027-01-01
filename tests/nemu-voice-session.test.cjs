@@ -73,9 +73,9 @@ test("音声会話開始は専用ボタンから行い、通常チャットで�
   const onstart = html.slice(html.indexOf("recognition.onstart=()=>"), html.indexOf("recognition.onresult=e=>"));
   assert.match(micButton, /wakeWordListening=false/);
   assert.doesNotMatch(micButton, /wakeWordListening=true/);
-  assert.match(micButton, /initialVoiceCommandWaiting=true/);
-  assert.match(micButton, /recognition.start\(\)/);
-  assert.match(micButton, /unlockNemuSpeechFromGesture\(beginInitialListening\)/);
+  assert.match(micButton, /通常チャットではマイクを起動しない/);
+  assert.doesNotMatch(micButton, /recognition\.start\(\)/);
+  assert.doesNotMatch(micButton, /unlockNemuSpeechFromGesture\(beginInitialListening\)/);
   assert.doesNotMatch(onstart, /Hey NEMU/);
 });
 
