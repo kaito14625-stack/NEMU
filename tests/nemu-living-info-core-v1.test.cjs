@@ -668,3 +668,4 @@ assert.ok(sendMessageStart>=0&&sendMessageEnd>sendMessageStart,"sendMessage sour
 const sendMessageSource=html.slice(sendMessageStart,sendMessageEnd);
 assert.ok(sendMessageSource.indexOf("let sources=[];")<sendMessageSource.indexOf("try{"),"research sources must be declared outside try so catch recovery can access them");
 assert.ok(sendMessageSource.includes("const evidenceFallback=requiresExternalResearch&&Array.isArray(sources)&&sources.length?formatResearchEvidenceFallback(text,sources):\"\""),"catch recovery must safely inspect acquired evidence");
+assert.ok(sendMessageSource.includes('addMessage(fallback,"bot",sources,null,text)'),"catch fallback must pass acquired sources to the message renderer so links remain visible");
