@@ -4682,8 +4682,8 @@ function formatResearchEvidenceFallback(query,items){
   const summary=String(item.summary||"");
   const source=String(item.source||"");
   const publishedAt=String(item.publishedAt||"");
-  return "["+(index+1)+"] "+title+(summary?"\\n"+summary:"")+(publishedAt?"\\n公開日："+publishedAt:"")+(source?"\\n出典："+source:"");
- }).join("\\n\\n");
+  return "["+(index+1)+"] "+title+(summary?"\n"+summary:"")+(publishedAt?"\n公開日："+publishedAt:"")+(source?"\n出典："+source:"");
+ }).join("\n\n");
 }
 
 async function sendMessage(){
