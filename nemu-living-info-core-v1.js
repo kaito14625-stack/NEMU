@@ -6,7 +6,7 @@
  "use strict";
  const GLOBAL="NEMU_LIVING_INFO_1";
  if(window[GLOBAL])return;
- const VERSION="1.7.0";
+ const VERSION="1.8.0";
  const FEEDS=Object.freeze([
   {id:"nhk-main",name:"NHKニュース・総合",url:"https://news.web.nhk/n-data/conf/na/rss/cat0.xml",category:"general"},
   {id:"nhk-fallback",name:"NHKニュース・総合（予備）",url:"https://www3.nhk.or.jp/rss/news/cat0.xml",category:"general"}
@@ -281,10 +281,25 @@
  }
  async function searchWeb(query,options={}){
   const limit=Math.max(1,Math.min(20,Number(options.limit)||10)),failures=[];
+  /* Google検索を第一経路として実行し、検索結果のリンクを抽出する。空振り時のみ他索引へ進む。 */
+  const providers=buildSearchProviderUrls(query);
+  const google=providers.find(item=>item.provider==="Google Search");
+  if(google){
+   try{
+    const page=await fetchHtml(google.url,{timeoutMs:options.timeoutMs||5500,totalTimeoutMs:options.totalTimeoutMs||10000});
+    let rows=parseSearchResults(page.body,"Google Search",limit);
+    if(!rows.length&&page.via==="Jina Reader"){
+     const direct=await fetchHtml(google.url,{timeoutMs:options.timeoutMs||5500,totalTimeoutMs:options.totalTimeoutMs||10000,reader:false});
+     rows=parseSearchResults(direct.body,"Google Search",limit);
+    }
+    if(rows.length)return rows;
+    failures.push("Google Search: 検索結果リンクを抽出できませんでした");
+   }catch(error){failures.push("Google Search: "+String(error?.message||error));}
+  }
   try{return await searchJina(query,{limit,timeoutMs:options.jinaTimeoutMs||6500});}
   catch(error){failures.push("Jina Search: "+String(error?.message||error));}
-  const providers=buildSearchProviderUrls(query);
-  const settled=await Promise.allSettled(providers.map(async item=>{
+  const fallbackProviders=providers.filter(item=>item.provider!=="Google Search");
+  const settled=await Promise.allSettled(fallbackProviders.map(async item=>{
    let page=await fetchHtml(item.url,{timeoutMs:options.timeoutMs||4500,totalTimeoutMs:options.totalTimeoutMs||9000}),rows=parseSearchResults(page.body,item.provider,limit);
    if(!rows.length&&page.via==="Jina Reader"){
     page=await fetchHtml(item.url,{timeoutMs:options.timeoutMs||4500,totalTimeoutMs:options.totalTimeoutMs||9000,reader:false});
@@ -295,10 +310,10 @@
   }));
   const results=[],seen=new Set();
   settled.forEach((result,index)=>{
-   if(result.status==="rejected"){failures.push(providers[index].provider+": "+String(result.reason?.message||result.reason));return;}
+   if(result.status==="rejected"){failures.push(fallbackProviders[index].provider+": "+String(result.reason?.message||result.reason));return;}
    for(const row of result.value||[]){const key=row.host+"|"+normalizeSearchText(row.title);if(seen.has(key))continue;seen.add(key);results.push(row);}
   });
-  if(!results.length)throw new Error("すべてのWeb検索経路で結果を取得できませんでした。"+failures.join(" / "));
+  if(!results.length)throw new Error("Google・Jina・代替Web検索の全経路で結果を取得できませんでした。"+failures.join(" / "));
   return results.slice(0,limit);
  }
  function extractPageContent(markup,url=""){
