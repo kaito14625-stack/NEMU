@@ -3766,7 +3766,6 @@ async function researchUncached(query){
     /* 一次検索が空振り・低関連なら、対象語を再構成して二次検索する。通常時は追加通信しない。 */
     const firstPassCoverage=assessResearchEvidenceCoverage(overviewSources,subject);
     const firstPassAttributeEvidence=extractRequestedAttributeEvidence(query,overviewSources);
-    const attributeEvidenceRequired=String(plan.attribute||"general")!=="general";
     if(shouldRetryResearchForAttribute(firstPassCoverage,firstPassAttributeEvidence,plan.attribute)){
      const fallbackQueries=buildAdaptiveResearchFallbackQueries(plan);
      if(fallbackQueries.length){
