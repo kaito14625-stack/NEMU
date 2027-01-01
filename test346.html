@@ -5162,14 +5162,14 @@ function extractRequestedAttributeEvidence(query,items){
 function extractRelevantEvidencePassages(query,items,limit=10){
  const original=String(query||"").normalize("NFKC").toLowerCase();
  const semantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||{};
- const subject=String(semantic.subject||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"");
+ const subject=String(semantic.subject||"").normalize("NFKC").toLowerCase().replace(/[\s　]/g,"");
  /* 「について教えてください」などの依頼定型句を除き、対象・属性語を優先する。 */
  const q=original
   .replace(/(?:について|に関して)?(?:詳しく|簡単に|具体的に)?(?:教えて(?:ください|下さい)?|説明して(?:ください|下さい)?|知りたい|調べて(?:ください|下さい)?|検索して(?:ください|下さい)?)/g," ")
   .replace(/(?:何ですか|とは何か|とは|ですか|お願い(?:します)?|please|tell me|about|what is|who is|when is|where is)/g," ")
   .replace(/[？?。！!]+/g," ").trim();
  const stop=new Set(["について","に関して","教えて","ください","下さい","知りたい","調べて","検索して","説明して","詳しく","簡単に","具体的に","何ですか","とは","ですか","お願い","します","please","tell","about","what","when","where","who","which","is"]);
- const rawTokens=q.split(/[^\\p{L}\\p{N}]+/u).concat(q.match(/[\\p{L}\\p{N}]{2,}/gu)||[]).map(x=>x.trim()).filter(x=>x.length>=2&&!stop.has(x));
+ const rawTokens=q.split(/[^\p{L}\p{N}]+/u).concat(q.match(/[\p{L}\p{N}]{2,}/gu)||[]).map(x=>x.trim()).filter(x=>x.length>=2&&!stop.has(x));
  if(subject)rawTokens.push(subject);
  const japaneseRuns=q.match(/[\u3040-\u30ff\u3400-\u9fff]{2,}/g)||[];
  for(const run of japaneseRuns){
