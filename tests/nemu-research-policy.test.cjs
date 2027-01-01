@@ -180,7 +180,7 @@ test("人物調査はWikidataの完全一致エンティティから構造化さ
   assert.match(code, /requestedNameMatch/);
   assert.match(code, /claims\?\.P569/);
   assert.match(code, /structured-entity-exact-name/);
-  const extract = html.slice(html.indexOf("function extractBirthDateFact"), html.indexOf("function extractBirthDateFact"));
+  const extract = html.slice(html.indexOf("function extractBirthDateFact"), html.indexOf("async function wikiSummary(title)"));
   assert.match(extract, /〈\[\^〉\]\+〉/);
 });
 
@@ -193,7 +193,7 @@ test("人物名の別名・敬称・異なる質問表現に対応するパー�
   assert.match(wikidata, /aliases\.includes\(wanted\)/);
   assert.match(wikidata, /requestedNameMatch:true/);
   assert.match(wikidata, /props:"label\\|description\\|aliases"/);
-  assert.ok(html.includes("wikiSearch(name)"), "Wikipedia lookup should retry names without spaces");
+  assert.ok(html.includes('wikiSearchLanguage(name,"ja")'), "Wikipedia lookup should retry names without spaces");
   assert.ok(html.includes("normalizePersonName(item.snippet||"), "Wikipedia snippets should allow a clearly stated legal-name alias to resolve to its canonical person article");
 });
 
