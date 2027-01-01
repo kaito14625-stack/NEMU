@@ -404,3 +404,20 @@ test("複数資料の日付・数量の食い違いを検出するが正誤は�
  ]);
  assert.equal(unrelated.hasConflict,false);
 });
+
+
+test("旅行計画は天気キーワードに横取りされず、外部情報を使う調査経路へ送る", () => {
+  const classifier = html.slice(html.indexOf("function classifyIntent"), html.indexOf("function isCasualConversation"));
+  assert.match(html, /function isTravelPlanningRequest/);
+  assert.match(html, /if\(isTravelPlanningRequest\(text\)\)return false/);
+  assert.match(classifier, /const travelPlanning=isTravelPlanningRequest\(t\)/);
+  const start=html.indexOf("function isTravelPlanningRequest");
+  const end=html.indexOf("function isExplicitNewsRequest",start);
+  const vm=require("node:vm"),context={};
+  vm.runInNewContext(html.slice(start,end)+";this.travel=isTravelPlanningRequest;this.weather=isWeatherRequest;this.life=isLifeCommandRequest;",context);
+  assert.equal(context.travel("京都へ2泊3日で旅行プランを作って"),true);
+  assert.equal(context.life("京都へ2泊3日で旅行プランを作って、雨の日の候補も入れて"),false);
+  assert.equal(context.weather("明日の大阪の天気は？"),true);
+  assert.equal(context.life("明日の大阪の天気は？"),true);
+  assert.equal(context.weather("京都旅行で雨の日に行ける場所を提案して"),false);
+});
