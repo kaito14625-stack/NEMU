@@ -3341,7 +3341,8 @@ async function wikidataPersonFactSearch(subject){
   if(normalizeText(label)!==normalizeText(subject))continue;
   const birth=entity.claims?.P569?.find(x=>x.mainsnak?.snaktype==="value")?.mainsnak?.datavalue?.value?.time||"";
   const match=String(birth).match(/^\+?(-?\d{1,6})-(\d{2})-(\d{2})T/);
-  if(!match||Number(match[1])<1800)continue;
+  const isHuman=(entity.claims?.P31||[]).some(x=>x.mainsnak?.datavalue?.value?.id==="Q5");
+  if(!isHuman||!match||Number(match[1])<1800)continue;
   const summary=description+"。生年月日："+Number(match[1])+"年"+Number(match[2])+"月"+Number(match[3])+"日";
   out.push({title:label,summary,source:"https://www.wikidata.org/wiki/"+id,sourceName:"Wikidata（構造化人物データ）",retrievedAt:date(),verification:"structured-entity-exact-label",entityId:id,description});
  }
@@ -4593,22 +4594,38 @@ function buildQuestionFocusedFactReply(query,items){
  const request=parseQuestionFactRequest(query);if(!request)return "";
  const list=Array.isArray(items)?items:[];
  const subject=normalizeText(request.subject);
+ /* 部分一致は「みゆき」等の別作品・別人を混入させるため禁止。 */
  const matching=list.filter(x=>{
   const title=normalizeText(x.title||"");
   const body=normalizeText(String(x.summary||"").replace(/<[^>]*>/g," "));
-  return (title===subject||title.includes(subject))&&body.includes(subject);
+  return title===subject&&body.includes(subject);
  });
- if(!matching.length)return "";
- for(const item of matching){
-  const body=String(item.summary||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ");
-  if(request.fact==="birthdate"){
-   const date=extractBirthDateFact(body);
-   if(date)return request.subject+"の生年月日は"+date+"です。";
+ if(request.fact==="birthdate"){
+  const evidence=new Map();
+  for(const item of matching){
+   const date=extractBirthDateFact(item.summary||"");
+   if(!date)continue;
+   let host="";
+   try{host=new URL(item.source).hostname.replace(/^www\./,"").toLowerCase()}catch(e){}
+   if(!host)continue;
+   if(!evidence.has(date))evidence.set(date,new Set());
+   evidence.get(date).add(host);
   }
-  if(request.fact==="age"){
-   const m=body.match(/(?:19|20)\d{2}年\d{1,2}月\d{1,2}日/);
-   if(m){const d=new Date(m[0].replace("年","-").replace("月","-").replace("日",""));if(!Number.isNaN(d.getTime())){const now=new Date();let age=now.getFullYear()-d.getFullYear();if(now.getMonth()<d.getMonth()||(now.getMonth()===d.getMonth()&&now.getDate()<d.getDate()))age--;return request.subject+"は現在"+age+"歳です。";}}
-  }
+  const agreed=[...evidence.entries()].filter(([,hosts])=>hosts.size>=2);
+  if(agreed.length===1)return request.subject+"の生年月日は"+agreed[0][0]+"です。";
+  /* 独立した2情報源が一致しなければ断定しない。 */
+  return "";
+ }
+ if(request.fact==="age"){
+  const dates=new Set(matching.map(x=>extractBirthDateFact(x.summary||"")).filter(Boolean));
+  if(dates.size!==1)return "";
+  const m=[...dates][0].match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+  if(!m)return "";
+  const d=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));
+  if(Number.isNaN(d.getTime()))return "";
+  const now=new Date();let age=now.getFullYear()-d.getFullYear();
+  if(now.getMonth()<d.getMonth()||(now.getMonth()===d.getMonth()&&now.getDate()<d.getDate()))age--;
+  return request.subject+"は現在"+age+"歳です。";
  }
  return "";
 }
