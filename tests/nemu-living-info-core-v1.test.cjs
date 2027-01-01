@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const source = fs.readFileSync("nemu-living-info-core-v1.js", "utf8");
-const sandbox = { window: {}, console, Date, Map, Set, Object, String, Number, Array, Math, RegExp, Error, AbortController, URLSearchParams, setTimeout, clearTimeout };
+const sandbox = { window: {}, console, Date, Map, Set, Object, String, Number, Array, Math, RegExp, Error, AbortController, URL, URLSearchParams, setTimeout, clearTimeout };
 vm.runInNewContext(source, sandbox, { filename: "nemu-living-info-core-v1.js" });
 const info = sandbox.window.NEMU_LIVING_INFO_1;
 assert.ok(info);
