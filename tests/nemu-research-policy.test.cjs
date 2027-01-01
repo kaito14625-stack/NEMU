@@ -837,3 +837,13 @@ test("複数資料の価格が食い違う場合は回答に両方の値を残�
  assert.equal(context.check("製品Aの価格は？","資料Aでは1,200円です。",evidence).ok,false);
  assert.equal(context.check("製品Aの価格は？","資料Aでは1,200円、資料Bでは1,500円です。",evidence).ok,true);
 });
+
+test("属性の直接根拠が不足する場合は独立資料数が多くても再検索する",()=>{
+ const start=html.indexOf("function shouldRetryResearchForAttribute");
+ const end=html.indexOf("\nfunction buildAdaptiveResearchFallbackQueries",start);
+ const vm=require("node:vm"),context={};
+ vm.runInNewContext(html.slice(start,end)+"\nthis.check=shouldRetryResearchForAttribute;",context);
+ assert.equal(context.check({independentSourceCount:4,relevantCount:8},[],"price"),true);
+ assert.equal(context.check({independentSourceCount:4,relevantCount:8},[{snippet:"価格は1,200円"}],"price"),false);
+ assert.equal(context.check({independentSourceCount:1,relevantCount:1},[],"general"),true);
+});
