@@ -106,6 +106,21 @@ test("回答を裏付けられない検索資料を回答のように羅列せ�
   assert.equal(result, "資料は取得できましたが、質問への答えを裏付ける記述を十分に確認できませんでした。推測で補わず、回答を保留します。");
 });
 
+test("一般調査の一次検索が弱い場合に対象語・属性を使った汎用再検索語を生成する",()=>{
+ const start=html.indexOf("function buildAdaptiveResearchFallbackQueries(plan){");
+ const end=html.indexOf("\nfunction parseQuestionFactRequest",start);
+ assert.ok(start>=0&&end>start);
+ const vm=require("node:vm"),context={normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^a-z0-9\\u3040-\\u30ff\\u4e00-\\u9fff]/g,""),cleanResearchQuery:value=>String(value||"").replace(/について|教えてください|[？?]/g,"").trim()};
+ vm.runInNewContext(html.slice(start,end)+";this.build=buildAdaptiveResearchFallbackQueries;",context);
+ const plan={subject:"量子コンピューター",attribute:"mechanism",queries:["量子コンピューター","量子コンピューター 公式情報"]};
+ const result=context.build(plan);
+ assert.ok(result.includes("量子コンピューター 原理"));
+ assert.ok(result.includes("量子コンピューター mechanism"));
+ assert.ok(!result.includes("量子コンピューター 公式情報"));
+ assert.equal(new Set(result).size,result.length);
+ assert.ok(context.build({subject:"",queries:[]}).length===0);
+});
+
 test("人物属性質問は対象人物と要求項目だけを回答する", () => {
   const start = html.indexOf("function parseQuestionFactRequest(query){");
   const end = html.indexOf("\nfunction buildAwardResultReply", start);
