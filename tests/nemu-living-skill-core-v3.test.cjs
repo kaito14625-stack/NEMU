@@ -59,6 +59,13 @@ assert.throws(() => core.register({ id: "Bad ID", name: "Invalid" }), /invalid/)
 
   const taskIntent = core.match("この件を進めたい", { intent: { type: "task" } });
   assert.equal(taskIntent.selected.id, "planning");
+
+  const explicitStringDomain = core.match("短い曖昧な依頼", { intent: "engineering" });
+  assert.equal(explicitStringDomain.selected.id, "engineering", "string intent domains must be honored");
+  const explicitObjectDomain = core.match("旅行先のニュースを整理して", { intent: { type: "question", domain: "travel" } });
+  assert.equal(explicitObjectDomain.selected.id, "travel", "intent.domain must be honored even when keywords overlap");
+  const explicitOptionDomain = core.match("旅行先のニュースを整理して", { domain: "travel" });
+  assert.equal(explicitOptionDomain.selected.id, "travel", "explicit domain option must remain supported");
   const planningResult = await core.invoke("この件を進めたい", { intent: { type: "task" } });
   assert.equal(planningResult.ok, true);
   assert.equal(planningResult.skill, "planning");
