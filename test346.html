@@ -5242,7 +5242,7 @@ function extractRelevantEvidencePassages(query,items,limit=10){
     try{return "host:"+new URL(ref.source).hostname.replace(/^www\\./i,"").toLowerCase();}catch(e){return "source:"+String(ref.source||"");}
    };
    existing.sourceUrlCount=refs.length;
-   existing.independentPublisherCount=new Set(refs.map(publisherKey)).size;
+   existing.independentPublisherCount=new Set(refs.map(publisherKey)).size; /* URLs and publisher independence are tracked separately. */
    existing.corroborationCount=existing.independentPublisherCount;
    continue;
   }
