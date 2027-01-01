@@ -897,3 +897,19 @@ test("調査回答の出力形態は質問形式に応じて切り替わり、�
  assert.match(html,/質問の要求形式に合う構造を維持/);
  assert.doesNotMatch(html,/今回は資料付きの調査回答として、必ず「## 回答」「## 根拠・補足」「## 関連資料一覧」/);
 });
+
+test("複数要求の属性と質問節を抽出し、単一要求では過剰分割しない",()=>{
+ const mod=require("../nemu-question-understanding.js");
+ const x=mod.analyze("友近由紀子の生年月日と出身地を教えて");
+ assert.ok(x.requestedAttributes.includes("birthdate"));
+ assert.ok(x.requestedAttributes.includes("origin"));
+ const y=mod.analyze("2026年の流行語大賞は？また、選考理由も教えて");
+ assert.ok(y.requestedParts.length>=2);
+ const z=mod.analyze("量子コンピューターの仕組みを教えて");
+ assert.equal(z.requestedParts.length,0);
+});
+test("複数要求の回答指示は生成プロンプトに渡される",()=>{
+ assert.match(html,/const multiPartInstruction=/);
+ assert.match(html,/質問に含まれる要求項目をすべて回答する/);
+ assert.match(html,/multiPartInstruction/);
+});
