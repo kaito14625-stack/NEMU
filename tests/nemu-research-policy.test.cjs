@@ -494,11 +494,11 @@ test("生成失敗時の根拠提示は意味ベースで関連箇所を抽出�
   const context={
     window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"量子コンピューター"})}},
     researchTitleScore:()=>0,
-    normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"")
+    normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[\s　]/g,"")
   };
   vm.runInNewContext(
-    html.slice(extractStart,extractEnd)+"\\n"+
-    html.slice(fallbackStart,fallbackEnd)+
+    html.slice(extractStart,extractEnd)+"\n"+
+    html.slice(fallbackStart,fallbackEnd+2)+
     ";this.fallback=formatResearchEvidenceFallback;",
     context
   );
