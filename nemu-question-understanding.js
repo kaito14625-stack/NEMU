@@ -26,8 +26,8 @@
    ["origin",/出身地|出身は|どこの出身/],["real-name",/本名|実名/],
    ["career",/経歴|職歴|キャリア/],["affiliation",/所属|勤務先|在籍/],
    ["occupation",/職業|何をしている人|何者/],["location",/所在地|住所|どこにある|どこに位置/],
-   ["price",/価格|値段|料金|いくら|何円/],["release-date",/発売日|公開日|リリース日/],
-   ["specification",/仕様|スペック|定格/],["performance",/性能|能力|処理速度/],
+   ["price",/価格|値段|料金|いくら|何円/],["release-date",/発売日|公開日|リリース日|施行日|開始日/],
+   ["specification",/仕様|スペック|定格/],["performance",/性能|能力|処理速度/],["duration",/期間|耐用年数|寿命|何日間|何年間/],["capacity",/容量|定員|収容人数|最大荷重|積載量/],["safety",/安全性|危険性|リスク|事故率/],["material",/材質|材料|素材/],["author",/作者|著者|作詞|作曲/],["award",/受賞|賞を取|優勝/],
    ["definition",/定義|とは何|って何|何ですか/],["meaning",/意味|どういう意味/],
    ["cause",/原因|理由|なぜ|どうして/],["mechanism",/仕組み|原理|どう動く/],
    ["history",/歴史|沿革/],["result",/結果|成績|記録/],["standard",/規格|法令|基準/],
@@ -117,5 +117,5 @@
   ];
   return cases.map(([q,expected,subject])=>{const x=analyze(q);return {query:q,ok:x.requiresResearch===expected&&(!subject||x.subject===subject),actual:x.requiresResearch,subject:x.subject};});
  }
- return {version:"1.1.3",analyze,extractSubject,selfTest};
+ return {version:"1.1.4",analyze,extractSubject,selfTest};
 });
