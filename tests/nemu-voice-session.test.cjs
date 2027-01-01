@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const html = fs.readFileSync(path.join(__dirname, "..", "test346.html"), "utf8");
 
-test("初回の開始コマンド待機は無音・途中終了・一時エラー後も自動で聞き取りを再開する", () => {
+test("通常チャットでは初回開始コマンド待機を起動せず、音声会話ボタンを開始経路とする", () => {
   const helper = html.slice(html.indexOf("function scheduleInitialVoiceCommandRecognition"), html.indexOf("function setupMic(){"));
   const mic = html.slice(html.indexOf("function setupMic(){"), html.indexOf("DIARY / TASKS"));
   const onerror = mic.slice(mic.indexOf("recognition.onerror=e=>"), mic.indexOf("recognition.onend=()=>"));
@@ -16,7 +16,7 @@ test("初回の開始コマンド待機は無音・途中終了・一時エラ�
   assert.match(onerror, /if\(initialVoiceCommandWaiting\)/);
   assert.match(onerror, /scheduleInitialVoiceCommandRecognition/);
   assert.match(onend, /if\(initialVoiceCommandWaiting\)/);
-  assert.match(onend, /scheduleInitialVoiceCommandRecognition\(350\)/);
+  assert.doesNotMatch(onend, /scheduleInitialVoiceCommandRecognition\(350\)/);
   assert.match(onend, /pendingVoiceModeCommand/);
 });
 
@@ -63,15 +63,12 @@ test("指定された初回開始から音声対話終了までの音声操作�
   assert.match(onend, /if\(pendingVoiceModeCommand\)/);
   assert.ok(onend.indexOf('command==="start"') < onend.indexOf("setVoiceConversationMode(true)"));
   assert.ok(onend.indexOf('command==="exit"') < onend.indexOf("announceVoiceConversationExit()"));
-  assert.match(micButton, /wakeWordListening=false/);
-  assert.match(micButton, /initialVoiceCommandWaiting=true/);
-  assert.match(micButton, /unlockNemuSpeechFromGesture\(beginInitialListening\)/);
-  assert.match(micButton, /const beginInitialListening=\(\)=>/);
-  assert.match(micButton, /recognition\.start\(\)/);
+  assert.match(micButton, /通常チャットではマイクを起動しない/);
+  assert.doesNotMatch(micButton, /recognition\.start\(\)/);
 });
 
 
-test("初回の音声会話開始はHey NEMU待機に入らず、開始コマンド待機を維持する", () => {
+test("音声会話開始は専用ボタンから行い、通常チャットでは音声認識を開始しない", () => {
   const micButton = html.slice(html.indexOf('bind("micButton"'), html.indexOf('const voiceSelect=$("voiceSelect")'));
   const onstart = html.slice(html.indexOf("recognition.onstart=()=>"), html.indexOf("recognition.onresult=e=>"));
   assert.match(micButton, /wakeWordListening=false/);
@@ -168,8 +165,8 @@ test("通常チャットでは音声出力・ウェイクワード待機を停�
   assert.match(exit, /wakeWordListening=false;/);
   assert.match(exit, /safeWrite\("nemu_wake_word_armed",false\)/);
   assert.doesNotMatch(exit, /scheduleWakeWordRecognition/);
-  assert.match(micButton, /通常チャットのマイク操作では読み上げ機能をONにしない/);
-  assert.match(micButton, /voiceOn=false;/);
+  assert.match(micButton, /通常チャットではマイクを起動しない/);
+  assert.doesNotMatch(micButton, /recognition\.start\(\)/);
 });
 
 test("NEMU起動時は保存済みウェイクワード設定にかかわらず常時待機をOFFにする", () => {
@@ -212,7 +209,7 @@ test("通常の回答読み上げではiOS Safariの音声解錠を壊すcancel�
 
 test("通常チャット中はマイクを起動せず、音声会話セッション中だけ認識を許可する",()=>{
  const start=html.slice(html.indexOf("function setVoiceConversationMode(enabled){"),html.indexOf("function parseWakeWordTranscript"));
- const handler=html.slice(html.indexOf('bind("micButton"'),html.indexOf('bind("sendButton"'));
+ const handler=html.slice(html.indexOf('bind("micButton"'),html.indexOf('const voiceSelect=$("voiceSelect")'));
  const visibility=html.slice(html.indexOf('document.addEventListener("visibilitychange"'),html.indexOf("const safeBoot="));
  assert.match(start,/wakeWordArmed=false/);
  assert.match(start,/safeWrite\("nemu_wake_word_armed",false\)/);
