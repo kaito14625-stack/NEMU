@@ -151,4 +151,6 @@ test("人物名の別名・敬称・異なる質問表現に対応するパー�
   assert.match(parser, /(?:さん\|氏\|先生)/);
   assert.match(wikidata, /aliases\.includes\(wanted\)/);
   assert.match(wikidata, /requestedNameMatch:true/);
+  assert.match(wikidata, /props:"label\\|description\\|aliases"/);
+  assert.ok(html.includes("wikiSearch(focusedFact.subject)"), "Wikipedia index fallback should resolve exact canonical article titles");
 });
