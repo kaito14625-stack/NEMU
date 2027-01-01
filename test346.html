@@ -297,6 +297,10 @@ header p{color:#d0e4ff;font-size:7px;margin:1px}
  border-top:1px solid #ffffff30;font-size:10px
 }
 .sources a{display:block;color:#9ee3ff;margin:4px 0}
+.sources .source-item{margin:7px 0;padding:6px 8px;border-left:2px solid #76bce8;background:#ffffff08;border-radius:0 7px 7px 0}
+.sources .source-meta{color:#a9bdd9;font-size:9px;margin:2px 0}
+.sources .source-excerpt{color:#d3deef;font-size:10px;line-height:1.4;margin-top:3px}
+
 .feedback{display:flex;gap:5px;margin-top:5px;align-items:center}
 .feedback button{
  padding:3px 8px;font-size:10px;
@@ -2929,7 +2933,7 @@ const LLM={
 
   try{
    const taskRequest=!!conversationContext.intent?.task;
-   const responseBudget=buildAdaptiveResponseBudget(text,conversationContext.intent||{},casual);
+   const responseBudget=!casual&&sources.length?Math.max(340,buildAdaptiveResponseBudget(text,conversationContext.intent||{},casual)):buildAdaptiveResponseBudget(text,conversationContext.intent||{},casual);
    const draft=await this.generate(messages,casual
     ?{temperature:taskRequest?0.45:0.62,top_p:0.82,max_tokens:responseBudget}
     :{temperature:0.18,top_p:0.72,max_tokens:responseBudget}
@@ -2951,7 +2955,7 @@ const LLM={
    const audited=lastGenerationWasGpuFailure?null:await this.generate([
     {role:"system",content:auditSystem},
     {role:"user",content:auditInput}
-   ],{temperature:0.1,top_p:0.65,max_tokens:150});
+   ],{temperature:0.1,top_p:0.65,max_tokens:220});
    const auditedClean=toPlainText(sanitizeModelReply(audited));
    if(auditedClean&&assessResponseQuality(text,auditedClean).ok)return auditedClean;
    return assessResponseQuality(text,clean).ok?clean:null;
