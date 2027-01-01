@@ -212,6 +212,7 @@ test("通常チャット中はマイクを起動せず、音声会話セッシ�
  const handler=html.slice(html.indexOf('bind("micButton"'),html.indexOf('const voiceSelect=$("voiceSelect")'));
  const visStart=html.lastIndexOf('document.addEventListener("visibilitychange",()=>{',html.indexOf("const safeBoot="));
  const visibility=html.slice(visStart,html.indexOf("const safeBoot=",visStart));
+ const startup=html.slice(html.indexOf("setupMic();",html.indexOf("function init(")),html.indexOf("if(window.speechSynthesis)",html.indexOf("function init(")));
  assert.match(start,/wakeWordArmed=false/);
  assert.match(start,/safeWrite\("nemu_wake_word_armed",false\)/);
  assert.match(handler,/if\(voiceConversationMode\)/);
@@ -219,4 +220,7 @@ test("通常チャット中はマイクを起動せず、音声会話セッシ�
  assert.match(handler,/通常チャットではマイクを起動しない/);
  assert.doesNotMatch(visibility,/scheduleWakeWordRecognition/);
  assert.match(handler,/startVoiceRecognition\(\)/);
+ assert.match(startup,/safeWrite\("nemu_wake_word_armed",false\)/);
+ assert.doesNotMatch(startup,/safeWrite\("nemu_wake_word_armed",true\)/);
+ assert.doesNotMatch(startup,/armWakeWordFromGesture/);
 });
