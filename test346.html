@@ -4991,7 +4991,7 @@ function analyzeResearchEvidenceAgreement(items,query=""){
  for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
   const a=rows[i],b=rows[j];const ua=researchPublisherIdentity(a),ub=researchPublisherIdentity(b);
   if(!ua||!ub||ua===ub)continue;
-  const semantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||{};
+  const semantic=typeof window!=="undefined"?(window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||{}):{};
   const subject=String(semantic.subject||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"");
   if(subject){
    const bodyA=String(a.summary||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"");
