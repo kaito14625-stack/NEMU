@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const questionUnderstanding = require("../nemu-question-understanding.js");
 
 const html = fs.readFileSync(path.join(__dirname, "..", "test346.html"), "utf8");
 
@@ -194,4 +195,34 @@ test("人物名の別名・敬称・異なる質問表現に対応するパー�
   assert.match(wikidata, /props:"label\\|description\\|aliases"/);
   assert.ok(html.includes("wikiSearch(name)"), "Wikipedia lookup should retry names without spaces");
   assert.ok(html.includes("normalizePersonName(item.snippet||"), "Wikipedia snippets should allow a clearly stated legal-name alias to resolve to its canonical person article");
+});
+
+test("全般的な質問形式を意図分類し、外部事実には証拠必須を適用する", () => {
+  const queries = [
+    "友近 由紀子の生年月日は？",
+    "量子コンピューターについて詳しく説明してください",
+    "京都の概要を教えて",
+    "Pythonとは何ですか",
+    "なぜ空は青いの？",
+    "今日の大阪の天気は？",
+    "日本の首都はどこですか",
+    "この2つの製品の違いを教えて",
+    "How does a heat pump work?"
+  ];
+  for (const query of queries) {
+    const result = questionUnderstanding.analyze(query);
+    assert.equal(result.requiresResearch, true, query);
+    assert.equal(result.mustAbstainIfUnverified, true, query);
+    assert.equal(result.evidencePolicy, "external-evidence-required", query);
+  }
+});
+test("文章変換・計算・感想は外部事実検索へ誤分類しない", () => {
+  for (const query of [
+    "この文章を英語に翻訳して",
+    "次の文章を短く要約して",
+    "12×13を計算して",
+    "あなたはどう思う？",
+    "今日は疲れた"
+  ]) assert.equal(questionUnderstanding.analyze(query).requiresResearch, false, query);
+  assert.ok(questionUnderstanding.selfTest().every(x => x.ok));
 });
