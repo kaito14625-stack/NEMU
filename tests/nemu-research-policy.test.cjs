@@ -76,7 +76,10 @@ test("人物属性質問は対象人物と要求項目だけを回答する", ()
   assert.ok(start >= 0 && end > start, "question-focused fact resolver must exist");
   const vm = require("node:vm");
   const context = { URL, Date };
-  const birthStart=html.indexOf("function extractBirthDateFact(value){");\n  const birthEnd=html.indexOf("\\nasync function wikiSummary", birthStart);\n  assert.ok(birthStart >= 0 && birthEnd > birthStart);\n  vm.runInNewContext("function normalizeText(v){return String(v||'').normalize('NFKC').toLowerCase().replace(/[^\\\\p{L}\\\\p{N}]/gu,'');}\\n" + html.slice(birthStart, birthEnd) + "\\n" + html.slice(start, end) + ";this.parse=parseQuestionFactRequest;this.answer=buildQuestionFocusedFactReply;", context);
+  const birthStart=html.indexOf("function extractBirthDateFact(value){");
+  const birthEnd=html.indexOf("\\nasync function wikiSummary", birthStart);
+  assert.ok(birthStart >= 0 && birthEnd > birthStart);
+  vm.runInNewContext("function normalizeText(v){return String(v||'').normalize('NFKC').toLowerCase().replace(/[^\\\\p{L}\\\\p{N}]/gu,'');}\\n" + html.slice(birthStart, birthEnd) + "\\n" + html.slice(start, end) + ";this.parse=parseQuestionFactRequest;this.answer=buildQuestionFocusedFactReply;", context);
   assert.deepEqual(JSON.parse(JSON.stringify(context.parse("中島みゆきの生年月日は？"))), {subject:"中島みゆき",fact:"birthdate"});
   const singleSource = context.answer("中島みゆきの生年月日は？", [
     {title:"中島みゆき",summary:"中島 みゆき（なかじま みゆき、1952年2月23日 - ）は、日本のシンガーソングライター。",source:"https://ja.wikipedia.org/wiki/中島みゆき"}
