@@ -292,3 +292,9 @@ test("質問属性に応じて汎用検索計画の検索語を切り替える",
     assert.ok(plan.queries.some(q=>q.includes(hint)),query);
   }
 });
+
+test("複合質問では求める行為を対象の属性より優先する", () => {
+  assert.equal(questionUnderstanding.analyze("軸受の疲労寿命の計算方法は？").requestedAttribute,"method");
+  assert.equal(questionUnderstanding.analyze("軸受の疲労寿命は？").requestedAttribute,"duration");
+  assert.equal(questionUnderstanding.analyze("この法律の施行日はいつ？").requestedAttribute,"release-date");
+});
