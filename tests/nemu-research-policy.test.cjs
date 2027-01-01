@@ -94,12 +94,14 @@ test("調査不要の感想・雑談を事実調査へ過剰分類しないた�
 });
 
 test("回答を裏付けられない検索資料を回答のように羅列せず保留する", () => {
+  const extractStart=html.indexOf("function extractRelevantEvidencePassages(query,items,limit=10){");
+  const extractEnd=html.indexOf("\nfunction parseQuestionFactRequest",extractStart);
   const start = html.indexOf("function formatResearchEvidenceFallback(query,items){");
   const end = html.indexOf("\n}\n\nasync function sendMessage()", start);
-  assert.ok(start >= 0 && end > start);
+  assert.ok(extractStart>=0&&extractEnd>extractStart&&start>=0&&end>start);
   const vm = require("node:vm");
-  const context = { URL };
-  vm.runInNewContext(html.slice(start, end + 2) + ";this.summarize=formatResearchEvidenceFallback;", context);
+  const context = { URL,window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"2026年流行語大賞"})}},researchTitleScore:()=>0,normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"") };
+  vm.runInNewContext(html.slice(extractStart,extractEnd)+"\\n"+html.slice(start,end+2)+";this.summarize=formatResearchEvidenceFallback;", context);
   const result = context.summarize("2026年の流行語大賞は？", [
     {title:"2026年新語・流行語大賞 候補発表",summary:"候補語の一覧を紹介します。",source:"https://news.example.jp/a"}
   ]);
