@@ -54,6 +54,12 @@ test("天気・ニュース・アラームは一般調査ルートより生活�
  assert.match(send,/isLifeCommandRequest\(text\)\?\{research:false,reason:"life_command"/);
  assert.match(send,/await handleLifeCommand\(text\)/);
 });
+test("保存地域がない一般的な天気質問は現在地取得へフォールバックする",()=>{
+ const life=html.slice(html.indexOf("async function handleLifeCommand"),html.indexOf("function weatherConversationSummary"));
+ assert.match(life,/if\(wantsCurrent\|\|!place\)/);
+ assert.match(life,/fetchWeatherAtCurrentLocation\(\)/);
+ assert.match(life,/地名を指定してもう一度聞いてね/);
+});
 test("天気の日時指定がない質問は当日を対象にし、過去の日付エラーにしない",()=>{
  const fn=html.slice(html.indexOf("function weatherDateFromMessage"),html.indexOf("function localDateString"));
  assert.match(fn,/let target=new Date\(now.getFullYear\(\),now.getMonth\(\),now.getDate\(\)\)/);
