@@ -1,4 +1,4 @@
-/* NEMU LIVING INFORMATION CORE 1.4.0
+/* NEMU LIVING INFORMATION CORE 1.5.0
  * TEST-only life-information policy and RSS normalization.
  * No background polling, location access, notifications, or external calls unless invoked.
  */
@@ -6,7 +6,7 @@
  "use strict";
  const GLOBAL="NEMU_LIVING_INFO_1";
  if(window[GLOBAL])return;
- const VERSION="1.4.0";
+ const VERSION="1.5.0";
  const FEEDS=Object.freeze([
   {id:"nhk-main",name:"NHKニュース・総合",url:"https://news.web.nhk/n-data/conf/na/rss/cat0.xml",category:"general"},
   {id:"nhk-fallback",name:"NHKニュース・総合（予備）",url:"https://www3.nhk.or.jp/rss/news/cat0.xml",category:"general"}
@@ -162,6 +162,114 @@
   const last=Date.parse(lastFetchedAt||"");
   return !Number.isFinite(last)||now-last>=Math.max(5,Number(minimumMinutes)||60)*60000;
  }
+
+ function htmlText(value,max=1800){
+  return clean(decodeXml(String(value||"").replace(/&nbsp;/gi," ").replace(/&#39;/g,"'").replace(/&mdash;/gi,"—").replace(/&ndash;/gi,"–").replace(/&hellip;/gi,"…").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi," ").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi," ").replace(/<[^>]*>/g," ")),max);
+ }
+ function normalizeSearchText(value){return String(value||"").normalize("NFKC").toLowerCase().replace(/[\s　]+/g," ").trim();}
+ function unwrapSearchUrl(value){
+  let raw=decodeXml(String(value||"").replace(/&amp;/g,"&"));
+  try{
+   if(raw.startsWith("//"))raw="https:"+raw;
+   const u=new URL(raw,"https://www.google.com");
+   if(/(^|\.)google\./i.test(u.hostname)&&u.pathname==="/url")raw=u.searchParams.get("q")||u.searchParams.get("url")||raw;
+   else if(/duckduckgo\.com$/i.test(u.hostname)&&u.pathname==="/l/")raw=u.searchParams.get("uddg")||raw;
+   const target=new URL(raw);
+   if(target.protocol!=="https:")return "";
+   if(/(^|\.)google\./i.test(target.hostname)||/(^|\.)bing\.com$/i.test(target.hostname)||/(^|\.)duckduckgo\.com$/i.test(target.hostname))return "";
+   target.hash="";return target.toString();
+  }catch(e){return "";}
+ }
+ function parseSearchResults(markup,provider="Google",limit=10){
+  const source=String(markup||"").slice(0,2500000),rows=[],seen=new Set(),patterns=[];
+  if(/duck/i.test(provider))patterns.push(/<a\b(?=[^>]*class=["'][^"']*result__a)[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi);
+  if(/bing/i.test(provider))patterns.push(/<li\b(?=[^>]*class=["'][^"']*b_algo)[^>]*>[\s\S]*?<\/li>/gi);
+  if(/google/i.test(provider))patterns.push(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi);
+  if(!patterns.length)patterns.push(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi);
+  for(const re of patterns){
+   let match;
+   while((match=re.exec(source))&&rows.length<Math.max(1,Number(limit)||10)){
+    let href="",inner="",context="";
+    if(/bing/i.test(provider)){
+     const block=match[0],a=block.match(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
+     if(!a)continue;href=a[1];inner=a[2];context=block;
+    }else{href=match[1];inner=match[2];context=source.slice(Math.max(0,match.index-260),Math.min(source.length,re.lastIndex+1000));}
+    const url=unwrapSearchUrl(href),title=htmlText(inner,220);
+    if(!url||title.length<3||title.length>200)continue;
+    const host=new URL(url).hostname.toLowerCase().replace(/^www\./,""),key=host+"|"+normalizeSearchText(title);
+    if(seen.has(key))continue;seen.add(key);
+    const summary=htmlText(context,650).replace(title,"").trim().slice(0,520);
+    rows.push({title,summary,source:url,sourceName:host,host,searchProvider:provider,retrievedAt:new Date().toISOString(),verification:"single_source",informationType:"web-search-result"});
+   }
+  }
+  return rows;
+ }
+ function buildSearchProviderUrls(query){
+  const q=String(query||"").trim();if(!q)throw new Error("検索語が空です");
+  return [
+   {provider:"Google Search",url:"https://www.google.com/search?"+new URLSearchParams({q,num:"10",hl:"ja",gl:"JP"}).toString()},
+   {provider:"Bing Search",url:"https://www.bing.com/search?"+new URLSearchParams({q,count:"10",setlang:"ja-JP"}).toString()},
+   {provider:"DuckDuckGo Search",url:"https://html.duckduckgo.com/html/?"+new URLSearchParams({q}).toString()}
+  ];
+ }
+ async function fetchHtml(url,options={}){
+  if(typeof fetch!=="function")throw new Error("この環境ではWebページ取得に対応していません");
+  const timeout=Math.max(2500,Number(options.timeoutMs)||6000),attempts=buildFetchAttempts({url}),errors=[];
+  for(const attempt of attempts){
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
+   try{
+    const response=await fetch(attempt.url,{signal:controller.signal,cache:"no-store",credentials:"omit",headers:{Accept:options.accept||"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}});
+    if(!response.ok)throw new Error("HTTP "+response.status);
+    const body=await response.text();if(!body||body.length<80)throw new Error("取得内容が空です");
+    return {body,url,via:attempt.mode};
+   }catch(error){errors.push(attempt.mode+": "+String(error?.name==="AbortError"?"タイムアウト":error?.message||error));}
+   finally{clearTimeout(timer);}
+  }
+  throw new Error("Webページ取得失敗: "+errors.join(" / "));
+ }
+ async function searchWeb(query,options={}){
+  const providers=buildSearchProviderUrls(query),limit=Math.max(1,Math.min(20,Number(options.limit)||10));
+  const settled=await Promise.allSettled(providers.map(async item=>{
+   const page=await fetchHtml(item.url,{timeoutMs:options.timeoutMs||6000});
+   return parseSearchResults(page.body,item.provider,limit);
+  }));
+  const results=[],seen=new Set(),failures=[];
+  settled.forEach((result,index)=>{
+   if(result.status==="rejected"){failures.push(providers[index].provider+": "+String(result.reason?.message||result.reason));return;}
+   for(const row of result.value||[]){const key=row.host+"|"+normalizeSearchText(row.title);if(seen.has(key))continue;seen.add(key);results.push(row);}
+  });
+  if(!results.length)throw new Error("Google・Bing・DuckDuckGoの検索結果を取得できませんでした。"+failures.join(" / "));
+  return results.slice(0,limit);
+ }
+ function extractPageContent(markup,url=""){
+  const source=String(markup||"").slice(0,5000000);let title="",description="",body="";
+  if(typeof DOMParser!=="undefined"){
+   try{
+    const doc=new DOMParser().parseFromString(source,"text/html");
+    title=String(doc.querySelector("meta[property='og:title']")?.content||doc.querySelector("title")?.textContent||"").trim();
+    description=String(doc.querySelector("meta[name='description']")?.content||doc.querySelector("meta[property='og:description']")?.content||"").trim();
+    doc.querySelectorAll("script,style,noscript,svg,canvas,nav,footer,header,aside,form,button,[aria-hidden='true']").forEach(node=>node.remove());
+    const root=doc.querySelector("article")||doc.querySelector("main")||doc.querySelector("[role='main']")||doc.body;
+    body=Array.from(root.querySelectorAll("h1,h2,h3,p,li,blockquote,td,th")).map(node=>String(node.textContent||"").replace(/\s+/g," ").trim()).filter(text=>text.length>25).join("\n");
+    if(!body)body=String(root.textContent||"").replace(/\s+/g," ");
+   }catch(e){}
+  }
+  if(!body){
+   const titleMatch=source.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+   const descMatch=source.match(/<meta\b[^>]*(?:name|property)=["'](?:description|og:description)["'][^>]*content=["']([^"']*)["'][^>]*>/i);
+   title=title||htmlText(titleMatch?.[1]||"",220);description=description||htmlText(descMatch?.[1]||"",500);
+   body=htmlText(source.replace(/<(script|style|noscript|svg|nav|footer|header|aside|form)\b[^>]*>[\s\S]*?<\/\1>/gi," ").replace(/<\/?(?:p|div|li|h[1-6]|article|main|section|br)\b[^>]*>/gi,"\n"),12000);
+  }
+  body=clean(body,12000);
+  return {title:title||url,summary:clean([description,body].filter(Boolean).join("\n"),9000),source:url,sourceName:(()=>{try{return new URL(url).hostname.replace(/^www\./,"")}catch(e){return "Webページ"}})(),retrievedAt:new Date().toISOString(),verification:"single_source",informationType:"web-page-content",contentLength:body.length};
+ }
+ async function fetchPage(url,options={}){
+  const parsed=new URL(String(url||""));if(parsed.protocol!=="https:")throw new Error("HTTPSのページのみ取得できます");
+  const page=await fetchHtml(parsed.toString(),{timeoutMs:options.timeoutMs||6000}),extracted=extractPageContent(page.body,parsed.toString());
+  if(extracted.summary.length<60)throw new Error("本文を十分に抽出できませんでした");
+  return extracted;
+ }
+
  function buildFetchAttempts(feed){
   const target=String(feed?.url||"").trim();
   if(!/^https:\/\//i.test(target))throw new Error("検索先URLはHTTPSで指定してください");
@@ -205,5 +313,5 @@
   if(!selected.length)throw new Error("ニュース取得元すべてから記事を取得できませんでした。"+failures.map(x=>x.feed+": "+x.error).join(" / "));
   return {items:selected,feedsUsed:feeds.filter((feed,index)=>settled[index].status==="fulfilled").map(x=>x.name),failures,edition:editionFor(options.countryCode||options.region)||EDITIONS.JP,region:clean(options.region||"",100),fetchedAt:new Date(Number(options.now)||Date.now()).toISOString()};
  }
- window[GLOBAL]=Object.freeze({version:VERSION,feeds:FEEDS,editions:EDITIONS,editionFor,buildNewsFeeds,buildFetchAttempts,parseRss,rankItems,classify,maxAgeHours,shouldPresent,selectBriefing,filterByRegion,weatherAdvice,shouldRefresh,fetchFeed,fetchBriefing});
+ window[GLOBAL]=Object.freeze({version:VERSION,feeds:FEEDS,editions:EDITIONS,editionFor,buildNewsFeeds,buildFetchAttempts,parseSearchResults,buildSearchProviderUrls,searchWeb,extractPageContent,fetchPage,parseRss,rankItems,classify,maxAgeHours,shouldPresent,selectBriefing,filterByRegion,weatherAdvice,shouldRefresh,fetchFeed,fetchBriefing});
 })();
