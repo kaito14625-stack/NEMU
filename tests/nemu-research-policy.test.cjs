@@ -882,8 +882,8 @@ test("列挙質問から要求件数を抽出し、指定件数に満たない�
  assert.ok(start>=0&&end>start);
  const context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({requestedAttribute:"general",requestedItemCount:3})}}};
  vm.runInNewContext(html.slice(start,end)+"\nthis.check=assessRequestedAnswerCoverage;",context);
- assert.equal(context.check("日本の観光地を3つ","1. 京都\\n2. 奈良",[]).ok,false);
- assert.equal(context.check("日本の観光地を3つ","1. 京都\\n2. 奈良\\n3. 金沢",[]).ok,true);
+ assert.equal(context.check("日本の観光地を3つ",["1. 京都","2. 奈良"].join("\\n"),[]).ok,false);
+ assert.equal(context.check("日本の観光地を3つ",["1. 京都","2. 奈良","3. 金沢"].join("\\n"),[]).ok,true);
 });
 
 
