@@ -5289,6 +5289,8 @@ async function sendMessage(){
  let conversationStage="初期化";
  let casualConversation=false;
  let requiresExternalResearch=false;
+ /* catchでも参照するため、検索資料はtryの外側で保持する */
+ let sources=[];
 
  try{
   safeWrite(PENDING_TURN_KEY,{text,startedAt:date(),id:uid(),state:"processing"});
@@ -5309,7 +5311,6 @@ async function sendMessage(){
   Core.persist();
 
   let reply="";
-  let sources=[];
   let localKnowledge=[];
   conversationStage="質問の分類";
   const contextShare=isContextSharingStatement(text);
