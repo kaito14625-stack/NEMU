@@ -1104,3 +1104,21 @@ test("専門計算は入力値・公式メタデータ・計算結果の妥当�
  assert.ok(block.includes("!Number.isFinite(result)"));
 });
 
+
+test("人物の直接事実フォールバックは対象名と要求属性の両方が本文で一致しない限り回答を保留する",()=>{
+ const start=html.indexOf("function formatResearchEvidenceFallback(query,items){");
+ const end=html.indexOf("\\nasync function sendMessage(){",start);
+ const block=html.slice(start,end);
+ assert.ok(block.includes("parseQuestionFactRequest(query)"));
+ assert.ok(block.includes("parseCompoundPersonAttributeRequest(query)"));
+ assert.ok(block.includes("subjectConfirmed&&attributesConfirmed"));
+ assert.ok(block.includes("const selected=factQualified.filter"));
+});
+test("汎用の専門計算は全公式で入力記号と単位を数値代入欄に表示する",()=>{
+ const start=html.indexOf("function formatEngineeringCalculationResponseCore(calculation,sourceText){");
+ const end=html.indexOf("function buildEngineeringModeGuideReply",start);
+ const block=html.slice(start,end);
+ assert.ok(block.includes("式："+ "r.equation"));
+ assert.ok(block.includes("Object.entries(r.values||{})"));
+ assert.ok(block.includes("r.inputs?.[key]"));
+});
