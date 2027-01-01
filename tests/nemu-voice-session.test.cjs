@@ -111,10 +111,11 @@ test("返答生成中に受け取った音声発話は送信完了後にキュ�
   const mic = html.slice(html.indexOf("function setupMic(){"), html.indexOf("DIARY / TASKS"));
   const commit = html.slice(html.indexOf("function scheduleVoiceTranscriptCommit"), html.indexOf("function shouldRestartVoiceSession"));
   assert.match(mic, /scheduleVoiceTranscriptCommit\(completedTranscript\)/);
-  assert.match(commit, /pendingVoiceTranscript=value/);
-  assert.match(commit, /pendingVoiceTranscript!==value/);
-  assert.match(send, /if\(pendingVoiceTranscript&&voiceConversationMode&&voiceSessionActive\)/);
-  assert.match(send, /const queued=pendingVoiceTranscript;pendingVoiceTranscript=""/);
+  assert.match(commit, /pendingVoiceTranscriptQueue\.push\(value\)/);
+  assert.match(commit, /pendingVoiceTranscriptQueue\.includes\(value\)/);
+  assert.match(send, /pendingVoiceTranscriptQueue\.length&&voiceConversationMode&&voiceSessionActive/);
+  assert.match(send, /pendingVoiceTranscriptQueue\.shift\(\)/);
+  assert.match(send, /pendingVoiceTranscriptQueue\.length>=8/);
   assert.match(send, /sendMessage\(\)/);
 });
 
