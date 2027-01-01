@@ -254,3 +254,21 @@ test("英語Wikipediaで同名完全一致した人物記事も生年月日の�
   assert.ok(code.includes('host==="ja.wikipedia.org"||host==="en.wikipedia.org"'));
   assert.ok(code.includes('const exactTitle=normalizeText(item.title||"")===subject'));
 });
+
+test("生年月日以外の質問属性も汎用分類する", () => {
+  const cases = [
+    ["友近の出身地は？", "origin"],
+    ["この製品の価格はいくら？", "price"],
+    ["巻上機の定格仕様を教えて", "specification"],
+    ["軸受の疲労寿命の計算方法は？", "method"],
+    ["量子コンピューターの仕組みを説明して", "mechanism"],
+    ["この法律の施行日はいつ？", "general"],
+    ["会社の沿革を教えて", "history"],
+    ["営業時間は何時まで？", "hours"],
+    ["二つの方式の違いは？", "comparison"]
+  ];
+  for (const [query, attribute] of cases) {
+    assert.equal(questionUnderstanding.analyze(query).requestedAttribute, attribute, query);
+  }
+  assert.equal(questionUnderstanding.version, "1.1.3");
+});
