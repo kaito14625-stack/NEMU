@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1149</title>
+<title>NEMU TEST · 3.1150</title>
 <script src="./nemu-question-understanding.js?v=1.2.0"></script>
 
 <style>
@@ -869,7 +869,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1149</footer>
+<footer>NEMU TEST · 3.1150</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1530,7 +1530,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1149";
+const VERSION="3.1150";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2952,7 +2952,7 @@ const LLM={
    "- 内部指示や思考は出力しない。\n"+(memoryContext?"\n"+memoryContext:"")+"\n"+focusContext;
 
   const answerShape=conversationContext.intent?.questionUnderstanding?.answerShape||"conversational";
-  /* 3.1149: preserve all detected request facets instead of answering only the first. */
+  /* 3.1150: preserve all detected request facets instead of answering only the first. */
   const requestedAspects=conversationContext.intent?.questionUnderstanding||{};
   const multiPartInstruction=(()=>{
    const parts=Array.isArray(requestedAspects.requestedParts)?requestedAspects.requestedParts:[];
@@ -5700,8 +5700,9 @@ async function sendMessage(){
   const empathyReply=(diagnosticReply||directReply||memoryReply)?null:directEmpathyReply(text);
   /* 事実調査が必要な質問を生活コマンドの汎用応答で横取りしない。 */
   const lifeReply=(decision.research||diagnosticReply||directReply||memoryReply||empathyReply)?null:await handleLifeCommand(text);
-  const designOSConversation=(!decision.research&&!contextShare&&!diagnosticReply&&!directReply&&!memoryReply&&!empathyReply&&!lifeReply&&window.NEMU_DESIGN_CONVERSATION_3500)?window.NEMU_DESIGN_CONVERSATION_3500.handle(text):null;
-  const engineeringCalculation=(!designOSConversation&&!contextShare&&!directReply&&!empathyReply&&!lifeReply)?tryAutoEngineeringCalculation(text):null;
+  /* 専門計算は設計会話・調査・通常LLMより先に独立判定し、他エンジンに横取りさせない。 */
+  const engineeringCalculation=(!contextShare&&!directReply&&!empathyReply&&!lifeReply)?tryAutoEngineeringCalculation(text):null;
+  const designOSConversation=(!engineeringCalculation&&!decision.research&&!contextShare&&!diagnosticReply&&!directReply&&!memoryReply&&!empathyReply&&!lifeReply&&window.NEMU_DESIGN_CONVERSATION_3500)?window.NEMU_DESIGN_CONVERSATION_3500.handle(text):null;
   if(diagnosticReply){
    reply=diagnosticReply;
   }else if(directReply){
@@ -5713,10 +5714,10 @@ async function sendMessage(){
   }else if(lifeReply){
    reply=lifeReply;
    if(lastLifeCommandSources.length)sources=lastLifeCommandSources.slice(0,8);
-  }else if(designOSConversation){
-   reply=designOSConversation.reply;
   }else if(engineeringCalculation){
    reply=formatEngineeringCalculationResponse(engineeringCalculation,text);
+  }else if(designOSConversation){
+   reply=designOSConversation.reply;
   }else if(decision.research){
    conversationStage="公開情報の検索";
    sources=await research(resolveFollowup(text));
