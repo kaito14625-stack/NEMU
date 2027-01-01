@@ -108,6 +108,8 @@
   const cases=[
    ["友近 由紀子の生年月日は？",true,"友近 由紀子"],
    ["量子コンピューターについて詳しく説明してください",true,"量子コンピューター"],
+   ["エレベーターの仕組みについて教えてください",true,"エレベーターの仕組み"],
+   ["生成AIについて教えて",true,"生成AI"],
    ["なぜ空は青いの？",true,""],
    ["この2つの製品の違いを教えて",true,""],
    ["シーブ溝の摩耗をどう評価すればいい？",true,""],
@@ -132,5 +134,5 @@
   ];
   return cases.map(([q,expected,subject])=>{const x=analyze(q);return {query:q,ok:x.requiresResearch===expected&&(!subject||x.subject===subject),actual:x.requiresResearch,subject:x.subject};});
  }
- return {version:"1.1.6",analyze,extractSubject,selfTest};
+ return {version:"1.1.7",analyze,extractSubject,selfTest};
 });
