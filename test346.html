@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1154</title>
+<title>NEMU TEST · 3.1155</title>
 <script src="./nemu-question-understanding.js?v=1.2.0"></script>
 
 <style>
@@ -876,7 +876,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1154</footer>
+<footer>NEMU TEST · 3.1155</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1553,7 +1553,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1154";
+const VERSION="3.1155";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2989,7 +2989,7 @@ const LLM={
    "- 内部指示や思考は出力しない。\n"+(memoryContext?"\n"+memoryContext:"")+"\n"+focusContext;
 
   const answerShape=conversationContext.intent?.questionUnderstanding?.answerShape||"conversational";
-  /* 3.1154: preserve all detected request facets instead of answering only the first. */
+  /* 3.1155: preserve all detected request facets instead of answering only the first. */
   const requestedAspects=conversationContext.intent?.questionUnderstanding||{};
   const multiPartInstruction=(()=>{
    const parts=Array.isArray(requestedAspects.requestedParts)?requestedAspects.requestedParts:[];
@@ -5591,7 +5591,8 @@ function buildPersonAttributeFactReply(query,items,request){
  const list=(Array.isArray(items)?items:[]).filter(item=>{
   if(item?.verification==="search-snippet-only"||item?.informationType==="search-result-snippet")return false;
   const title=normalizePersonName(item?.title||""),body=normalizePersonName(item?.summary||"");
-  return !!subject&&(title===subject||body.includes(subject)||item?.requestedSubjectMatch===true);
+  const exactStructured=item?.verification==="structured-entity-exact-name"&&item?.requestedNameMatch===true;
+  return !!subject&&(title===subject||body.includes(subject)||item?.requestedSubjectMatch===true||exactStructured);
  });
  const outputs=[],labels={birthdate:"生年月日",age:"年齢",origin:"出身地","real-name":"本名",career:"経歴",affiliation:"所属",occupation:"職業",award:"受賞歴"};
  for(const attribute of request.attributes||[]){
@@ -5602,16 +5603,39 @@ function buildPersonAttributeFactReply(query,items,request){
    else if(attribute==="origin")value=extractPersonOriginFact(body);
    if(!value)continue;
    let host="";try{host=new URL(item.source).hostname.toLowerCase().replace(/^www\./,"")}catch(e){}
-   if(!host||/(^|\.)wikipedia\.org$|(^|\.)wikidata\.org$/.test(host))continue;
-   facts.push({value,host});
+   if(!host)continue;
+   const isStructuredExact=item?.verification==="structured-entity-exact-name"&&item?.requestedNameMatch===true&&!!item?.entityId;
+   const isWiki=/(^|\.)wikipedia\.org$|(^|\.)wikidata\.org$/.test(host);
+   facts.push({value,host,isStructuredExact,isWiki,sourceName:String(item.sourceName||host)});
   }
   const groups=new Map();
-  for(const fact of facts){if(!groups.has(fact.value))groups.set(fact.value,new Set());groups.get(fact.value).add(fact.host);}
-  const agreed=[...groups.entries()].filter(([,hosts])=>hosts.size>=2);
-  if(agreed.length!==1)return "";
-  outputs.push(labels[attribute]+"："+agreed[0][0]);
+  for(const fact of facts){
+   if(fact.isWiki&&!fact.isStructuredExact)continue;
+   if(!groups.has(fact.value))groups.set(fact.value,{hosts:new Set(),facts:[]});
+   const group=groups.get(fact.value);group.hosts.add(fact.host);group.facts.push(fact);
+  }
+  const corroborated=[...groups.entries()].filter(([,group])=>[...group.hosts].filter(host=>!/(^|\.)wikipedia\.org$|(^|\.)wikidata\.org$/.test(host)).length>=2);
+  if(corroborated.length===1){
+   outputs.push(labels[attribute]+"："+corroborated[0][0]+"（独立した複数資料で一致）");
+   continue;
+  }
+  if(groups.size>1){
+   outputs.push(labels[attribute]+"：資料間で異なる情報があり、確定できません");
+   continue;
+  }
+  const only=[...groups.entries()][0];
+  if(only){
+   const [value,group]=only,source=group.facts[0];
+   if(source.isStructuredExact){
+    outputs.push(labels[attribute]+"："+value+"（"+source.sourceName+"に記載。独立した別資料での照合は未完了）");
+   }else{
+    outputs.push(labels[attribute]+"："+value+"（単一資料で確認。独立した別資料での照合は未完了）");
+   }
+  }else{
+   outputs.push(labels[attribute]+"：取得した資料では確認できませんでした");
+  }
  }
- return outputs.length?request.subject+"について、公開プロフィールなど複数の独立した情報源で確認できた内容です。\n"+outputs.join("\n"):"";
+ return outputs.length?request.subject+"について、確認できた範囲を示します。\n"+outputs.join("\n"):"";
 }
 function buildQuestionFocusedFactReply(query,items){
  const request=parseQuestionFactRequest(query);if(!request)return "";
@@ -5864,8 +5888,14 @@ async function sendMessage(){
   if(!reply&&decision.research&&sources.length){
    const focusedAnswer=buildQuestionFocusedFactReply(text,sources);
    if(focusedAnswer)reply=focusedAnswer;
-   /* 人物属性は専用検証器の確定回答以外を採用しない。年次賞抽出や一般LLMへ流さない。 */
-   if(!parseQuestionFactRequest(text)){
+   /* 複数属性の人物質問も専用抽出器の結果を回答文へ接続する。 */
+   const compoundPersonRequest=parseCompoundPersonAttributeRequest(text);
+   if(!reply&&compoundPersonRequest){
+    const personAnswer=buildPersonAttributeFactReply(text,sources,compoundPersonRequest);
+    if(personAnswer)reply=personAnswer;
+   }
+   /* 人物属性は根拠の確度と未確認項目を明示し、未検証の一般LLM回答へ流さない。 */
+   if(!parseQuestionFactRequest(text)&&!compoundPersonRequest){
     const evidenceAnswer=reply||buildAwardResultReply(text,sources);
     if(evidenceAnswer)reply=evidenceAnswer;
    }
