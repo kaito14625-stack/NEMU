@@ -19,6 +19,23 @@
   for(const re of patterns){const m=s.match(re);if(m&&m[1]){const v=m[1].replace(/(?:について|に関して)$/,"").trim();if(v.length>=2&&v.length<=140)return v;}}
   return "";
  }
+ function classifyRequestedAttribute(input){
+  const q=norm(input).toLowerCase();
+  const rules=[
+   ["birthdate",/生年月日|誕生日|いつ生まれ/],["age",/年齢|何歳/],
+   ["origin",/出身地|出身は|どこの出身/],["real-name",/本名|実名/],
+   ["career",/経歴|職歴|キャリア/],["affiliation",/所属|勤務先|在籍/],
+   ["occupation",/職業|何をしている人|何者/],["location",/所在地|住所|どこにある|どこに位置/],
+   ["price",/価格|値段|料金|いくら|何円/],["release-date",/発売日|公開日|リリース日/],
+   ["specification",/仕様|スペック|定格/],["performance",/性能|能力|処理速度/],
+   ["definition",/定義|とは何|って何|何ですか/],["meaning",/意味|どういう意味/],
+   ["cause",/原因|理由|なぜ|どうして/],["mechanism",/仕組み|原理|どう動く/],
+   ["history",/歴史|沿革/],["result",/結果|成績|記録/],["standard",/規格|法令|基準/],
+   ["hours",/営業時間|何時から|何時まで/],["statistics",/統計|割合|確率|何人|何件|何％/],
+   ["comparison",/違い|比較|どちら|どっち/],["method",/方法|手順|やり方|どうすれば/]
+  ];
+  return rules.find(([,re])=>re.test(q))?.[0]||"general";
+ }
  function analyze(input){
   const raw=norm(input),lower=raw.toLowerCase();
   if(!raw)return {speechAct:"empty",mode:"conversation",requiresResearch:false,subject:"",confidence:1,cues:[],answerShape:"conversational",evidencePolicy:"none"};
@@ -58,7 +75,7 @@
   else if(task)speechAct="task";
   else if(requestVerb)speechAct="request";
   else if(interrogative)speechAct="question";
-  const subject=extractSubject(raw);
+  const subject=extractSubject(raw);\n  const requestedAttribute=classifyRequestedAttribute(raw);
   if(factRequest)cues.push("fact-request");
   if(freshness)cues.push("freshness");
   if(explicitSearch)cues.push("explicit-search");
@@ -70,7 +87,7 @@
   const mode=factRequest?"research":creative?"creative":task||procedural?"task":opinion?"opinion":emotional?"support":"conversation";
   const answerShape=compare?"comparison":procedural?"steps":/(?:何歳|生年月日|誕生日|いつ|何年|いくら|何人|どこ|\b(?:what|when|where|who|how much|how many)\b)/i.test(raw)?"direct-fact":task?"deliverable":explanatory?"explanation":"conversational";
   return {
-   speechAct,mode,requiresResearch:!!factRequest,subject,
+   speechAct,mode,requiresResearch:!!factRequest,subject,requestedAttribute,
    freshness:!!freshness,interrogative:!!interrogative,requestVerb:!!requestVerb,
    comparison:!!compare,procedural:!!procedural,creative:!!creative,
    emotional:!!emotional,subjective:!!opinion||!!emotional,
@@ -99,5 +116,5 @@
   ];
   return cases.map(([q,expected,subject])=>{const x=analyze(q);return {query:q,ok:x.requiresResearch===expected&&(!subject||x.subject===subject),actual:x.requiresResearch,subject:x.subject};});
  }
- return {version:"1.1.2",analyze,extractSubject,selfTest};
+ return {version:"1.1.3",analyze,extractSubject,selfTest};
 });
