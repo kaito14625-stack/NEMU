@@ -5266,6 +5266,7 @@ async function sendMessage(){
     const message="画像を生成できませんでした。原因："+String(imageError&&imageError.message||imageError);
     $("searchStatus").textContent=message;
     addMessage(message,"bot",[],null,text);
+    speakAssistantReply(message);
     history.push({role:"bot",text:message,prompt:text,date:date()});
     history=history.slice(-240);
     assistantCommitted=true;
