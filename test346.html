@@ -3989,7 +3989,7 @@ function researchSourceAuthorityLabel(item){
  if(name.startsWith("Wikipedia"))return "百科事典（一次資料ではない）";
  if(name.startsWith("Wikidata"))return "エンティティ索引（補助情報）";
  let host="";
- try{const u=new URL(String(item?.source||""));if(u.protocol==="https:")host=u.hostname.toLowerCase().replace(/^www\\./,"");}catch(e){}
+ try{const u=new URL(String(item?.source||""));if(u.protocol==="https:")host=u.hostname.toLowerCase().replace(/^www\./,"");}catch(e){}
  const governmentSuffixes=[".gov",".gov.uk",".gov.au",".gov.ca",".gov.in",".gov.sg",".govt.nz",".go.jp",".lg.jp",".gouv.fr",".gob.es",".gov.br"];
  if(governmentSuffixes.some(suffix=>host===suffix.slice(1)||host.endsWith(suffix)))return "公的機関系ドメイン（発行主体・一次資料性は要確認）";
  const academicSuffixes=[".edu",".ac.jp",".edu.au",".ac.uk",".edu.sg"];
