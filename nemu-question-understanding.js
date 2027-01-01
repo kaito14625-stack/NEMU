@@ -14,7 +14,7 @@
    /^(.+?)(?:とは何|とは|って何|って誰|ってどんな|ってどういう)/,
    /^(.+?)(?:の意味|の由来|の仕組み|の原因|の理由|の方法|の手順|の違い|の特徴|の歴史|の価格|の性能|の結果|の所在地|の生年月日|の年齢|の発売日|の定義|の概要|の用途|の条件)(?:は|を|が|について|$)/,
    /^(.+?)(?:は誰|は何|はいつ|はどこ|はいくら|は何歳|は何年|は何人|はどう|はなぜ|はどのよう)/,
-   /^(.+?)(?:を|が)(?:(?:\\d+|一|二|三|四|五|六|七|八|九|十|何)?(?:人|つ|個|件|点|項目))?(?:あげて|挙げて|列挙して|並べて|紹介して|教えて|説明して|解説して|調べて|確認して|比較して|要約して|分析して|検証して)/
+   /^(.+?)(?:を|が)(?:(?:\d+|一|二|三|四|五|六|七|八|九|十|何)?(?:人|つ|個|件|点|項目))?(?:あげて|挙げて|列挙して|並べて|紹介して|教えて|説明して|解説して|調べて|確認して|比較して|要約して|分析して|検証して)/
   ];
   for(const re of patterns){const m=s.match(re);if(m&&m[1]){const v=m[1].replace(/(?:について|に関して)$/,"").trim();if(v.length>=2&&v.length<=140)return v;}}
   return "";
@@ -46,7 +46,7 @@
   const opinion=/(?:どう思う|あなたの意見|感想を聞かせて|どっちが好き|おすすめはどれ|私に合うのは|あなたならどうする)/.test(raw);
   const freshness=/(?:最新|今日|きょう|昨日|きのう|現在|今の|直近|速報|今年の|今週|今月|いま時点|現時点|営業中|空席|在庫|価格|株価|為替|天気|ニュース|運行状況|予約状況)/.test(raw);
   const factWords=/(?:生年月日|誕生日|年齢|出身|本名|経歴|プロフィール|所在地|住所|営業時間|料金|価格|発売日|仕様|スペック|性能|定義|意味|由来|仕組み|原理|原因|理由|歴史|結果|記録|規格|法令|基準|統計|データ|事実|根拠|出典|違い|比較|一覧|概要|特徴|用途|方法|手順|条件|場所|人数|数量|割合|確率|何歳|何年|何人|何円|いくら|どこ|いつ|誰|なぜ|どうして|どのよう|何が|何を|何ですか|何でしょう|how|why|what|when|where|who|which|how much|how many)/i.test(raw);
-  const listingRequest=/(?:\\d+|一|二|三|四|五|六|七|八|九|十|何)?(?:人|つ|個|件|点|項目)?(?:あげて|挙げて|列挙して|並べて|一覧にして|リストアップして)/.test(raw)||/(?:あげて|挙げて|列挙して|並べて|紹介して).{0,12}(?:三人|3人|いくつ|何人|一覧)/.test(raw);
+  const listingRequest=/(?:\d+|一|二|三|四|五|六|七|八|九|十|何)?(?:人|つ|個|件|点|項目)?(?:あげて|挙げて|列挙して|並べて|一覧にして|リストアップして)/.test(raw)||/(?:あげて|挙げて|列挙して|並べて|紹介して).{0,12}(?:三人|3人|いくつ|何人|一覧)/.test(raw);
   const requestVerb=/(?:教えて|説明して|解説して|知りたい|調べて|検索して|確認して|根拠を示して|出典を付けて|比較して|違いを|まとめて|要約して|分析して|評価して|検証して|整理して|列挙して|紹介して|提案して|選んで|手順を|方法を|あげて|挙げて|tell me|explain|find out|look up|check|compare|summari[sz]e|analy[sz]e)/i.test(raw);
   const interrogative=/(?:[？?]|ですか(?:ね)?$|でしょうか$|ますか$|なの\?$|かな\?$|だっけ\?$|かどうか|教えて(?:ください)?$|知りたい$|調べて(?:ください)?$|確認して(?:ください)?$|\b(?:what|why|when|where|who|which|how)\b)/i.test(raw);
   const explanatory=/(?:とは|って何|どういう|どのような|について|に関して|の仕組み|の意味|の原因|の理由|の違い|の方法|の手順|about|what is|how does|why does)/i.test(raw);
@@ -90,7 +90,7 @@
   if(causalQuestion)cues.push("causal-question");
   if(suppliedContentTransform)cues.push("user-supplied-content-transform");
   const mode=factRequest?"research":creative?"creative":task||procedural?"task":opinion?"opinion":emotional?"support":"conversation";
-  const answerShape=compare?"comparison":procedural?"steps":/(?:何歳|生年月日|誕生日|いつ|何年|いくら|何人|どこ|\b(?:what|when|where|who|how much|how many)\b)/i.test(raw)?"direct-fact":task?"deliverable":explanatory?"explanation":"conversational";
+  const answerShape=listingRequest?"list":compare?"comparison":procedural?"steps":/(?:何歳|生年月日|誕生日|いつ|何年|いくら|何人|どこ|\b(?:what|when|where|who|how much|how many)\b)/i.test(raw)?"direct-fact":task?"deliverable":explanatory?"explanation":"conversational";
   return {
    speechAct,mode,requiresResearch:!!factRequest,subject,requestedAttribute,
    freshness:!!freshness,interrogative:!!interrogative,requestVerb:!!requestVerb,
