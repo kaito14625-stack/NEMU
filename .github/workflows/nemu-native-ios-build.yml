@@ -82,24 +82,33 @@ jobs:
 
       - name: Run native voice frame validator checks
         working-directory: native-companion
+        timeout-minutes: 8
         run: |
           set -euo pipefail
+          run_check() {
+            label="$1"
+            shift
+            echo "::group::${label}"
+            "$@"
+            echo "::endgroup::"
+            echo "PASS: ${label}"
+          }
           swiftc NEMUVoiceTransport.swift NEMUVoiceFrameValidator.swift Tests/NEMUVoiceFrameValidatorChecks.swift -o /tmp/nemu-voice-validator-checks
-          /tmp/nemu-voice-validator-checks
+          run_check "Voice frame validator" /tmp/nemu-voice-validator-checks
           swiftc NEMUVoiceActivityDetector.swift Tests/NEMUVoiceActivityDetectorChecks.swift -o /tmp/nemu-voice-activity-checks
-          /tmp/nemu-voice-activity-checks
+          run_check "Voice activity detector" /tmp/nemu-voice-activity-checks
           swiftc NEMUVoiceTurnState.swift Tests/NEMUVoiceTurnStateChecks.swift -o /tmp/nemu-voice-turn-state-checks
-          /tmp/nemu-voice-turn-state-checks
+          run_check "Voice turn state" /tmp/nemu-voice-turn-state-checks
           swiftc NEMUWidgetPresenceState.swift Tests/NEMUWidgetPresenceStateChecks.swift -o /tmp/nemu-widget-presence-checks
-          /tmp/nemu-widget-presence-checks
+          run_check "Widget presence state" /tmp/nemu-widget-presence-checks
           swiftc NEMUVoiceAutoContinuePolicy.swift Tests/NEMUVoiceAutoContinuePolicyChecks.swift -o /tmp/nemu-auto-continue-checks
-          /tmp/nemu-auto-continue-checks
+          run_check "Voice auto-continue policy" /tmp/nemu-auto-continue-checks
           swiftc NEMUVoiceSpeechDurationPolicy.swift Tests/NEMUVoiceSpeechDurationPolicyChecks.swift -o /tmp/nemu-speech-duration-checks
-          /tmp/nemu-speech-duration-checks
+          run_check "Speech duration policy" /tmp/nemu-speech-duration-checks
           swiftc NEMUVoiceMemoryContext.swift Tests/NEMUVoiceMemorySnapshotChecks.swift -o /tmp/nemu-memory-snapshot-checks
-          /tmp/nemu-memory-snapshot-checks
+          run_check "Voice memory snapshot" /tmp/nemu-memory-snapshot-checks
           swiftc NEMUVoiceTransport.swift NEMUVoiceFrameValidator.swift NEMUVoiceSessionCoordinator.swift Tests/NEMUVoiceSessionCoordinatorChecks.swift -o /tmp/nemu-voice-session-checks
-          /tmp/nemu-voice-session-checks
+          run_check "Voice session coordinator" /tmp/nemu-voice-session-checks
 
       - name: Build unsigned app for physical iPhone architecture
         working-directory: native-companion
