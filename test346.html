@@ -1342,6 +1342,7 @@ function isEngineeringCalculationIntent(text){
 }
 function setEngineeringMode(active){
  engineeringModeActive=!!active;
+ safeWrite("nemu_engineering_mode_active",engineeringModeActive);
  const button=$("engineeringModeButton"),notice=$("engineeringModeNotice"),input=$("input");
  if(button){button.setAttribute("aria-pressed",engineeringModeActive?"true":"false");button.textContent=engineeringModeActive?"🧮 計算中":"🧮 計算";}
  if(notice)notice.hidden=!engineeringModeActive;
@@ -1541,7 +1542,7 @@ function calculateEngineeringFormula(id,values={}){
 }
 
 </script>
-<script src="./nemu-living-info-core-v1.js?v=1.7.0"></script>
+<script src="./nemu-living-info-core-v1.js?v=1.8.0"></script>
 <script src="./nemu-weather-location-core-v1.js?v=20261230-4"></script>
 <script src="./nemu-living-core-v3.js?v=20261230-2"></script>
 <script src="./nemu-living-memory-core-v3.js?v=20261230-1"></script>
@@ -10247,6 +10248,7 @@ function init(){
  if(window.__NEMU360_INIT__)return;
  window.__NEMU360_INIT__=true;
  updateAIHealthStrip();
+ setEngineeringMode(safeRead("nemu_engineering_mode_active",false)===true);
  const interruptedTurn=safeRead(PENDING_TURN_KEY,null);
  if(interruptedTurn&&typeof interruptedTurn.text==="string"&&interruptedTurn.text.trim()&&$("searchStatus")){
   $("searchStatus").textContent="前回の応答は途中で中断された可能性があります。会話履歴は保存済みです。必要なら入力欄から再送してください。";
