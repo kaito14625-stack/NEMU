@@ -1136,7 +1136,10 @@ test("専門計算は目的入力から必要値の確認・値の保持・明�
  assert.ok(block.includes("explicitStart"));
  assert.ok(block.includes("status:\"ready\""));
  assert.ok(block.includes("calculation.status===\"cancelled\""));
+ assert.ok(block.includes("sourceText:Object.entries(rawValues)"));
  const formatter=html.slice(html.indexOf("function formatEngineeringCalculationResponseCore"),html.indexOf("function buildEngineeringModeGuideReply"));
+ assert.ok(formatter.includes("sourceText=calculation.sourceText||sourceText"));
  assert.ok(formatter.includes("【計算開始】"));
  assert.ok(formatter.includes("【入力値を確認しました】"));
+ assert.ok(formatter.includes("【記号の意味】"));
 });
