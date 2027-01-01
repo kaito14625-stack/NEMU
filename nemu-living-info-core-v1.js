@@ -6,7 +6,7 @@
  "use strict";
  const GLOBAL="NEMU_LIVING_INFO_1";
  if(window[GLOBAL])return;
- const VERSION="1.5.1";
+ const VERSION="1.6.0";
  const FEEDS=Object.freeze([
   {id:"nhk-main",name:"NHKニュース・総合",url:"https://news.web.nhk/n-data/conf/na/rss/cat0.xml",category:"general"},
   {id:"nhk-fallback",name:"NHKニュース・総合（予備）",url:"https://www3.nhk.or.jp/rss/news/cat0.xml",category:"general"}
@@ -182,25 +182,38 @@
  }
  function parseSearchResults(markup,provider="Google",limit=10){
   const source=String(markup||"").slice(0,2500000),rows=[],seen=new Set(),patterns=[];
-  if(/duck/i.test(provider))patterns.push(/<a\b(?=[^>]*class=["'][^"']*result__a)[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi);
-  if(/bing/i.test(provider))patterns.push(/<li\b(?=[^>]*class=["'][^"']*b_algo)[^>]*>[\s\S]*?<\/li>/gi);
-  if(/google/i.test(provider))patterns.push(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi);
-  if(!patterns.length)patterns.push(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi);
+  if(/duck/i.test(provider))patterns.push(/<a\\b(?=[^>]*class=["'][^"']*result__a)[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi);
+  if(/bing/i.test(provider))patterns.push(/<li\\b(?=[^>]*class=["'][^"']*b_algo)[^>]*>[\\s\\S]*?<\\/li>/gi);
+  if(/google/i.test(provider))patterns.push(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi);
+  if(!patterns.length)patterns.push(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi);
+  const max=Math.max(1,Number(limit)||10);
   for(const re of patterns){
    let match;
-   while((match=re.exec(source))&&rows.length<Math.max(1,Number(limit)||10)){
+   while((match=re.exec(source))&&rows.length<max){
     let href="",inner="",context="";
     if(/bing/i.test(provider)){
-     const block=match[0],a=block.match(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
+     const block=match[0],a=block.match(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/i);
      if(!a)continue;href=a[1];inner=a[2];context=block;
     }else{href=match[1];inner=match[2];context=source.slice(Math.max(0,match.index-260),Math.min(source.length,re.lastIndex+1000));}
     const url=unwrapSearchUrl(href),title=htmlText(inner,220);
     if(!url||title.length<3||title.length>200)continue;
-    const host=new URL(url).hostname.toLowerCase().replace(/^www\./,""),key=host+"|"+normalizeSearchText(title);
+    const host=new URL(url).hostname.toLowerCase().replace(/^www\\./,""),key=host+"|"+normalizeSearchText(title);
     if(seen.has(key))continue;seen.add(key);
     const summary=htmlText(context,650).replace(title,"").trim().slice(0,520);
     rows.push({title,summary,source:url,sourceName:host,host,searchProvider:provider,retrievedAt:new Date().toISOString(),verification:"single_source",informationType:"web-search-result"});
    }
+  }
+  /* Jina Reader returns search pages as Markdown; extract destination links from that representation. */
+  const markdownLink=/\\[([^\\]]{3,220})\\]\\((https?:\\/\\/[^)\\s]+)(?:\\s+[^)]*)?\\)/g;
+  let item;
+  while((item=markdownLink.exec(source))&&rows.length<max){
+   const title=htmlText(item[1],220),url=unwrapSearchUrl(item[2]);let parsed;
+   if(!url||title.length<3||/^(Google|Bing|DuckDuckGo|Sign in|Images|Videos)/i.test(title))continue;
+   try{parsed=new URL(url)}catch(e){continue}
+   if(parsed.protocol!=="https:"||/^(www\\.)?(google|bing|duckduckgo)\\.com$/i.test(parsed.hostname))continue;
+   const host=parsed.hostname.toLowerCase().replace(/^www\\./,""),key=host+"|"+normalizeSearchText(title);
+   if(seen.has(key))continue;seen.add(key);
+   rows.push({title,summary:"",source:parsed.toString(),sourceName:host,host,searchProvider:provider,retrievedAt:new Date().toISOString(),verification:"single_source",informationType:"web-search-result"});
   }
   return rows;
  }
@@ -212,13 +225,21 @@
    {provider:"DuckDuckGo Search",url:"https://html.duckduckgo.com/html/?"+new URLSearchParams({q}).toString()}
   ];
  }
+ function buildPageFetchAttempts(target,options={}){
+  const url=String(target||"").trim();
+  if(!/^https:\\/\\//i.test(url))throw new Error("WebページURLはHTTPSで指定してください");
+  const attempts=[];
+  if(options.reader!==false)attempts.push({url:"https://r.jina.ai/"+url,mode:"Jina Reader"});
+  attempts.push(...buildFetchAttempts({url}));
+  return attempts;
+ }
  async function fetchHtml(url,options={}){
   if(typeof fetch!=="function")throw new Error("この環境ではWebページ取得に対応していません");
-  const timeout=Math.max(2500,Number(options.timeoutMs)||6000),attempts=buildFetchAttempts({url}),errors=[];
+  const timeout=Math.max(2500,Number(options.timeoutMs)||6000),attempts=buildPageFetchAttempts(url,options),errors=[];
   for(const attempt of attempts){
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
    try{
-    const response=await fetch(attempt.url,{signal:controller.signal,cache:"no-store",credentials:"omit",headers:{Accept:options.accept||"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}});
+    const response=await fetch(attempt.url,{signal:controller.signal,cache:"no-store",credentials:"omit",headers:{Accept:attempt.mode==="Jina Reader"?"text/plain, text/markdown, */*":options.accept||"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}});
     if(!response.ok)throw new Error("HTTP "+response.status);
     const body=await response.text();if(!body||body.length<80)throw new Error("取得内容が空です");
     return {body,url,via:attempt.mode};
@@ -316,5 +337,5 @@
   if(!selected.length)throw new Error("ニュース取得元すべてから記事を取得できませんでした。"+failures.map(x=>x.feed+": "+x.error).join(" / "));
   return {items:selected,feedsUsed:feeds.filter((feed,index)=>settled[index].status==="fulfilled").map(x=>x.name),failures,edition:editionFor(options.countryCode||options.region)||EDITIONS.JP,region:clean(options.region||"",100),fetchedAt:new Date(Number(options.now)||Date.now()).toISOString()};
  }
- window[GLOBAL]=Object.freeze({version:VERSION,feeds:FEEDS,editions:EDITIONS,editionFor,buildNewsFeeds,buildFetchAttempts,parseSearchResults,buildSearchProviderUrls,searchWeb,extractPageContent,fetchPage,parseRss,rankItems,classify,maxAgeHours,shouldPresent,selectBriefing,filterByRegion,weatherAdvice,shouldRefresh,fetchFeed,fetchBriefing});
+ window[GLOBAL]=Object.freeze({version:VERSION,feeds:FEEDS,editions:EDITIONS,editionFor,buildNewsFeeds,buildFetchAttempts,buildPageFetchAttempts,parseSearchResults,buildSearchProviderUrls,searchWeb,extractPageContent,fetchPage,parseRss,rankItems,classify,maxAgeHours,shouldPresent,selectBriefing,filterByRegion,weatherAdvice,shouldRefresh,fetchFeed,fetchBriefing});
 })();
