@@ -1,4 +1,4 @@
-/* NEMU LIVING INFORMATION CORE 1.3.0
+/* NEMU LIVING INFORMATION CORE 1.4.0
  * TEST-only life-information policy and RSS normalization.
  * No background polling, location access, notifications, or external calls unless invoked.
  */
@@ -6,7 +6,7 @@
  "use strict";
  const GLOBAL="NEMU_LIVING_INFO_1";
  if(window[GLOBAL])return;
- const VERSION="1.3.0";
+ const VERSION="1.4.0";
  const FEEDS=Object.freeze([
   {id:"nhk-main",name:"NHKニュース・総合",url:"https://news.web.nhk/n-data/conf/na/rss/cat0.xml",category:"general"},
   {id:"nhk-fallback",name:"NHKニュース・総合（予備）",url:"https://www3.nhk.or.jp/rss/news/cat0.xml",category:"general"}
@@ -162,13 +162,20 @@
   const last=Date.parse(lastFetchedAt||"");
   return !Number.isFinite(last)||now-last>=Math.max(5,Number(minimumMinutes)||60)*60000;
  }
+ function buildFetchAttempts(feed){
+  const target=String(feed?.url||"").trim();
+  if(!/^https:\/\//i.test(target))throw new Error("検索先URLはHTTPSで指定してください");
+  return [
+   {url:"https://proxy.cors.dev/"+target,mode:"CORS中継1",credentials:"omit"},
+   {url:"https://api.allorigins.win/raw?url="+encodeURIComponent(target),mode:"CORS中継2",credentials:"omit"},
+   {url:"https://corsproxy.io/?url="+encodeURIComponent(target),mode:"CORS中継3",credentials:"omit"},
+   {url:target,mode:"配信元へ直接接続",credentials:"omit"}
+  ];
+ }
  async function fetchFeed(feed,options={}){
   if(typeof fetch!=="function")throw new Error("この環境ではニュース取得に対応していません");
   const timeout=Math.max(5000,Number(options.timeoutMs)||15000);
-  const attempts=[
-   {url:"https://proxy.cors.dev/"+feed.url,mode:"CORS中継",credentials:"omit"},
-   {url:feed.url,mode:"配信元へ直接接続",credentials:"omit"}
-  ];
+  const attempts=buildFetchAttempts(feed);
   const errors=[];
   for(const attempt of attempts){
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
@@ -198,5 +205,5 @@
   if(!selected.length)throw new Error("ニュース取得元すべてから記事を取得できませんでした。"+failures.map(x=>x.feed+": "+x.error).join(" / "));
   return {items:selected,feedsUsed:feeds.filter((feed,index)=>settled[index].status==="fulfilled").map(x=>x.name),failures,edition:editionFor(options.countryCode||options.region)||EDITIONS.JP,region:clean(options.region||"",100),fetchedAt:new Date(Number(options.now)||Date.now()).toISOString()};
  }
- window[GLOBAL]=Object.freeze({version:VERSION,feeds:FEEDS,editions:EDITIONS,editionFor,buildNewsFeeds,parseRss,rankItems,classify,maxAgeHours,shouldPresent,selectBriefing,filterByRegion,weatherAdvice,shouldRefresh,fetchFeed,fetchBriefing});
+ window[GLOBAL]=Object.freeze({version:VERSION,feeds:FEEDS,editions:EDITIONS,editionFor,buildNewsFeeds,buildFetchAttempts,parseRss,rankItems,classify,maxAgeHours,shouldPresent,selectBriefing,filterByRegion,weatherAdvice,shouldRefresh,fetchFeed,fetchBriefing});
 })();
