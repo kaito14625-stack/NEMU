@@ -163,6 +163,14 @@ test("一般調査の根拠充足度は検索件数ではなく独立出典と�
  assert.equal(reference.independentSourceCount,0);
  assert.equal(reference.referenceSourceCount,1);
  assert.equal(reference.level,"unverified-reference");
+ const snippets=context.assess([
+  {title:"検索結果の抜粋",summary:"x".repeat(240),source:"https://publisher.example/search",verification:"search-snippet-only",informationType:"search-result-snippet"}
+ ],"対象");
+ assert.equal(snippets.independentSourceCount,0,"search snippets must not count as full-text evidence");
+ assert.equal(snippets.substantiveCount,0);
+ assert.equal(snippets.sufficient,false);
+ assert.match(html,/verification:hasFullPageText\?"single_source":"search-snippet-only"/);
+ assert.match(html,/informationType:hasFullPageText\?"web-page-content":"search-result-snippet"/);
 });
 
 test("人物属性質問は対象人物と要求項目だけを回答する", () => {
