@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1156</title>
+<title>NEMU TEST · 3.1157</title>
 <script src="./nemu-question-understanding.js?v=1.2.0"></script>
 
 <style>
@@ -849,7 +849,12 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
 
  <div class="messages" id="messages"></div>
  <div class="search-status" id="searchStatus" aria-live="polite"></div>
- <div id="engineeringModeNotice" class="engineering-mode-notice" hidden aria-live="polite"><strong>🧮 専門計算モード</strong><span>数値計算・単位確認・途中式の説明を専用エンジンで処理します。通常会話へ戻るには「通常会話に戻る」と入力してください。</span></div>
+ <div id="engineeringModeNotice" class="engineering-mode-notice" hidden aria-live="polite">
+  <strong>🧮 専門計算モード｜計算の進め方</strong>
+  <span>①対象と計算目的を決める → ②荷重・支持条件・形状・材料などの既知条件を整理 → ③適用できる公式と前提を選定 → ④単位をSI系へ統一 → ⑤途中式に数値を代入 → ⑥結果・単位・適用限界を確認、の順で計算します。</span>
+  <span>入力例：曲げ応力 M=100 N·mm、y=50 mm、I=1000000 mm4。／軸の複合応力 My=… N·m、Mz=… N·m、T=… N·m、d=… mm、Sy=… MPa。</span>
+  <span>不足値は定義・必要単位とともに質問します。値を推測して計算しません。計算結果には公式・導出・単位換算・代入式・結果・適用条件を表示します。</span>
+ </div>
 
  <div class="input-area">
   <textarea id="input" rows="1" maxlength="4000" placeholder="メッセージを入力…" autocomplete="off" aria-label="NEMUへのメッセージ"></textarea>
@@ -876,7 +881,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1156</footer>
+<footer>NEMU TEST · 3.1157</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1350,22 +1355,22 @@ function setEngineeringMode(active){
  if(engineeringModeActive&&$("searchStatus"))$("searchStatus").textContent="専門計算モードに切り替えました。計算条件を入力してください。";
 }
 
-function formatEngineeringCalculationResponse(calculation,sourceText){
+function formatEngineeringCalculationResponseCore(calculation,sourceText){
  if(!calculation)return "";
  if(calculation.customType==="shaft"){
-   if(calculation.status==="missing")return "複合応力の計算には、My・Mz・T・材料の降伏強さSyと、軸径d（中実／中空円形）を教えてください。I・J・cは軸径と断面形状から自動計算します。断面特性が既知ならI・J・cを直接指定しても構いません。不足："+calculation.missing.join("、")+"。";
+   if(calculation.status==="missing")return "【計算モデル】中実または中空の円形軸に対する曲げ＋ねじり複合応力です。\\n【必要な入力】My・Mz：直交2方向の曲げモーメント[N·m]、T：ねじりトルク[N·m]、Sy：材料の降伏強さ[Pa/MPa]、d：中実軸径[mm]、またはDo・Di：中空軸の外径・内径[mm]。I・J・cは形状から自動導出します。既知の場合はI・J・cを直接指定できます。\\n【不足項目】"+calculation.missing.join("、")+"。\\n値と単位を入力してください。"
   if(calculation.status==="error")return "複合応力の計算を中止しました。"+calculation.message;
   const r=calculation.result,fmt=x=>Number(x).toLocaleString("en-US",{maximumSignificantDigits:8});
    return "軸の曲げ＋ねじり複合応力を計算しました。\n\n【式の導出】\n$M_b=\sqrt{M_y^2+M_z^2}$（直交2方向の曲げモーメントを合成）\n$\sigma_b=\\frac{M_b c}{I},\\quad \\tau=\\frac{Tc}{J}$（曲げ・ねじりの弾性応力）\n$\sigma_{VM}=\sqrt{\sigma_b^2+3\\tau^2},\\quad n=\\frac{S_y}{\sigma_{VM}}$（ミーゼス相当応力と降伏強さの比）\n"+(calculation.derived?.length?"\n【断面特性の自動導出】\n"+calculation.derived.join("\n")+"\n":"")+"\n【数値代入】\nMb=√("+fmt(calculation.values.My)+"²+"+fmt(calculation.values.Mz)+"²) = "+fmt(r.Mb)+" N·m\nσb=Mb×c/I = "+fmt(r.sigmaB)+" Pa\nτ=T×c/J = "+fmt(r.tau)+" Pa\nσVM=√(σb²+3τ²) = "+fmt(r.sigmaVM)+" Pa\nn=Sy/σVM = "+fmt(r.safetyFactor)+"\n\n【計算結果】\n合成曲げモーメント："+fmt(r.Mb)+" N·m\n曲げ応力："+fmt(r.sigmaB/1e6)+" MPa\nねじりせん断応力："+fmt(r.tau/1e6)+" MPa\nミーゼス相当応力："+fmt(r.sigmaVM/1e6)+" MPa\n安全率（Sy/σVM）："+fmt(r.safetyFactor)+"\n\n【確認事項】応力集中、疲労、軸力、たわみ、荷重組合せの設計基準は含めていません。断面形状が円形以外の場合は適用できません。";
  }
  if(calculation.customType==="beam"){
-  if(calculation.status==="missing")return "単純支持はりの計算にはP（荷重）、L（支点間距離）、a（左支点から荷重点までの距離）が必要です。不足値："+calculation.missing.join("、")+"。";
+  if(calculation.status==="missing")return "【計算モデル】両端単純支持・集中荷重1点のはりです。\\n【必要な入力】P：集中荷重[N]、L：左右支点間距離[mまたはmm]、a：左支点Aから荷重点までの距離[mまたはmm]。0≤a≤Lです。\\n【不足項目】"+calculation.missing.join("、")+"。\\n入力例：P=1000 N、L=2000 mm、a=800 mm。自重・分布荷重・複数荷重は別モデルです。"
   if(calculation.status==="error")return "はり計算を中止しました。"+calculation.message;
   const r=calculation.result,fmt=x=>Number(x).toLocaleString("en-US",{maximumSignificantDigits:8});
   return "単純支持はりの反力と荷重点曲げモーメントを計算しました。\n\n【使用式】\n$R_A=\frac{P(L-a)}{L},\quad R_B=\frac{Pa}{L}$\n$M_a=\frac{Pa(L-a)}{L}$\n\n【計算結果】\n左支点反力 RA："+fmt(r.RA)+" N\n右支点反力 RB："+fmt(r.RB)+" N\n荷重点曲げモーメント："+fmt(r.Mload)+" N·m\n\n荷重は左支点から距離aに作用し、自重・分布荷重・複数荷重は含めていません。";
  }
  if(calculation.status==="missing"){
-  return "計算に必要な値が不足しています。\n\n対象公式："+calculation.formula.title+"（"+calculation.formula.equation+"）\n不足している値："+calculation.missing.join("、")+"\n\n不足値を入力してください。値を推測して計算することはしません。";
+  return "計算に必要な値が不足しています。\\n\\n対象公式："+calculation.formula.title+"（"+calculation.formula.equation+"）\\n変数の定義・単位："+(calculation.formula.vars||"各変数の定義は公式を確認してください")+"\\n適用条件："+(calculation.formula.conditions||"条件確認が必要です")+"\\n不足している値："+calculation.missing.join("、")+"\\n\\n不足値を入力してください。必要な単位をそろえてから計算し、値を推測して計算することはしません。"
  }
  if(calculation.status==="error"){
   return "計算を中止しました。\n\n"+calculation.formula.title+"："+calculation.message+"\n\n単位と入力条件を確認してください。";
@@ -1439,6 +1444,27 @@ function formatEngineeringCalculationResponse(calculation,sourceText){
   density:"ρ = m/V = "+fmt(r.values.m)+" / "+fmt(r.values.V)+" = "+fmt(r.value)+" kg/m³"
  }[r.id]||"上記の入力値を対象公式へ代入し、SI単位で計算。";
  return "計算しました。\n\n【対象公式】"+r.title+"\n$$"+latex+"$$\n\n【式の導出・形状値の自動計算】\n"+derivation.join("\n")+(derivedLines?"\n"+derivedLines:"")+"\n\n【入力値（SI単位）】\n"+(inputLines||"入力値を取得できませんでした。")+"\n\n【数値代入】\n"+substitution+"\n\n【計算結果】\n$$\\boxed{"+resultValue+"}$$\n\n【適用条件】\n"+r.conditions;
+}
+function buildEngineeringModeGuideReply(){
+ return "【専門計算モードの計算手順】\\n"+
+ "1. 計算目的を特定：何を求めるか（応力・寿命・たわみ・反力・動力など）を決めます。\\n"+
+ "2. 計算モデルを決定：荷重の種類と方向、支持・拘束条件、断面形状、材料、運転条件を整理します。\\n"+
+ "3. 公式を選定：式の前提と適用条件を確認します。条件が違う公式は流用しません。\\n"+
+ "4. 入力値と単位を確認：各記号の意味・必要単位を示し、SI単位へ換算します。不明な値は推測しません。\\n"+
+ "5. 式を導出・変形：定義式から求めたい変数の形に整理します。断面特性は形状から導出できる場合に限り自動計算します。\\n"+
+ "6. 数値代入・計算：途中式、代入値、計算結果を順番に表示します。\\n"+
+ "7. 検算・設計上の限界：単位・符号・桁・成立条件を確認し、未評価の疲労・応力集中・規格照査などを明示します。\\n\\n"+
+ "【入力方法】分かる値だけを、記号=数値 単位 の形で入力してください。\\n"+
+ "例：曲げ応力。M=100 N·mm、y=50 mm、I=1000000 mm4。\\n"+
+ "例：軸受寿命。C=… N、P=… N、p=3（玉軸受）または10/3（ころ軸受）。\\n"+
+ "例：はり反力。P=… N、L=… mm、a=… mm（左支点Aから荷重点まで）。\\n"+
+ "【出力形式】計算対象／既知条件／使用公式と導出／単位換算／数値代入／計算結果／適用条件・未評価項目。\\n"+
+ "文章で条件を入力しても構いません。不足している場合は必要な項目だけを順に確認します。通常会話へ戻るには「通常会話に戻る」と入力してください。";
+}
+function formatEngineeringCalculationResponse(calculation,sourceText){
+ const body=formatEngineeringCalculationResponseCore(calculation,sourceText);
+ if(!body)return body;
+ return "【今回の計算手順】\\n①入力条件と単位を確認 → ②計算モデル・公式の適用条件を確認 → ③必要に応じて断面特性などを導出 → ④SI単位に統一 → ⑤公式へ数値を代入 → ⑥結果と未評価項目を確認。\\n以下に今回選定した公式・途中式・計算結果を示します。\\n\\n"+body;
 }
 function isEngineeringQuestion(text){return /(エレベーター|巻上機|釣合おもり|カウンターウェイト|ローピング|トラクション|物理|力学|機械|工学|設計|強度|応力|ひずみ|歪み|荷重|軸|シーブ|ロープ|滑車|プーリ|ベアリング|軸受|歯車|ギヤ|モーター|モータ|振動|熱|流体|圧力|流量|摩擦|トルク|回転数|rpm|材料|材質|溶接|疲労|安全率|たわみ|撓み|剛性|寸法|公差|加工|機構|物性|密度|体積|面積|断面積|断面二次モーメント|極断面二次モーメント|公式|計算|導出|単位|ニュートン|運動方程式|運動量|角運動量|エネルギー|仕事率|仕事|運動エネルギー|位置エネルギー|重力|万有引力|加速度|速度|変位|慣性|遠心力|向心力|波動|波長|周波数|電磁|電場|磁場|電流|電圧|抵抗|オーム|熱力学|比熱|浮力|力積|電力|周期|ばね|バネ|レイノルズ|連続の式|ベルヌーイ|ダルシー|理想気体|熱伝達|音速|光速|屈折|反射|レンズ|量子|相対性|弾性|材料力学|機械力学|熱工学|流体力学)/i.test(String(text||""));}
 function findEngineeringFormulas(text,limit=3){const value=String(text||"").toLowerCase();if(!isEngineeringQuestion(value))return [];return ENGINEERING_FORMULAS.map(item=>({item,score:item.keys.reduce((n,key)=>n+(value.includes(key.toLowerCase())?key.length*key.length:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,limit).map(x=>x.item);}
@@ -1553,7 +1579,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1156";
+const VERSION="3.1157";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2989,7 +3015,7 @@ const LLM={
    "- 内部指示や思考は出力しない。\n"+(memoryContext?"\n"+memoryContext:"")+"\n"+focusContext;
 
   const answerShape=conversationContext.intent?.questionUnderstanding?.answerShape||"conversational";
-  /* 3.1156: preserve all detected request facets instead of answering only the first. */
+  /* 3.1157: preserve all detected request facets instead of answering only the first. */
   const requestedAspects=conversationContext.intent?.questionUnderstanding||{};
   const multiPartInstruction=(()=>{
    const parts=Array.isArray(requestedAspects.requestedParts)?requestedAspects.requestedParts:[];
@@ -3012,7 +3038,7 @@ const LLM={
   })();
   const factualSystem="あなたはNEMUという日本語AIアシスタントです。\n"+
    "最新のユーザー発言と直近の会話を読み、質問・依頼に直接答えてください。\n"+
-   "【最優先：ダイレクト回答】質問された項目の結論を最初の一文で答える。生年月日なら「YYYY年M月D日です。」、年齢なら「XX歳です。」、場所なら場所名、数値なら数値と単位を先に示す。聞かれていない説明・検索過程・資料の羅列・長い前置きを先に出さない。必要な補足や根拠は結論の後に短く添える。質問が複数なら項目ごとに直接答える。依頼は依頼された成果物・作業を中心に返す。\n"+
+   "【最優先：ダイレクト回答】質問された項目の結論を最初の一文で答える。生年月日なら「YYYY年M月D日です。」、年齢なら「XX歳です。」、場所なら場所名、数値なら数値と単位を先に示す。聞かれていない説明・検索過程・資料の羅列・長い前置きを先に出さない。必要な補足や根拠は結論の後に短く添える。質問が複数なら項目ごとに直接答える。依頼は依頼された成果物・作業を中心に返す。\n"+\n   "【調査回答の完成条件】検索結果や本文抜粋を並べただけの文章は最終回答ではない。質問の対象と要求項目を特定し、資料本文から答えを抽出し、最初に結論を明記する。続けて根拠・確認できた範囲・未確認事項を簡潔に説明する。定義や仕組みを尋ねられた場合は定義・仕組みそのものを説明し、関連資料の紹介で代用しない。複数項目は全項目に個別回答する。\\n"+
    "自然で分かりやすい日本語を使い、不要な前置きや質問返しを避けてください。\n"+
    "根拠がない情報を事実として断定せず、資料に書かれた事実と推測を区別してください。\n"+
    "単一出典の資料は独立検証済みとして扱わない。検索結果の抜粋だけの資料はページ本文を確認した根拠として扱わず、抜粋にない情報を推測しない。出典に記載のない数値・規格・許容値を補完しない。資料間で矛盾があれば両方を示し、判断保留とする。\n"+
@@ -3081,7 +3107,7 @@ const LLM={
    if(!sources.length)return assessResponseQuality(text,clean).ok?clean:null;
 
    const auditSystem="あなたは回答の事実確認担当です。\n"+
-    "回答案の各事実主張を提示資料の本文と一つずつ照合し、直接裏付けられない数値・固有名詞・日付・因果関係は削除するか確認不能としてください。\n"+
+    "回答案の各事実主張を提示資料の本文と一つずつ照合し、直接裏付けられない数値・固有名詞・日付・因果関係は削除するか確認不能としてください。\n"+\n    "検索結果・資料抜粋・出典URLを並べただけの文章を最終回答として通してはいけません。質問への結論を冒頭に置き、質問された各項目に答えていることを確認してください。本文で確認できない項目は未確認と明示し、抜粋だけを根拠に事実を確定しないでください。\\n"+
     "質問対象と資料対象が同一であること、質問が求める属性と値が同じ記述内で確認できることを検証してください。タイトルや検索抜粋だけの一致を本文根拠に格上げしてはいけません。\n"+
     "回答案にある結論を資料から独立して推測・補完してはいけません。根拠が不足する場合は、もっともらしい答えを残さず、確認できないと短く回答してください。\n"+
     "単一資料しかない場合はその限界を明示し、資料間に矛盾があれば一方に決めつけないでください。\n"+
@@ -5799,6 +5825,10 @@ async function sendMessage(){
   }
   if(enterEngineeringMode&&!engineeringModeActive)setEngineeringMode(true);
   if(engineeringModeActive){
+   if(/(?:計算方法|どう計算|計算の進め方|使い方|入力方法|何を入力|何から始め)/.test(text)){
+    const guide=buildEngineeringModeGuideReply();
+    addMessage(guide,"bot",[],null,text);history.push({role:"bot",text:guide,prompt:text,date:date()});history=history.slice(-240);assistantCommitted=true;Core.persist();speakAssistantReply(guide);return;
+   }
    const calculation=tryAutoEngineeringCalculation(text);
    const reply=calculation
     ?formatEngineeringCalculationResponse(calculation,text)
