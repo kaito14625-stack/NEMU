@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1097</title>
+<title>NEMU TEST · 3.1098</title>
 <script src="./nemu-question-understanding.js?v=1.1.5"></script>
 
 <style>
@@ -865,7 +865,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1097</footer>
+<footer>NEMU TEST · 3.1098</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1526,7 +1526,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1097";
+const VERSION="3.1098";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4879,6 +4879,16 @@ function researchSourceQualityScore(item){
 
 /* 同じ論点を扱う資料間で、日付・数値の明確な食い違いを検出する。
    自動的に正誤を決めず、追加確認が必要な警告としてのみ利用する。 */
+/* 同一組織のサブドメインを別々の独立出典として数えないための保守的な発行元識別。 */
+function researchPublisherIdentity(item){
+ let host="";
+ try{host=new URL(item?.publisherSource||item?.source||"").hostname.toLowerCase().replace(/^www[.]/,"")}catch(e){return "";}
+ const labels=host.split(".").filter(Boolean);
+ if(labels.length<2)return host;
+ const multiLevelSuffixes=new Set(["co.jp","ne.jp","or.jp","ac.jp","go.jp","ed.jp","com.au","net.au","org.au","edu.au","gov.au","co.uk","org.uk","ac.uk","gov.uk","com.br","com.cn","com.sg","com.tw","com.mx","com.tr","co.kr","co.in","co.nz","org.nz","co.za"]);
+ const suffix=labels.slice(-2).join(".");
+ return multiLevelSuffixes.has(suffix)&&labels.length>=3?labels.slice(-3).join("."):labels.slice(-2).join(".");
+}
 function extractComparableResearchClaims(item){
  const body=String(item?.summary||"").replace(/<[^>]*>/g," ").replace(/&nbsp;/g," ");
  const claims=[];
@@ -4895,8 +4905,7 @@ function analyzeResearchEvidenceAgreement(items){
  const rows=(Array.isArray(items)?items:[]).map(item=>({...item,claims:extractComparableResearchClaims(item)}));
  const conflicts=[];
  for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
-  const a=rows[i],b=rows[j];let ua="",ub="";
-  try{ua=new URL(a.publisherSource||a.source||"").hostname.replace(/^www\./,"").toLowerCase();ub=new URL(b.publisherSource||b.source||"").hostname.replace(/^www\./,"").toLowerCase()}catch(e){continue;}
+  const a=rows[i],b=rows[j];const ua=researchPublisherIdentity(a),ub=researchPublisherIdentity(b);
   if(!ua||!ub||ua===ub)continue;
   const titleA=normalizeText(a.title||"").replace(/[^a-z0-9一-龯ぁ-んァ-ヶ]/g,"");
   const titleB=normalizeText(b.title||"").replace(/[^a-z0-9一-龯ぁ-んァ-ヶ]/g,"");
@@ -4912,7 +4921,7 @@ function analyzeResearchEvidenceAgreement(items){
    }
   }
  }
- const hosts=new Set(rows.map(x=>{try{return new URL(x.publisherSource||x.source||"").hostname.replace(/^www\./,"").toLowerCase()}catch(e){return ""}}));
+ const hosts=new Set(rows.map(researchPublisherIdentity));
  return {conflicts,hasConflict:conflicts.length>0,independentSources:[...hosts].filter(Boolean).length};
 }
 function researchFreshnessScore(item,now=Date.now()){
@@ -5013,8 +5022,7 @@ function assessResearchEvidenceCoverage(items,subject=""){
   const body=String(item?.summary||"").replace(/<[^>]*>/g," ").trim();
   if(body.length<100)continue;
   substantiveCount++;
-  let host="";
-  try{host=new URL(item?.publisherSource||item?.source||"").hostname.toLowerCase().replace(/^www[.]/,"")}catch(e){}
+  const host=researchPublisherIdentity(item);
   if(!host)continue;
   if(item?.verification==="reference-only"||item?.informationType==="entity-overview")referenceHosts.add(host);
   else hosts.set(host,(hosts.get(host)||0)+1);
