@@ -13,7 +13,7 @@ assert.match(attempts[1].url,/api\.allorigins\.win/);
 assert.match(attempts[2].url,/corsproxy\.io/);
 assert.equal(attempts[3].url,"https://example.com/feed.xml");
 assert.throws(()=>info.buildFetchAttempts({url:"http://example.com/feed.xml"}),/HTTPS/);
-assert.equal(info.version, "1.5.0");
+assert.equal(info.version, "1.5.1");
 const xml = '<?xml version="1.0"?><rss><channel>' +
 '<item><title>大雨警報 避難情報を確認</title><description>自治体が避難情報を発表</description><link>https://example.jp/a</link><pubDate>Tue, 30 Dec 2026 09:00:00 +0900</pubDate></item>' +
 '<item><title>新しい科学技術の研究</title><description><![CDATA[新技術の発表]]></description><link>https://example.jp/b</link><pubDate>Tue, 30 Dec 2026 08:00:00 +0900</pubDate></item>' +
@@ -75,7 +75,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1109"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1110"), "TEST app version should be current");
 assert.ok(html.includes('wikiSearchLanguage(term,"en")'), "general research should include an English encyclopedia fallback");
 assert.ok(html.includes('wikiSummaryLanguage(x.title,"en")'), "English encyclopedia candidates should be resolved to article summaries");
 assert.ok(html.includes("englishWikiBatches"), "general research should merge English encyclopedia evidence");
@@ -637,3 +637,6 @@ assert.match(extracted.summary,/sufficiently long paragraph/);
 assert.doesNotMatch(extracted.summary,/ignore this/);
 assert.ok(html.includes("info.searchWeb(q"),"general research should use browser-style search engine results");
 assert.ok(html.includes("info.fetchPage(row.source"),"general research should open result pages and extract their content");
+
+const datedPage = info.extractPageContent('<html><head><title>Dated article</title><meta property="article:published_time" content="2026-12-31T10:30:00+09:00"></head><body><main><p>This article has enough readable content to be extracted for verification and source review.</p></main></body></html>',"https://example.com/news");
+assert.equal(datedPage.publishedAt,"2026-12-31T01:30:00.000Z");
