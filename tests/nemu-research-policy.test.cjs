@@ -171,6 +171,9 @@ test("一般調査の根拠充足度は検索件数ではなく独立出典と�
  assert.equal(snippets.sufficient,false);
  assert.match(html,/verification:hasFullPageText\?"single_source":"search-snippet-only"/);
  assert.match(html,/informationType:hasFullPageText\?"web-page-content":"search-result-snippet"/);
+ assert.match(html,/検索結果の抜粋のみ・ページ本文未取得/);
+ assert.match(html,/リンク先ページ本文は未取得のため、本文確認済みの根拠・独立した裏付けとして扱わない/);
+ assert.match(html,/検索結果の抜粋のみ・本文未取得/);
 });
 
 test("人物属性質問は対象人物と要求項目だけを回答する", () => {
