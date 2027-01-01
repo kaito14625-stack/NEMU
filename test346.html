@@ -2843,7 +2843,11 @@ const LLM={
   const designReviewContext=designReview?"\\n【設計レビュー計画】\\n対象："+designReview.domain+"\\n確認項目："+designReview.checks.join("、")+"\\n候補計算・確認モジュール："+(designReview.moduleCandidates||[]).join("、")+"\\n運転・荷重ケース："+(designReview.loadCases||[]).join("、")+"\\nケース網羅チェック："+(designReview.caseCoverage||[]).map(x=>x.label+"："+(x.mentioned?"発言中に言及あり":"未確認")).join("／")+"\\n発言内の数値・単位："+(designReview.numericMentions||[]).join("、")+"\\n荷重成分："+(designReview.forceComponents||[]).join("、")+"\\n支持・境界条件："+(designReview.boundaryConditions||[]).join("、")+"\\n設計判定基準："+(designReview.designCriteria||[]).join("、")+"\\n設計分解手順："+(designReview.decomposition||[]).join(" → ")+"\\n巻上機サブシステム評価："+(designReview.subsystemCoverage||[]).map(x=>x.label+"："+x.status).join("／")+"\\n入力済みカテゴリ："+(designReview.knownInputCategories||[]).join("／")+"\\n不足情報："+designReview.missing.join("、")+"\\n入力の出所管理："+(designReview.inputProvenance||[]).join("；")+"\\n次に確認すること："+designReview.nextQuestion+"\\n各モジュールの適用条件を確認し、複数ケースの最悪値を比較する。未入力値を推測・補完せず、仮定は仮定として明記する。これは検討漏れ防止用の暫定レビューであり、法規適合・安全認証・設計合否を保証しない。":"";
   const engineeringContext=buildEngineeringContext(text)+autoCalculationContext+designSessionContext+designReviewContext;
   const sourceCoverage=assessResearchEvidenceCoverage(sources,text);
-  const requestedEvidence=extractRequestedAttributeEvidence(text,sources);\n  const requestedEvidenceContext=requestedEvidence.length?"\\n【質問属性に直接関係する本文候補】\\n"+requestedEvidence.map((x,i)=>"候補"+(i+1)+"："+x.snippet+"\\n資料："+x.title+"\\n出典："+(x.source||"不明")+"\\n対象一致："+(x.identityMatch?"本文または見出しで一致":"関連性のみ")+"\\n検証状態："+x.verification).join("\\n\\n")+"\\n候補文に質問対象・属性・値が明記されているかを再確認し、単なるキーワード一致を回答根拠にしない。":"\\n【質問属性の直接根拠】該当する本文記述を抽出できていない。資料の見出しだけから値を推測しない。";\n  const sourceContext=sources.slice(0,4).map((item,i)=>{
+  const requestedEvidence=extractRequestedAttributeEvidence(text,sources);
+  const requestedEvidenceContext=requestedEvidence.length
+   ?"\n【質問属性に直接関係する本文候補】\n"+requestedEvidence.map((x,i)=>"候補"+(i+1)+"："+x.snippet+"\n資料："+x.title+"\n出典："+(x.source||"不明")+"\n対象一致："+(x.identityMatch?"本文または見出しで一致":"関連性のみ")+"\n検証状態："+x.verification).join("\n\n")+"\n候補文に質問対象・属性・値が明記されているかを再確認し、単なるキーワード一致を回答根拠にしない。"
+   :"\n【質問属性の直接根拠】該当する本文記述を抽出できていない。資料の見出しだけから値を推測しない。";
+  const sourceContext=sources.slice(0,4).map((item,i)=>{
    const freshness=knowledgeFreshnessLabel(item,text);
    const verification=knowledgeVerificationLabel(item);
    const conflictNote=item.evidenceConflict?"\n【資料間の不一致警告】同一論点の別出典間で日付・数値の不一致候補を検出。どちらが正しいか自動判定せず、断定を避ける。検出件数："+String(item.evidenceConflictCount||0):"";
