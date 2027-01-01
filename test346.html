@@ -3210,6 +3210,22 @@ async function googleGeneralResearchSearch(subjectOrPlan){
  }
  return out.slice(0,18);
 }
+async function wikiSearchLanguage(query,language){
+ const lang=language==="en"?"en":"ja";
+ const url="https://"+lang+".wikipedia.org/w/api.php?"+new URLSearchParams({action:"query",list:"search",srsearch:query,format:"json",utf8:"1",origin:"*",srlimit:"8"});
+ const res=await fetchTimeout(url);
+ if(!res.ok)throw Error("Wikipedia "+lang+" 検索HTTP "+res.status);
+ const data=await res.json();
+ return (data.query?.search||[]).map(x=>({title:x.title,snippet:String(x.snippet||"").replace(/<[^>]*>/g,""),pageid:x.pageid,source:"https://"+lang+".wikipedia.org/?curid="+x.pageid,sourceName:lang==="en"?"Wikipedia (English)":"Wikipedia",language:lang}));
+}
+async function wikiSummaryLanguage(title,language){
+ const lang=language==="en"?"en":"ja";
+ const url="https://"+lang+".wikipedia.org/api/rest_v1/page/summary/"+encodeURIComponent(title);
+ const res=await fetchTimeout(url);
+ if(!res.ok)throw Error("Wikipedia "+lang+" 記事取得HTTP "+res.status);
+ const data=await res.json();
+ return {title:data.title||title,summary:String(data.extract||"").slice(0,3000),source:data.content_urls?.desktop?.page||"https://"+lang+".wikipedia.org/wiki/"+encodeURIComponent(title),sourceName:lang==="en"?"Wikipedia (English)":"Wikipedia",retrievedAt:date(),language:lang};
+}
 async function wikiSearch(query){
  const url=
   "https://ja.wikipedia.org/w/api.php?"+
@@ -3641,9 +3657,10 @@ async function researchUncached(query){
    try{
     $("searchStatus").textContent="人物情報を複数の公開情報源から並列検索しています…";
     const wikiQueries=[...new Set([focusedFact.subject,String(focusedFact.subject||"").normalize("NFKC").replace(/[\\s　]+/g,"")])];
-    const [wikiPage,wikiMatchBatches,wikidataItems,webItems]=await Promise.allSettled([
+    const [wikiPage,wikiMatchBatches,englishMatchBatches,wikidataItems,webItems]=await Promise.allSettled([
      wikiSummary(focusedFact.subject),
-     Promise.allSettled(wikiQueries.map(name=>wikiSearch(name))),
+     Promise.allSettled(wikiQueries.map(name=>wikiSearchLanguage(name,"ja"))),
+     Promise.allSettled(wikiQueries.map(name=>wikiSearchLanguage(name,"en"))),
      wikidataPersonFactSearch(focusedFact.subject),
      googlePersonFactResearchSearch(focusedFact.subject)
     ]);
@@ -3656,6 +3673,14 @@ async function researchUncached(query){
      const exactPages=wikiMatches.filter(item=>normalizePersonName(item.title)===wanted||normalizePersonName(item.snippet||"").includes(wanted)).slice(0,4);
      const uniqueTitles=[...new Set(exactPages.map(item=>item.title))];
      const resolved=await Promise.allSettled(uniqueTitles.map(item=>wikiSummary(item)));
+     for(const page of resolved)if(page.status==="fulfilled")personSources.push({...page.value,relevance:1,verification:"reference-only",informationType:"person-reference"});
+    }
+    if(englishMatchBatches.status==="fulfilled"){
+     const englishMatches=englishMatchBatches.value.filter(x=>x.status==="fulfilled").flatMap(x=>x.value||[]);
+     const wanted=normalizePersonName(focusedFact.subject);
+     const exactPages=englishMatches.filter(item=>normalizePersonName(item.title)===wanted||normalizePersonName(item.snippet||"").includes(wanted)).slice(0,4);
+     const uniqueTitles=[...new Set(exactPages.map(item=>item.title))];
+     const resolved=await Promise.allSettled(uniqueTitles.map(item=>wikiSummaryLanguage(item,"en")));
      for(const page of resolved)if(page.status==="fulfilled")personSources.push({...page.value,relevance:1,verification:"reference-only",informationType:"person-reference"});
     }
     if(wikidataItems.status==="fulfilled")personSources.push(...wikidataItems.value);
