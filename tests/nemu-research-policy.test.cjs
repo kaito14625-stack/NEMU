@@ -36,7 +36,7 @@ test("「〜について教えてください」は一般情報の調査モー�
   vm.runInNewContext(html.slice(overviewStart,overviewEnd)+";this.parse=parseOverviewRequest;",context);
   assert.deepEqual(JSON.parse(JSON.stringify(context.parse("フジテックについて教えてください"))),{subject:"フジテック",kind:"overview"});
   assert.ok(html.includes("googleGeneralResearchSearch(plan)"));
-  assert.ok(html.includes("対象の概要回答ルール"));
+  assert.ok(html.includes("汎用的な概要回答ルール"));
   assert.ok(html.includes("function buildGeneralResearchQueryPlan(query)"));
   assert.ok(!html.includes("fujitec\\\\.co\\\\.jp"), "ranking must not privilege a specific company domain");
 });
