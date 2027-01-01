@@ -18,8 +18,8 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1089</title>
-<script src="./nemu-question-understanding.js?v=1.1.3"></script>
+<title>NEMU TEST · 3.1090</title>
+<script src="./nemu-question-understanding.js?v=1.1.4"></script>
 
 <style>
 *{box-sizing:border-box}
@@ -865,7 +865,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1089</footer>
+<footer>NEMU TEST · 3.1090</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -3051,7 +3051,7 @@ function classifyIntent(text){
  const confidence=t?Math.min(.96,.58+Math.min(4,intentSignals.length)*.08):0;
  const researchRequired=(factual||inheritedResearch)&&!emotional&&!contextShare;
  const mode=researchRequired?"research":(technical?"specialist":"conversation");
- return {type,mode,research:researchRequired,followup,emotional,contextShare,technical,advice,task,creative,greeting,farewell,gratitude,acknowledgement,question,questionUnderstanding:semanticUnderstanding,intents:intentSignals,actionableIntents:actionableSignals,multiIntent,confidence};
+ return {type,mode,research:researchRequired,followup,emotional,contextShare,technical,advice,task,creative,greeting,farewell,gratitude,acknowledgement,question,requestedAttribute:semanticUnderstanding?.requestedAttribute||"general",questionUnderstanding:semanticUnderstanding,intents:intentSignals,actionableIntents:actionableSignals,multiIntent,confidence};
 }
 
 function isCasualConversation(text,sources=[]){
@@ -4811,9 +4811,41 @@ function buildGeneralResearchQueryPlan(query){
  const semantic=window.NEMU_QUESTION_UNDERSTANDING_1?.analyze?.(query)||null;
  const subject=overview?.subject||semantic?.subject||cleanResearchQuery(query);
  const compact=String(subject||"").normalize("NFKC").replace(/\s+/g," ").trim().slice(0,120);
- if(!compact)return {subject:"",queries:[],kind:"fact"};
- const queries=[compact,compact+" 概要",compact+" 公式情報",compact+" 特徴 仕組み 歴史"];
- return {subject:compact,queries:[...new Set(queries)],kind:overview?"overview":"fact"};
+ if(!compact)return {subject:"",queries:[],kind:"fact",attribute:semantic?.requestedAttribute||"general"};
+ const attribute=semantic?.requestedAttribute||"general";
+ const hints={
+  birthdate:["生年月日 公式プロフィール","born date biography"],
+  age:["年齢 プロフィール 生年月日"],
+  origin:["出身地 プロフィール 公式"],
+  "real-name":["本名 公式プロフィール"],
+  career:["経歴 公式プロフィール 略歴"],
+  affiliation:["所属 公式プロフィール"],
+  occupation:["職業 公式プロフィール"],
+  location:["所在地 公式住所"],
+  price:["価格 公式サイト 料金表"],
+  "release-date":["発売日 発表 公式"],
+  specification:["仕様 定格 カタログ 公式"],
+  performance:["性能 試験結果 仕様"],
+  duration:["寿命 耐用年数 期間 根拠"],
+  capacity:["容量 定員 最大荷重 仕様"],
+  safety:["安全性 リスク 公的資料"],
+  material:["材質 材料 仕様書"],
+  author:["作者 著者 公式プロフィール"],
+  award:["受賞者 受賞結果 主催者 公式"],
+  definition:["定義 公的資料 解説"],
+  meaning:["意味 由来 辞典"],
+  cause:["原因 調査報告 公的資料"],
+  mechanism:["原理 仕組み 技術解説"],
+  history:["歴史 沿革 公式資料"],
+  result:["結果 公式発表"],
+  standard:["規格 法令 基準 公的資料"],
+  hours:["営業時間 公式"],
+  statistics:["統計 調査データ 公的資料"],
+  comparison:["比較 違い 仕様 根拠"],
+  method:["方法 手順 技術資料"]
+ };
+ const queries=[compact,compact+" 公式情報",compact+" 概要",compact+" 特徴 仕組み 歴史",...(hints[attribute]||["信頼できる資料 根拠"]) .map(h=>compact+" "+h)];
+ return {subject:compact,queries:[...new Set(queries)].slice(0,8),kind:overview?"overview":"fact",attribute};
 }
 function parseQuestionFactRequest(query){
  let t=String(query||"").normalize("NFKC").replace(/[「」『』]/g,"").replace(/[？?。!！]+$/,"").trim();
