@@ -5770,11 +5770,11 @@ function formatResearchEvidenceFallback(query,items){
  const selected=passages.filter(x=>x.snippet&&x.score>=0.18).sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0));
  if(!selected.length)return "関連資料は取得できましたが、質問に直接答える本文の記述を確認できませんでした。未確認の内容を推測で補わず、回答を保留します。";
  const best=selected[0];
- const snippet=String(best.snippet||"").replace(/^[-・•\\s]+/,"").trim();
+ const snippet=String(best.snippet||"").replace(/^[-・•\\s]+/,"").trim().replace(/[。！？!?]+$/,"");
  const title=String(best.title||"確認資料");
  const publisher=String(best.sourceName||"情報源不明");
  const url=String(best.source||"");
- return "確認できた資料本文では、"+snippet+"。\\n\\n出典："+title+"（"+publisher+"）"+(url?"\\n"+url:"")+"\\n\\nこれは確認できた資料の記述に基づく回答です。独立した別資料での照合が完了していない場合は、その点に留意してください。";
+ return "確認できた資料本文では、"+snippet+"。\n\n出典："+title+"（"+publisher+"）"+(url?"\n"+url:"")+"\n\nこれは確認できた資料の記述に基づく回答です。独立した別資料での照合が完了していない場合は、その点に留意してください。";
 }
 
 async function sendMessage(){
