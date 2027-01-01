@@ -718,8 +718,8 @@ test("英語の質問対象名は空白を正規化して資料本文と照合�
  const vm=require("node:vm"),context={Date,URL,normalizeText:value=>String(value||"").normalize("NFKC").toLowerCase(),window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({subject:"Open AI"})}}};
  vm.runInNewContext(html.slice(start,end)+";this.compare=analyzeResearchEvidenceAgreement;",context);
  const result=context.compare([
-  {title:"A",source:"https://one.example/a",summary:"OpenAI announced a model with speed 1.0 m/s."},
-  {title:"B",source:"https://two.example/b",summary:"Open AI announced a model with speed 1.5 m/s."}
+  {title:"A",source:"https://one.example/a",summary:"OpenAIの速度は1.0 m/sです。"},
+  {title:"B",source:"https://two.example/b",summary:"Open AIの速度は1.5 m/sです。"}
  ],"Open AI speed?");
  assert.equal(result.hasConflict,true);
 });
