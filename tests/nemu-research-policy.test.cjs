@@ -370,7 +370,7 @@ test("一般調査の資料順位は関連性に加えて出典種別と公開�
 });
 
 test("複数資料の日付・数量の食い違いを検出するが正誤は断定しない",()=>{
- const start=html.indexOf("function extractComparableResearchClaims(item){");
+ const start=html.indexOf("function researchPublisherIdentity(item){");
  const end=html.indexOf("function researchFreshnessScore",start);
  assert.ok(start>=0&&end>start);
  const vm=require("node:vm"),context={URL,Date,normalizeText:value=>String(value||"").toLowerCase()};
