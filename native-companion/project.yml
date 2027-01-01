@@ -51,6 +51,8 @@ targets:
       path: NEMUWidget-Info.plist
     sources:
       - path: NEMUWidget.swift
+    resources:
+      - path: NEMUWidgetAssets.xcassets
       - path: NEMUWidgetPresenceState.swift
       - path: NEMUVoiceRecording.swift
       - path: NEMUVoiceSpeechServices.swift
