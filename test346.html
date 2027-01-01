@@ -4647,7 +4647,8 @@ function buildQuestionFocusedFactReply(query,items){
  const matching=list.filter(x=>{
   const title=normalizeText(x.title||"");
   const body=normalizeText(String(x.summary||"").replace(/<[^>]*>/g," "));
-  return body.includes(subject)&&(title===subject||body.includes(subject));
+  /* 構造化エンティティは概要文に人物名を含まないことがあるため、完全一致タイトルも同一人物の根拠として扱う。 */
+  return title===subject||body.includes(subject);
  });
  if(request.fact==="birthdate"){
   const candidates=[];
