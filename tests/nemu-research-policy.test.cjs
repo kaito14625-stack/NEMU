@@ -342,7 +342,7 @@ test("生年月日以外の質問属性も汎用分類する", () => {
   for (const [query, attribute] of cases) {
     assert.equal(questionUnderstanding.analyze(query).requestedAttribute, attribute, query);
   }
-  assert.equal(questionUnderstanding.version, "1.1.5");
+  assert.equal(questionUnderstanding.version, "1.1.6");
 });
 
 test("質問属性に応じて汎用検索計画の検索語を切り替える", () => {
