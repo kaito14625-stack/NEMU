@@ -1010,7 +1010,9 @@ test("人物の複数属性は独立資料一致と単一資料の未照合状�
  assert.match(answer,/1973年8月2日/);
  assert.match(answer,/愛媛県/);
  assert.doesNotMatch(answer,/東京都/);
- const partial=context.reply("友近由紀子の生年月日と出身地を教えて",items.slice(0,1),{subject:"友近由紀子",attributes:["birthdate","origin"]});\n assert.match(partial,/独立した別資料での照合は未完了/);\n assert.doesNotMatch(partial,/複数の独立した情報源で確認できた/);
+ const partial=context.reply("友近由紀子の生年月日と出身地を教えて",items.slice(0,1),{subject:"友近由紀子",attributes:["birthdate","origin"]});
+ assert.match(partial,/独立した別資料での照合は未完了/);
+ assert.doesNotMatch(partial,/複数の独立した情報源で確認できた/);
 });
 test("複数属性人物検索は属性別Google検索語でリンク先ページを取得し、スニペットを根拠から除外する",()=>{
  const search=html.slice(html.indexOf("async function googlePersonFactResearchSearch(subject,attributes"),html.indexOf("\nfunction buildGeneralResearchFeedDescriptors"));
