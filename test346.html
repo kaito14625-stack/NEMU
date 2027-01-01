@@ -3837,6 +3837,19 @@ async function researchUncached(query){
   }
 
   uniqueResults=prioritizeScholarlyEvidence(uniqueResults,scholarlyRequested);
+  if(!liveNewsRequested){
+   uniqueResults=uniqueResults.map(item=>{
+    const sourceQuality=researchSourceQualityScore(item);
+    const freshness=researchFreshnessScore(item);
+    const relevance=Number(item.relevance)||0;
+    const detail=Math.min(1,String(item.summary||"").length/900);
+    return {...item,sourceQuality,freshness,rankScore:relevance*.68+detail*.20+sourceQuality+freshness};
+   }).sort((a,b)=>b.rankScore-a.rankScore);
+  }
+  const evidenceAgreement=analyzeResearchEvidenceAgreement(uniqueResults);
+  if(evidenceAgreement.hasConflict){
+   uniqueResults=uniqueResults.map(item=>({...item,evidenceConflict:true,evidenceConflictCount:evidenceAgreement.conflicts.length,independentSourceCount:evidenceAgreement.independentSources}));
+  }
 
   uniqueResults.forEach(item=>{
    saveKnowledge({
