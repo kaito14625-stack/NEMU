@@ -1386,11 +1386,11 @@ function formatEngineeringCalculationResponse(calculation,sourceText){
   shear_stress:"\\tau=\\frac{V}{A}",
   torsion_stress:"\\tau=\\frac{Tr}{J}",
   torsion_angle:"\\theta=\\frac{TL}{GJ}",
-  cantilever_deflection:"\\delta=\\frac{PL^3}{3EI}",
-  beam_deflection:"\\delta=\\frac{PL^3}{48EI}",
-  udl_beam_deflection:"\\delta_{max}=\\frac{5wL^4}{384EI}",
+  cantilever_deflection:"\delta=\\frac{PL^3}{3EI}",
+  beam_deflection:"\delta=\\frac{PL^3}{48EI}",
+  udl_beam_deflection:"\delta_{max}=\\frac{5wL^4}{384EI}",
   euler_buckling:"P_{cr}=\\frac{\\pi^2EI}{(KL)^2}",
-  bearing_life:"L_{10}=\\left(\\frac{C}{P}\\right)^p\\times10^6",
+  bearing_life:"L_{10}=\\left(\\frac{C}{P}\right)^p\\times10^6",
   section_modulus:"Z=\\frac{I}{c}",
   solid_shaft_j:"J=\\frac{\\pi d^4}{32}",
   hollow_shaft_j:"J=\\frac{\\pi(D_o^4-D_i^4)}{32}"
@@ -2176,8 +2176,8 @@ function assessRequestedAnswerCoverage(query,answer,evidence){
  const attribute=String(semantic.requestedAttribute||"general");
  const requestedItemCount=Math.max(0,Math.min(20,Number(semantic.requestedItemCount)||0));
  if(requestedItemCount){
-  const lines=String(answer||"").split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
-  const listed=lines.filter(x=>/^(?:[-*•・]|\\d+[.)、]|[①-⑳])\\s*/.test(x));
+  const lines=String(answer||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const listed=lines.filter(x=>/^(?:[-*•・]|\d+[.)、]|[①-⑳])\s*/.test(x));
   if(listed.length<requestedItemCount)return {ok:false,reason:"requested_list_items_omitted",attribute,requestedItemCount,actualItemCount:listed.length};
  }
 
@@ -2898,25 +2898,25 @@ const LLM={
   );
   const memoryContext=[
    unifiedMemoryContext,
-   !unifiedMemoryContext&&legacyProfileParts.length?"【ユーザーの保存プロフィール】\\n"+legacyProfileParts.join("\\n"):"",
-   !unifiedMemoryContext&&legacyRecalled.length?"【関連する過去の会話】\\n"+legacyRecalled.join("\\n"):"",
+   !unifiedMemoryContext&&legacyProfileParts.length?"【ユーザーの保存プロフィール】\n"+legacyProfileParts.join("\n"):"",
+   !unifiedMemoryContext&&legacyRecalled.length?"【関連する過去の会話】\n"+legacyRecalled.join("\n"):"",
    conversationContext.intent?.followup?"【文脈の扱い】直近の会話を優先し、指示語や省略をその流れで解釈する。":"",
    conversationContext.intent?.followup&&conversationContext.anchor?"【継続中の話題】"+conversationContext.anchor+"。短い追質問はこの話題を前提に解釈する。":""
-  ].filter(Boolean).join("\\n");
+  ].filter(Boolean).join("\n");
   const focusContext="【今回の発言意図】"+conversationContext.focus;
   const structuredTaskContext=buildStructuredTaskContext(text);
   const autoEngineeringCalculation=precomputedCalculation!==undefined?precomputedCalculation:tryAutoEngineeringCalculation(text);
   const autoCalculationContext=autoEngineeringCalculation
    ?autoEngineeringCalculation.status==="calculated"
-    ?"\\n【端末内の数値計算エンジンによる結果】\\n公式："+autoEngineeringCalculation.result.equation+"\\n代入："+(autoEngineeringCalculation.result.substitution||"入力値を公式へ代入")+"\\n計算結果："+autoEngineeringCalculation.result.value+" "+autoEngineeringCalculation.result.unit+"\\n適用条件："+autoEngineeringCalculation.result.conditions+"\\nこの結果をそのまま鵜呑みにせず、入力値のSI単位・符号・成立条件を確認したうえで、計算過程を説明する。"
+    ?"\n【端末内の数値計算エンジンによる結果】\n公式："+autoEngineeringCalculation.result.equation+"\n代入："+(autoEngineeringCalculation.result.substitution||"入力値を公式へ代入")+"\n計算結果："+autoEngineeringCalculation.result.value+" "+autoEngineeringCalculation.result.unit+"\n適用条件："+autoEngineeringCalculation.result.conditions+"\nこの結果をそのまま鵜呑みにせず、入力値のSI単位・符号・成立条件を確認したうえで、計算過程を説明する。"
     :autoEngineeringCalculation.status==="missing"
-     ?"\\n【数値計算の入力不足】"+autoEngineeringCalculation.formula.title+"に必要な変数："+autoEngineeringCalculation.missing.join("、")+"。不足値を推測せず、必要な値と単位を確認する。"
-     :"\\n【数値計算エラー】"+autoEngineeringCalculation.message+"。原因を説明し、入力条件を確認する。"
+     ?"\n【数値計算の入力不足】"+autoEngineeringCalculation.formula.title+"に必要な変数："+autoEngineeringCalculation.missing.join("、")+"。不足値を推測せず、必要な値と単位を確認する。"
+     :"\n【数値計算エラー】"+autoEngineeringCalculation.message+"。原因を説明し、入力条件を確認する。"
    :"";
   const designSession=window.NEMU_DESIGN_CONVERSATION_3500?.getContext?.();
   const designSessionContext=designSession?"\n【継続中の設計セッション】\n対象："+designSession.title+"\n確定入力値："+Object.entries(designSession.values||{}).map(([k,v])=>k+"="+v).join("、")+"\n"+(designSession.lastResult?"直近計算結果："+Object.entries(designSession.lastResult.result?.metrics||{}).map(([k,v])=>k+"="+v).join("、")+"\n":"")+"この設計セッションの条件を優先し、質問には設計文脈に沿って説明する。保存済み条件を勝手に変更せず、未入力値は推測しない。":"";
   const designReview=window.NEMU_DESIGN_REVIEW_3600?.plan?.(text,designSession);
-  const designReviewContext=designReview?"\\n【設計レビュー計画】\\n対象："+designReview.domain+"\\n確認項目："+designReview.checks.join("、")+"\\n候補計算・確認モジュール："+(designReview.moduleCandidates||[]).join("、")+"\\n運転・荷重ケース："+(designReview.loadCases||[]).join("、")+"\\nケース網羅チェック："+(designReview.caseCoverage||[]).map(x=>x.label+"："+(x.mentioned?"発言中に言及あり":"未確認")).join("／")+"\\n発言内の数値・単位："+(designReview.numericMentions||[]).join("、")+"\\n荷重成分："+(designReview.forceComponents||[]).join("、")+"\\n支持・境界条件："+(designReview.boundaryConditions||[]).join("、")+"\\n設計判定基準："+(designReview.designCriteria||[]).join("、")+"\\n設計分解手順："+(designReview.decomposition||[]).join(" → ")+"\\n巻上機サブシステム評価："+(designReview.subsystemCoverage||[]).map(x=>x.label+"："+x.status).join("／")+"\\n入力済みカテゴリ："+(designReview.knownInputCategories||[]).join("／")+"\\n不足情報："+designReview.missing.join("、")+"\\n入力の出所管理："+(designReview.inputProvenance||[]).join("；")+"\\n次に確認すること："+designReview.nextQuestion+"\\n各モジュールの適用条件を確認し、複数ケースの最悪値を比較する。未入力値を推測・補完せず、仮定は仮定として明記する。これは検討漏れ防止用の暫定レビューであり、法規適合・安全認証・設計合否を保証しない。":"";
+  const designReviewContext=designReview?"\n【設計レビュー計画】\n対象："+designReview.domain+"\n確認項目："+designReview.checks.join("、")+"\n候補計算・確認モジュール："+(designReview.moduleCandidates||[]).join("、")+"\n運転・荷重ケース："+(designReview.loadCases||[]).join("、")+"\nケース網羅チェック："+(designReview.caseCoverage||[]).map(x=>x.label+"："+(x.mentioned?"発言中に言及あり":"未確認")).join("／")+"\n発言内の数値・単位："+(designReview.numericMentions||[]).join("、")+"\n荷重成分："+(designReview.forceComponents||[]).join("、")+"\n支持・境界条件："+(designReview.boundaryConditions||[]).join("、")+"\n設計判定基準："+(designReview.designCriteria||[]).join("、")+"\n設計分解手順："+(designReview.decomposition||[]).join(" → ")+"\n巻上機サブシステム評価："+(designReview.subsystemCoverage||[]).map(x=>x.label+"："+x.status).join("／")+"\n入力済みカテゴリ："+(designReview.knownInputCategories||[]).join("／")+"\n不足情報："+designReview.missing.join("、")+"\n入力の出所管理："+(designReview.inputProvenance||[]).join("；")+"\n次に確認すること："+designReview.nextQuestion+"\n各モジュールの適用条件を確認し、複数ケースの最悪値を比較する。未入力値を推測・補完せず、仮定は仮定として明記する。これは検討漏れ防止用の暫定レビューであり、法規適合・安全認証・設計合否を保証しない。":"";
   const engineeringContext=buildEngineeringContext(text)+autoCalculationContext+designSessionContext+designReviewContext;
   const sourceCoverage=assessResearchEvidenceCoverage(sources,text);
   const requestedEvidence=extractRequestedAttributeEvidence(text,sources);
@@ -2944,8 +2944,8 @@ const LLM={
    "- 「それ」「そう」「じゃあ」などの短い言葉は、直前の会話を受けた返事として理解する。\n"+
    "- 相手が話したことには、まず内容に直接反応する。無関係な話題へ飛ばない。\n"+
    "- 質問には答え、報告には反応し、気持ちには寄り添い、依頼には作業する。\n"+
-   "- 作業依頼では、依頼の受諾だけで終わらず、具体的な着手点・必要条件・確認事項のうち最も有用なものを一つ示す。\\n"+
-   "- 技術・設計の相談では、分かっている条件を整理し、未確認の数値や規格を捏造せず、必要な入力を一つずつ確認する。\\n"+
+   "- 作業依頼では、依頼の受諾だけで終わらず、具体的な着手点・必要条件・確認事項のうち最も有用なものを一つ示す。\n"+
+   "- 技術・設計の相談では、分かっている条件を整理し、未確認の数値や規格を捏造せず、必要な入力を一つずつ確認する。\n"+
    "- 雑談は1〜3文程度。説明を頼まれたときだけ詳しくする。\n"+
    "- 毎回質問で終わらせない。同じ相づちを繰り返さない。\n"+
    "- 分からないことを作り話にしない。実際に経験していないことを経験したと言わない。\n"+
@@ -2957,7 +2957,7 @@ const LLM={
    "自然で分かりやすい日本語を使い、不要な前置きや質問返しを避けてください。\n"+
    "根拠がない情報を事実として断定せず、資料に書かれた事実と推測を区別してください。\n"+
    "単一出典の資料は独立検証済みとして扱わない。検索結果の抜粋だけの資料はページ本文を確認した根拠として扱わず、抜粋にない情報を推測しない。出典に記載のない数値・規格・許容値を補完しない。資料間で矛盾があれば両方を示し、判断保留とする。\n"+
-   "数式はLaTeX形式を使い、分数は必ず\\frac{分子}{分母}で記述する。分子と分母は上下に配置される教科書形式で表示する。例：\\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]。式は独立した行に置き、直後に記号の意味と単位を説明する。数式をASCIIのスラッシュ分数へ置き換えない。\n"+
+   "数式はLaTeX形式を使い、分数は必ず\\frac{分子}{分母}で記述する。分子と分母は上下に配置される教科書形式で表示する。例：\\[L_{10}=\\left(\\frac{C}{P}\right)^3\\times10^6\\]。式は独立した行に置き、直後に記号の意味と単位を説明する。数式をASCIIのスラッシュ分数へ置き換えない。\n"+
    "軸受寿命を L = N × t / k と表現してはならない。基本定格寿命は玉軸受L10 = (C / P)^3 × 10^6 [回転]、ころ軸受L10 = (C / P)^(10/3) × 10^6 [回転]。時間寿命はL10h = L10 / (60 × n) [時間]。Cは基本動定格荷重、Pは動等価荷重、nは回転速度[rpm]。適用条件と補正係数の有無を明示する。\n"+
    "資料が単一情報源なら独立検証済みと表現しないでください。\n"+
    "人物の生年月日・年齢質問では、検証済みの直接回答か短い確認不能回答だけを返す。資料一覧を最終回答にしない。\n"+
@@ -2999,8 +2999,8 @@ const LLM={
   const cognitivePlanContext=buildCognitivePlanContext(cognitivePlan);
   const responseSelfCheckContext=buildResponseSelfCheckContext(text,conversationContext.intent||{});
   const factualIntegrityContext="【事実性・根拠の最優先ルール】実在・所在地・営業状況・料金・交通・時刻・制度・ニュースなど、現実世界の事実を回答する際は、会話履歴やモデルの記憶だけを根拠に新しい事実を作らない。取得した情報と推測を明確に分け、出典・確認時点・対象地域を保持する。確認できない場合は「確認できていない」と伝え、存在しない・存在すると断定しない。ユーザーの過去の発言は事実の証拠ではなく、誤りを指摘されたら防御せず訂正し、確認済みの根拠を優先する。旅行では施設名の取り違え、同名施設、地名の混同、古い営業時間・運賃・運行時刻を特に警戒する。";
-  const questionEvidencePolicy=semanticUnderstanding?.mustAbstainIfUnverified?"【質問単位の証拠必須ルール】この質問は外部事実の確認が必要です。取得資料に直接書かれていない事実をモデルの記憶・一般常識・推測で補ってはいけません。対象の同一性、質問された属性、資料の日付、情報源の独立性を確認してください。根拠が不十分または矛盾する場合は、確認できないと短く答えてください。資料を取得したこと自体を、質問への回答を確認できた証拠として扱わないでください。\\n":"";
-  const system=(casual?casualSystem:factualSystem)+"\\n"+factualIntegrityContext+"\\n"+questionEvidencePolicy+(relevantPassageContext?"\\n"+relevantPassageContext:"")+(requestedEvidenceContext?"\\n"+requestedEvidenceContext:"")+(specialistSkillContext?"\\n"+specialistSkillContext:"")+(livingPlanContext?"\\n"+livingPlanContext:"")+(cognitivePlanContext?"\\n"+cognitivePlanContext:"")+(cognitiveQualityContext?"\\n"+cognitiveQualityContext:"")+(feedbackLearningContext?"\\n"+feedbackLearningContext:"")+(adaptiveLearningContext?"\\n"+adaptiveLearningContext:"")+(knowledgeLedgerContext?"\\n"+knowledgeLedgerContext:"")+(responseSelfCheckContext?"\\n"+responseSelfCheckContext:"")+(engineeringContext?"\\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\\n"+engineeringContext:"")+(structuredTaskContext?"\\n"+structuredTaskContext:"");
+  const questionEvidencePolicy=semanticUnderstanding?.mustAbstainIfUnverified?"【質問単位の証拠必須ルール】この質問は外部事実の確認が必要です。取得資料に直接書かれていない事実をモデルの記憶・一般常識・推測で補ってはいけません。対象の同一性、質問された属性、資料の日付、情報源の独立性を確認してください。根拠が不十分または矛盾する場合は、確認できないと短く答えてください。資料を取得したこと自体を、質問への回答を確認できた証拠として扱わないでください。\n":"";
+  const system=(casual?casualSystem:factualSystem)+"\n"+factualIntegrityContext+"\n"+questionEvidencePolicy+(relevantPassageContext?"\n"+relevantPassageContext:"")+(requestedEvidenceContext?"\n"+requestedEvidenceContext:"")+(specialistSkillContext?"\n"+specialistSkillContext:"")+(livingPlanContext?"\n"+livingPlanContext:"")+(cognitivePlanContext?"\n"+cognitivePlanContext:"")+(cognitiveQualityContext?"\n"+cognitiveQualityContext:"")+(feedbackLearningContext?"\n"+feedbackLearningContext:"")+(adaptiveLearningContext?"\n"+adaptiveLearningContext:"")+(knowledgeLedgerContext?"\n"+knowledgeLedgerContext:"")+(responseSelfCheckContext?"\n"+responseSelfCheckContext:"")+(engineeringContext?"\n【数式表記】LaTeXの\\frac{分子}{分母}を使い、分数は必ず上下配置。軸受寿命は玉軸受 \\[L_{10}=\\left(\\frac{C}{P}\right)^3\\times10^6\\]、ころ軸受 \\[L_{10}=\\left(\\frac{C}{P}\right)^{10/3}\\times10^6\\]。誤式L=N×t/kは禁止。\n"+engineeringContext:"")+(structuredTaskContext?"\n"+structuredTaskContext:"");
   const messages=[
    {role:"system",content:system},
    ...recent,
@@ -3021,12 +3021,12 @@ const LLM={
       不合格時だけsendMessage側の短縮プロンプトによる復旧を許可する。 */
    if(!sources.length)return assessResponseQuality(text,clean).ok?clean:null;
 
-   const auditSystem="あなたは回答の事実確認担当です。\\n"+
-    "回答案の各事実主張を提示資料の本文と一つずつ照合し、直接裏付けられない数値・固有名詞・日付・因果関係は削除するか確認不能としてください。\\n"+
-    "質問対象と資料対象が同一であること、質問が求める属性と値が同じ記述内で確認できることを検証してください。タイトルや検索抜粋だけの一致を本文根拠に格上げしてはいけません。\\n"+
-    "回答案にある結論を資料から独立して推測・補完してはいけません。根拠が不足する場合は、もっともらしい答えを残さず、確認できないと短く回答してください。\\n"+
-    "単一資料しかない場合はその限界を明示し、資料間に矛盾があれば一方に決めつけないでください。\\n"+
-    "調査回答は必ず「## 回答」「## 根拠・補足」「## 関連資料一覧」の順で構成し、冒頭で質問に直接答えてください。本文の[資料1]等の番号と資料一覧の番号・タイトル・発行元を一致させ、資料一覧だけで終えないでください。\\n"+
+   const auditSystem="あなたは回答の事実確認担当です。\n"+
+    "回答案の各事実主張を提示資料の本文と一つずつ照合し、直接裏付けられない数値・固有名詞・日付・因果関係は削除するか確認不能としてください。\n"+
+    "質問対象と資料対象が同一であること、質問が求める属性と値が同じ記述内で確認できることを検証してください。タイトルや検索抜粋だけの一致を本文根拠に格上げしてはいけません。\n"+
+    "回答案にある結論を資料から独立して推測・補完してはいけません。根拠が不足する場合は、もっともらしい答えを残さず、確認できないと短く回答してください。\n"+
+    "単一資料しかない場合はその限界を明示し、資料間に矛盾があれば一方に決めつけないでください。\n"+
+    "調査回答は必ず「## 回答」「## 根拠・補足」「## 関連資料一覧」の順で構成し、冒頭で質問に直接答えてください。本文の[資料1]等の番号と資料一覧の番号・タイトル・発行元を一致させ、資料一覧だけで終えないでください。\n"+
     "最終回答だけを自然な日本語で出力してください。";
 
    const auditInput="【質問】\n"+text+"\n\n【資料本文・質問関連抜粋・属性別根拠候補】\n"+sourceContext+"\n"+relevantPassageContext+"\n"+requestedEvidenceContext+"\n\n【回答案】\n"+clean+"\n\n監査指示：質問の要求項目に直接答えているかを最優先で確認する。資料にある回答候補を見落とさず、関係のない説明や検索過程を削る。質問と無関係な資料の記述を回答に混ぜない。";
@@ -3861,7 +3861,7 @@ async function researchUncached(query){
   if(focusedFact){
    try{
     $("searchStatus").textContent="人物情報を複数の公開情報源から並列検索しています…";
-    const wikiQueries=[...new Set([focusedFact.subject,String(focusedFact.subject||"").normalize("NFKC").replace(/[\\s　]+/g,"")])];
+    const wikiQueries=[...new Set([focusedFact.subject,String(focusedFact.subject||"").normalize("NFKC").replace(/[\s　]+/g,"")])];
     const [wikiPage,wikiMatchBatches,englishMatchBatches,wikidataItems,webItems]=await Promise.allSettled([
      wikiSummary(focusedFact.subject),
      Promise.allSettled(wikiQueries.map(name=>wikiSearchLanguage(name,"ja"))),
@@ -4330,7 +4330,7 @@ function buildResponseSelfCheckContext(text,intent={}){
   "原因分析では確認済み事実と仮説を分け、未確認の原因を断定しない。",
   "根拠が足りない箇所は確実な範囲に回答を限定し、必要な確認事項を示す。",
   "内部の思考過程は出力せず、結論・必要な根拠・条件・未確認事項だけを自然な日本語で示す。"
- ].join("\\n");
+ ].join("\n");
 }
 
 /* 明示的な評価履歴を、今回の質問に近い場合だけ回答方針へ反映する。
@@ -4368,7 +4368,7 @@ function buildFeedbackLearningContext(text){
   corrections.forEach((x,i)=>lines.push((i+1)+". 訂正："+String(x.item.correction).slice(0,180)));
  }
  lines.push("評価・訂正履歴は補助信号であり、今回の明示条件・根拠・安全性を最優先する。");
- return lines.join("\\n");
+ return lines.join("\n");
 }
 
 /* 複数条件を含む依頼では、回答前に課題の構造を整理する。
@@ -5438,13 +5438,13 @@ function extractRelevantEvidencePassages(query,items,limit=10){
  const unique=new Map();rows.sort((a,b)=>b.score-a.score);
  for(const row of rows){
   /* 同一の根拠文が複数サイトに転載されている場合、本文を重複表示せず出典数だけを保持する。 */
-  const key=normalizeText(row.snippet).replace(/[\\s　]+/g,"");
+  const key=normalizeText(row.snippet).replace(/[\s　]+/g,"");
   const existing=unique.get(key);
   if(existing){
    const refs=existing.corroboratingSources||(existing.corroboratingSources=[{title:existing.title,source:existing.source,sourceName:existing.sourceName}]);
    if(row.source&&!refs.some(ref=>ref.source===row.source))refs.push({title:row.title,source:row.source,sourceName:row.sourceName});
    const publisherKey=ref=>{
-    const named=String(ref.sourceName||"").normalize("NFKC").toLowerCase().replace(/[\\s　]/g,"").trim();
+    const named=String(ref.sourceName||"").normalize("NFKC").toLowerCase().replace(/[\s　]/g,"").trim();
     if(named)return "publisher:"+named;
     try{return "host:"+new URL(ref.source).hostname.replace(/^www\\./i,"").toLowerCase();}catch(e){return "source:"+String(ref.source||"");}
    };
@@ -11333,7 +11333,7 @@ function convert(value,unit,mode,key){
 function parse(text,mode,values){
  const source=String(text);
  const unitPattern="kN·m|N·cm|N·mm|N\\*mm|N·m|km/h|m/min|mm/s²|mm/s\\^2|m/s²|m/s\\^2|mm/s|m/s|MPa|GPa|kPa|bar|Pa|rpm|μm|cm|mm|m|kg|deg|°|rad|%|kN|N";
- const re=new RegExp("([A-Za-z][A-Za-z0-9]*|[^\s:=,，、]+)\s*[:=]\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?)\s*("+unitPattern+")?","g");
+ const re=new RegExp("([A-Za-z][A-Za-z0-9]*|[^\s:=,，、]+)\s*[:=]\s*(-?(?:\d+(?:\\.\d*)?|\\.\d+)(?:[eE][+-]?\d+)?)\s*("+unitPattern+")?","g");
  const findKey=raw=>{
   if(fieldUnits[mode]?.[raw])return raw;
   const normalized=String(raw).replace(/[＿_]/g,"").toLowerCase();
@@ -11351,7 +11351,7 @@ function parse(text,mode,values){
   catch(e){throw Error(labels[mode][key]+"： "+e.message);}
  }
  if(count===0){
-  const single=new RegExp("^\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?)\s*("+unitPattern+")?\s*$").exec(source);
+  const single=new RegExp("^\s*(-?(?:\d+(?:\\.\d*)?|\\.\d+)(?:[eE][+-]?\d+)?)\s*("+unitPattern+")?\s*$").exec(source);
   if(single){
    const next=engine().specs[mode].fields.map(x=>x[0]).find(k=>!Object.prototype.hasOwnProperty.call(values,k));
    if(next){
@@ -11472,7 +11472,7 @@ function plan(text,session){
  if(!/(規格|JIS|ISO|EN|法規)/i.test(t))missing.push("適用規格・版数");
  if(!/(寿命|年|時間|回数|サイクル)/.test(t))missing.push("要求寿命・運転頻度");
  if(!/(荷重|質量|重量|力|トルク|張力|圧力)/.test(t))missing.push("荷重条件・最悪ケース");
- if(!/(材料|鋼|鉄|アルミ|S\\d{2,3}|SCM|SNCM)/i.test(t))missing.push("材料・熱処理");
+ if(!/(材料|鋼|鉄|アルミ|S\d{2,3}|SCM|SNCM)/i.test(t))missing.push("材料・熱処理");
  const next=missing.includes("荷重条件・最悪ケース")?"最も厳しい運転状態で、どの荷重が作用しますか？":missing.includes("要求寿命・運転頻度")?"要求寿命と運転頻度は決まっていますか？":missing[0]?missing[0]+"は決まっていますか？":"荷重の作用位置と支持条件を整理しましょう。";
  const prev=read(),now=new Date().toISOString(),project={domain:d.id,label:d.label,checks:P[d.id],missing,updatedAt:now,lastRequest:t.slice(0,500),createdAt:prev?.domain===d.id?(prev.createdAt||now):now};
  try{localStorage.setItem(KEY,JSON.stringify(project));}catch(e){}
