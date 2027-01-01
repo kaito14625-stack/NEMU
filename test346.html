@@ -1354,7 +1354,7 @@ function tryAutoEngineeringCalculation(text){
     density:["体積"]
    }[formula.id]||[];
    result.derived=geometry.steps.filter(line=>derivedLabels.some(label=>line.includes(label)));
-   return {status:"calculated",formula,result};
+   return {status:"calculated",formula,result,sourceText:Object.entries(rawValues).map(([key,value])=>key+"="+value+" "+(units[key]||"")).join("\n")};
   }catch(error){
    return {status:"error",formula,message:String(error.message||error)};
   }
@@ -1381,6 +1381,7 @@ function setEngineeringMode(active){
 
 function formatEngineeringCalculationResponseCore(calculation,sourceText){
  if(!calculation)return "";
+ sourceText=calculation.sourceText||sourceText;
  if(calculation.customType==="shaft"){
    if(calculation.status==="missing")return "【計算モデル】中実または中空の円形軸に対する曲げ＋ねじり複合応力です。\\n【必要な入力】My・Mz：直交2方向の曲げモーメント[N·m]、T：ねじりトルク[N·m]、Sy：材料の降伏強さ[Pa/MPa]、d：中実軸径[mm]、またはDo・Di：中空軸の外径・内径[mm]。I・J・cは形状から自動導出します。既知の場合はI・J・cを直接指定できます。\\n【不足項目】"+calculation.missing.join("、")+"。\\n値と単位を入力してください。"
   if(calculation.status==="error")return "複合応力の計算を中止しました。"+calculation.message;
