@@ -29,7 +29,7 @@ test("音声認識の再開失敗で音声会話を終了せず自動再試行�
 
 test("終了案内は単一utteranceを再試行可能にし、終了前に700msの余裕を置く", () => {
   const exit = html.slice(html.indexOf("function announceVoiceConversationExit(){"), html.indexOf("function armWakeWordFromGesture(event){"));
-  assert.match(exit, /const text="音声対話を終了します。"/);
+  assert.match(exit, /const text="音声会話を終了します。"/);
   assert.match(exit, /utterance\.onend=\(\)=>close\(false\)/);
   assert.match(exit, /retried=true/);
   assert.match(exit, /finishDelay=setTimeout\(\(\)=>\{if\(generation===nemuVoiceGeneration\)setVoiceConversationMode\(false\);\},700\)/);
@@ -55,7 +55,7 @@ test("指定された初回開始から音声対話終了までの音声操作�
   const micButton = html.slice(html.indexOf('bind("micButton"'), html.indexOf('const voiceSelect=$("voiceSelect")'));
   assert.match(html, /音声(?:会話|対話).*開始/);
   assert.match(html, /function isVoiceConversationExitCommand\(value\)/);
-  assert.match(html, /const text="音声対話を終了します。"/);
+  assert.match(html, /const text="音声会話を終了します。"/);
   assert.match(dispatch, /pendingVoiceModeCommand="start"/);
   assert.match(dispatch, /pendingVoiceModeCommand="exit"/);
   assert.doesNotMatch(dispatch, /recognition\.stop\(\)/);
@@ -126,7 +126,7 @@ test("開始・終了案内は音声キューを自分でcancelせず、解錠�
   assert.match(greeting, /音声会話を開始します。/);
   assert.match(greeting, /speechSynthesis\.speak\(utterance\)/);
   assert.doesNotMatch(greeting, /speechSynthesis\.cancel\(\)/);
-  assert.match(exit, /音声対話を終了します。/);
+  assert.match(exit, /音声会話を終了します。/);
   assert.match(exit, /speechSynthesis\.resume\?\.\(\);play\(\)/);
   assert.doesNotMatch(exit, /speechSynthesis\.cancel\(\)/);
 });
