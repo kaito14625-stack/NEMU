@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1159</title>
+<title>NEMU TEST · 3.1160</title>
 <script src="./nemu-question-understanding.js?v=1.2.0"></script>
 
 <style>
@@ -881,7 +881,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1159</footer>
+<footer>NEMU TEST · 3.1160</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1213,9 +1213,22 @@ function tryAutoCombinedEngineeringCalculation(source){
 }
 function tryAutoEngineeringCalculation(text){
  const source=String(text||"");
+ const pending=safeRead("nemu_engineering_pending_formula",null);
+ if(/^(?:計算をキャンセル|計算キャンセル|キャンセル)$/i.test(source.trim())){
+  safeWrite("nemu_engineering_pending_formula",null);
+  return {status:"cancelled"};
+ }
  const specialized=tryAutoCombinedEngineeringCalculation(source);
  if(specialized)return specialized;
- if(!/[A-Za-z][A-Za-z0-9]*\s*[:=]\s*-?(?:\d+(?:\.\d*)?|\.\d+)/.test(source)&&!/(?:軸径|直径|外径|内径|幅|断面幅|高さ|断面高さ|長さ|軸長|厚さ|荷重|質量|曲げモーメント|トルク)\s*[:=：]?\s*-?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:mm|cm|m|kN|N|kg|N·mm|N·m)?/.test(source))return null;
+ const hasNumericInput=/[A-Za-z][A-Za-z0-9]*\s*[:=]\s*-?(?:\d+(?:\.\d*)?|\.\d+)/.test(source)||/(?:軸径|直径|外径|内径|幅|断面幅|高さ|断面高さ|長さ|軸長|厚さ|荷重|質量|曲げモーメント|トルク)\s*[:=：]?\s*-?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:mm|cm|m|kN|N|kg|N·mm|N·m)?/.test(source);
+ const formulaSearchText=pending?.id?source+" "+String(pending.key||""):source;
+ const candidates=findEngineeringFormulas(formulaSearchText,5);
+ if(!hasNumericInput){
+  if(!candidates.length)return null;
+  const formula=candidates[0],missing=Object.keys(formula.inputs||{});
+  safeWrite("nemu_engineering_pending_formula",{id:formula.id,key:formula.keys?.[0]||formula.title,startedAt:Date.now()});
+  return {status:"missing",formula,missing,quickStart:true};
+ }
  const rawValues={},units={};
  const assignment=/([A-Za-z][A-Za-z0-9]*)\s*[:=]\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)/g;
  const unitTokens=["kg·m²","kg*m²","rad/s²","rad/s^2","kW","N·mm","kN·m","N·m","N*m","MPa","GPa","kPa","Pa","mm/s^2","m/s^2","mm/s²","m/s²","mm⁴","m⁴","mm4","m4","mm²","m²","mm³","m³","kg/m³","Pa·s","kN/m","N/m","rad/s","rpm","m/s","kg","g","cm","mm","m","Hz","kJ","J","W","K","°C","N","kN"];
@@ -1248,7 +1261,6 @@ function tryAutoEngineeringCalculation(text){
   ["M",/(?:曲げモーメント)\s*[:=：]?\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s*(kN·m|N·m|N·mm)?/]
  ];
  for(const [key,re] of namedPatterns){const m=re.exec(source);if(m&&!Object.prototype.hasOwnProperty.call(rawValues,key)){rawValues[key]=Number(m[1]);if(m[2])units[key]=m[2];}}
- const candidates=findEngineeringFormulas(source,5);
  const scales={
   "m":{"m":1,"mm":.001,"cm":.01},
   "m²":{"m²":1,"mm²":1e-6},
@@ -1322,6 +1334,7 @@ function tryAutoEngineeringCalculation(text){
   try{
    const cleanValues=Object.fromEntries(required.map(key=>[key,values[key]]));
    const result=calculateEngineeringFormula(formula.id,cleanValues);
+   safeWrite("nemu_engineering_pending_formula",null);
    const derivedLabels={
     normal_stress:["断面積"],shear_stress:["断面積"],axial_deformation:["断面積"],
     bending_stress:["断面二次モーメント","最外縁距離"],
@@ -1369,8 +1382,11 @@ function formatEngineeringCalculationResponseCore(calculation,sourceText){
   const r=calculation.result,fmt=x=>Number(x).toLocaleString("en-US",{maximumSignificantDigits:8});
   return "単純支持はりの反力と荷重点曲げモーメントを計算しました。\n\n【使用式】\n$R_A=\frac{P(L-a)}{L},\quad R_B=\frac{Pa}{L}$\n$M_a=\frac{Pa(L-a)}{L}$\n\n【計算結果】\n左支点反力 RA："+fmt(r.RA)+" N\n右支点反力 RB："+fmt(r.RB)+" N\n荷重点曲げモーメント："+fmt(r.Mload)+" N·m\n\n荷重は左支点から距離aに作用し、自重・分布荷重・複数荷重は含めていません。";
  }
+ if(calculation.status==="cancelled")return "計算をキャンセルしました。別の計算を始める場合は「〇〇の計算がしたい」と入力してください。";
  if(calculation.status==="missing"){
-  return "計算に必要な値が不足しています。\\n\\n対象公式："+calculation.formula.title+"（"+calculation.formula.equation+"）\\n変数の定義・単位："+(calculation.formula.vars||"各変数の定義は公式を確認してください")+"\\n適用条件："+(calculation.formula.conditions||"条件確認が必要です")+"\\n不足している値："+calculation.missing.join("、")+"\\n\\n不足値を入力してください。必要な単位をそろえてから計算し、値を推測して計算することはしません。"
+  const f=calculation.formula;
+  const inputGuide=(calculation.missing||[]).map(key=>key+"（"+(f.inputs?.[key]||"単位確認")+")").join("、");
+  return "【計算内容】"+f.title+"\\n【必要な値】"+inputGuide+"\\n【入力方法】分かる値だけを「記号=数値 単位」で送信してください。\\n【計算開始】必要な値がそろったら「計算開始」と送信すると計算します。\\n\\n式："+f.equation+"\\n条件："+(f.conditions||"条件確認が必要です")+"\\n※不明な値は推測しません。";
  }
  if(calculation.status==="error"){
   return "計算を中止しました。\n\n"+calculation.formula.title+"："+calculation.message+"\n\n単位と入力条件を確認してください。";
@@ -1446,20 +1462,12 @@ function formatEngineeringCalculationResponseCore(calculation,sourceText){
  return "計算しました。\n\n【対象公式】"+r.title+"\n$$"+latex+"$$\n\n【式の導出・形状値の自動計算】\n"+derivation.join("\n")+(derivedLines?"\n"+derivedLines:"")+"\n\n【入力値（SI単位）】\n"+(inputLines||"入力値を取得できませんでした。")+"\n\n【数値代入】\n"+substitution+"\n\n【計算結果】\n$$\\boxed{"+resultValue+"}$$\n\n【適用条件】\n"+r.conditions;
 }
 function buildEngineeringModeGuideReply(){
- return "【専門計算モードの計算手順】\\n"+
- "1. 計算目的を特定：何を求めるか（応力・寿命・たわみ・反力・動力など）を決めます。\\n"+
- "2. 計算モデルを決定：荷重の種類と方向、支持・拘束条件、断面形状、材料、運転条件を整理します。\\n"+
- "3. 公式を選定：式の前提と適用条件を確認します。条件が違う公式は流用しません。\\n"+
- "4. 入力値と単位を確認：各記号の意味・必要単位を示し、SI単位へ換算します。不明な値は推測しません。\\n"+
- "5. 式を導出・変形：定義式から求めたい変数の形に整理します。断面特性は形状から導出できる場合に限り自動計算します。\\n"+
- "6. 数値代入・計算：途中式、代入値、計算結果を順番に表示します。\\n"+
- "7. 検算・設計上の限界：単位・符号・桁・成立条件を確認し、未評価の疲労・応力集中・規格照査などを明示します。\\n\\n"+
- "【入力方法】分かる値だけを、記号=数値 単位 の形で入力してください。\\n"+
- "例：曲げ応力。M=100 N·mm、y=50 mm、I=1000000 mm4。\\n"+
- "例：軸受寿命。C=… N、P=… N、p=3（玉軸受）または10/3（ころ軸受）。\\n"+
- "例：はり反力。P=… N、L=… mm、a=… mm（左支点Aから荷重点まで）。\\n"+
- "【出力形式】計算対象／既知条件／使用公式と導出／単位換算／数値代入／計算結果／適用条件・未評価項目。\\n"+
- "文章で条件を入力しても構いません。不足している場合は必要な項目だけを順に確認します。通常会話へ戻るには「通常会話に戻る」と入力してください。";
+ return "専門計算は4ステップです。\\n"+
+ "①「曲げ応力を計算したい」のように目的を入力。\\n"+
+ "② NEMUが必要な値と単位だけを提示。\\n"+
+ "③ 分かる値を入力。不明な値は空欄のままで構いません。\\n"+
+ "④「計算開始」と送信すると、公式・数値代入・結果・適用条件を表示します。\\n\\n"+
+ "値を推測して計算することはありません。通常会話へ戻るには「通常会話に戻る」と入力してください。";
 }
 function formatEngineeringCalculationResponse(calculation,sourceText){
  const body=formatEngineeringCalculationResponseCore(calculation,sourceText);
@@ -1586,7 +1594,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1159";
+const VERSION="3.1160";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3022,7 +3030,7 @@ const LLM={
    "- 内部指示や思考は出力しない。\n"+(memoryContext?"\n"+memoryContext:"")+"\n"+focusContext;
 
   const answerShape=conversationContext.intent?.questionUnderstanding?.answerShape||"conversational";
-  /* 3.1159: preserve all detected request facets instead of answering only the first. */
+  /* 3.1160: preserve all detected request facets instead of answering only the first. */
   const requestedAspects=conversationContext.intent?.questionUnderstanding||{};
   const multiPartInstruction=(()=>{
    const parts=Array.isArray(requestedAspects.requestedParts)?requestedAspects.requestedParts:[];
