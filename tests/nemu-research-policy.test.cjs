@@ -25,3 +25,16 @@ test("時事検索に失敗した場合は百科事典や古いキャッシュ�
   assert.ok(failureGuard > guard);
   assert.ok(staleFallback < 0 || staleFallback > failureGuard);
 });
+
+test("人物の年齢などの属性質問は事実調査として分類する", () => {
+  const classifier = html.slice(html.indexOf("function classifyIntent"), html.indexOf("function isCasualConversation"));
+  assert.match(classifier, /const personFact=/);
+  assert.match(classifier, /年齢\|生年月日\|誕生日/);
+  assert.match(classifier, /isTimeSensitiveResultQuestion\(t\)\|\|personFact/);
+});
+
+test("調査が必要な質問を生活・デザイン会話ハンドラーが横取りしない", () => {
+  const send = html.slice(html.indexOf("async function sendMessage"), html.indexOf("function stopVoiceSession"));
+  assert.match(send, /lifeReply=\(decision\.research\|\|diagnosticReply/);
+  assert.match(send, /!decision\.research&&!contextShare/);
+});
