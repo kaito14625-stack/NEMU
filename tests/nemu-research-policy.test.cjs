@@ -127,9 +127,33 @@ test("調査で結論を抽出できた場合は資料一覧で上書きせず�
 
 test("人物調査はWikidataの完全一致エンティティから構造化された生年月日を取得する", () => {
   const code = html.slice(html.indexOf("async function wikidataPersonFactSearch"), html.indexOf("async function wikiSummary"));
-  assert.match(code, /normalizeText\(x\.label\|\|""\)===normalizeText\(subject\)/);
+  assert.match(code, /aliases\.includes\(wanted\)/);
+  assert.match(code, /requestedNameMatch/);
   assert.match(code, /claims\?\.P569/);
   assert.match(code, /structured-entity-exact-label/);
   const extract = html.slice(html.indexOf("function extractBirthDateFact"), html.indexOf("async function wikiSummary"));
   assert.match(extract, /〈\[\^〉\]\+〉/);
+});
+
+test("人物名の別名・敬称・異なる質問表現でも生年月日要求を抽出する", () => {
+  const start = html.indexOf("function parseQuestionFactRequest(query){");
+  const end = html.indexOf("\nfunction buildQuestionFocusedFactReply", start);
+  const birthStart=html.indexOf("function extractBirthDateFact(value){");
+  const birthEnd=html.indexOf("\nasync function wikiSummary", birthStart);
+  const vm = require("node:vm");
+  const context = { URL, Date };
+  const script = [
+    "function normalizeText(v){return String(v||'').normalize('NFKC').toLowerCase().replace(/[^a-z0-9\\u3040-\\u30ff\\u4e00-\\u9fff]/g,'');}",
+    html.slice(birthStart,birthEnd),
+    html.slice(start,end),
+    "this.parse=parseQuestionFactRequest;this.answer=buildQuestionFocusedFactReply;"
+  ].join("\\n");
+  vm.runInNewContext(script,context);
+  assert.equal(context.parse("久石譲さんの生年月日を教えてください").subject,"久石譲");
+  assert.equal(context.parse("生年月日を教えてください 久石譲").subject,"久石譲");
+  assert.equal(context.parse("久石譲はいつ生まれた？").subject,"久石譲");
+  const aliasAnswer=context.answer("別名人物の生年月日は？",[
+    {title:"正式な人物名",summary:"作曲家。生年月日：1960年1月2日",source:"https://www.wikidata.org/wiki/Q123",verification:"structured-entity-exact-name",entityId:"Q123",requestedNameMatch:true}
+  ]);
+  assert.equal(aliasAnswer,"別名人物の生年月日は1960年1月2日です。");
 });
