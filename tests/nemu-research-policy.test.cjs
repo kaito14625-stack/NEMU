@@ -35,8 +35,33 @@ test("「〜について教えてください」は一般情報の調査モー�
   const vm=require("node:vm"),context={};
   vm.runInNewContext(html.slice(overviewStart,overviewEnd)+";this.parse=parseOverviewRequest;",context);
   assert.deepEqual(JSON.parse(JSON.stringify(context.parse("フジテックについて教えてください"))),{subject:"フジテック"});
-  assert.ok(html.includes("googleGeneralResearchSearch(subject)"));
-  assert.ok(html.includes("対象の概要説明ルール"));
+  assert.ok(html.includes("googleGeneralResearchSearch(plan)"));
+  assert.ok(html.includes("対象の概要回答ルール"));
+  assert.ok(html.includes("function buildGeneralResearchQueryPlan(query)"));
+  assert.ok(!html.includes("fujitec\\\\.co\\\\.jp"), "ranking must not privilege a specific company domain");
+});
+
+test("概要調査の対象・表現が変わっても同じ汎用検索計画を使う", () => {
+  const start=html.indexOf("function cleanResearchQuery(value){");
+  const end=html.indexOf("\n/* タイトルと質問",start);
+  const parserStart=html.indexOf("function parseOverviewRequest(query){");
+  const parserEnd=html.indexOf("\nfunction parseQuestionFactRequest",parserStart);
+  assert.ok(start>=0&&end>start&&parserStart>=0&&parserEnd>parserStart);
+  const vm=require("node:vm"),context={};
+  vm.runInNewContext(html.slice(start,end)+"\n"+html.slice(parserStart,parserEnd)+"\nthis.parse=parseOverviewRequest;this.plan=buildGeneralResearchQueryPlan;",context);
+  const examples=[
+    ["フジテックについて教えてください","フジテック"],
+    ["量子コンピューターについて詳しく説明してください","量子コンピューター"],
+    ["京都の概要を教えて","京都"],
+    ["Pythonとは何ですか","Python"],
+    ["友近由紀子について知りたい","友近由紀子"]
+  ];
+  for(const [query,subject] of examples){
+    assert.equal(context.parse(query).subject,subject);
+    const plan=context.plan(query);
+    assert.equal(plan.subject,subject);
+    assert.ok(plan.queries.length>=3);
+  }
 });
 
 test("人物の年齢などの属性質問は事実調査として分類する", () => {
