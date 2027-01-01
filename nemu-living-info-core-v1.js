@@ -226,7 +226,7 @@
  }
  function buildPageFetchAttempts(target,options={}){
   const url=String(target||"").trim();
-  if(!/^https:\\/\\//i.test(url))throw new Error("WebページURLはHTTPSで指定してください");
+  if(!/^https:\/\/i.test(url))throw new Error("WebページURLはHTTPSで指定してください");
   const attempts=[];
   if(options.reader!==false)attempts.push({url:"https://r.jina.ai/"+url,mode:"Jina Reader"});
   attempts.push(...buildFetchAttempts({url}));
