@@ -3970,9 +3970,11 @@ async function researchUncached(query){
      $("searchStatus").textContent="人物に関する検索結果を取得しました。要求された属性の一致は未確認です。";
      return personSources;
     }
-    $("searchStatus").textContent="複数の公開情報源から人物情報を取得できませんでした。";
+    const providerErrors=[wikiPage,wikidataItems,webItems].filter(result=>result.status==="rejected").map(result=>String(result.reason?.message||result.reason||"検索失敗"));
+    lastResearchFailure={stage:"person-search",kind:providerErrors.length?"providers-unavailable":"no-relevant-results",message:providerErrors.length?"Google検索または人物情報索引の取得に失敗しました："+providerErrors.join(" / "):"人物名と要求属性を確認できる公開プロフィール本文を取得できませんでした。"};
+    $("searchStatus").textContent="人物情報を十分に取得できませんでした。検索経路とリンク先取得結果を確認してください。";
     return [];
-   }catch(e){console.warn("Person multi-source research failed",e);}
+   }catch(e){lastResearchFailure={stage:"person-research",kind:"providers-unavailable",message:String(e?.message||e||"人物情報の検索・本文取得でエラー")};console.warn("Person multi-source research failed",e);}
   }
   /* Wikipedia検索とWikidataのエンティティ検索を並列化。
      Wikidataは補助索引であり、単独結果を独立検証済みとは扱わない。 */
