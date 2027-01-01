@@ -4811,15 +4811,15 @@ function parseOverviewRequest(query){
 /* 一般調査の出典品質を控えめに評価する。ドメイン種別は信頼性の補助指標であり、内容の正しさを保証しない。 */
 function researchSourceQualityScore(item){
  let host="";
- try{host=new URL(item?.source||"").hostname.toLowerCase().replace(/^www\\./,"")}catch(e){return 0;}
+ try{host=new URL(item?.source||"").hostname.toLowerCase().replace(/^www\./,"")}catch(e){return 0;}
  if(item?.verification==="reference-only")return .015;
  if(item?.verification==="structured-entity-exact-label"||item?.verification==="structured-entity-exact-name")return .12;
- if(/\\.(?:go\\.jp|gov|gov\\.[a-z]{2})$/.test(host))return .14;
- if(/\\.(?:ac\\.jp|edu|edu\\.[a-z]{2})$/.test(host))return .10;
- if(/(?:iso\\.org|iec\\.ch|jis\\.go\\.jp|jisc\\.go\\.jp)$/.test(host))return .13;
- if(/(?:who\\.int|un\\.org|oecd\\.org|worldbank\\.org|europa\\.eu)$/.test(host))return .12;
- if(/wikipedia\\.org$/.test(host))return .025;
- if(/wikidata\\.org$/.test(host))return .035;
+ if(/\.(?:go\.jp|gov|gov\.[a-z]{2})$/.test(host))return .14;
+ if(/\.(?:ac\.jp|edu|edu\.[a-z]{2})$/.test(host))return .10;
+ if(/(?:iso\.org|iec\.ch|jis\.go\.jp|jisc\.go\.jp)$/.test(host))return .13;
+ if(/(?:who\.int|un\.org|oecd\.org|worldbank\.org|europa\.eu)$/.test(host))return .12;
+ if(/wikipedia\.org$/.test(host))return .025;
+ if(/wikidata\.org$/.test(host))return .035;
  return 0;
 }
 function researchFreshnessScore(item,now=Date.now()){
