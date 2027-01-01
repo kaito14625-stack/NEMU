@@ -147,7 +147,7 @@ test("人物名の別名・敬称・異なる質問表現でも生年月日要�
     html.slice(birthStart,birthEnd),
     html.slice(start,end),
     "this.parse=parseQuestionFactRequest;this.answer=buildQuestionFocusedFactReply;"
-  ].join("\\n");
+  ].join("\n");
   vm.runInNewContext(script,context);
   assert.equal(context.parse("久石譲さんの生年月日を教えてください").subject,"久石譲");
   assert.equal(context.parse("生年月日を教えてください 久石譲").subject,"久石譲");
