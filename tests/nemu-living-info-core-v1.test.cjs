@@ -660,3 +660,11 @@ assert.ok(html.includes("const evidenceFallback=requiresExternalResearch&&Array.
 
 const datedPage = info.extractPageContent('<html><head><title>Dated article</title><meta property="article:published_time" content="2026-12-31T10:30:00+09:00"></head><body><main><p>This article has enough readable content to be extracted for verification and source review.</p></main></body></html>',"https://example.com/news");
 assert.equal(datedPage.publishedAt,"2026-12-31T01:30:00.000Z");
+
+// Regression: catch must be able to read the evidence array after a failed turn.
+const sendMessageStart=html.indexOf("async function sendMessage(){");
+const sendMessageEnd=html.indexOf("\n/* =========================================\n   CHARACTER / EMOTION",sendMessageStart);
+assert.ok(sendMessageStart>=0&&sendMessageEnd>sendMessageStart,"sendMessage source must be available");
+const sendMessageSource=html.slice(sendMessageStart,sendMessageEnd);
+assert.ok(sendMessageSource.indexOf("let sources=[];")<sendMessageSource.indexOf("try{"),"research sources must be declared outside try so catch recovery can access them");
+assert.ok(sendMessageSource.includes("const evidenceFallback=requiresExternalResearch&&Array.isArray(sources)&&sources.length?formatResearchEvidenceFallback(text,sources):\"\""),"catch recovery must safely inspect acquired evidence");
