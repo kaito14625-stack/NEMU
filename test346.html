@@ -4603,7 +4603,7 @@ function buildQuestionFocusedFactReply(query,items){
   const body=String(item.summary||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ");
   if(request.fact==="birthdate"){
    const date=extractBirthDateFact(body);
-   if(date)return request.subject+"の生年月日は"+date+"です。
+   if(date)return request.subject+"の生年月日は"+date+"です。";
   }
   if(request.fact==="age"){
    const m=body.match(/(?:19|20)\d{2}年\d{1,2}月\d{1,2}日/);
