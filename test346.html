@@ -5237,7 +5237,14 @@ function extractRequestedAttributeEvidence(query,items){
   const structuredExact=(item?.verification==="structured-entity-exact-label"||item?.verification==="structured-entity-exact-name")&&item?.requestedNameMatch===true;
   /* 一文単位だけでなく、共通抽出器が連結した前後文も候補にする。 */
   const contextual=extractRelevantEvidencePassages(query,[item],12).map(x=>String(x.snippet||""));
-  const evidenceBodies=[...new Set([body,...contextual])];
+  const sentences=body.split(/(?<=[。！？.!?])\s*/).map(x=>x.trim()).filter(Boolean);
+  const windows=[];
+  for(let i=0;i<sentences.length;i++){
+   windows.push(sentences[i]);
+   if(i>=1)windows.push(sentences[i-1]+" "+sentences[i]);
+   if(i>=2)windows.push(sentences[i-2]+" "+sentences[i-1]+" "+sentences[i]);
+  }
+  const evidenceBodies=[...new Set([body,...contextual,...windows])];
   for(const evidenceBody of evidenceBodies){
    const compact=evidenceBody.toLowerCase().normalize("NFKC").replace(/[\s　]/g,"");
    const subjectNorm=subject.toLowerCase().normalize("NFKC").replace(/[\s　]/g,"");
