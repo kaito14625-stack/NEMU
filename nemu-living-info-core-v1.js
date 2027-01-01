@@ -250,8 +250,14 @@
  async function searchWeb(query,options={}){
   const providers=buildSearchProviderUrls(query),limit=Math.max(1,Math.min(20,Number(options.limit)||10));
   const settled=await Promise.allSettled(providers.map(async item=>{
-   const page=await fetchHtml(item.url,{timeoutMs:options.timeoutMs||6000});
-   return parseSearchResults(page.body,item.provider,limit);
+   let page=await fetchHtml(item.url,{timeoutMs:options.timeoutMs||6000}),rows=parseSearchResults(page.body,item.provider,limit);
+   /* Readerが検索結果ではなくブロック画面等を返した場合は、従来のHTML中継経路も試す。 */
+   if(!rows.length&&page.via==="Jina Reader"){
+    page=await fetchHtml(item.url,{timeoutMs:options.timeoutMs||6000,reader:false});
+    rows=parseSearchResults(page.body,item.provider,limit);
+   }
+   if(!rows.length)throw new Error("検索結果リンクを抽出できませんでした");
+   return rows;
   }));
   const results=[],seen=new Set(),failures=[];
   settled.forEach((result,index)=>{
