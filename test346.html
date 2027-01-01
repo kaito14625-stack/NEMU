@@ -5200,10 +5200,9 @@ function extractRequestedAttributeEvidence(query,items){
   if(item?.verification==="search-snippet-only"||item?.informationType==="search-result-snippet")continue;
   const subjectNorm=subject.toLowerCase().replace(/[\s　]/g,"");
   const bodyNorm=body.toLowerCase().replace(/[\s　]/g,"");
-  const normalizedSubject=normalizeText(subject);
-  const normalizedTitle=normalizeText(title);
   const structuredExact=(item?.verification==="structured-entity-exact-label"||item?.verification==="structured-entity-exact-name")&&item?.requestedNameMatch===true;
-  const identityMatch=!subjectNorm||bodyNorm.includes(subjectNorm)||!!normalizedSubject&&normalizedTitle.includes(normalizedSubject)||structuredExact;
+  /* 通常ページは本文中に対象名が必要。見出しだけの一致では別製品・別人物の本文を誤採用しない。 */
+  const identityMatch=!subjectNorm||bodyNorm.includes(subjectNorm)||structuredExact;
   /* 類似タイトル・関連語だけの一致は、直接証拠の候補から除外する。 */
   if(!identityMatch)continue;
   for(const re of patterns){
