@@ -92,20 +92,17 @@ test("調査不要の感想・雑談を事実調査へ過剰分類しないた�
   assert.match(classifier, /!emotional&&!contextShare/);
 });
 
-test("調査資料のフォールバックは質問に関係する要点だけを短く返す", () => {
+test("回答を裏付けられない検索資料を回答のように羅列せず保留する", () => {
   const start = html.indexOf("function formatResearchEvidenceFallback(query,items){");
-  const end = html.indexOf("\n}\n\nasync function sendMessage()", start);
-  assert.ok(start >= 0 && end > start, "research summarizer must exist");
+  const end = html.indexOf("\\n}\\n\\nasync function sendMessage()", start);
+  assert.ok(start >= 0 && end > start);
   const vm = require("node:vm");
   const context = { URL };
   vm.runInNewContext(html.slice(start, end + 2) + ";this.summarize=formatResearchEvidenceFallback;", context);
   const result = context.summarize("2026年の流行語大賞は？", [
-    {title:"2026年新語・流行語大賞 年間大賞が決定",summary:"2026年の年間大賞は「りくりゅう」です。授賞式は12月1日に開催されました。この記事では選考過程も紹介します。",source:"https://news.example.jp/a"},
-    {title:"2026年流行語大賞の発表",summary:"年間大賞は「りくりゅう」です。候補語の詳細も掲載しています。",source:"https://media.example.com/b"}
+    {title:"2026年新語・流行語大賞 候補発表",summary:"候補語の一覧を紹介します。",source:"https://news.example.jp/a"}
   ]);
-  assert.match(result, /年間大賞は「りくりゅう」です/);
-  assert.ok(result.length <= 300, "answer must be concise");
-  assert.match(result, /出典：https:\/\/news\.example\.jp\/a/);
+  assert.equal(result, "資料は取得できましたが、質問への答えを裏付ける記述を十分に確認できませんでした。推測で補わず、回答を保留します。");
 });
 
 test("人物属性質問は対象人物と要求項目だけを回答する", () => {
