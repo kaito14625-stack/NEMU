@@ -224,3 +224,15 @@ test("通常チャット中はマイクを起動せず、音声会話セッシ�
  assert.doesNotMatch(startup,/safeWrite\("nemu_wake_word_armed",true\)/);
  assert.doesNotMatch(startup,/armWakeWordFromGesture/);
 });
+
+
+test("音声会話終了コマンドを受けた瞬間にマイク認識をabortし、終了後も再開させない", () => {
+  const exit = html.slice(html.indexOf("function announceVoiceConversationExit(){"), html.indexOf("function armWakeWordFromGesture(event){"));
+  const off = html.slice(html.indexOf("function setVoiceConversationMode(enabled){"), html.indexOf("function parseWakeWordTranscript(value){"));
+  assert.match(exit, /voiceSessionActive=false/);
+  assert.match(exit, /clearTimeout\(voiceRestartTimer\)/);
+  assert.match(exit, /recognition\?\.abort\?\.\(\)/);
+  assert.match(exit, /recognition\?\.stop\?\.\(\)/);
+  assert.match(off, /recognition\?\.abort\?\.\(\)/);
+  assert.match(off, /listening=false/);
+});
