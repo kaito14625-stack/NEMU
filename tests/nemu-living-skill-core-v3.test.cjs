@@ -35,6 +35,14 @@ core.register({
   priority: 70,
   handler: async () => "planning-result"
 });
+core.register({
+  id: "travel",
+  name: "Travel",
+  domains: ["travel"],
+  keywords: ["旅行", "観光", "旅程", "整理"],
+  priority: 80,
+  handler: async () => "travel-result"
+});
 
 const plan = core.match("エレベーター巻上機の軸受寿命計算");
 assert.equal(plan.selected.id, "engineering");
