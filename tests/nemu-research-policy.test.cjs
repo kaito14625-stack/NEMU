@@ -1143,3 +1143,13 @@ test("専門計算は目的入力から必要値の確認・値の保持・明�
  assert.ok(formatter.includes("【入力値を確認しました】"));
  assert.ok(formatter.includes("【記号の意味】"));
 });
+
+
+test("軸受寿命計算は軸受種類から指数pを自動設定し、指数の手入力を要求しない",()=>{
+ const calc=html.slice(html.indexOf("function tryAutoEngineeringCalculation"),html.indexOf("function formatEngineeringCalculationResponseCore"));
+ assert.match(calc,/玉軸受\)\{rawValues\.p=3/);
+ assert.match(calc,/ころ軸受\)\{rawValues\.p=10\/3/);
+ assert.match(calc,/\(\?:玉軸受\|ころ軸受\)/);
+ const formatter=html.slice(html.indexOf("function formatEngineeringCalculationResponseCore"),html.indexOf("function buildEngineeringModeGuideReply"));
+ assert.match(formatter,/軸受種類（玉軸受 または ころ軸受）/);
+});
