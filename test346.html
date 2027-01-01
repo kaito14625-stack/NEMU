@@ -1733,6 +1733,7 @@ let voiceRestartTimer=null;
 let voiceRecognitionStarting=false;
 let voiceSilenceCount=0;
 let pendingVoiceTranscript="";
+const pendingVoiceTranscriptQueue=[];
 let voiceTranscriptCommitTimer=null;
 let lastVoiceTranscriptCommit="";
 let lastVoiceTranscriptCommitAt=0;
@@ -4703,8 +4704,8 @@ async function sendMessage(){
   try{if(voiceConversationMode&&voiceSessionActive)pauseSelfLearning();else resumeSelfLearning()}catch(e){console.error(e)}
   /* iOS Safariで入力欄を奪わない */
   try{mascotStartRoam()}catch(e){console.error(e)}
-  if(pendingVoiceTranscript&&voiceConversationMode&&voiceSessionActive){
-   const queued=pendingVoiceTranscript;pendingVoiceTranscript="";
+  if(pendingVoiceTranscriptQueue.length&&voiceConversationMode&&voiceSessionActive){
+   const queued=pendingVoiceTranscriptQueue.shift();pendingVoiceTranscript=pendingVoiceTranscriptQueue[0]||"";
    const input=$("input");
    if(input){
     input.value=queued;resizeChatInput();
@@ -5376,9 +5377,12 @@ function scheduleVoiceTranscriptCommit(transcript){
   voiceTranscriptCommitTimer=null;
   if(value===lastVoiceTranscriptCommit&&Date.now()-lastVoiceTranscriptCommitAt<1800)return;
   if(sending){
-   if(voiceConversationMode&&voiceSessionActive&&pendingVoiceTranscript!==value&&!(value===lastVoiceTranscriptCommit&&Date.now()-lastVoiceTranscriptCommitAt<1800)){
-    pendingVoiceTranscript=value;
-    $("searchStatus").textContent="次の発話を受け取りました。今の返答後に続けます…";
+   if(voiceConversationMode&&voiceSessionActive&&!pendingVoiceTranscriptQueue.includes(value)&&!(value===lastVoiceTranscriptCommit&&Date.now()-lastVoiceTranscriptCommitAt<1800)){
+    /* 応答中の複数発話をFIFOで保持。過負荷時も最新8件を残す。 */
+    if(pendingVoiceTranscriptQueue.length>=8)pendingVoiceTranscriptQueue.shift();
+    pendingVoiceTranscriptQueue.push(value);
+    pendingVoiceTranscript=pendingVoiceTranscriptQueue[0]||"";
+    $("searchStatus").textContent="次の発話をキューに保存しました（"+pendingVoiceTranscriptQueue.length+"件）。今の返答後に続けます…";
    }
    return;
   }
