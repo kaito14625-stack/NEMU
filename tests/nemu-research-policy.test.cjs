@@ -820,3 +820,20 @@ test("属性値ゲートは直接根拠がない場合に過剰な不合格を�
  vm.runInNewContext(html.slice(start,end)+"\nthis.check=assessRequestedAnswerCoverage;",context);
  assert.equal(context.check("価格は？","資料では確認できません。",[]).ok,true);
 });
+
+test("要求属性の直接根拠がない価格質問は回答を合格にしない",()=>{
+ const start=html.indexOf("function assessRequestedAnswerCoverage");
+ const end=html.indexOf("\\nfunction assessResponseQuality",start);
+ const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({requestedAttribute:"price"})}}};
+ vm.runInNewContext(html.slice(start,end)+"\\nthis.check=assessRequestedAnswerCoverage;",context);
+ assert.equal(context.check("製品Aの価格は？","価格は1,200円です。",[]).ok,false);
+});
+test("複数資料の価格が食い違う場合は回答に両方の値を残す",()=>{
+ const start=html.indexOf("function assessRequestedAnswerCoverage");
+ const end=html.indexOf("\\nfunction assessResponseQuality",start);
+ const vm=require("node:vm"),context={window:{NEMU_QUESTION_UNDERSTANDING_1:{analyze:()=>({requestedAttribute:"price"})}}};
+ vm.runInNewContext(html.slice(start,end)+"\\nthis.check=assessRequestedAnswerCoverage;",context);
+ const evidence=[{snippet:"価格は1,200円です。"},{snippet:"価格は1,500円です。"}];
+ assert.equal(context.check("製品Aの価格は？","資料Aでは1,200円です。",evidence).ok,false);
+ assert.equal(context.check("製品Aの価格は？","資料Aでは1,200円、資料Bでは1,500円です。",evidence).ok,true);
+});
