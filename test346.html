@@ -4822,6 +4822,11 @@ async function sendMessage(){
   /* 外部送信は最新の質問文のみ。履歴・個人記憶・知識資料は送信しない */
   /* 通常会話は常に端末内のQwen3 1.7Bで処理。Groqへ自動送信しない */
   /* Groq未設定・失敗・無料枠超過時は、既存の1.7BローカルLLMへ戻す */
+  /* 人物属性の事実質問は、厳密な人物一致と独立2情報源の一致がない限りLLMの記憶で補完させない。 */
+  if(!reply&&decision.research&&parseQuestionFactRequest(text)){
+   reply="対象人物と生年月日を確認できる独立した資料が一致しなかったため、今回は回答を保留します。別人・別作品の情報を使って推測することはしません。";
+  }
+
   if(!reply&&!llmReady){
    $("searchStatus").textContent=getGroqWorkerUrl()?"サーバーAIを利用できないため、端末内1.7Bモデルへ切り替えています…":"端末内の1.7B会話モデルを準備しています…";
    const ready=await LLM.load();
