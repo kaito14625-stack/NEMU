@@ -1092,6 +1092,9 @@ test("調査回答の生成失敗時に資料一覧を最終回答として返�
  assert.ok(block.includes('item.verification!=="search-snippet-only"'));
  assert.ok(block.includes("質問へ直接答える一節"));
  assert.ok(block.includes("const best=selected[0]"));
+ assert.ok(block.includes("analyzeResearchEvidenceAgreement(usable,query)"));
+ assert.ok(block.includes("if(agreement.hasConflict)"));
+ assert.ok(block.includes("【確認された不一致】"));
  assert.ok(!block.includes("【確認資料"));
  assert.ok(!block.includes("lines.join"));
 });
