@@ -80,7 +80,7 @@ test("人物属性質問は対象人物と要求項目だけを回答する", ()
   const birthEnd=html.indexOf("\nasync function wikiSummary", birthStart);
   assert.ok(birthStart >= 0 && birthEnd > birthStart);
   const personNormalizeStart=html.indexOf("function normalizePersonName(");
-  const personNormalizeEnd=html.indexOf("\\n}",personNormalizeStart)+2;
+  const personNormalizeEnd=html.indexOf("\n}",personNormalizeStart)+2;
   assert.ok(personNormalizeStart>=0&&personNormalizeEnd>personNormalizeStart,"person-name normalizer must exist");
   const script = [
     "function normalizeText(v){return String(v||'').normalize('NFKC').toLowerCase().replace(/[^a-z0-9\\u3040-\\u30ff\\u4e00-\\u9fff]/g,'');}",
