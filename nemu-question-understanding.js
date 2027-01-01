@@ -43,6 +43,7 @@
   const factRequest=!subjectiveOnly&&!contentTransformOnly&&(
    freshness||explicitSearch||
    (factWords&&(interrogative||requestVerb||explanatory||compare||procedural))||
+   (explanatory&&requestVerb&&!task)||
    (causalQuestion&&!task)||
    (procedural&&!task)||
    (interrogative&&explanatory&&!task)
