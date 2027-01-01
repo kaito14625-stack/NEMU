@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1118</title>
+<title>NEMU TEST · 3.1119</title>
 <script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
@@ -869,7 +869,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1118</footer>
+<footer>NEMU TEST · 3.1119</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1530,7 +1530,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1118";
+const VERSION="3.1119";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -5398,7 +5398,7 @@ async function sendMessage(){
     Core.persist();
     return;
    }
-   history.push({role:"bot",text:reply,prompt:text,date:date()});
+   history.push({role:"bot",text:reply,prompt:text,date:date(),sources:snapshotResearchSources(sources)});
    history=history.slice(-240);
    assistantCommitted=true;
    const saved=Core.persist();
@@ -5566,7 +5566,7 @@ async function sendMessage(){
    $("searchStatus").textContent="処理エラー："+conversationStage;
    addMessage(fallback,"bot",sources,null,text);
    speakAssistantReply(fallback);
-   history.push({role:"bot",text:fallback,prompt:text,date:date()});
+   history.push({role:"bot",text:fallback,prompt:text,date:date(),sources:snapshotResearchSources(sources)});
    history=history.slice(-240);
    try{
     const fallbackSaved=Core.persist();
@@ -5963,6 +5963,15 @@ function updateAIHealthStrip(){
   memoryChip.textContent="記憶："+(Array.isArray(history)?history.length:0)+"ターン";
   memoryChip.title="会話履歴の保存件数。モデルの学習回数を意味するものではありません。";
  }
+}
+
+function snapshotResearchSources(items){
+ if(!Array.isArray(items))return [];
+ return items.slice(0,6).filter(item=>item&&typeof item==="object"&&/^https:\/\//i.test(String(item.source||""))).map(item=>({
+  title:String(item.title||"").slice(0,240),source:String(item.source),sourceName:String(item.sourceName||item.publisher||"").slice(0,160),
+  publisher:String(item.publisher||"").slice(0,160),publishedAt:String(item.publishedAt||"").slice(0,48),verification:String(item.verification||"").slice(0,48),
+  informationType:String(item.informationType||"").slice(0,64),summary:String(item.summary||"").slice(0,9000),relevance:Number(item.relevance)||0
+ }));
 }
 
 function addMessage(text,role="bot",sources=[],target=null,feedbackPromptOverride=""){
