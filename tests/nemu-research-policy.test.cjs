@@ -1058,5 +1058,7 @@ test("複数属性人物質問の抽出回答をsendMessageがLLMより前に採
  const block=html.slice(start,end);
  assert.match(block,/parseCompoundPersonAttributeRequest\(text\)/);
  assert.match(block,/buildPersonAttributeFactReply\(text,sources,compoundPersonRequest\)/);
- assert.ok(block.includes("buildPersonAttributeFactReply(text,sources,compoundPersonRequest)"));\n assert.ok(html.indexOf("buildPersonAttributeFactReply(text,sources,compoundPersonRequest)")<html.indexOf("if(!reply&&llmReady)reply=await LLM.reply"));
+ assert.ok(block.includes("buildPersonAttributeFactReply(text,sources,compoundPersonRequest)"));
+ const send=html.slice(html.indexOf("async function sendMessage(){"));
+ assert.ok(send.indexOf("buildPersonAttributeFactReply(text,sources,compoundPersonRequest)")<send.indexOf("if(!reply&&llmReady)reply=await LLM.reply"));
 });
