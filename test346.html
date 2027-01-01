@@ -3486,10 +3486,15 @@ async function researchUncached(query){
   const wikiFailure=settled[0].status==="rejected";
   const ranked=wikiResults.map(item=>({
    ...item,
-   relevance:researchTitleScore(q,item.title,item.snippet)
-  })).filter(item=>item.relevance>=0.24)
-    .sort((a,b)=>b.relevance-a.relevance)
-    .slice(0,3);
+   relevance:researchTitleScore(searchTarget,item.title,item.snippet)
+  })).filter(item=>{
+   if(item.relevance<0.24)return false;
+   if(focusedFact){
+    const subject=normalizeText(focusedFact.subject);
+    return normalizeText(item.title||"").includes(subject)||normalizeText(item.snippet||"").includes(subject);
+   }
+   return true;
+  }).sort((a,b)=>b.relevance-a.relevance).slice(0,3);
 
   const detailed=await Promise.all(ranked.map(async item=>{
    try{
