@@ -2955,7 +2955,7 @@ const LLM={
    const audited=lastGenerationWasGpuFailure?null:await this.generate([
     {role:"system",content:auditSystem},
     {role:"user",content:auditInput}
-   ],{temperature:0.1,top_p:0.65,max_tokens:220});
+   ],{temperature:0.1,top_p:0.65,max_tokens:Math.min(480,Math.max(320,Math.floor(responseBudget*0.8)))});
    const auditedClean=toPlainText(sanitizeModelReply(audited));
    if(auditedClean&&assessResponseQuality(text,auditedClean).ok)return auditedClean;
    return assessResponseQuality(text,clean).ok?clean:null;
