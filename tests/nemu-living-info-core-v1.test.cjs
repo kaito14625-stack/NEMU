@@ -13,7 +13,7 @@ assert.match(attempts[1].url,/api\.allorigins\.win/);
 assert.match(attempts[2].url,/corsproxy\.io/);
 assert.equal(attempts[3].url,"https://example.com/feed.xml");
 assert.throws(()=>info.buildFetchAttempts({url:"http://example.com/feed.xml"}),/HTTPS/);
-assert.equal(info.version, "1.6.0");
+assert.equal(info.version, "1.7.0");
 const pageAttempts=info.buildPageFetchAttempts("https://example.com/article");
 assert.equal(pageAttempts[0].mode,"Jina Reader");
 assert.equal(pageAttempts[0].url,"https://r.jina.ai/https://example.com/article");
@@ -80,7 +80,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1111"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1112"), "TEST app version should be current");
 assert.ok(html.includes('wikiSearchLanguage(term,"en")'), "general research should include an English encyclopedia fallback");
 assert.ok(html.includes('wikiSummaryLanguage(x.title,"en")'), "English encyclopedia candidates should be resolved to article summaries");
 assert.ok(html.includes("englishWikiBatches"), "general research should merge English encyclopedia evidence");
@@ -451,8 +451,8 @@ assert.ok(html.includes("【かんたん確認②】"), "news instructions shoul
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
 const testVersion = html.match(/const VERSION="([^"]+)"/)?.[1];
 assert.ok(testVersion, "NEMU TEST version constant should exist");
-assert.ok(html.includes("<title>NEMU TEST · 3.1111</title>"), "NEMU TEST title should match release");
-assert.ok(html.includes("<footer>NEMU TEST · 3.1111</footer>"), "NEMU TEST footer should match release");
+assert.ok(html.includes("<title>NEMU TEST · 3.1112</title>"), "NEMU TEST title should match release");
+assert.ok(html.includes("<footer>NEMU TEST · 3.1112</footer>"), "NEMU TEST footer should match release");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
@@ -639,6 +639,11 @@ assert.equal(ddgRows[0].source,"https://example.com/about");
 const markdownRows=info.parseSearchResults("[Example Topic](https://example.com/topic)\\n[Another useful result](https://another.example/page)","Google Search",10);
 assert.equal(markdownRows.length,2);
 assert.equal(markdownRows[0].source,"https://example.com/topic");
+const jinaRows=info.parseJinaSearchResults("Title: Official profile\\nURL Source: https://example.org/profile\\nMarkdown Content: Official biography and details.\\n\\nTitle: Research page\\nURL Source: https://research.example/paper\\nMarkdown Content: Abstract and findings.",10);
+assert.equal(jinaRows.length,2);
+assert.equal(jinaRows[0].source,"https://example.org/profile");
+assert.equal(jinaRows[0].searchProvider,"Jina Search");
+
 assert.equal(info.buildSearchProviderUrls("test query").length,3);
 const extracted = info.extractPageContent('<html><head><title>Example page</title><meta name="description" content="Useful summary"></head><body><nav>Menu</nav><main><h1>Example heading</h1><p>This is a sufficiently long paragraph containing useful information that can be extracted from a page.</p><script>ignore this</script></main></body></html>',"https://example.com");
 assert.equal(extracted.title,"Example page");
