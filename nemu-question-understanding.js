@@ -42,7 +42,7 @@
   const rules=[["birthdate",/生年月日|誕生日|いつ生まれ/],["age",/年齢|何歳/],["origin",/出身地|出身は|どこの出身/],["career",/経歴|職歴|キャリア/],["affiliation",/所属|勤務先|在籍/],["location",/所在地|住所|どこにある/],["price",/価格|値段|料金|いくら|何円/],["release-date",/発売日|公開日|リリース日/],["specification",/仕様|スペック|定格/],["performance",/性能|能力|処理速度/],["capacity",/容量|定員|収容人数|最大荷重/],["safety",/安全性|危険性|リスク/],["material",/材質|材料|素材/],["author",/作者|著者|作詞|作曲/],["award",/受賞|賞を取|優勝/],["definition",/定義|とは何|って何/],["meaning",/意味|どういう意味/],["cause",/原因|理由|なぜ|どうして/],["mechanism",/仕組み|原理|どう動く/],["history",/歴史|沿革/],["result",/結果|成績|記録/],["standard",/規格|法令|基準/],["hours",/営業時間|何時から|何時まで/],["statistics",/統計|割合|確率|何人|何件|何％/],["comparison",/違い|比較|どちら|どっち/],["method",/方法|手順|やり方|どうすれば/]];
   const attributes=rules.filter(([,re])=>re.test(q)).map(([name])=>name);
   const parts=q.split(/(?:[。！？?;；\n]+|、(?:また|さらに|加えて)|(?:また|さらに|加えて|それと))/).map(x=>x.trim()).filter(x=>x.length>=3);
-  const actionable=parts.filter(x=>/(?:教えて|説明|解説|調べ|確認|比較|まとめ|知りたい|何|誰|いつ|どこ|いくら|なぜ|どう|方法|手順|生年月日|年齢|価格|性能|仕組み|原因|理由|出身|経歴|所在地|仕様|違い)/.test(x));
+  const actionable=parts.length>1?parts:parts.filter(x=>/(?:教えて|説明|解説|調べ|確認|比較|まとめ|知りたい|何|誰|いつ|どこ|いくら|なぜ|どう|方法|手順|生年月日|年齢|価格|性能|仕組み|原因|理由|出身|経歴|所在地|仕様|違い)/.test(x));
   return {attributes:[...new Set(attributes)],parts:actionable.length>1?actionable.slice(0,6):[]};
  }
  function analyze(input){
