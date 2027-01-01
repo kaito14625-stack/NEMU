@@ -114,6 +114,12 @@ test("人物属性質問は対象人物と要求項目だけを回答する", ()
   ]), "");
 });
 
+test("調査で結論を抽出できた場合は資料一覧で上書きせず直接回答を保持する", () => {
+  assert.match(html, /if\(decision\.research&&sources\.length&&!reply\)/);
+  assert.match(html, /【最優先：ダイレクト回答】/);
+  assert.match(html, /生年月日なら「YYYY年M月D日です。」/);
+});
+
 test("人物調査はWikidataの完全一致エンティティから構造化された生年月日を取得する", () => {
   const code = html.slice(html.indexOf("async function wikidataPersonFactSearch"), html.indexOf("async function wikiSummary"));
   assert.match(code, /normalizeText\(x\.label\|\|""\)===normalizeText\(subject\)/);
