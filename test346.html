@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1077</title>
+<title>NEMU TEST · 3.1078</title>
 
 <style>
 *{box-sizing:border-box}
@@ -2863,6 +2863,7 @@ const LLM={
 
   const factualSystem="あなたはNEMUという日本語AIアシスタントです。\n"+
    "最新のユーザー発言と直近の会話を読み、質問・依頼に直接答えてください。\n"+
+   "【最優先：ダイレクト回答】質問された項目の結論を最初の一文で答える。生年月日なら「YYYY年M月D日です。」、年齢なら「XX歳です。」、場所なら場所名、数値なら数値と単位を先に示す。聞かれていない説明・検索過程・資料の羅列・長い前置きを先に出さない。必要な補足や根拠は結論の後に短く添える。質問が複数なら項目ごとに直接答える。依頼は依頼された成果物・作業を中心に返す。\n"+
    "自然で分かりやすい日本語を使い、不要な前置きや質問返しを避けてください。\n"+
    "根拠がない情報を事実として断定せず、資料に書かれた事実と推測を区別してください。\n"+
    "単一出典の資料は独立検証済みとして扱わない。出典に記載のない数値・規格・許容値を補完しない。資料間で矛盾があれば両方を示し、判断保留とする。\n"+
@@ -4903,8 +4904,8 @@ async function sendMessage(){
      :"今の質問には、まだ十分な情報を確認できていないよ。条件を少し補足してもらえる？";
    }
   }
-  /* 調査質問はAIによる再要約・補完を行わず、取得資料の原文表示を優先する。 */
-  if(decision.research&&sources.length){
+  /* 質問に対する結論を優先する。資料の羅列は、結論を作れない場合の最終フォールバックに限定する。 */
+  if(decision.research&&sources.length&&!reply){
    const rawResearch=formatResearchEvidenceFallback(text,sources);
    if(rawResearch)reply=rawResearch;
   }
