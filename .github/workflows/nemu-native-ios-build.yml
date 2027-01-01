@@ -125,6 +125,16 @@ jobs:
           test -x "$app/NEMU TEST"
           lipo "$app/NEMU TEST" -verify_arch arm64
           test -d "$widget"
+          # The exact generated mascot must be compiled into the widget extension,
+          # not substituted with a SwiftUI drawing or loaded from a network URL.
+          test -s "$widget/Assets.car"
+          grep -F 'Image(NEMUWidgetConfiguration.mascotAssetName)' NEMUWidget.swift
+          test -s NEMUWidgetAssets.xcassets/NEMUHomeIcon.imageset/NEMUHomeIcon.jpg
+          test -s NEMUWidgetAssets.xcassets/NEMUHomeIcon.imageset/Contents.json
+          if grep -Fq 'NEMUMascotGlyph' NEMUWidget.swift; then
+            echo "Legacy drawn mascot must not replace the generated image" >&2
+            exit 1
+          fi
           app_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
           widget_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")"
           test "$app_id" = "com.kaito14625stack.nemu"
@@ -144,6 +154,7 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :NSSpeechRecognitionUsageDescription' "$app/Info.plist" >/dev/null
           live_activities="$(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$app/Info.plist")"
           test "$live_activities" = "true"
+          /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$app/Info.plist" | grep -F 'audio' >/dev/null
           # Xcode's plist processing on this runner can omit the extension-point
           # dictionary even when the source plist contains it. Repair the packaged
           # extension metadata deterministically, then verify the final bundle.
