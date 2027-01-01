@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1116</title>
+<title>NEMU TEST · 3.1117</title>
 <script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
@@ -865,7 +865,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1116</footer>
+<footer>NEMU TEST · 3.1117</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1526,7 +1526,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1116";
+const VERSION="3.1117";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -3125,6 +3125,17 @@ async function fetchTimeout(url,options={},ms=12000){
  }finally{
   clearTimeout(timer);
  }
+}
+
+/* 送信処理の各非同期段階に上限時間を設け、Safariで無期限に思考中になるのを防ぐ。
+   元処理が遅れて完了しても、タイムアウト後の結果を画面へ二重反映しない。 */
+function awaitNemuStage(stage,promise,timeoutMs){
+ let timer=0;
+ const task=Promise.resolve(promise);
+ const timeout=new Promise((_,reject)=>{
+  timer=setTimeout(()=>reject(new Error("NEMU_STAGE_TIMEOUT: "+stage+" が "+Math.round(timeoutMs/1000)+" 秒以内に完了しませんでした。")),timeoutMs);
+ });
+ return Promise.race([task,timeout]).finally(()=>{if(timer)clearTimeout(timer);});
 }
 
 async function googleNewsResearchSearch(query){
@@ -5372,7 +5383,8 @@ async function sendMessage(){
    reply=formatEngineeringCalculationResponse(engineeringCalculation,text);
   }else if(decision.research){
    conversationStage="公開情報の検索";
-   sources=await research(resolveFollowup(text));
+   $("searchStatus").textContent="公開情報を検索しています…";
+   sources=await awaitNemuStage("公開情報の検索",research(resolveFollowup(text)),45000);
   }else if(!contextShare){
    localKnowledge=findKnowledge(text);
    if(localKnowledge.length&&localKnowledge[0].score>=55)sources=localKnowledge.slice(0,3);
@@ -5421,20 +5433,24 @@ async function sendMessage(){
   conversationStage="回答文の生成";
   if(!reply&&!llmReady){
    $("searchStatus").textContent=getGroqWorkerUrl()?"サーバーAIを利用できないため、端末内1.7Bモデルへ切り替えています…":"端末内の1.7B会話モデルを準備しています…";
-   const ready=await LLM.load();
+   $("searchStatus").textContent="会話モデルを起動しています…";
+   const ready=await awaitNemuStage("会話モデルの起動",LLM.load(),180000);
    if(!ready)throw Error("会話モデルを起動できませんでした："+(lastLLMError||"原因不明"));
   }
-  if(!reply&&llmReady)reply=await LLM.reply(text,sources,engineeringCalculation);
+  if(!reply&&llmReady){
+   $("searchStatus").textContent="回答を生成しています…";
+   reply=await awaitNemuStage("回答文の生成",LLM.reply(text,sources,engineeringCalculation),105000);
+  }
 
   /* 複雑なプロンプトで空応答になった場合、短い会話用プロンプトで一度だけ再試行 */
   if(!reply&&llmReady&&!lastGenerationWasGpuFailure){
    try{
     const recent=history.slice(0,-1).slice(-MAX_CONTEXT_TURNS).map(x=>({role:x.role==="user"?"user":"assistant",content:String(x.text||"").slice(0,MAX_CONTEXT_CHARS)}));
-    const compactRaw=await LLM.generate([
+    const compactRaw=await awaitNemuStage("短縮回答の再生成",LLM.generate([
      {role:"system",content:"あなたはNEMU。日本語で自然な日常会話をするAIコンパニオンです。ユーザーの最新発言の意味と直前の文脈を理解し、直接つながる自然な返答を1〜3文で返してください。協力依頼・作業依頼には、まず引き受ける意思を伝え、進め方か最初の確認事項を一つ示してください。ユーザーの文章をそのまま繰り返してはいけません。<think>などの内部思考タグは出力しないでください。無関係な挨拶や話題転換はしないでください。"},
      ...recent,
      {role:"user",content:text}
-    ],{temperature:0.75,top_p:0.9,max_tokens:160});
+    ],{temperature:0.75,top_p:0.9,max_tokens:160}),50000);
     const compactReply=sanitizeModelReply(compactRaw);
     if(compactReply&&assessResponseQuality(text,compactReply).ok)reply=compactReply;
    }catch(retryError){console.error("Compact conversation retry failed",retryError);}
