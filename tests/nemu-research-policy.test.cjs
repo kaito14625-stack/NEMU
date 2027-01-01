@@ -1030,15 +1030,15 @@ test("複数属性人物検索は属性別Google検索語でリンク先ペー�
 
 test("複数属性人物質問は完全一致したWikidata人物エンティティの生年月日を拾い、未確認属性を明示する",()=>{
  const start=html.indexOf("function buildPersonAttributeFactReply(query,items,request){");
- const end=html.indexOf("\\nfunction buildQuestionFocusedFactReply",start);
+ const end=html.indexOf("\nfunction buildQuestionFocusedFactReply",start);
  assert.ok(start>=0&&end>start);
  const context={
   URL,
-  normalizePersonName:x=>String(x||"").replace(/[\\s　]/g,""),
+  normalizePersonName:x=>String(x||"").replace(/[\s　]/g,""),
   extractBirthDateFact:body=>String(body).match(/1973年8月2日/)?.[0]||"",
   extractPersonOriginFact:body=>/愛媛県[^。]{0,12}出身/.test(body)?"愛媛県":""
  };
- require("node:vm").runInNewContext(html.slice(start,end)+"\\nthis.reply=buildPersonAttributeFactReply;",context);
+ require("node:vm").runInNewContext(html.slice(start,end)+"\nthis.reply=buildPersonAttributeFactReply;",context);
  const items=[{
   title:"友近",summary:"人物。生年月日：1973年8月2日",
   birthDate:"1973年8月2日",source:"https://www.wikidata.org/wiki/Q11410372",
