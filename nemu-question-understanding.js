@@ -44,6 +44,7 @@
    freshness||explicitSearch||
    (factWords&&(interrogative||requestVerb||explanatory||compare||procedural))||
    (causalQuestion&&!task)||
+   (procedural&&!task)||
    (interrogative&&explanatory&&!task)
   );
   let speechAct="conversation";
