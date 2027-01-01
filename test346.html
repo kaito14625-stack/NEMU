@@ -5376,7 +5376,10 @@ function scheduleVoiceTranscriptCommit(transcript){
   voiceTranscriptCommitTimer=null;
   if(value===lastVoiceTranscriptCommit&&Date.now()-lastVoiceTranscriptCommitAt<1800)return;
   if(sending){
-   if(voiceConversationMode&&voiceSessionActive){pendingVoiceTranscript=value;$("searchStatus").textContent="次の発話を受け取りました。今の返答後に続けます…";}
+   if(voiceConversationMode&&voiceSessionActive&&pendingVoiceTranscript!==value&&!(value===lastVoiceTranscriptCommit&&Date.now()-lastVoiceTranscriptCommitAt<1800)){
+    pendingVoiceTranscript=value;
+    $("searchStatus").textContent="次の発話を受け取りました。今の返答後に続けます…";
+   }
    return;
   }
   const current=$("input");
@@ -5830,22 +5833,10 @@ function setupMic(){
     announceVoiceConversationExit();
     return;
    }
-   if(completedTranscript&&voiceConversationMode&&voiceSessionActive&&sending){
-   /* 返答生成中に次の発話が確定しても捨てず、現在の送信完了後に順番に送る。 */
-   pendingVoiceTranscript=completedTranscript;
-   const input=$("input");if(input){input.value=completedTranscript;resizeChatInput();}
-   $("searchStatus").textContent="次の発話を受け取りました。今の返答後に続けます…";
-  }else if(shouldAutoSubmitVoiceTranscript(completedTranscript,sending)){
-   const input=$("input");
-   if(input){
-    input.value=completedTranscript;
-    resizeChatInput();
-    $("searchStatus").textContent="聞き取ったよ。NEMUが返事を考えているね…";
-    setTimeout(()=>{
-     if(!sending&&$("input")?.value.trim()===completedTranscript)sendMessage();
-    },100);
-   }
-  }else if(voiceConversationMode&&voiceSessionActive){
+   if(shouldAutoSubmitVoiceTranscript(completedTranscript,sending)){
+    /* onresultとonendの両方から来る同一発話は、共通デバウンス経由で一度だけ送信する。 */
+    scheduleVoiceTranscriptCommit(completedTranscript);
+   }else if(voiceConversationMode&&voiceSessionActive){
    voiceSilenceCount++;
    scheduleVoiceRecognitionRestart(Math.min(900,350+voiceSilenceCount*80));
   }
