@@ -30,8 +30,12 @@
   const q=normalize(query);
   if(!q)return {selected:null,matches:[],fallback:true,reason:"empty-query"};
   const words=tokenize(q);
-  const intentType=String(options.intent?.type||options.intentType||"");
-  const hintedDomain=String(options.domain||(
+  const rawIntent=options.intent??options.intentType??"";
+  const intentType=String(typeof rawIntent==="string"?rawIntent:(rawIntent?.type||""));
+  const intentDomain=String(typeof rawIntent==="object"&&rawIntent?rawIntent.domain||"":(
+   ["engineering","academic","life_information","research","planning","memory","conversation","bounded-action","travel","creative"].includes(intentType)?intentType:""
+  ));
+  const hintedDomain=String(options.domain||intentDomain||(
    ["greeting","farewell","gratitude","acknowledgement","emotional","context_share","conversation"].includes(intentType)?"conversation":
    ["task"].includes(intentType)?"planning":""
   ));
