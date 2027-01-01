@@ -374,7 +374,7 @@ test("複合質問では求める行為を対象の属性より優先する", ()
 });
 
 test("一般調査の資料順位は関連性に加えて出典種別と公開時期を補助評価する", () => {
-  const start=html.indexOf("function researchSourceQualityScore(item){");
+  const start=html.indexOf("function researchSourceAuthority(item){");
   const end=html.indexOf("function buildGeneralResearchQueryPlan(query){",start);
   assert.ok(start>=0&&end>start);
   const vm=require("node:vm"),context={URL,Date};
@@ -587,7 +587,7 @@ test("情報源の権威区分は公式・規格・学術・参考資料を区�
  const start=html.indexOf("function researchSourceAuthority(item){");
  const end=html.indexOf("\n\n/* 同じ論点を扱う資料間",start);
  assert.ok(start>=0&&end>start);
- const vm=require("node:vm"),context={};
+ const vm=require("node:vm"),context={URL};
  vm.runInNewContext(html.slice(start,end)+";this.authority=researchSourceAuthority;",context);
  assert.equal(context.authority({source:"https://www.meti.go.jp/policy/a",informationType:"general-web-search"}).tier,"official");
  assert.equal(context.authority({source:"https://www.iso.org/standard/1.html",informationType:"standard"}).tier,"standards");
