@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1076</title>
+<title>NEMU TEST · 3.1077</title>
 
 <style>
 *{box-sizing:border-box}
@@ -864,7 +864,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1076</footer>
+<footer>NEMU TEST · 3.1077</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1525,7 +1525,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1076";
+const VERSION="3.1077";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -4643,33 +4643,42 @@ function buildQuestionFocusedFactReply(query,items){
  const request=parseQuestionFactRequest(query);if(!request)return "";
  const list=Array.isArray(items)?items:[];
  const subject=normalizeText(request.subject);
- /* 部分一致は「みゆき」等の別作品・別人を混入させるため禁止。 */
  const matching=list.filter(x=>{
   const title=normalizeText(x.title||"");
   const body=normalizeText(String(x.summary||"").replace(/<[^>]*>/g," "));
-  /* 記事タイトルが人物名そのものとは限らないため、本文で対象名を確認。別人混入を避けるため完全な正規化名を要求。 */
-  return (title===subject||body.includes(subject))&&body.includes(subject);
+  return body.includes(subject)&&(title===subject||body.includes(subject));
  });
  if(request.fact==="birthdate"){
-  const evidence=new Map();
+  const candidates=[];
   for(const item of matching){
-   const date=extractBirthDateFact(item.summary||"");
+   const date=String(item.birthDate||"").trim()||extractBirthDateFact(item.summary||"");
    if(!date)continue;
-   let host="";
-   try{host=new URL(item.source).hostname.replace(/^www\./,"").toLowerCase()}catch(e){}
-   if(!host)continue;
-   /* WikipediaとWikidataは同一エコシステムの情報であり、独立した裏付け2件とは数えない。 */
-   if(host==="wikipedia.org"||host.endsWith(".wikipedia.org")||host==="wikidata.org"||host.endsWith(".wikidata.org"))continue;
-   if(!evidence.has(date))evidence.set(date,new Set());
-   evidence.get(date).add(host);
+   let url;
+   try{url=new URL(item.source)}catch(e){continue}
+   const host=url.hostname.replace(/^www\./,"").toLowerCase();
+   if(!/^https?:$/.test(url.protocol))continue;
+   const exactTitle=normalizeText(item.title||"")===subject;
+   const structuredExact=item.verification==="structured-entity-exact-label"&&!!item.entityId;
+   const exactWikipedia=host==="ja.wikipedia.org"&&exactTitle&&url.pathname.includes("/wiki/");
+   candidates.push({date,host,item,structuredExact,exactWikipedia,exactTitle});
+  }
+  /* 厳密一致した人物エンティティの構造化生年月日、または人物名と記事タイトルが一致する記事からは直接回答する。 */
+  const direct=candidates.filter(x=>x.structuredExact||x.exactWikipedia);
+  const directDates=[...new Set(direct.map(x=>x.date))];
+  if(directDates.length===1)return request.subject+"の生年月日は"+directDates[0]+"です。";
+  if(directDates.length>1)return "";
+  const evidence=new Map();
+  for(const x of candidates){
+   if(x.host==="wikipedia.org"||x.host.endsWith(".wikipedia.org")||x.host==="wikidata.org"||x.host.endsWith(".wikidata.org"))continue;
+   if(!evidence.has(x.date))evidence.set(x.date,new Set());
+   evidence.get(x.date).add(x.host);
   }
   const agreed=[...evidence.entries()].filter(([,hosts])=>hosts.size>=2);
   if(agreed.length===1)return request.subject+"の生年月日は"+agreed[0][0]+"です。";
-  /* 独立した2情報源が一致しなければ断定しない。 */
   return "";
  }
  if(request.fact==="age"){
-  const dates=new Set(matching.map(x=>extractBirthDateFact(x.summary||"")).filter(Boolean));
+  const dates=new Set(matching.map(x=>String(x.birthDate||"").trim()||extractBirthDateFact(x.summary||"")).filter(Boolean));
   if(dates.size!==1)return "";
   const m=[...dates][0].match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
   if(!m)return "";
