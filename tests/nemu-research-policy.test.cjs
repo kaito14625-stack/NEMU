@@ -1,0 +1,27 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const html = fs.readFileSync(path.join(__dirname, "..", "test346.html"), "utf8");
+
+test("時事結果の回答資料は公開日時付きニュース検索に限定する", () => {
+  const news = html.slice(html.indexOf("async function googleNewsResearchSearch"), html.indexOf("async function wikiSearch"));
+  const research = html.slice(html.indexOf("async function researchUncached"), html.indexOf("function research(query)"));
+  assert.match(news, /Date\.parse\(item\.publishedAt\|\|""\)/);
+  assert.match(news, /age<=365\*86400000/);
+  assert.match(research, /if\(liveNewsRequested\)/);
+  assert.match(research, /if\(!liveNewsItems\.length\)/);
+  assert.match(research, /informationType:"current-result"/);
+  assert.match(research, /Wikipedia\/Wikidataの一般説明で検索失敗を埋め合わせない/);
+});
+
+test("時事検索に失敗した場合は百科事典や古いキャッシュで最新結果を補完しない", () => {
+  const research = html.slice(html.indexOf("async function researchUncached"), html.indexOf("function research(query)"));
+  const guard = research.indexOf("if(liveNewsRequested){");
+  const failureGuard = research.indexOf("if(!liveNewsItems.length)", guard);
+  const staleFallback = research.indexOf("researchStaleCacheFallback(cached)", guard);
+  assert.ok(guard >= 0);
+  assert.ok(failureGuard > guard);
+  assert.ok(staleFallback < 0 || staleFallback > failureGuard);
+});
