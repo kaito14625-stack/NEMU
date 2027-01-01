@@ -43,7 +43,7 @@ test("依頼された文章変換や計算を事実検索と混同しない",()=
 });
 
 
-test("質問の要求形式に応じて回答形態を分類する",()=>{
+test("列挙表現の件数を日本語の助数詞と動詞から抽出する",()=>{\n assert.equal(api.analyze("日本の観光地を挙げて").requestedItemCount,3);\n assert.equal(api.analyze("日本の観光地を5つ紹介して").requestedItemCount,5);\n assert.equal(api.analyze("歴史上の人物を三人紹介して").requestedItemCount,3);\n});\n\ntest("質問の要求形式に応じて回答形態を分類する",()=>{
  assert.equal(api.analyze("友近由紀子の生年月日は？").answerShape,"direct-fact");
  assert.equal(api.analyze("日本の観光地を5つ挙げて").answerShape,"list");
  assert.equal(api.analyze("AとBの違いを比較して").answerShape,"comparison");
