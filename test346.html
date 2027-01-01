@@ -18,7 +18,7 @@
 <link rel="manifest" href="./test346.webmanifest?v=2">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- NEMU PAGES refresh trigger: 2026-12-22T14:15:00+09:00 -->
-<title>NEMU TEST · 3.1114</title>
+<title>NEMU TEST · 3.1115</title>
 <script src="./nemu-question-understanding.js?v=1.1.7"></script>
 
 <style>
@@ -865,7 +865,7 @@ header,footer,.memory-label,.llm-status,.ai-health-strip,
  <input type="file" id="importFile" accept=".json,application/json" hidden>
 </main>
 
-<footer>NEMU TEST · 3.1114</footer>
+<footer>NEMU TEST · 3.1115</footer>
 
 <section class="panel" id="memoryPanel">
  <div class="panel-card">
@@ -1526,7 +1526,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1114";
+const VERSION="3.1115";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -2256,14 +2256,16 @@ function getLoadProgressEta(progress,now=Date.now()){
 
 function setThinking(on){
  thinking=!!on;
- const status=$("searchStatus"),send=$("sendButton");
+ const status=$("searchStatus"),send=$("sendButton"),chat=document.querySelector(".chat"),messages=$("messages");
+ if(chat)chat.setAttribute("aria-busy",thinking?"true":"false");
+ if(messages)messages.setAttribute("aria-busy",thinking?"true":"false");
  if(send){
-  if(thinking){send.dataset.thinking="true";send.setAttribute("aria-label","NEMUが考え中です");send.title="考え中…";}
-  else{delete send.dataset.thinking;send.setAttribute("aria-label","送信");send.title="送信";}
+  if(thinking){send.dataset.thinking="true";send.setAttribute("aria-label","NEMUが考え中です");send.title="考え中…";send.disabled=false;}
+  else{delete send.dataset.thinking;send.setAttribute("aria-label","送信");send.title="送信";send.disabled=false;}
  }
  if(thinking){
   setMood("thinking");
-  if(status){status.dataset.state="thinking";status.textContent="考え中…";}
+  if(status){status.dataset.state="thinking";status.textContent="NEMUが考えています…";}
  }else{
   if(status){delete status.dataset.state;status.textContent="";}
   if(!speaking&&!listening)setMood("idle");
@@ -5277,17 +5279,26 @@ async function sendMessage(){
  if(text===lastSubmittedText&&now-lastSubmittedAt<1800)return;
 
  sending=true;
+ /* 思考表示を最優先で開始。履歴保存や検索分類の前にUI状態を確定する。 */
+ setThinking(true);
  updateAIHealthStrip();
- safeWrite(PENDING_TURN_KEY,{text,startedAt:date(),id:uid(),state:"processing"});
  lastSubmittedText=text;
  lastSubmittedAt=now;
 
  let assistantCommitted=false;
  let conversationStage="初期化";
- let casualConversation=isCasualConversation(text,[]);
- let requiresExternalResearch=classifyIntent(text).research;
+ let casualConversation=false;
+ let requiresExternalResearch=false;
 
  try{
+  safeWrite(PENDING_TURN_KEY,{text,startedAt:date(),id:uid(),state:"processing"});
+  /* Safariに描画機会を渡してから重い同期処理・検索へ進む。 */
+  await new Promise(resolve=>{
+   if(typeof requestAnimationFrame==="function")requestAnimationFrame(()=>resolve());
+   else setTimeout(resolve,16);
+  });
+  casualConversation=isCasualConversation(text,[]);
+  requiresExternalResearch=classifyIntent(text).research;
   input.value="";
   resizeChatInput();
   pauseSelfLearning();
@@ -5296,9 +5307,8 @@ async function sendMessage(){
   history.push({role:"user",text,date:date()});
   history=history.slice(-240);
   Core.persist();
-  setThinking(true);
 
-    let reply="";
+  let reply="";
   let sources=[];
   let localKnowledge=[];
   conversationStage="質問の分類";
