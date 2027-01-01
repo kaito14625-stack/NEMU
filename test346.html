@@ -3500,12 +3500,17 @@ async function researchUncached(query){
     const personSources=[];
     if(wikiPage.status==="fulfilled")personSources.push({...wikiPage.value,relevance:1,verification:"exact-page-title",informationType:"person-reference"});
     if(wikidataItems.status==="fulfilled")personSources.push(...wikidataItems.value);
+    /* WikipediaとWikidataは相互依存し得るため、独立した2情報源として数えない。
+       一致する一次・独立資料を取得できない場合、人物質問を一般検索へ流さず保留する。 */
     const answer=buildQuestionFocusedFactReply(query,personSources);
     if(answer){
      researchResultCache.set(cacheKey,{at:Date.now(),items:personSources});
-     $("searchStatus").textContent="人物名の完全一致と構造化人物データを照合しました。";
+     $("searchStatus").textContent="人物名と生年月日の一致を確認しました。";
      return personSources;
     }
+    $("searchStatus").textContent="人物名は特定しましたが、生年月日を独立した資料で照合できませんでした。";
+    return [];
+
    }catch(e){console.warn("Exact person article lookup failed",e);}
   }
   /* Wikipedia検索とWikidataのエンティティ検索を並列化。
@@ -4675,15 +4680,16 @@ function formatResearchEvidenceFallback(query,items){
  for(const item of usable){
   const title=String(item.title||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
   const summary=String(item.summary||"").replace(/<[^>]*>/g," ").replace(/&(?:nbsp|amp|quot|#39);/g," ").replace(/\s+/g," ").trim();
-  const combined=(title+"。"+summary).replace(/([。！？])\s*/g,"$1\n");
+  const combined=(summary||title).replace(/([。！？])\s*/g,"$1\n");
   for(const raw of combined.split(/\n/)){
    const sentence=raw.trim().replace(/^[・\-|：:\s]+/,"");
    if(sentence.length<12||sentence.length>220)continue;
    if(/^(関連記事|続きを読む|広告|提供|出典|この記事|ニュース|写真)/.test(sentence))continue;
    let score=0;
    for(const term of terms)if(sentence.toLowerCase().includes(term))score+=3;
+   if(/(?:年間大賞|大賞|受賞者|生年月日|誕生日|年齢|結果).{0,18}(?:は|が|:|：)/.test(sentence))score+=8;
    if(/大賞|受賞|発表|決定|年齢|生年月日|結果|公式/.test(sentence))score+=2;
-   if(title&&sentence===title)score+=1;
+   if(title&&sentence===title)score-=5;
    candidates.push({sentence,score,publishedAt:String(item.publishedAt||""),source:String(item.source||""),host:(()=>{try{return new URL(item.source).hostname}catch(e){return ""}})()});
   }
  }
