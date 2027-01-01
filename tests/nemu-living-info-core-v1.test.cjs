@@ -80,7 +80,7 @@ assert.equal(info.filterByRegion(regionalItems,"大阪市")[0].title,"大阪の�
 assert.equal(info.filterByRegion(regionalItems,"").length,0);
 
 const html = fs.readFileSync("test346.html", "utf8");
-assert.ok(html.includes("NEMU TEST · 3.1122"), "TEST app version should be current");
+assert.ok(html.includes("NEMU TEST · 3.1123"), "TEST app version should be current");
 assert.ok(html.includes('wikiSearchLanguage(term,"en")'), "general research should include an English encyclopedia fallback");
 assert.ok(html.includes('wikiSummaryLanguage(x.title,"en")'), "English encyclopedia candidates should be resolved to article summaries");
 assert.ok(html.includes("englishWikiBatches"), "general research should merge English encyclopedia evidence");
@@ -454,8 +454,8 @@ assert.ok(html.includes("【かんたん確認②】"), "news instructions shoul
 assert.ok(html.includes("記事のタイトルが表示されたら成功"), "news success condition should be explicit");
 const testVersion = html.match(/const VERSION="([^"]+)"/)?.[1];
 assert.ok(testVersion, "NEMU TEST version constant should exist");
-assert.ok(html.includes("<title>NEMU TEST · 3.1122</title>"), "NEMU TEST title should match release");
-assert.ok(html.includes("<footer>NEMU TEST · 3.1122</footer>"), "NEMU TEST footer should match release");
+assert.ok(html.includes("<title>NEMU TEST · 3.1123</title>"), "NEMU TEST title should match release");
+assert.ok(html.includes("<footer>NEMU TEST · 3.1123</footer>"), "NEMU TEST footer should match release");
 
 
 // Administrative-area weather resolution must be integrated into the chat weather path.
@@ -672,3 +672,9 @@ assert.ok(sendMessageSource.includes('addMessage(fallback,"bot",sources,null,tex
 assert.ok(html.includes("function snapshotResearchSources(items){"),"research source snapshots must be retained with chat history");
 assert.ok(sendMessageSource.includes("sources:snapshotResearchSources(sources)"),"successful research replies must persist their source links in history");
 assert.ok(sendMessageSource.includes("sources:snapshotResearchSources(sources)"),"failed research replies must persist their source links in history");
+
+// Regression: normal successful replies must persist source snapshots, not only render them transiently.
+const normalReplyHistoryPushes=[...sendMessageSource.matchAll(/history\.push\(\{role:"bot",text:reply,prompt:text,date:date\(\),sources:snapshotResearchSources\(sources\)\}\)/g)];
+assert.equal(normalReplyHistoryPushes.length,1,"normal reply history must persist the exact source snapshot");
+assert.ok(sendMessageSource.includes("const evidenceAgreement=analyzeResearchEvidenceAgreement(sources)"),"answer generation must inspect cross-source date and quantity conflicts");
+assert.ok(sendMessageSource.includes("【複数資料の不一致検出】"),"detected evidence conflicts must be surfaced to the answer model");
