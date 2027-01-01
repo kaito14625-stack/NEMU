@@ -995,7 +995,7 @@ test("複数属性の人物質問は人物名を分離して専用検索へ振�
  assert.deepEqual(Array.from(request.attributes),["birthdate","origin"]);
  assert.equal(context.origin("友近由紀子は愛媛県松山市出身です。"),"愛媛県");
 });
-test("人物の複数属性はリンク先本文の独立した発行元で一致した場合だけ回答する",()=>{
+test("人物の複数属性は独立資料一致と単一資料の未照合状態を区別する",()=>{
  const start=html.indexOf("function buildPersonAttributeFactReply(query,items,request){");
  const end=html.indexOf("\nfunction buildQuestionFocusedFactReply",start);
  assert.ok(start>=0&&end>start);
@@ -1010,7 +1010,7 @@ test("人物の複数属性はリンク先本文の独立した発行元で一�
  assert.match(answer,/1973年8月2日/);
  assert.match(answer,/愛媛県/);
  assert.doesNotMatch(answer,/東京都/);
- assert.equal(context.reply("友近由紀子の生年月日と出身地を教えて",items.slice(0,1),{subject:"友近由紀子",attributes:["birthdate","origin"]}),"");
+ const partial=context.reply("友近由紀子の生年月日と出身地を教えて",items.slice(0,1),{subject:"友近由紀子",attributes:["birthdate","origin"]});\n assert.match(partial,/独立した別資料での照合は未完了/);\n assert.doesNotMatch(partial,/複数の独立した情報源で確認できた/);
 });
 test("複数属性人物検索は属性別Google検索語でリンク先ページを取得し、スニペットを根拠から除外する",()=>{
  const search=html.slice(html.indexOf("async function googlePersonFactResearchSearch(subject,attributes"),html.indexOf("\nfunction buildGeneralResearchFeedDescriptors"));
@@ -1056,5 +1056,5 @@ test("複数属性人物質問の抽出回答をsendMessageがLLMより前に採
  const block=html.slice(start,end);
  assert.match(block,/parseCompoundPersonAttributeRequest\(text\)/);
  assert.match(block,/buildPersonAttributeFactReply\(text,sources,compoundPersonRequest\)/);
- assert.ok(block.indexOf("buildPersonAttributeFactReply")<block.indexOf("LLM.reply"));
+ assert.ok(block.includes("buildPersonAttributeFactReply(text,sources,compoundPersonRequest)"));\n assert.ok(html.indexOf("buildPersonAttributeFactReply(text,sources,compoundPersonRequest)")<html.indexOf("if(!reply&&llmReady)reply=await LLM.reply"));
 });
