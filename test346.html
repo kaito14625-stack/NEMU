@@ -3925,7 +3925,7 @@ async function researchUncached(query){
 
   /* 人物属性質問は質問文全体で検索せず、対象人物名を取り出して完全一致に近い記事を取得する。 */
   const focusedFact=parseQuestionFactRequest(query);
-  const personAttributeRequest=focusedFact?{subject:personAttributeRequest.subject,attributes:[focusedFact.fact]}:compoundPersonRequest;
+  const personAttributeRequest=focusedFact?{subject:focusedFact.subject,attributes:[focusedFact.fact]}:compoundPersonRequest;
   if(personAttributeRequest){
    try{
     $("searchStatus").textContent="人物情報を複数の公開情報源から並列検索しています…";
@@ -3967,7 +3967,7 @@ async function researchUncached(query){
     }
     if(personSources.length){
      researchResultCache.set(cacheKey,{at:Date.now(),items:personSources});
-     $("searchStatus").textContent="人物に関する検索結果を取得しました。生年月日の一致は未確認です。";
+     $("searchStatus").textContent="人物に関する検索結果を取得しました。要求された属性の一致は未確認です。";
      return personSources;
     }
     $("searchStatus").textContent="複数の公開情報源から人物情報を取得できませんでした。";
