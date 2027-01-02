@@ -185,6 +185,34 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
         return reply.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Merge completed Home Screen voice turns into the visible in-app Web NEMU
+    /// history when that page is available. The Safari browser remains a separate
+    /// WebKit data store and is deliberately not represented as synchronized.
+    func syncNativeVoiceHistoryToVisibleWebView() async {
+        guard pageReady, let view = webView,
+              let snapshot = NEMUVoiceMemoryStore.shared.bridgePayload() else { return }
+        do {
+            _ = try await view.callAsyncJavaScript(
+                """
+                const api = window.NEMU_SHARED_WEB_BRAIN;
+                if (!api || typeof api.syncNativeContext !== "function" ||
+                    typeof api.diagnostics !== "function") {
+                    throw new Error("Web NEMU history bridge is not ready.");
+                }
+                if (api.diagnostics().generationInProgress) {
+                    return { deferred: true };
+                }
+                return api.syncNativeContext(snapshot);
+                """,
+                arguments: ["snapshot": snapshot],
+                in: nil,
+                contentWorld: .page
+            )
+        } catch {
+            NSLog("NEMU TEST native voice history sync failed: %@", error.localizedDescription)
+        }
+    }
+
     /// The widget's deep link opens the TEST conversation page.
     /// Voice capture is started separately by AudioRecordingIntent without presenting this UI.
     func handle(url: URL) {
@@ -281,6 +309,9 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
                 }
                 self.pageReady = true
                 self.loadError = nil
+                Task { @MainActor [weak self] in
+                    await self?.syncNativeVoiceHistoryToVisibleWebView()
+                }
             }
         }
     }
