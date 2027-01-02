@@ -63,10 +63,30 @@ struct NEMUWebBrainContractChecks {
             print("PASS: rejects oversized transcripts")
         }
 
+        do {
+            _ = try NEMUURLSessionWebBrainTransport(
+                endpoint: URL(string: "http://example.invalid/voice-turn")!,
+                tokenProvider: { "test-token" }
+            )
+            fatalError("Insecure HTTP endpoints must be rejected.")
+        } catch NEMUWebBrainHTTPError.invalidEndpoint {
+            print("PASS: rejects non-HTTPS endpoints")
+        }
+
+        do {
+            _ = try NEMUURLSessionWebBrainTransport(
+                endpoint: URL(string: "https://user:password@example.invalid/voice-turn")!,
+                tokenProvider: { "test-token" }
+            )
+            fatalError("Endpoints containing embedded credentials must be rejected.")
+        } catch NEMUWebBrainHTTPError.invalidEndpoint {
+            print("PASS: rejects embedded endpoint credentials")
+        }
+
         let encoded = try JSONEncoder().encode(request)
         let decoded = try JSONDecoder().decode(NEMUWebBrainTurnRequest.self, from: encoded)
         precondition(decoded == request)
         print("PASS: request JSON round-trip")
-        print("NEMU shared Web brain contract: 6 checks passed.")
+        print("NEMU shared Web brain contract: 8 checks passed.")
     }
 }
