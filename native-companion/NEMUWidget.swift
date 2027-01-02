@@ -285,13 +285,20 @@ struct NEMUVoiceLiveActivityWidget: Widget {
                     Text("NEMU 音声セッション").font(.headline)
                     Spacer()
                     Text(NEMUWidgetPresenceState.displayLabel(forPhase: context.state.phase))
-                        .font(.caption)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
                 }
                 Text(context.state.message)
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .background(Color.white.opacity(0.13), in: RoundedRectangle(cornerRadius: 10))
                     .contentTransition(.opacity)
-                Text("音声認識は端末内を優先し、非対応時はAppleの音声認識サービスを使用します。回答はWeb版NEMUが行います。")
-                    .font(.caption2).foregroundStyle(.secondary)
+                Text("端末内認識を優先。非対応時のみAppleの音声認識を使用します。回答はWeb版NEMUが行います。")
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.92))
                 Button(intent: NEMUStopVoiceRecordingIntent()) {
                     Label("会話を停止", systemImage: "stop.fill")
                         .frame(maxWidth: .infinity)
@@ -308,10 +315,11 @@ struct NEMUVoiceLiveActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("NEMU " + NEMUWidgetPresenceState.displayLabel(forPhase: context.state.phase))
-                            .font(.caption)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
                         if context.state.phase == "speaking" {
                             Label("話しています", systemImage: "waveform")
-                                .font(.caption2)
+                                .font(.caption2.weight(.semibold))
                                 .foregroundStyle(.cyan)
                         }
                     }
