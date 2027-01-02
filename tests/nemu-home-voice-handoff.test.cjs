@@ -285,6 +285,11 @@ checks.push(
     /answerEngine:\s*"web-nemu-shared"/.test(web) &&
     /history\.slice\(historyStart\)\.reverse\(\)\.find/.test(web) &&
     /reply:\s*committed\.text\.trim\(\)/.test(web)],
+  ["voice handoff confirms both user and assistant turns survive Web NEMU storage readback",
+    /if\(!Core\.persist\(\)\)throw new Error/.test(web) &&
+    /persistedHistory=safeRead\(KEY\.history,\[\]\)/.test(web) &&
+    /persistedUser/.test(web) && /persistedReply/.test(web) &&
+    /historyPersisted:true/.test(web)],
   ["iOS 26 headless runtime uses WebPage without presenting a WKWebView",
     /final class NEMUHeadlessWebPageRuntime/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /private let page: WebPage/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
