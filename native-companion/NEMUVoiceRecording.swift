@@ -319,10 +319,9 @@ final class NEMUVoiceCaptureService {
         // amplitude remains below the VAD threshold. Trust recognized words and
         // prevent the no-speech timer from discarding a valid utterance.
         voiceActivityDetector.confirmSpeechDetected()
-        // A single leading kana (for example, "お") is a normal interim hypothesis,
-        // not a usable transcript. Keep it internal for VAD, but do not present it as
-        // if it were the complete recognition result.
-        guard normalized.count >= 2 else { return }
+        // Every partial hypothesis is explicitly labelled as provisional.
+        // Showing even a one-character result makes it clear that this is not the
+        // final transcript; the final callback below publishes a separate confirmed value.
         let now = Date.now
         guard now.timeIntervalSince(lastPartialPublishedAt) >= 1.2 else { return }
         lastPartialPublishedAt = now
