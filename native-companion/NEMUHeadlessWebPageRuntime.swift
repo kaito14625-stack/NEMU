@@ -63,7 +63,7 @@ final class NEMUHeadlessWebPageRuntime {
     private func loadIfNeeded(pageURL: URL) async throws {
         guard !isLoaded else { return }
 
-        var request = URLRequest(
+        let request = URLRequest(
             url: pageURL,
             cachePolicy: .reloadIgnoringLocalCacheData,
             timeoutInterval: 30
