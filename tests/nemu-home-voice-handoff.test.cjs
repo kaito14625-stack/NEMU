@@ -167,7 +167,7 @@ const checks = [
     /NEMUWebBrainTurnResponse\.requiredAnswerEngine/.test(host) &&
     /NEMUWebBrainTurnResponse\.maximumReplyCharacters/.test(host)],
   ["native voice memory and prior turns are hydrated into the existing Web NEMU page before generation",
-    /syncNativeContext\(nativeContext\)/.test(host) &&
+    /syncNativeContext\(contextForRestore\)/.test(host) &&
     /NEMUVoiceMemoryStore\.shared\.bridgePayload\(\)/.test(host) &&
     /func bridgePayload\(\) -> \[String: Any\]\?/.test(memory) &&
     /syncNativeContext\(snapshot\)/.test(web) &&
@@ -207,7 +207,7 @@ const checks = [
     /static let requiredAnswerEngine = "web-nemu-shared"/.test(read("native-companion/NEMUVoiceTransport.swift")) &&
     /guard answerEngine == Self\.requiredAnswerEngine/.test(read("native-companion/NEMUVoiceTransport.swift"))],
   ["native and WebView conversation context is restored into the shared Web NEMU history before generation",
-    /syncNativeContext\(nativeContext\)/.test(host) &&
+    /syncNativeContext\(contextForRestore\)/.test(host) &&
     /syncNativeContext\(snapshot\)/.test(web) &&
     /nativeRecentTurns/.test(web) &&
     /recentTurns/.test(memory)],
