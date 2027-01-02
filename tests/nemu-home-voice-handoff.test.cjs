@@ -26,6 +26,15 @@ const checks = [
     /return \{ \.\.\.turn, memorySync \}/.test(headless) &&
     /会話履歴同期：\\\(mergedTurns\)件/.test(host)],
 
+  ["headless voice failures report the exact generation stage, WebGPU readiness, and 1.7B model state",
+    /catch \(error\) \{[\\s\\S]{0,220}const latest = api\.diagnostics\(\)/.test(headless) &&
+    /window\.NEMU_NATIVE_VOICE_STAGE/.test(headless) &&
+    /latest\.webGPUAvailable \? "利用可能" : "利用不可"/.test(headless) &&
+    /latest\.modelReady/.test(headless) &&
+    /latest\.modelLoading/.test(headless) &&
+    /latest\.modelError/.test(headless) &&
+    /診断：段階=/.test(headless)],
+
   ["Home Screen widget starts the native recording intent",
     /Button\(intent:\s*NEMUStartVoiceRecordingIntent\(\)\)/.test(widget)],
   ["recording intent runs without opening the NEMU app UI",
