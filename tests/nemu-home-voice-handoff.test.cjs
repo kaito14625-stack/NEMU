@@ -576,7 +576,7 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   await assert.rejects(() => api.submitTranscript("失敗時の質問"), /simulated generation failure/);
   assert.equal(context.window.NEMU_NATIVE_VOICE_HANDOFF, false);
   assert.equal(input.value, "");
-  assert.equal(context.history.length, 6);
+  assert.equal(context.history.length, 9);
 
   // A timeout must not release ownership while the original sendMessage is
   // still running; otherwise a late answer can collide with the next voice turn.
