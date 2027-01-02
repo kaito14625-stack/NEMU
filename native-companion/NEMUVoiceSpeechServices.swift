@@ -238,6 +238,9 @@ final class NEMUVoiceConversationPipeline: NSObject {
     private var speechContinuation: CheckedContinuation<Void, Never>?
     private var speechTimeoutTask: Task<Void, Never>?
     private var generationTask: Task<String, Error>?
+    private var generationContinuation: CheckedContinuation<String, Error>?
+    private var generationTimeoutTask: Task<Void, Never>?
+    private var generationRequestID: UUID?
     private(set) var lastTranscript: String?
     private(set) var lastError: String?
     private(set) var isSessionCancelled = false
@@ -271,7 +274,11 @@ final class NEMUVoiceConversationPipeline: NSObject {
         // Cancel an in-flight shared Web NEMU generation immediately when the user stops
         // or iOS interrupts the session; do not leave answer-generation work running in background.
         generationTask?.cancel()
-        generationTask = nil
+        if let requestID = generationRequestID {
+            completeGeneration(.failure(CancellationError()), requestID: requestID)
+        } else {
+            generationTask = nil
+        }
         turnState.stop()
         stopSpeaking()
     }
@@ -296,12 +303,9 @@ final class NEMUVoiceConversationPipeline: NSObject {
             // Keep a cancellable handle while the shared Web NEMU engine is generating.
             // A Live Activity stop or audio interruption must not allow a late reply
             // to start speaking after the user has ended the session.
-            let generation = Task { try await ai.generateReply(to: normalized) }
-            generationTask = generation
-            let reply = try await generation.value
+            let reply = try await generateReplyWithTimeout(to: normalized)
             guard sessionGeneration == expectedSession,
-                  !generation.isCancelled, !isSessionCancelled else { return }
-            generationTask = nil
+                  !isSessionCancelled else { return }
             guard !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw NEMUVoicePipelineError.emptyReply
             }
@@ -336,6 +340,55 @@ final class NEMUVoiceConversationPipeline: NSObject {
             turnState.fail()
             await NEMUVoiceCaptureService.shared.publishConversationPhase("error")
         }
+    }
+
+    /// Bound the Web NEMU handoff independently of JavaScript timers. A headless
+    /// WebPage can be background-throttled; the Live Activity must still receive
+    /// a terminal error instead of remaining on "thinking" indefinitely.
+    private func generateReplyWithTimeout(to transcript: String) async throws -> String {
+        let requestID = UUID()
+        let generation = Task { try await ai.generateReply(to: transcript) }
+        generationTask = generation
+
+        return try await withCheckedThrowingContinuation { continuation in
+            generationRequestID = requestID
+            generationContinuation = continuation
+
+            Task { @MainActor [weak self] in
+                do {
+                    let reply = try await generation.value
+                    self?.completeGeneration(.success(reply), requestID: requestID)
+                } catch {
+                    self?.completeGeneration(.failure(error), requestID: requestID)
+                }
+            }
+
+            generationTimeoutTask = Task { @MainActor [weak self] in
+                do {
+                    try await Task.sleep(for: .seconds(135))
+                } catch {
+                    return
+                }
+                guard let self, self.generationRequestID == requestID else { return }
+                self.generationTask?.cancel()
+                self.completeGeneration(
+                    .failure(NEMUVoicePipelineError.generationTimedOut),
+                    requestID: requestID
+                )
+            }
+        }
+    }
+
+    /// Exactly one of the model result, cancellation, or deadline may resume a turn.
+    private func completeGeneration(_ result: Result<String, Error>, requestID: UUID) {
+        guard generationRequestID == requestID,
+              let continuation = generationContinuation else { return }
+        generationRequestID = nil
+        generationContinuation = nil
+        generationTimeoutTask?.cancel()
+        generationTimeoutTask = nil
+        generationTask = nil
+        continuation.resume(with: result)
     }
 
     func recordRecognitionFailure(_ message: String) {
@@ -404,6 +457,7 @@ extension NEMUVoiceConversationPipeline: @preconcurrency AVSpeechSynthesizerDele
 enum NEMUVoicePipelineError: LocalizedError {
     case emptyReply
     case japaneseVoiceUnavailable
+    case generationTimedOut
 
     var errorDescription: String? {
         switch self {
@@ -411,6 +465,8 @@ enum NEMUVoicePipelineError: LocalizedError {
             return "AIから空の返答が返されました。"
         case .japaneseVoiceUnavailable:
             return "日本語音声が端末で利用できないため、読み上げを開始できません。"
+        case .generationTimedOut:
+            return "Web版NEMUの回答生成が135秒以内に完了しませんでした。もう一度お試しください。"
         }
     }
 }
