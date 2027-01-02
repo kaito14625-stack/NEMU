@@ -62,6 +62,11 @@ const checks = [
   ["partial Japanese recognition is published visibly while the microphone is listening",
     /publish\(phase:\s*"listening",\s*message:\s*"途中認識（未確定）："\s*\+\s*String\(normalized\.prefix\(120\)\)\)/.test(recording) &&
     /entry\.state == "user" && entry\.message\.hasPrefix\("途中認識（未確定）："\)/.test(widget)],
+  ["Apple Speech failures retain a diagnostic domain and numeric error code without logging audio",
+    /let nsError = error as NSError/.test(speech) &&
+    /nsError\.domain/.test(speech) &&
+    /String\(nsError\.code\)/.test(speech) &&
+    /NEMU TEST voice recognition failure: %\@/.test(speech)],
   ["speech failure diagnostics identify whether Apple used on-device or server Japanese recognition",
     /recognitionModeDescription = "Apple日本語音声認識"/.test(speech) &&
     /端末内日本語音声認識/.test(speech) &&
