@@ -373,7 +373,9 @@ final class NEMUVoiceConversationPipeline: NSObject {
             // If the app's visible TEST WebView exists, mirror the committed native
             // turn into its actual chat history. A later app launch also hydrates it
             // from the same local snapshot in NEMUCompanionHost.webView(didFinish:).
+            #if !NEMU_WIDGET_EXTENSION
             await NEMUCompanionHost.shared.syncNativeVoiceHistoryToVisibleWebView()
+            #endif
             guard let japaneseVoice = AVSpeechSynthesisVoice(language: "ja-JP") else {
                 throw NEMUVoicePipelineError.japaneseVoiceUnavailable
             }
