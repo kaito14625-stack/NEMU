@@ -53,7 +53,27 @@ final class NEMUHeadlessWebPageRuntime {
             const memorySync = nativeContext && nativeContext !== null
                 ? api.syncNativeContext(nativeContext)
                 : { mergedTurns: 0, mergedWebTurns: 0, mergedNativeTurns: 0 };
-            const turn = await api.submitTranscript(transcript);
+            let turn;
+            try {
+                turn = await api.submitTranscript(transcript);
+            } catch (error) {
+                const latest = api.diagnostics();
+                const stage = String(window.NEMU_NATIVE_VOICE_STAGE || latest.generationStage || "不明");
+                const gpu = latest.webGPUAvailable ? "利用可能" : "利用不可";
+                const model = latest.modelReady
+                    ? "読み込み済み"
+                    : (latest.modelLoading ? "読み込み中" : "未読み込み");
+                const modelError = latest.modelError
+                    ? String(latest.modelError).slice(0, 240)
+                    : "なし";
+                throw new Error(
+                    String(error && error.message ? error.message : error) +
+                    "（診断：段階=" + stage +
+                    "、WebGPU=" + gpu +
+                    "、1.7B=" + model +
+                    "、モデルエラー=" + modelError + "）"
+                );
+            }
             return { ...turn, memorySync };
             """,
             arguments: [
