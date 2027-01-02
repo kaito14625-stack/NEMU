@@ -6160,6 +6160,17 @@ async function sendMessage(){
 window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
  version: 1,
  answerEngine: "web-nemu-shared",
+ diagnostics() {
+  return Object.freeze({
+   version:1,
+   answerEngine:"web-nemu-shared",
+   webGPUAvailable:!!navigator.gpu,
+   webLLMRuntimeVersion:WEBLLM_RUNTIME_VERSION,
+   modelID:MODEL_ID,
+   modelReady:!!llmReady&&!!engine,
+   modelLoading:!!llmLoading
+  });
+ },
  syncNativeContext(snapshot) {
   if(!snapshot||snapshot.schemaVersion!==1||!snapshot.profile)return {mergedTurns:0};
   const mergeList=(target,incoming,limit)=>{
