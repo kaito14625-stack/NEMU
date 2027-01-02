@@ -1623,7 +1623,7 @@ function calculateEngineeringFormula(id,values={}){
 <script>
 "use strict";
 
-const VERSION="3.1168";
+const VERSION="3.1169";
 /* 会話品質を優先して1.7Bを標準採用。iPhone向けの負荷対策は継続 */
 const MODEL_ID="Qwen3-1.7B-q4f16_1-MLC";
 const FALLBACK_MODEL_ID=MODEL_ID;
@@ -6266,6 +6266,10 @@ window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
   const mergedNativeTurns=mergeTurns(snapshot.nativeRecentTurns);
   history=history.slice(-240);
   Core.persist();
+  // Hydration changes the in-memory history after the page's initial render.
+  // Re-render only when new turns were merged; otherwise repeated native syncs
+  // would reset scroll position or interrupt a conversation already on screen.
+  if(mergedWebTurns+mergedNativeTurns>0&&typeof renderHistory==="function")renderHistory();
   const persistedHistory=safeRead(KEY.history,[]);
   const expectedTail=history[history.length-1];
   const persistedTail=Array.isArray(persistedHistory)?persistedHistory[persistedHistory.length-1]:null;
