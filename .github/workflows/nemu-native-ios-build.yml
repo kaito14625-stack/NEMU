@@ -15,11 +15,11 @@ permissions:
 
 jobs:
   build-ios-device:
-    # New TEST source commits supersede older iOS builds. Cancel stale queued or
-    # stalled builds so one runner setup cannot block every subsequent IPA build.
+    # Isolate each build run: a stale GitHub-hosted macOS runner allocation must
+    # not hold a shared concurrency lock and block the latest TEST IPA build.
     concurrency:
-      group: nemu-native-ios-build-job-${{ github.ref }}
-      cancel-in-progress: true
+      group: nemu-native-ios-build-job-${{ github.run_id }}
+      cancel-in-progress: false
     # Use the Intel macOS 26 pool already proven by the earlier successful Xcode 26.6 build.
     # The output remains an arm64 iPhoneOS app; host architecture does not change the target.
     runs-on: macos-26-intel
