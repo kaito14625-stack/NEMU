@@ -5959,7 +5959,7 @@ async function sendMessage(){
   const memoryReply=(diagnosticReply||directReply)?null:directMemoryCommand(text);
   const empathyReply=(diagnosticReply||directReply||memoryReply)?null:directEmpathyReply(text);
   /* 事実調査が必要な質問を生活コマンドの汎用応答で横取りしない。 */
-  const lifeReply=(decision.research||diagnosticReply||directReply||memoryReply||empathyReply)?null:await handleLifeCommand(text);
+  const lifeReply=(decision.research||diagnosticReply||directReply||memoryReply||empathyReply||isSimpleChat(text))?null:await handleLifeCommand(text);
   /* 専門計算は設計会話・調査・通常LLMより先に独立判定し、他エンジンに横取りさせない。 */
   const engineeringCalculation=(!contextShare&&!directReply&&!empathyReply&&!lifeReply)?tryAutoEngineeringCalculation(text):null;
   const designOSConversation=(!engineeringCalculation&&!decision.research&&!contextShare&&!diagnosticReply&&!directReply&&!memoryReply&&!empathyReply&&!lifeReply&&window.NEMU_DESIGN_CONVERSATION_3500)?window.NEMU_DESIGN_CONVERSATION_3500.handle(text):null;
