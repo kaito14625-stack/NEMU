@@ -46,6 +46,13 @@ final class NEMUJapaneseSpeechRecognizer {
         let audioRequest = SFSpeechAudioBufferRecognitionRequest()
         audioRequest.shouldReportPartialResults = true
         audioRequest.taskHint = .dictation
+        // Bias Japanese on-device recognition toward vocabulary used in NEMU conversations.
+        // This is a recognition hint only: it does not send audio or transcripts to a server.
+        audioRequest.contextualStrings = [
+            "NEMU", "ネム", "エレベーター", "エレベータ", "機械設計", "機械開発",
+            "フジテック", "シーブ", "ロープ", "巻上機", "軸受", "ベアリング",
+            "Qwen", "ウィジェット", "ホーム画面"
+        ]
         audioRequest.requiresOnDeviceRecognition = true
         request = audioRequest
         didFinish = false
