@@ -189,6 +189,9 @@ checks.push(
     /diagnostics\.answerEngine !== "web-nemu-shared"/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /diagnostics\.modelID !== "Qwen3-1\.7B-q4f16_1-MLC"/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /!diagnostics\.webGPUAvailable/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /await gpu\.requestAdapter\(\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /!adapter/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /WebGPUアダプターを取得できません/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /別の回答エンジンには切り替えません/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
   ["native handoff suppresses duplicate browser speech playback",
     /if\(window\.NEMU_NATIVE_VOICE_HANDOFF===true\)return false/.test(web)],

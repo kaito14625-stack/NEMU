@@ -39,8 +39,12 @@ final class NEMUHeadlessWebPageRuntime {
                 diagnostics.modelID !== "Qwen3-1.7B-q4f16_1-MLC") {
                 throw new Error("Web版NEMUの既定1.7Bモデル構成を確認できません。別の回答エンジンには切り替えません。");
             }
-            if (!diagnostics.webGPUAvailable) {
-                throw new Error("このWebPageではWebGPUが利用できません。Web版NEMUと同じ1.7B回答エンジンを起動できないため、音声回答を停止しました。");
+            const gpu = navigator.gpu;
+            const adapter = gpu && typeof gpu.requestAdapter === "function"
+                ? await gpu.requestAdapter()
+                : null;
+            if (!diagnostics.webGPUAvailable || !adapter) {
+                throw new Error("このWebPageではWebGPUアダプターを取得できません。Web版NEMUと同じ1.7B回答エンジンを起動できないため、音声回答を停止しました。");
             }
             if (nativeContext && nativeContext !== null) {
                 api.syncNativeContext(nativeContext);
