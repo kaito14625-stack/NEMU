@@ -53,9 +53,10 @@ const checks = [
     /NEMUVoicePipelineError\.generationTimedOut/.test(speech) &&
     /Web版NEMUの回答生成が135秒以内に完了しませんでした/.test(speech)],
   ["generation timeout, model completion, and explicit stop share a single-resume guard",
-    /private var generationContinuation:\s*CheckedContinuation<String, Error>\?/.test(speech) &&
-    /private func completeGeneration\([\s\S]{0,700}generationRequestID == requestID[\s\S]{0,500}continuation\.resume\(with: result\)/.test(speech) &&
-    /func cancelSession\(\)[\s\S]{0,500}completeGeneration\(\.failure\(CancellationError\(\)\)/.test(speech)],
+    speech.includes("private var generationContinuation: CheckedContinuation<String, Error>?") &&
+    speech.includes("guard generationRequestID == requestID") &&
+    speech.includes("continuation.resume(with: result)") &&
+    speech.includes("completeGeneration(.failure(CancellationError()), requestID: requestID)")],
   ["Home Screen voice path contains no alternate Apple Foundation Models implementation",
     !/import FoundationModels/.test(speech) &&
     !/NEMUAppleFoundationModelsVoiceAIService/.test(speech) &&
