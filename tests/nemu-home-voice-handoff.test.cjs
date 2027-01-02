@@ -20,10 +20,11 @@ const project = read("native-companion/project.yml");
 const detector = read("native-companion/NEMUVoiceActivityDetector.swift");
 
 const checks = [
-  ["headless Web NEMU reports the reply-received boundary before native speech preparation",
+  ["headless Web NEMU returns the answer and memory-sync diagnostics for native speech preparation",
     headless.includes("let result = try await page.callJavaScript(") &&
-    headless.includes("Web版NEMUから回答を受信しました。音声を準備しています…") &&
-    headless.includes("return result")],
+    /const memorySync = nativeContext && nativeContext !== null/.test(headless) &&
+    /return \{ \.\.\.turn, memorySync \}/.test(headless) &&
+    /会話履歴同期：\\\(mergedTurns\)件/.test(host)],
 
   ["Home Screen widget starts the native recording intent",
     /Button\(intent:\s*NEMUStartVoiceRecordingIntent\(\)\)/.test(widget)],
@@ -242,7 +243,8 @@ checks.push(
   ["headless WebPage forwards the transcript and native memory snapshot to the shared Web NEMU bridge",
     /arguments:\s*\[\s*"transcript": transcript,\s*"nativeContext": nativeContext\s*\]/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /api\.syncNativeContext\(nativeContext\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
-    /return await api\.submitTranscript\(transcript\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
+    /const turn = await api\.submitTranscript\(transcript\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /return \{ \.\.\.turn, memorySync \}/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
   ["native voice reports the exact number of restored Web and native conversation turns",
     /const memorySync = nativeContext && nativeContext !== null/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /return \{ \.\.\.turn, memorySync \}/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
