@@ -293,8 +293,7 @@ final class NEMUVoiceConversationPipeline: NSObject {
         if source.localizedCaseInsensitiveContains("permission") || source.contains("許可") {
             spokenDetail = "マイクまたは音声認識の許可がありません。iPhoneの設定でNEMUへのアクセスを許可してください。"
         } else if source.contains("音声が検出されませんでした") ||
-                    source.contains("文字に変換できません") ||
-                    source.contains("途中認識") {
+                    source.contains("文字に変換できません") {
             spokenDetail = "音声を聞き取れませんでした。少しゆっくり、マイクに近づいてお話しください。"
         } else if source.localizedCaseInsensitiveContains("WebGPU") ||
                     source.contains("1.7B") ||
