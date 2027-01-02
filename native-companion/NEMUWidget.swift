@@ -13,6 +13,8 @@ struct NEMUWidgetEntry: TimelineEntry {
     let state: String
     let message: String
     let updatedAt: Date
+    /// Static pose variation for WidgetKit snapshots; this is not a continuous animation.
+    let idlePose: Int
 }
 
 struct NEMUWidgetProvider: TimelineProvider {
@@ -28,13 +30,25 @@ struct NEMUWidgetProvider: TimelineProvider {
         let entry = loadEntry()
         var entries = [entry]
 
-        // Schedule a quiet-state snapshot at the five-minute expiry boundary.
-        // WidgetKit still controls delivery timing; this is a requested timeline, not a guarantee.
-        if entry.state != "idle" {
+        if entry.state == "idle" {
+            // Ask WidgetKit for occasional alternate breathing/leaning poses while idle.
+            // Delivery is system-scheduled and may be delayed; no continuous animation is promised.
+            for step in 1...2 {
+                let date = entry.date.addingTimeInterval(TimeInterval(step * 10 * 60))
+                entries.append(NEMUWidgetEntry(
+                    date: date, state: "idle", message: "", updatedAt: date,
+                    idlePose: (entry.idlePose + step) % 3
+                ))
+            }
+        } else {
+            // Return to an idle pose after a stale interaction. WidgetKit controls delivery.
             let expiry = entry.updatedAt.addingTimeInterval(5 * 60)
             if expiry > entry.date {
                 entries.append(
-                    NEMUWidgetEntry(date: expiry, state: "idle", message: "", updatedAt: expiry)
+                    NEMUWidgetEntry(
+                        date: expiry, state: "idle", message: "", updatedAt: expiry,
+                        idlePose: (entry.idlePose + 1) % 3
+                    )
                 )
             }
         }
@@ -54,7 +68,10 @@ struct NEMUWidgetProvider: TimelineProvider {
             .max { $0.content.state.updatedAt < $1.content.state.updatedAt }
 
         guard let currentActivity else {
-            return NEMUWidgetEntry(date: now, state: "idle", message: "", updatedAt: now)
+            let pose = Int(now.timeIntervalSince1970 / (10 * 60)) % 3
+            return NEMUWidgetEntry(
+                date: now, state: "idle", message: "", updatedAt: now, idlePose: pose
+            )
         }
 
         let state = currentActivity.content.state
@@ -63,7 +80,10 @@ struct NEMUWidgetProvider: TimelineProvider {
             updatedAt: state.updatedAt,
             now: now
         )
-        return NEMUWidgetEntry(date: now, state: widgetState, message: state.message, updatedAt: state.updatedAt)
+        return NEMUWidgetEntry(
+            date: now, state: widgetState, message: state.message, updatedAt: state.updatedAt,
+            idlePose: Int(now.timeIntervalSince1970 / (10 * 60)) % 3
+        )
     }
 }
 
@@ -88,6 +108,8 @@ struct NEMUHomeCompanionWidgetView: View {
         case "user": return 1.04
         case "thinking": return 0.97
         case "speaking": return 1.08
+        case "idle":
+            return [0.985, 1.015, 1.0][entry.idlePose % 3]
         default: return 1.0
         }
     }
@@ -97,8 +119,15 @@ struct NEMUHomeCompanionWidgetView: View {
         case "user": return -3
         case "thinking": return 2
         case "speaking": return -2
+        case "idle":
+            return [-1.5, 1.2, 0.0][entry.idlePose % 3]
         default: return 0
         }
+    }
+
+    private var mascotVerticalOffset: CGFloat {
+        guard entry.state == "idle" else { return 0 }
+        return [-2.0, 0.0, 2.0][entry.idlePose % 3]
     }
 
     private var activitySymbol: String {
@@ -123,6 +152,21 @@ struct NEMUHomeCompanionWidgetView: View {
                     // phase-specific pose and indicator whenever ActivityKit updates.
                     .scaleEffect(mascotScale)
                     .rotationEffect(.degrees(mascotTilt))
+                    .offset(y: mascotVerticalOffset)
+                    // A visible open-mouth pose while the native synthesizer is speaking.
+                    // WidgetKit renders snapshots, so this pose does not claim lip-sync animation.
+                    .overlay(alignment: .center) {
+                        if entry.state == "speaking" {
+                            Ellipse()
+                                .fill(Color(red: 0.20, green: 0.07, blue: 0.12))
+                                .frame(
+                                    width: family == .systemMedium ? 9 : 7,
+                                    height: family == .systemMedium ? 12 : 10
+                                )
+                                .offset(y: family == .systemMedium ? 22 : 18)
+                                .accessibilityLabel("NEMUが話している口元")
+                        }
+                    }
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: activitySymbol)
                             .font(.system(size: 17, weight: .bold))
