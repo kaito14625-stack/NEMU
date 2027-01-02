@@ -33,8 +33,8 @@ struct NEMUWidgetProvider: TimelineProvider {
         if entry.state == "idle" {
             // Ask WidgetKit for occasional alternate breathing/leaning poses while idle.
             // Delivery is system-scheduled and may be delayed; no continuous animation is promised.
-            for step in 1...2 {
-                let date = entry.date.addingTimeInterval(TimeInterval(step * 10 * 60))
+            for step in 1...3 {
+                let date = entry.date.addingTimeInterval(TimeInterval(step * 5 * 60))
                 entries.append(NEMUWidgetEntry(
                     date: date, state: "idle", message: "", updatedAt: date,
                     idlePose: (entry.idlePose + step) % 3
@@ -55,7 +55,7 @@ struct NEMUWidgetProvider: TimelineProvider {
 
         completion(Timeline(
             entries: entries,
-            policy: .after(entry.date.addingTimeInterval(30 * 60))
+            policy: .after(entry.date.addingTimeInterval(15 * 60))
         ))
     }
 
@@ -93,21 +93,21 @@ struct NEMUHomeCompanionWidgetView: View {
 
     private var stateLabel: String {
         switch entry.state {
-        case "user": return "お話を聞いているよ"
-        case "thinking": return "考え中…"
-        case "reply": return "お返事を考えたよ"
-        case "speaking": return "声を届けているよ"
-        case "error": return "もう一度試してね"
-        case "stopped": return "お話を停止したよ"
-        default: return "そばで待機中"
+        case "user": return "🎧 お話を聞いているよ"
+        case "thinking": return "💭 考え中…"
+        case "reply": return "✨ お返事ができたよ"
+        case "speaking": return "🔊 声を届けているよ"
+        case "error": return "⚠️ もう一度タップしてね"
+        case "stopped": return "⏸ お話を停止したよ"
+        default: return "🌙 そばで待機中"
         }
     }
 
     private var mascotScale: CGFloat {
         switch entry.state {
-        case "user": return 1.04
-        case "thinking": return 0.97
-        case "speaking": return 1.08
+        case "user": return 1.07
+        case "thinking": return 0.96
+        case "speaking": return 1.10
         case "idle":
             return [0.985, 1.015, 1.0][entry.idlePose % 3]
         default: return 1.0
@@ -116,9 +116,9 @@ struct NEMUHomeCompanionWidgetView: View {
 
     private var mascotTilt: Double {
         switch entry.state {
-        case "user": return -3
-        case "thinking": return 2
-        case "speaking": return -2
+        case "user": return -5
+        case "thinking": return 4
+        case "speaking": return -4
         case "idle":
             return [-1.5, 1.2, 0.0][entry.idlePose % 3]
         default: return 0
@@ -126,8 +126,14 @@ struct NEMUHomeCompanionWidgetView: View {
     }
 
     private var mascotVerticalOffset: CGFloat {
-        guard entry.state == "idle" else { return 0 }
-        return [-2.0, 0.0, 2.0][entry.idlePose % 3]
+        switch entry.state {
+        case "user": return -2
+        case "thinking": return 2
+        case "speaking": return -2
+        case "reply": return -1
+        case "idle": return [-3.0, 0.0, 3.0][entry.idlePose % 3]
+        default: return 0
+        }
     }
 
     private var activitySymbol: String {
@@ -185,15 +191,26 @@ struct NEMUHomeCompanionWidgetView: View {
                         .foregroundStyle(.white)
                     // Visible build identity lets the user confirm that the installed
                     // Home Screen widget came from the latest TEST source.
-                    Text("TEST BUILD • 2027.01.03 • VOICE-06")
+                    Text("NEMU TEST • VOICE-07")
                         .font(.system(size: 8, weight: .semibold, design: .monospaced))
                         .foregroundStyle(.cyan.opacity(0.95))
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
-                    Text(stateLabel)
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.9))
-                        .lineLimit(2)
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(entry.state == "error" ? Color.orange :
+                                  entry.state == "thinking" ? Color.yellow :
+                                  entry.state == "speaking" ? Color.cyan :
+                                  entry.state == "user" ? Color.green : Color.white.opacity(0.75))
+                            .frame(width: 6, height: 6)
+                        Text(stateLabel)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.96))
+                            .lineLimit(2)
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(.white.opacity(0.10), in: Capsule())
                     if entry.state == "speaking" {
                         HStack(alignment: .center, spacing: 3) {
                             ForEach([5.0, 10.0, 15.0, 9.0, 13.0], id: \.self) { height in
