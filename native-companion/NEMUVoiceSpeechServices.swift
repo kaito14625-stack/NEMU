@@ -1,6 +1,5 @@
 import AVFoundation
 import Foundation
-import FoundationModels
 import Speech
 
 /// Streams microphone PCM buffers into Apple's Japanese Speech recognizer.
@@ -184,49 +183,12 @@ protocol NEMUVoiceAIService: Sendable {
 
 enum NEMUVoiceAIError: LocalizedError {
     case unavailable(String)
-    case unsupportedOS
 
     var errorDescription: String? {
         switch self {
         case .unavailable(let reason):
-            return "端末内AIを利用できません: " + reason
-        case .unsupportedOS:
-            return "端末内AIにはiOS 26以降が必要です。"
+            return "NEMUの共通回答エンジンを利用できません: " + reason
         }
-    }
-}
-
-/// Uses Apple's system-managed on-device model. No transcript is sent to NEMU servers.
-@available(iOS 26.0, *)
-@MainActor
-final class NEMUAppleFoundationModelsVoiceAIService: NEMUVoiceAIService {
-    func generateReply(to JapaneseTranscript: String) async throws -> String {
-        let model = SystemLanguageModel.default
-        guard case .available = model.availability else {
-            throw NEMUVoiceAIError.unavailable("Apple Intelligenceのモデルが未準備、無効、またはこの端末で利用できません。設定とモデル準備状態を確認してください。")
-        }
-        guard model.supportsLocale(Locale(identifier: "ja-JP")) else {
-            throw NEMUVoiceAIError.unavailable("現在の端末内モデルは日本語に対応していません。")
-        }
-
-        // Create a fresh session for each turn. The bounded local memory snapshot
-        // already carries recent context; retaining a second growing transcript in
-        // LanguageModelSession would duplicate history and exhaust the context window.
-        let session = LanguageModelSession(instructions: NEMUVoiceIntentRouter.instructions(for: JapaneseTranscript))
-
-        let memoryContext = NEMUVoiceMemoryStore.shared.promptContext()
-        let prompt = memoryContext.map { $0 + "\n\n【今回の発言】\n" + JapaneseTranscript } ?? JapaneseTranscript
-        let response = try await session.respond(to: prompt)
-        let reply = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !reply.isEmpty else { throw NEMUVoicePipelineError.emptyReply }
-        return reply
-    }
-}
-
-/// Older OS versions fail explicitly rather than silently routing private speech elsewhere.
-struct NEMUUnconfiguredVoiceAIService: NEMUVoiceAIService {
-    func generateReply(to JapaneseTranscript: String) async throws -> String {
-        throw NEMUVoiceAIError.unsupportedOS
     }
 }
 
