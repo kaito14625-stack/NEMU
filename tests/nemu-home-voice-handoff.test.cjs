@@ -89,7 +89,7 @@ const checks = [
     /nsError\.code/.test(recording) &&
     /CannotInterruptOthers/.test(recording)],
   ["background voice error speech uses an explicitly mixable playback route",
-    /setCategory\\(\\.playback, mode: \\.spokenAudio, options: \\[\\.mixWithOthers, \\.duckOthers\\]\\)/.test(speech)],
+    /setCategory\(\.playback, mode: \.spokenAudio, options: \[\.mixWithOthers, \.duckOthers\]\)/.test(speech)],
   ["Apple Speech failures retain a diagnostic domain and numeric error code without logging audio",
     /let nsError = error as NSError/.test(speech) &&
     /nsError\.domain/.test(speech) &&
