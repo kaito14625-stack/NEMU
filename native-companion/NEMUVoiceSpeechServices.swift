@@ -295,12 +295,11 @@ final class NEMUVoiceConversationPipeline: NSObject {
             let partialEnd = source[partialStart...].firstIndex(of: "）") ?? source.endIndex
             let partial = String(source[partialStart..<partialEnd])
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            let cause = source
-                .replacingOccurrences(of: "（途中認識：\\(partial)）", with: "")
+            let cause = String(source[..<partialRange.lowerBound])
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             spokenDetail = partial.isEmpty
-                ? "音声認識の確定処理に失敗しました。原因は、\\(cause)。"
-                : "音声認識の確定処理に失敗しました。途中までの認識は「\\(partial)」です。原因は、\\(cause)。"
+                ? "音声認識の確定処理に失敗しました。原因は、" + cause + "。"
+                : "音声認識の確定処理に失敗しました。途中までの認識は「" + partial + "」です。原因は、" + cause + "。"
         } else if source.localizedCaseInsensitiveContains("permission") || source.contains("許可") {
             spokenDetail = "マイクまたは音声認識の許可がありません。iPhoneの設定でNEMUへのアクセスを許可してください。"
         } else if source.contains("音声が検出されませんでした") ||
