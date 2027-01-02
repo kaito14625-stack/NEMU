@@ -430,6 +430,9 @@ checks.push(
         successPath.indexOf("guard !transcript.isEmpty") < successPath.indexOf("await onFinalTranscriptHandler?(transcript)") &&
         successPath.indexOf("await onFinalTranscriptHandler?(transcript)") < successPath.indexOf("finished?()");
     })()],
+  ["recognized user speech is saved when the shared Web NEMU handoff fails",
+    speech.includes("NEMUVoiceMemoryStore.shared.appendNativeUserTurn(userText: normalized)") &&
+    speech.includes("聞き取った内容は保存済み：")],
   ["recognition failure disables auto-continuation before tearing down the active microphone session",
     (() => {
       const start = recording.indexOf("// Recognition failure is terminal");
