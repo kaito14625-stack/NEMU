@@ -151,10 +151,11 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
                 }
                 // Let Web NEMU's sendMessage() choose its normal deterministic or
                 // model-backed route. LLM.load() checks WebGPU only when required.
-                if (nativeContext && nativeContext !== null) {
-                    api.syncNativeContext(nativeContext);
-                }
-                return await api.submitTranscript(transcript);
+                const memorySync = nativeContext && nativeContext !== null
+                    ? api.syncNativeContext(nativeContext)
+                    : { mergedTurns: 0, mergedWebTurns: 0, mergedNativeTurns: 0 };
+                const turn = await api.submitTranscript(transcript);
+                return { ...turn, memorySync };
                 """,
                 arguments: [
                     "transcript": transcript,
@@ -165,7 +166,14 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
             ) ?? NSNull()
         }
 
-        guard let payload = result as? [String: Any],
+        let payload = result as? [String: Any]
+        let memorySync = payload?["memorySync"] as? [String: Any]
+        let mergedTurns = memorySync?["mergedTurns"] as? Int ?? 0
+        await NEMUVoiceCaptureService.shared.publishConversationPhase(
+            "thinking",
+            message: "Web版NEMUから回答を受信しました（会話履歴同期：\\(mergedTurns)件）。音声を準備しています…"
+        )
+        guard let payload,
               payload["answerEngine"] as? String == NEMUWebBrainTurnResponse.requiredAnswerEngine,
               let reply = payload["reply"] as? String,
               !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
