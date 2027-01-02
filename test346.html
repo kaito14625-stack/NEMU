@@ -6234,15 +6234,9 @@ window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
   if(!transcript||transcript.length>2000)throw new Error("音声入力は1〜2000文字で指定してください。");
   if(sending)throw new Error("Web版NEMUは別の回答を生成中です。");
   if(typeof sendMessage!=="function")throw new Error("Web版NEMUの会話処理を初期化できていません。");
-  // The headless Home Screen page has no visible user action to start the model.
-  // Start the exact existing Web NEMU 1.7B engine before entering sendMessage().
-  if(!llmReady||!engine||activeModelId!==MODEL_ID){
-   if(typeof LLM==="undefined"||typeof LLM.load!=="function")throw new Error("Web版NEMUの1.7B起動処理を利用できません。");
-   const loaded=await LLM.load();
-   if(!loaded||!llmReady||!engine||activeModelId!==MODEL_ID){
-    throw new Error("Web版NEMUの1.7Bモデルを起動できませんでした。"+String(lastLLMError||"モデルの準備が完了していません。").slice(0,220));
-   }
-  }
+  // Let the existing sendMessage() pipeline decide whether this turn needs
+  // the 1.7B model. Greetings and deterministic/tool replies must not trigger
+  // a costly model download or GPU initialization in the headless page.
   const input=$("input");
   if(!input)throw new Error("Web版NEMUの入力欄を利用できません。");
   if(input.value.trim())throw new Error("入力欄に未送信の文章があります。先に送信するか、入力欄を空にしてください。");
