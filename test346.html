@@ -6201,7 +6201,10 @@ window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
    activeModelID:activeModelId,
    modelReady:!!llmReady&&!!engine&&activeModelId===MODEL_ID,
    modelLoading:!!llmLoading,
-   modelError:String(lastLLMError||"").slice(0,240)
+   modelError:String(lastLLMError||"").slice(0,240),
+   generationInProgress:!!sending,
+   generationStage:String(window.NEMU_NATIVE_VOICE_STAGE||"idle").slice(0,80),
+   voiceHandoffActive:window.NEMU_NATIVE_VOICE_HANDOFF===true
   });
  },
  syncNativeContext(snapshot) {
