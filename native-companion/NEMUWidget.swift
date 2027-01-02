@@ -280,7 +280,7 @@ struct NEMUVoiceLiveActivityWidget: Widget {
                 Text(context.state.message)
                     .font(.caption2).foregroundStyle(.secondary)
                     .contentTransition(.opacity)
-                Text("音声認識とAI応答は端末内処理のみ。非対応の場合は開始しません。")
+                Text("音声認識は端末内で実行し、回答はWeb版NEMUの共通エンジンを使用します。")
                     .font(.caption2).foregroundStyle(.secondary)
                 Button(intent: NEMUStopVoiceRecordingIntent()) {
                     Label("会話を停止", systemImage: "stop.fill")
