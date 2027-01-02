@@ -341,7 +341,7 @@ final class NEMUVoiceCaptureService {
                   self.lastPartialTranscript == normalized else { return }
             await self.publish(
                 phase: "listening",
-                message: "途中認識（未確定）：" + String(normalized.prefix(120))
+                message: "音声を認識中（確定待ち）…"
             )
             self.partialTranscriptPublishTask = nil
         }
