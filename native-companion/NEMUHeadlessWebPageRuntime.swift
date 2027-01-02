@@ -34,7 +34,7 @@ final class NEMUHeadlessWebPageRuntime {
             "thinking",
             message: "Web版NEMUへ質問を引き渡しています…"
         )
-        return try await page.callJavaScript(
+        let result = try await page.callJavaScript(
             """
             const api = window.NEMU_SHARED_WEB_BRAIN;
             if (!api || typeof api.submitTranscript !== "function" ||
@@ -62,6 +62,14 @@ final class NEMUHeadlessWebPageRuntime {
             in: nil,
             contentWorld: .page
         ) ?? NSNull()
+
+        // Make the boundary between Web NEMU generation and native speech explicit.
+        // The next native pipeline phase changes to "speaking" only after TTS is prepared.
+        await NEMUVoiceCaptureService.shared.publishConversationPhase(
+            "thinking",
+            message: "Web版NEMUから回答を受信しました。音声を準備しています…"
+        )
+        return result
     }
 
     private func loadIfNeeded(pageURL: URL) async throws {
