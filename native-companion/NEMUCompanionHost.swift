@@ -149,9 +149,8 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
                     diagnostics.modelID !== "Qwen3-1.7B-q4f16_1-MLC") {
                     throw new Error("Web版NEMUの既定1.7Bモデル構成を確認できません。別の回答エンジンには切り替えません。");
                 }
-                if (!diagnostics.webGPUAvailable) {
-                    throw new Error("このWKWebViewではWebGPUが利用できません。Web版NEMUと同じ1.7B回答エンジンを起動できないため、音声回答を停止しました。");
-                }
+                // Let Web NEMU's sendMessage() choose its normal deterministic or
+                // model-backed route. LLM.load() checks WebGPU only when required.
                 if (nativeContext && nativeContext !== null) {
                     api.syncNativeContext(nativeContext);
                 }
