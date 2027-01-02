@@ -246,9 +246,19 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   let shouldFailGeneration = false;
   let requiresModel = false;
   let modelLoadCalls = 0;
+  let forceTimeout = false;
+  let holdGeneration = false;
+  let resolveHeldGeneration = null;
   const context = {
     window: {}, navigator: { gpu: {} }, sending: false, history,
-    setTimeout, clearTimeout,
+    setTimeout: (callback, delay) => {
+      if (forceTimeout && delay === 120000) {
+        queueMicrotask(callback);
+        return 991;
+      }
+      return setTimeout(callback, delay);
+    },
+    clearTimeout,
     WEBLLM_RUNTIME_VERSION: "0.2.89", MODEL_ID: "Qwen3-1.7B-q4f16_1-MLC",
     activeModelId: "", lastLLMError: "", llmReady: false, engine: null, llmLoading: false,
     LLM: { load: async () => { modelLoadCalls++; context.llmReady = true; context.engine = { testEngine: true }; context.activeModelId = context.MODEL_ID; return true; } },
@@ -265,6 +275,15 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
       observedHandoffDuringSend = context.window.NEMU_NATIVE_VOICE_HANDOFF === true;
       context.window.NEMU_NATIVE_VOICE_STAGE = "テスト回答生成";
       const prompt = input.value;
+      if (holdGeneration) {
+        return new Promise((resolve) => {
+          resolveHeldGeneration = () => {
+            context.history.push({ role: "bot", prompt, text: "遅れて完成したWeb版NEMUの回答" });
+            input.value = "";
+            resolve();
+          };
+        });
+      }
       if (requiresModel && !context.llmReady) {
         const loaded = await context.LLM.load();
         if (!loaded) throw new Error("simulated model startup failure");
@@ -350,7 +369,27 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   assert.equal(context.window.NEMU_NATIVE_VOICE_HANDOFF, false);
   assert.equal(input.value, "");
   assert.equal(context.history.length, 6);
-  console.log("PASS: shared Web NEMU bridge runtime behavior (Web/native history restore, duplicate protection, existing pipeline, draft safety, busy guard, bounds, failure cleanup)");
+
+  // A timeout must not release ownership while the original sendMessage is
+  // still running; otherwise a late answer can collide with the next voice turn.
+  forceTimeout = true;
+  holdGeneration = true;
+  await assert.rejects(() => api.submitTranscript("遅延回答の質問"), /120秒以内/);
+  assert.equal(context.window.NEMU_NATIVE_VOICE_HANDOFF, true,
+    "timed-out Web NEMU generation retains native handoff ownership");
+  assert.equal(input.value, "遅延回答の質問",
+    "timed-out generation retains its transcript until the original task settles");
+  assert.equal(api.diagnostics().generationInProgress, true,
+    "the original Web NEMU generation remains visibly busy after timeout");
+  assert.equal(typeof resolveHeldGeneration, "function");
+  resolveHeldGeneration();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(context.window.NEMU_NATIVE_VOICE_HANDOFF, false,
+    "handoff ownership is released only after the original generation settles");
+  assert.equal(input.value, "");
+  assert.equal(api.diagnostics().generationInProgress, false);
+  assert.equal(context.history.at(-1).text, "遅れて完成したWeb版NEMUの回答");
+  console.log("PASS: shared Web NEMU bridge runtime behavior (history restore, existing pipeline, draft safety, timeout ownership, late completion cleanup, failure cleanup)");
 }
 
 runSharedWebBrainBridgeBehaviorChecks().catch((error) => {
