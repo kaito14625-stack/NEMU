@@ -538,6 +538,7 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
     Core: { persist: () => { storage.set("nemu_history", context.history.slice()); return true; } },
     $: (id) => id === "input" ? input : null,
     resizeChatInput: () => {},
+    renderHistory: () => { context.renderHistoryCalls = (context.renderHistoryCalls || 0) + 1; },
     safeRead: (key, fallback) => storage.has(key) ? storage.get(key) : fallback,
     safeWrite: (key, value) => storage.set(key, value),
     uid: () => "web-conversation-test",
@@ -596,6 +597,7 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   assert.equal(hydrated.mergedTurns, 4, "Web and native voice histories are merged into Web NEMU");
   assert.equal(hydrated.mergedWebTurns, 2, "recent Web turns are restored into a fresh WebView");
   assert.equal(hydrated.mergedNativeTurns, 2, "native voice history is merged after Web history");
+  assert.equal(context.renderHistoryCalls, 1, "newly hydrated voice turns are rendered into the visible Web NEMU chat");
   assert.equal(context.history.length, 4);
   assert.equal(context.history[0].text, "Web版での前回の質問");
   assert.equal(context.history[1].role, "bot");
@@ -606,6 +608,7 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   assert.deepEqual(Array.from(context.memory.likes), ["機械設計"]);
   assert.deepEqual(Array.from(context.persona.likes), ["会話"]);
   assert.equal(api.syncNativeContext(nativeSnapshot).mergedTurns, 0, "repeated hydration does not duplicate native turns");
+  assert.equal(context.renderHistoryCalls, 1, "duplicate hydration does not re-render or disturb the visible chat");
   const result = await api.submitTranscript("  音声からの質問  ");
   assert.equal(modelLoadCalls, 0, "a simple greeting does not eagerly initialize or download the 1.7B model");
   assert.equal(context.llmReady, false, "deterministic replies can complete without model startup");
