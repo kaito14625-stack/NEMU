@@ -46,6 +46,15 @@ const checks = [
     /receiveTranscriptIfCurrent\([\s\S]{0,900}NEMUVoiceConversationPipeline\.shared\.receive\(transcript:\s*transcript\)/.test(recording)],
   ["AI generation receives the recognized utterance, not a synthetic test reply",
     /ai\.generateReply\(to:\s*normalized\)/.test(speech)],
+  ["shared Web NEMU generation has a native deadline independent of WebPage JavaScript timers",
+    /generateReplyWithTimeout\(to:\s*normalized\)/.test(speech) &&
+    /Task\.sleep\(for:\s*\.seconds\(135\)\)/.test(speech) &&
+    /NEMUVoicePipelineError\.generationTimedOut/.test(speech) &&
+    /Web版NEMUの回答生成が135秒以内に完了しませんでした/.test(speech)],
+  ["generation timeout, model completion, and explicit stop share a single-resume guard",
+    /private var generationContinuation:\s*CheckedContinuation<String, Error>\?/.test(speech) &&
+    /private func completeGeneration\([\s\S]{0,700}generationRequestID == requestID[\s\S]{0,500}continuation\.resume\(with: result\)/.test(speech) &&
+    /func cancelSession\(\)[\s\S]{0,500}completeGeneration\(\.failure\(CancellationError\(\)\)/.test(speech)],
   ["Home Screen voice path contains no alternate Apple Foundation Models implementation",
     !/import FoundationModels/.test(speech) &&
     !/NEMUAppleFoundationModelsVoiceAIService/.test(speech) &&
