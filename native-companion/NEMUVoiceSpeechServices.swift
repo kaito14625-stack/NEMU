@@ -289,7 +289,7 @@ final class NEMUVoiceConversationPipeline: NSObject {
         // Recognition teardown may have deactivated the capture session. Reactivate
         // a playback-only route so the spoken error is not cut off by microphone cleanup.
         let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+        try? session.setCategory(.playback, mode: .spokenAudio, options: [.mixWithOthers, .duckOthers])
         try? session.setActive(true)
         await speakTextAndWait(spoken)
         try? session.setActive(false, options: [.notifyOthersOnDeactivation])
