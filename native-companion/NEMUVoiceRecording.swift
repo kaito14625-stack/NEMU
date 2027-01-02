@@ -409,6 +409,10 @@ final class NEMUVoiceCaptureService {
             engine.stop()
             audioEngine = nil
         }
+        // A failed startup can reach finishActivity() while Apple's Speech task is
+        // still active (for example, if AVAudioEngine.start() throws). Always cancel
+        // that task before releasing the audio route; successful turns already clear it.
+        speechService?.cancel()
         speechService = nil
 
         // Always release the audio session, even if the Live Activity was already dismissed.
