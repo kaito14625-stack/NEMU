@@ -28,6 +28,12 @@ const checks = [
     /receiveTranscriptIfCurrent\([\s\S]{0,900}NEMUVoiceConversationPipeline\.shared\.receive\(transcript:\s*transcript\)/.test(recording)],
   ["AI generation receives the recognized utterance, not a synthetic test reply",
     /ai\.generateReply\(to:\s*normalized\)/.test(speech)],
+  ["Home Screen voice path contains no alternate Apple Foundation Models implementation",
+    !/import FoundationModels/.test(speech) &&
+    !/NEMUAppleFoundationModelsVoiceAIService/.test(speech) &&
+    !/NEMUUnconfiguredVoiceAIService/.test(speech)],
+  ["Live Activity describes local speech recognition and the shared Web NEMU answer engine accurately",
+    /音声認識は端末内で実行し、回答はWeb版NEMUの共通エンジンを使用します。/.test(widget)],
   ["Home Screen app-process voice service calls the actual shared Web NEMU WKWebView",
     /struct NEMUSharedWebBrainVoiceAIService:\s*NEMUVoiceAIService/.test(speech) &&
     /NEMUCompanionHost\.shared\.generateSharedWebBrainReply/.test(speech) &&
