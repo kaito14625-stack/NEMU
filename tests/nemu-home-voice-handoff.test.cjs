@@ -407,7 +407,7 @@ checks.push(
     /silenceLimit: TimeInterval = 8\.0/.test(detector) &&
     /noSpeechLimit: TimeInterval = 15\.0/.test(detector) &&
     /maximumDuration: TimeInterval = 45\.0/.test(detector) &&
-    /An 8-second pause window gives Japanese Speech more time to stabilize short utterances and phrase endings before audio input is closed/.test(detector) &&
+    /An 8-second pause window gives Japanese Speech more time to stabilize short Japanese utterances and phrase endings before audio input is closed/.test(detector) &&
     /45-second cap still bounds microphone and Speech resource usage/.test(detector)]
 );
 
