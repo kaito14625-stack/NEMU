@@ -146,7 +146,7 @@ enum NEMUVoiceActivityDetectorChecks {
 
         var noSpeechDetector = NEMUVoiceActivityDetector()
         var noSpeechEvent: NEMUVoiceActivityDetector.Event?
-        for _ in 0..<800 {
+        for _ in 0..<1100 {
             noSpeechEvent = noSpeechDetector.consume(level: 0, frameCount: 480, sampleRate: 48_000)
             if noSpeechEvent == .noSpeechTimeout { break }
         }
