@@ -28,6 +28,12 @@ const checks = [
     /contentController\.add\(memoryHandler, name: "nemuVoiceStatus"\)/.test(host) &&
     /message\.name == "nemuVoiceStatus"/.test(host) &&
     /publishConversationPhase\(/.test(host)],
+  ["native voice weather lookup publishes region resolution, forecast retrieval, and response stages",
+    /setVoiceStage\("天気予報：地域の特定"\)/.test(web) &&
+    /setVoiceStage\("天気予報：予報データの取得"\)/.test(web) &&
+    /setVoiceStage\("天気予報：結果の整理"\)/.test(web) &&
+    /天気予報：地域を確認中/.test(web) &&
+    /天気予報：回答文の作成/.test(web)],
   ["short Home Screen weather questions route to the dedicated weather handler instead of generic research",
     /isLifeCommandRequest\(text\)\?\{research:false,reason:"life_command"/.test(web) &&
     /const lifeReply=\(decision\.research\|\|diagnosticReply/.test(web) &&
