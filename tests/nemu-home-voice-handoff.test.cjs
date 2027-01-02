@@ -55,7 +55,7 @@ const checks = [
   ["late partial recognition cannot overwrite the transcribing state after microphone capture stops",
     (() => {
       const stopStart = recording.indexOf("func stop(finalizeSpeech: Bool = true, preserveActivity: Bool = false)");
-      const stopFlag = recording.indexOf("isStopping = true;", stopStart);
+      const stopFlag = recording.indexOf("isStopping = true", stopStart);
       const speechFinish = recording.indexOf("speechService?.finish()", stopStart);
       return /!isStopping, !hasReceivedFinalTranscript/.test(recording) &&
         stopStart >= 0 && stopFlag > stopStart && speechFinish > stopFlag;
