@@ -370,6 +370,10 @@ final class NEMUVoiceConversationPipeline: NSObject {
             // Persist successful native turns separately so a later WebView sync
             // cannot overwrite the Home Screen conversation history.
             NEMUVoiceMemoryStore.shared.appendNativeConversation(userText: normalized, reply: reply)
+            // If the app's visible TEST WebView exists, mirror the committed native
+            // turn into its actual chat history. A later app launch also hydrates it
+            // from the same local snapshot in NEMUCompanionHost.webView(didFinish:).
+            await NEMUCompanionHost.shared.syncNativeVoiceHistoryToVisibleWebView()
             guard let japaneseVoice = AVSpeechSynthesisVoice(language: "ja-JP") else {
                 throw NEMUVoicePipelineError.japaneseVoiceUnavailable
             }
