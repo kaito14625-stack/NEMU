@@ -32,6 +32,16 @@ struct NEMUVoiceActivityDetector {
         self.maximumDuration = maximumDuration
     }
 
+    /// Speech framework partial text is stronger evidence than an amplitude threshold.
+    /// Promote the turn to speech-detected when Japanese words are recognized, even if
+    /// quiet microphone frames remain below the RMS threshold.
+    mutating func confirmSpeechDetected() {
+        guard !hasFinishedCapture else { return }
+        speechDetected = true
+        noSpeechDuration = 0
+        silentDuration = 0
+    }
+
     mutating func consume(level: Float, frameCount: Int, sampleRate: Double) -> Event? {
         // Audio tap callbacks can already be queued when stop() begins. Once a
         // terminal event is emitted, ignore every later frame until a new detector
