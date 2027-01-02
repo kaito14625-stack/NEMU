@@ -368,16 +368,22 @@ checks.push(
     /headlessWebPageRuntime = nil/.test(host)],
   ["headless WebPage forwards the transcript and native memory snapshot to the shared Web NEMU bridge",
     /arguments:\s*\[\s*"transcript": transcript,\s*"nativeContext": nativeContext\s*\]/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
-    /api\.syncNativeContext\(nativeContext\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /api\.syncNativeContext\(contextForRestore\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /turn = await api\.submitTranscript\(transcript\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /return \{ \.\.\.turn, memorySync \}/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
   ["native voice reports the exact number of restored Web and native conversation turns",
-    /const memorySync = nativeContext && nativeContext !== null/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /const memorySync = contextForRestore && contextForRestore !== null/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /return \{ \.\.\.turn, memorySync \}/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /会話履歴同期：\\\(mergedTurns\)件/.test(host)],
   ["legacy WebView voice path returns the same memory-sync diagnostics envelope",
-    /const memorySync = nativeContext && nativeContext !== null/.test(host) &&
+    /const memorySync = contextForRestore && contextForRestore !== null/.test(host) &&
     /return \{ \.\.\.turn, memorySync \}/.test(host)],
+  ["headless and fallback WebView hydration exclude the pending user transcript to prevent duplicate turns",
+    /nativeRecentTurns: Array\.isArray\(nativeContext\.nativeRecentTurns\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /turn\?\.role === "user"/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /String\(turn\?\.text \|\| ""\)\.trim\(\) === transcript/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /nativeRecentTurns: Array\.isArray\(nativeContext\.nativeRecentTurns\)/.test(host) &&
+    /String\(turn\?\.text \|\| ""\)\.trim\(\) === transcript/.test(host)],
   ["headless WebPage validates the exact Web NEMU model but does not block deterministic replies on WebGPU",
     /diagnostics\.answerEngine !== "web-nemu-shared"/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /diagnostics\.modelID !== "Qwen3-1\.7B-q4f16_1-MLC"/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
