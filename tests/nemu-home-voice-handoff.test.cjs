@@ -480,7 +480,7 @@ checks.push(
   ["recognition errors after a partial transcript recover through the same confirmed-transcript pipeline",
     speech.includes("private func complete(error: String) async") &&
     (speech.includes("await self?.complete(error: diagnostic)") || speech.includes("await self.complete(error: diagnostic)")) &&
-    /let partial = partialTranscriptSnapshot\.load\(\)\.trimmingCharacters/.test(speech) &&
+    /let partial = partialTranscriptSnapshot\.load\(\)[\s\S]{0,100}\.trimmingCharacters/.test(speech) &&
     speech.includes("await complete(transcript: partial, useStablePartialFallback: true)") &&
     speech.includes("Speech error after partial; using stable partial transcript")],
   ["Speech callback stores each non-empty partial synchronously before scheduling MainActor delivery",
