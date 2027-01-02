@@ -6259,8 +6259,13 @@ window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
   const mergedWebTurns=mergeTurns(snapshot.recentTurns);
   const mergedNativeTurns=mergeTurns(snapshot.nativeRecentTurns);
   history=history.slice(-240);
-  const historySaved=Core.persist();
-  if(!historySaved)throw new Error("ネイティブ音声会話をWeb版NEMUの履歴へ保存できませんでした。");
+  Core.persist();
+  const persistedHistory=safeRead(KEY.history,[]);
+  const expectedTail=history[history.length-1];
+  const persistedTail=Array.isArray(persistedHistory)?persistedHistory[persistedHistory.length-1]:null;
+  if(expectedTail&&(!persistedTail||persistedTail.role!==expectedTail.role||persistedTail.text!==expectedTail.text)){
+   throw new Error("ネイティブ音声会話をWeb版NEMUの履歴へ保存できませんでした。");
+  }
   return {mergedTurns:mergedWebTurns+mergedNativeTurns,mergedWebTurns,mergedNativeTurns,historyPersisted:true};
  },
  async submitTranscript(rawTranscript) {
