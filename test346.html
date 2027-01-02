@@ -6033,6 +6033,13 @@ async function sendMessage(){
 
   conversationStage="回答文の生成";
   if(window.NEMU_NATIVE_VOICE_HANDOFF===true)window.NEMU_NATIVE_VOICE_STAGE=conversationStage;
+  /* Home Screen greetings use Web NEMU's existing deterministic conversation helper.
+     Do not make a headless WebPage download/initialize the 1.7B model just to say hello.
+     Non-trivial requests still continue through the normal LLM.reply() route below. */
+  if(window.NEMU_NATIVE_VOICE_HANDOFF===true&&!reply&&isSimpleChat(text)){
+   const fastReply=localReply(text);
+   if(fastReply)reply=fastReply;
+  }
   if(!reply&&!llmReady){
    $("searchStatus").textContent=getGroqWorkerUrl()?"サーバーAIを利用できないため、端末内1.7Bモデルへ切り替えています…":"端末内の1.7B会話モデルを準備しています…";
    const ready=await LLM.load();
