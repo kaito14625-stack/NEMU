@@ -166,6 +166,10 @@ const checks = [
 ];
 
 checks.push(
+  ["headless voice bridge starts the exact existing 1.7B model before sending a transcript",
+    /if\(!llmReady\|\|!engine\|\|activeModelId!==MODEL_ID\)/.test(web) &&
+    /const loaded=await LLM\.load\(\)/.test(web) &&
+    /if\(!loaded\|\|!llmReady\|\|!engine\|\|activeModelId!==MODEL_ID\)/.test(web)],
   ["native voice bridge calls the existing Web NEMU sendMessage pipeline",
     /window\.NEMU_SHARED_WEB_BRAIN\s*=\s*Object\.freeze/.test(web) &&
     /async submitTranscript\(rawTranscript\)/.test(web) &&
