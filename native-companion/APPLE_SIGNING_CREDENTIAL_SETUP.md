@@ -138,3 +138,17 @@ References checked 2027-01-02:
 - Official changelog for 0.80.0: https://sideloadly.io/changelog
 
 This checklist is preparation only. It does not assert that Sideloadly has installed NEMU, and it does not authorize starting the signing workflow or modifying production.
+
+
+## 2027-01-02 Sideloadly FAQ re-check for NEMU's two-target IPA
+
+The current official FAQ clarifies two separate free-account limits: up to 10 App IDs created every seven days, and up to three sideloaded apps installed simultaneously. A free-account app signature lasts seven days. Automatic refresh requires a computer with Wi-Fi pairing configured or a USB-connected iPhone; the daemon refreshes only when it detects the device. Wi-Fi pairing starts with USB, and Developer Mode is required on iOS 16 and later. The FAQ says Sideloadly should support iOS 26/27+, but that is a general tool claim, not a tested result for NEMU's exact WidgetKit package.
+
+For NEMU, both bundle identifiers must remain intact: `com.kaito14625stack.nemu` and `com.kaito14625stack.nemu.widget`. The widget extension must not be removed. The Sideloadly public FAQ does not provide an explicit guarantee for preserving and installing this exact WidgetKit extension with a free Apple account on iOS 26.2. The first install attempt must therefore be treated as a controlled compatibility test; retain the full log and stop on a provisioning-profile error rather than changing bundle IDs or stripping the extension.
+
+Official references re-checked 2027-01-02:
+- Sideloadly FAQ: https://sideloadly.io/faq (Developer Mode, seven-day expiry, three-app limit, 10 App IDs per seven days, PC/device requirements for auto-refresh, and general iOS 26/27 support).
+- Sideloadly v0.80.0 changelog: https://sideloadly.io/changelog (signing and certificate handling changes; does not certify NEMU WidgetKit compatibility).
+- Sideloadly homepage: https://sideloadly.io/ (current v0.80.0 and Windows web iTunes/iCloud requirement).
+
+No signing, Apple account login, or device installation was performed by this re-check. The IPA remains unsigned and the signing/installation path remains unvalidated.
