@@ -6311,9 +6311,21 @@ window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
     turn&&turn.role==="bot"&&turn.prompt===transcript&&typeof turn.text==="string"&&turn.text.trim()
    );
    if(!committed)throw new Error("Web版NEMUの回答が履歴に確定されませんでした。");
+   // Confirm the user turn and matching assistant reply survive a real storage
+   // write/read cycle before native voice reports success or starts TTS.
+   if(!Core.persist())throw new Error("Web版NEMUの会話履歴を端末内ストレージへ保存できませんでした。");
+   const persistedHistory=safeRead(KEY.history,[]);
+   const persistedUser=Array.isArray(persistedHistory)&&persistedHistory.some(turn=>
+    turn&&turn.role==="user"&&turn.text===transcript
+   );
+   const persistedReply=Array.isArray(persistedHistory)&&persistedHistory.some(turn=>
+    turn&&turn.role==="bot"&&turn.prompt===transcript&&turn.text===committed.text
+   );
+   if(!persistedUser||!persistedReply)throw new Error("Web版NEMUのユーザー発言または回答を保存後に確認できませんでした。");
    return Object.freeze({
     version:1,
     answerEngine:"web-nemu-shared",
+    historyPersisted:true,
     reply:committed.text.trim(),
     conversationID:safeRead("nemu_shared_conversation_id","")||(()=>{const id=uid();safeWrite("nemu_shared_conversation_id",id);return id;})()
    });
