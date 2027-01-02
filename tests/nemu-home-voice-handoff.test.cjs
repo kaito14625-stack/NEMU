@@ -291,7 +291,7 @@ checks.push(
   ["headless WebPage forwards the transcript and native memory snapshot to the shared Web NEMU bridge",
     /arguments:\s*\[\s*"transcript": transcript,\s*"nativeContext": nativeContext\s*\]/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /api\.syncNativeContext\(nativeContext\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
-    /const turn = await api\.submitTranscript\(transcript\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /turn = await api\.submitTranscript\(transcript\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /return \{ \.\.\.turn, memorySync \}/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
   ["native voice reports the exact number of restored Web and native conversation turns",
     /const memorySync = nativeContext && nativeContext !== null/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
