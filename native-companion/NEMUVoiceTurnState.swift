@@ -69,7 +69,7 @@ enum NEMUVoiceIntentRouter {
         if value.range(of: "機械|設計|強度|応力|ひずみ|シーブ|軸受|ベアリング|エレベーター|巻上機|ロープ|荷重|曲げ|トルク|モーメント", options: .regularExpression) != nil {
             return .mechanicalEngineering
         }
-        if value.range(of: "天気|気温|降水|ニュース|最新|現在の|今の|株価|為替|運行状況|営業時間|今日.*開いて", options: .regularExpression) != nil {
+        if value.range(of: "天気|気温|降水|ニュース|最新|株価|為替|運行状況|営業時間|今日.*開いて|現在の.*(価格|株価|為替|状況|情報)|今の.*(株価|為替|価格|運行|営業時間)", options: .regularExpression) != nil {
             return .currentInformation
         }
         if value.range(of: "計算|求めて|いくら|何.*なる|\u{003d}|\u{002b}|\u{2212}|\u{00d7}|\u{00f7}|%|mm|cm|kg|n\\b|mpa", options: .regularExpression) != nil {
