@@ -39,13 +39,9 @@ final class NEMUHeadlessWebPageRuntime {
                 diagnostics.modelID !== "Qwen3-1.7B-q4f16_1-MLC") {
                 throw new Error("Web版NEMUの既定1.7Bモデル構成を確認できません。別の回答エンジンには切り替えません。");
             }
-            const gpu = navigator.gpu;
-            const adapter = gpu && typeof gpu.requestAdapter === "function"
-                ? await gpu.requestAdapter()
-                : null;
-            if (!diagnostics.webGPUAvailable || !adapter) {
-                throw new Error("このWebPageではWebGPUアダプターを取得できません。Web版NEMUと同じ1.7B回答エンジンを起動できないため、音声回答を停止しました。");
-            }
+            // Do not gate every utterance on WebGPU. The existing sendMessage()
+            // pipeline may answer greetings or deterministic requests without a model.
+            // Model-backed turns perform their own WebGPU/adapter checks in LLM.load().
             if (nativeContext && nativeContext !== null) {
                 api.syncNativeContext(nativeContext);
             }
