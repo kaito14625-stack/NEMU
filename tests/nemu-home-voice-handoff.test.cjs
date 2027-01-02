@@ -17,6 +17,7 @@ const host = read("native-companion/NEMUCompanionHost.swift");
 const headless = read("native-companion/NEMUHeadlessWebPageRuntime.swift");
 const app = read("native-companion/NEMUApp.swift");
 const project = read("native-companion/project.yml");
+const detector = read("native-companion/NEMUVoiceActivityDetector.swift");
 
 const checks = [
   ["headless Web NEMU reports the reply-received boundary before native speech preparation",
@@ -261,7 +262,15 @@ checks.push(
     /transcript\.length>2000/.test(web) &&
     /if\(input\.value\.trim\(\)\)throw new Error/.test(web)]
 );
- 
+
+checks.push(
+  ["Japanese voice capture tolerates natural pauses and longer spoken requests",
+    /silenceLimit: TimeInterval = 1\.35/.test(detector) &&
+    /maximumDuration: TimeInterval = 45\.0/.test(detector) &&
+    /A longer pause window avoids cutting Japanese sentences/.test(detector) &&
+    /45-second cap still bounds microphone and Speech resource usage/.test(detector)]
+);
+
 for (const [name, ok] of checks) {
   assert.equal(ok, true, name);
   console.log("PASS:", name);
