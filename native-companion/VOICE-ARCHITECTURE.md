@@ -139,3 +139,17 @@ This means H1 is not a matter of wiring a URL. It requires a deliberate engine-b
 
 Do not quietly select option 2 or 3 and describe it as option 1. Continue preparing the shared-service interface and test contracts, but do not send transcripts to a new external provider or change Web NEMU's normal model routing without explicit approval. Keep production untouched.
 
+
+
+## Native answer-engine routing safeguard — 2027-01-02
+
+The native voice service factory now fails closed with an explicit "shared Web NEMU endpoint not configured" error. It no longer selects Apple Foundation Models as the default Home Screen answer generator. The Apple Foundation Models implementation remains in source temporarily for comparison/rollback analysis, but the factory does not instantiate it.
+
+This is an intentional safety gate: the HTTPS transport is still only an adapter and has no configured endpoint or authentication issuer. Until the shared Web NEMU orchestration is exposed and verified, the native path must not claim a successful Web NEMU answer or silently provide a different model's answer.
+
+Status:
+- Native default engine substitution prevented: implemented in TEST source.
+- Real shared Web NEMU server endpoint: not available yet.
+- Native HTTP transport wired to a real endpoint: not implemented.
+- Conversation ID continuity with Web NEMU: not implemented.
+- Physical-device Web-brain voice turn: not verified.
