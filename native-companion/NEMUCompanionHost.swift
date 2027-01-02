@@ -75,8 +75,10 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
         defer { isGeneratingSharedReply = false }
 
         let view = webView ?? makeWebView()
-        if !hasStartedInitialLoad {
-            loadTestExperience()
+        if !hasStartedInitialLoad || loadError != nil {
+            // A prior navigation failure or WebContent process termination must
+            // not leave every later voice turn permanently stuck in the failed state.
+            loadTestExperience(force: true)
         }
 
         let deadline = Date.now.addingTimeInterval(180)
@@ -192,6 +194,13 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         reportLoadFailure(error)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        pageReady = false
+        hasStartedInitialLoad = false
+        loadError = "Web版NEMUのWebContentプロセスが終了しました。次の音声要求で再読み込みします。"
+        NSLog("NEMU TEST WebContent process terminated; the next shared-brain request will reload the page.")
     }
 
     private func reportLoadFailure(_ error: Error) {
