@@ -178,6 +178,23 @@ const checks = [
     /guard !transcript\.isEmpty else \{[\s\S]{0,420}onFailureHandler\?\("音声を文字に変換できませんでした。"\)[\s\S]{0,180}clearCallbacks\(\)[\s\S]{0,120}return/.test(speech) &&
     /guard !didFinish else \{ return \}/.test(speech) &&
     /await onFinalTranscriptHandler\?\(transcript\)[\s\S]{0,180}finished\?\(\)/.test(speech)],
+  ["terminal speech-recognition failures never invoke the success callback or schedule auto-continuation",
+    (() => {
+      const emptyStart = speech.indexOf("guard !transcript.isEmpty else {");
+      const emptyEnd = speech.indexOf("\n        }", emptyStart);
+      const emptyBranch = speech.slice(emptyStart, emptyEnd);
+      const errorStart = speech.indexOf("private func complete(error: String)");
+      const errorEnd = speech.indexOf("\n    private func clearCallbacks()", errorStart);
+      const errorBranch = speech.slice(errorStart, errorEnd);
+      return emptyStart >= 0 && emptyEnd > emptyStart &&
+        /onFailureHandler\?\(/.test(emptyBranch) &&
+        /clearCallbacks\(\)/.test(emptyBranch) &&
+        !/onFinishedHandler|finished\?\(\)/.test(emptyBranch) &&
+        errorStart >= 0 && errorEnd > errorStart &&
+        /onFailureHandler\?\(error\)/.test(errorBranch) &&
+        /clearCallbacks\(\)/.test(errorBranch) &&
+        !/onFinishedHandler|finished\?\(\)/.test(errorBranch);
+    })()],
   ["speech recognition is explicitly on-device and never falls back to network",
     /requiresOnDeviceRecognition\s*=\s*true/.test(speech) &&
     /supportsOnDeviceRecognition/.test(speech) &&
