@@ -110,6 +110,8 @@ jobs:
           run_check "Voice memory snapshot" /tmp/nemu-memory-snapshot-checks
           swiftc NEMUVoiceTransport.swift NEMUVoiceFrameValidator.swift NEMUVoiceSessionCoordinator.swift Tests/NEMUVoiceSessionCoordinatorChecks.swift -o /tmp/nemu-voice-session-checks
           run_check "Voice session coordinator" /tmp/nemu-voice-session-checks
+          swiftc NEMUVoiceTransport.swift Tests/NEMUWebBrainContractChecks.swift -o /tmp/nemu-web-brain-contract-checks
+          run_check "Shared Web NEMU brain contract" /tmp/nemu-web-brain-contract-checks
           node ../tests/nemu-home-voice-handoff.test.cjs
 
       - name: Build unsigned app for physical iPhone architecture
