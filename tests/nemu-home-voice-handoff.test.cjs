@@ -260,8 +260,9 @@ checks.push(
     /sendTask,[\s\S]{0,500}120000/.test(web) &&
     !/const loaded=await LLM\.load\(\)/.test(web) &&
     /if\(!reply&&!llmReady\)[\s\S]{0,500}await LLM\.load\(\)/.test(web)],
-  ["simple Home Screen greetings use Web NEMU's existing deterministic helper before 1.7B initialization",
-    /window\.NEMU_NATIVE_VOICE_HANDOFF===true&&!reply&&isSimpleChat\(text\)[\s\S]{0,260}localReply\(text\)[\s\S]{0,500}if\(!reply&&!llmReady\)/.test(web)],
+  ["simple Web and Home Screen greetings use Web NEMU's deterministic helper before 1.7B initialization",
+    /if\(!reply&&isSimpleChat\(text\)\)[\s\S]{0,260}localReply\(text\)[\s\S]{0,500}if\(!reply&&!llmReady\)/.test(web) &&
+    !/NEMU_NATIVE_VOICE_HANDOFF===true&&!reply&&isSimpleChat\(text\)/.test(web)],
   ["native voice exposes separate model startup, Qwen generation, and answer-commit diagnostic stages",
     /conversationStage="1\.7Bモデルの初期化"[\s\S]{0,180}NEMU_NATIVE_VOICE_STAGE=conversationStage/.test(web) &&
     /conversationStage="Qwen3 1\.7B回答生成"[\s\S]{0,180}NEMU_NATIVE_VOICE_STAGE=conversationStage[\s\S]{0,100}LLM\.reply\(/.test(web) &&
