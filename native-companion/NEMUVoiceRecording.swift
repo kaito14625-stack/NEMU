@@ -198,11 +198,11 @@ final class NEMUVoiceCaptureService {
                             // A newer user-initiated session may have superseded this restart.
                             guard self.sessionGeneration == expectedGeneration else { return }
                             self.shouldAutoContinue = false
-                            NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(
-                                "次の聞き取りを開始できませんでした: \(error.localizedDescription)"
+                            NEMUVoiceConversationPipeline.shared.recordMicrophoneRestartFailure(
+                                error.localizedDescription
                             )
                             await self.finishActivity()
-                            await NEMUVoiceConversationPipeline.shared.announceLastError()
+                            await NEMUVoiceConversationPipeline.shared.announceMicrophoneRestartFailure()
                         }
                     }
                 },
