@@ -217,10 +217,11 @@ const checks = [
         /clearCallbacks\(\)/.test(errorBranch) &&
         !/onFinishedHandler|finished\?\(\)/.test(errorBranch);
     })()],
-  ["speech recognition is explicitly on-device and never falls back to network",
-    /requiresOnDeviceRecognition\s*=\s*true/.test(speech) &&
-    /supportsOnDeviceRecognition/.test(speech) &&
-    /never fall back to Apple's network speech service/.test(speech)],
+  ["speech recognition prefers on-device processing and uses Apple network fallback only when local recognition is unsupported",
+    speech.includes("audioRequest.requiresOnDeviceRecognition = useOnDeviceRecognition") &&
+    speech.includes("let useOnDeviceRecognition = recognizer.supportsOnDeviceRecognition") &&
+    speech.includes("Network recognition is permitted only as Apple's fallback") &&
+    !speech.includes("onDeviceRecognitionUnavailable")],
   ["AI failures publish an actionable error state to the Home Screen",
     /lastError = error\.localizedDescription/.test(speech) &&
     /publishConversationPhase\("error"\)/.test(speech)],
