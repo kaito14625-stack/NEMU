@@ -480,6 +480,7 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
       observedHandoffDuringSend = context.window.NEMU_NATIVE_VOICE_HANDOFF === true;
       context.window.NEMU_NATIVE_VOICE_STAGE = "テスト回答生成";
       const prompt = input.value;
+      context.history.push({ role: "user", text: prompt });
       if (holdGeneration) {
         context.sending = true;
         return new Promise((resolve) => {
@@ -552,7 +553,7 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   assert.equal(api.diagnostics().generationStage, "テスト回答生成", "native diagnostics expose the latest pipeline stage");
   assert.equal(api.diagnostics().generationInProgress, false, "native diagnostics expose the generation busy state");
   assert.equal(api.diagnostics().voiceHandoffActive, false, "native diagnostics confirm handoff cleanup");
-  assert.equal(context.history.length, 5);
+  assert.equal(context.history.length, 6);
 
   requiresModel = true;
   const modelBackedResult = await api.submitTranscript("詳しい説明をして");
