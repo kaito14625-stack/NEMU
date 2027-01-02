@@ -11,6 +11,7 @@ const recording = read("native-companion/NEMUVoiceRecording.swift");
 const speech = read("native-companion/NEMUVoiceSpeechServices.swift");
 const memory = read("native-companion/NEMUVoiceMemoryContext.swift");
 const intentRouter = read("native-companion/NEMUVoiceTurnState.swift");
+const web = read("test346.html");
 
 const checks = [
   ["Home Screen widget starts the native recording intent",
@@ -75,6 +76,22 @@ const checks = [
     /try await self\.start\(isContinuation:\s*true\)/.test(recording)]
 ];
 
+checks.push(
+  ["native voice bridge calls the existing Web NEMU sendMessage pipeline",
+    /window\.NEMU_SHARED_WEB_BRAIN\s*=\s*Object\.freeze/.test(web) &&
+    /async submitTranscript\(rawTranscript\)/.test(web) &&
+    /await sendMessage\(\)/.test(web)],
+  ["shared brain bridge returns the existing committed Web NEMU answer and engine identity",
+    /answerEngine:\s*"web-nemu-shared"/.test(web) &&
+    /history\.slice\(historyStart\)\.reverse\(\)\.find/.test(web) &&
+    /reply:\s*committed\.text\.trim\(\)/.test(web)],
+  ["native handoff suppresses duplicate browser speech playback",
+    /if\(window\.NEMU_NATIVE_VOICE_HANDOFF===true\)return false/.test(web)],
+  ["native handoff preserves unsent user drafts and rejects invalid input",
+    /transcript\.length>2000/.test(web) &&
+    /if\(input\.value\.trim\(\)\)throw new Error/.test(web)]
+);
+ 
 for (const [name, ok] of checks) {
   assert.equal(ok, true, name);
   console.log("PASS:", name);
