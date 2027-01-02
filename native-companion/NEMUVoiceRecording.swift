@@ -201,8 +201,11 @@ final class NEMUVoiceCaptureService {
                             NEMUVoiceConversationPipeline.shared.recordMicrophoneRestartFailure(
                                 error.localizedDescription
                             )
+                            // The Web NEMU answer has already been spoken successfully.
+                            // Do not append a second spoken error that sounds like the answer
+                            // itself failed. Keep the restart problem visible on the widget;
+                            // the user can explicitly start another microphone session.
                             await self.finishActivity()
-                            await NEMUVoiceConversationPipeline.shared.announceMicrophoneRestartFailure()
                         }
                     }
                 },
