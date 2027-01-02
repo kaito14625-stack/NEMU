@@ -179,7 +179,7 @@ checks.push(
   ["native voice bridge calls the existing Web NEMU sendMessage pipeline",
     /window\.NEMU_SHARED_WEB_BRAIN\s*=\s*Object\.freeze/.test(web) &&
     /async submitTranscript\(rawTranscript\)/.test(web) &&
-    /await sendMessage\(\)/.test(web) &&
+    /sendMessage\(\),[\s\S]{0,500}120000/.test(web) &&
     /window\.NEMU_NATIVE_VOICE_HANDOFF!==true&&text===lastSubmittedText&&now-lastSubmittedAt<1800/.test(web)],
   ["shared brain bridge returns the existing committed Web NEMU answer and engine identity",
     /answerEngine:\s*"web-nemu-shared"/.test(web) &&
