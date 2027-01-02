@@ -283,7 +283,7 @@ final class NEMUVoiceCaptureService {
     private func receivePartialTranscriptIfCurrent(_ transcript: String, generation: UUID) async {
         let normalized = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard sessionGeneration == generation, shouldAutoContinue,
-              !hasReceivedFinalTranscript,
+              !isStopping, !hasReceivedFinalTranscript,
               !normalized.isEmpty, normalized != lastPartialTranscript else { return }
         // Track every newly recognized phrase for VAD, even when the visible
         // Live Activity text is throttled to avoid excessive UI updates.
