@@ -79,13 +79,13 @@ enum NEMUVoiceActivityDetectorChecks {
     private static func testNoSpeechTimeout() throws {
         var detector = NEMUVoiceActivityDetector()
         var event: NEMUVoiceActivityDetector.Event?
-        for _ in 0..<800 {
+        for _ in 0..<1100 {
             event = detector.consume(level: 0, frameCount: 480, sampleRate: 48_000)
             if event == .noSpeechTimeout { break }
         }
         try expect(event == .noSpeechTimeout, "no-speech timeout must fire")
-        try expect(detector.noSpeechDuration >= 7.5 && detector.noSpeechDuration < 7.51,
-                   "no-speech timeout should be close to 7.5 seconds")
+        try expect(detector.noSpeechDuration >= 10.0 && detector.noSpeechDuration < 10.01,
+                   "no-speech timeout should be close to 10 seconds")
     }
 
     private static func testRecognizedQuietSpeechPreventsNoSpeechTimeout() throws {
