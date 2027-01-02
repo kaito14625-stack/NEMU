@@ -297,12 +297,12 @@ const checks = [
     speech.includes('audioRequest.requiresOnDeviceRecognition = useOnDeviceRecognition') &&
     speech.includes('let useOnDeviceRecognition = recognizer.supportsOnDeviceRecognition')],
   ["empty final speech transcripts fail explicitly instead of entering AI generation or auto-continuation",
-    /guard !transcript\.isEmpty else \{[\s\S]{0,420}onFailureHandler\?\("音声を文字に変換できませんでした。"\)[\s\S]{0,180}clearCallbacks\(\)[\s\S]{0,120}return/.test(speech) &&
+    /guard !transcriptToDeliver.isEmpty else \{[\s\S]{0,420}onFailureHandler\?\("音声を文字に変換できませんでした。"\)[\s\S]{0,180}clearCallbacks\(\)[\s\S]{0,120}return/.test(speech) &&
     /guard !didFinish else \{ return \}/.test(speech) &&
-    /await onFinalTranscriptHandler\?\(transcript\)[\s\S]{0,180}finished\?\(\)/.test(speech)],
+    /await onFinalTranscriptHandler\?\(transcriptToDeliver\)[\s\S]{0,180}finished\?\(\)/.test(speech)],
   ["terminal speech-recognition failures never invoke the success callback or schedule auto-continuation",
     (() => {
-      const emptyStart = speech.indexOf("guard !transcript.isEmpty else {");
+      const emptyStart = speech.indexOf("guard !transcriptToDeliver.isEmpty else {");
       const emptyEnd = speech.indexOf("\n        }", emptyStart);
       const emptyBranch = speech.slice(emptyStart, emptyEnd);
       const errorStart = speech.indexOf("private func complete(error: String)");
