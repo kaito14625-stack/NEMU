@@ -151,8 +151,20 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
                 }
                 // Let Web NEMU's sendMessage() choose its normal deterministic or
                 // model-backed route. LLM.load() checks WebGPU only when required.
-                const memorySync = nativeContext && nativeContext !== null
-                    ? api.syncNativeContext(nativeContext)
+                // Exclude the current pending native user turn from hydration;
+                // sendMessage() must append this utterance exactly once.
+                const contextForRestore = nativeContext && nativeContext !== null
+                    ? {
+                        ...nativeContext,
+                        nativeRecentTurns: Array.isArray(nativeContext.nativeRecentTurns)
+                            ? nativeContext.nativeRecentTurns.filter((turn, index, turns) =>
+                                !(index === turns.length - 1 && turn?.role === "user" &&
+                                  String(turn?.text || "").trim() === transcript))
+                            : nativeContext.nativeRecentTurns
+                    }
+                    : nativeContext;
+                const memorySync = contextForRestore && contextForRestore !== null
+                    ? api.syncNativeContext(contextForRestore)
                     : { mergedTurns: 0, mergedWebTurns: 0, mergedNativeTurns: 0 };
                 const turn = await api.submitTranscript(transcript);
                 return { ...turn, memorySync };
