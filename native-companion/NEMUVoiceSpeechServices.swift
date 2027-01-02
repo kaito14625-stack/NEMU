@@ -430,6 +430,33 @@ final class NEMUVoiceConversationPipeline: NSObject {
         await announceError(spokenDetail)
     }
 
+    /// A reply may already have been spoken successfully when the next microphone
+    /// turn fails to reopen. Keep that distinct from recognition/generation failure.
+    func recordMicrophoneRestartFailure(_ message: String) {
+        let detail = String(message.trimmingCharacters(in: .whitespacesAndNewlines).prefix(180))
+        lastError = "回答は完了しました。次の聞き取りを開始できませんでした。" +
+            (detail.isEmpty ? "" : detail)
+        turnState.fail()
+        Task { @MainActor in
+            await NEMUVoiceCaptureService.shared.publishConversationPhase(
+                "error",
+                message: "回答は完了しました。もう一度ボタンを押してください。"
+            )
+        }
+    }
+
+    /// Do not announce a successful reply's microphone restart problem as
+    /// "音声認識に失敗しました"; the user has already received the answer.
+    func announceMicrophoneRestartFailure() async {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .spokenAudio, options: [.mixWithOthers, .duckOthers])
+        try? session.setActive(true)
+        await speakTextAndWait(
+            "回答は完了しました。ただ、次の聞き取りを開始できなかったため、もう一度NEMUと声で話すボタンを押してください。"
+        )
+        try? session.setActive(false, options: [.notifyOthersOnDeactivation])
+    }
+
     func beginTranscription() {
         _ = turnState.beginTranscribing()
     }
