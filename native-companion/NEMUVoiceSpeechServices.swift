@@ -264,6 +264,20 @@ final class NEMUVoiceConversationPipeline: NSObject {
         _ = turnState.beginListening()
     }
 
+    /// Speak the invitation before opening the microphone.
+    func speakInitialPrompt() async {
+        await speakTextAndWait("ご用件はなんでしょうか")
+    }
+
+    /// Speak actionable errors as well as publishing them to the Live Activity.
+    func announceError(_ message: String) async {
+        let detail = String(message.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
+        let spoken = detail.isEmpty
+            ? "申し訳ありません。エラーが発生しました。もう一度お試しください。"
+            : "申し訳ありません。エラーが発生しました。" + detail + "。もう一度お試しください。"
+        await speakTextAndWait(spoken)
+    }
+
     func beginTranscription() {
         _ = turnState.beginTranscribing()
     }
@@ -341,6 +355,7 @@ final class NEMUVoiceConversationPipeline: NSObject {
             lastError = error.localizedDescription
             turnState.fail()
             await NEMUVoiceCaptureService.shared.publishConversationPhase("error")
+            await announceError(lastError ?? "回答を生成できませんでした。")
         }
     }
 
@@ -398,7 +413,15 @@ final class NEMUVoiceConversationPipeline: NSObject {
         turnState.fail()
         Task { @MainActor in
             await NEMUVoiceCaptureService.shared.publishConversationPhase("error")
+            await announceError(lastError ?? "音声認識に失敗しました。")
         }
+    }
+
+    private func speakTextAndWait(_ text: String) async {
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = AVSpeechSynthesisVoice(language: "ja-JP")
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+        await speakAndWait(utterance)
     }
 
     private func speakAndWait(_ utterance: AVSpeechUtterance) async {
