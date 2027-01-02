@@ -368,7 +368,7 @@ final class NEMUVoiceConversationPipeline: NSObject {
         // preserves the actual speech in native history even when Web NEMU fails.
         NEMUVoiceMemoryStore.shared.appendNativeUserTurn(userText: normalized)
         #if !NEMU_WIDGET_EXTENSION
-        await NEMUCompanionHost.shared.syncNativeVoiceHistoryToVisibleWebView()
+        await NEMUCompanionHost.shared.syncNativeVoiceHistoryToVisibleWebView(excludingPendingTranscript: normalized)
         #endif
         // Publish the actual recognized Japanese words so the Home Screen
         // widget can confirm that speech reached the AI handoff.
@@ -423,6 +423,11 @@ final class NEMUVoiceConversationPipeline: NSObject {
             guard sessionGeneration == expectedSession, !isSessionCancelled else { return }
             generationTask = nil
             lastError = error.localizedDescription
+            // A failed generation still leaves the recognized user turn visible in
+            // the in-app Web NEMU history; restore it now without an exclusion.
+            #if !NEMU_WIDGET_EXTENSION
+            await NEMUCompanionHost.shared.syncNativeVoiceHistoryToVisibleWebView()
+            #endif
             turnState.fail()
             await NEMUVoiceCaptureService.shared.publishConversationPhase(
                 "error",
