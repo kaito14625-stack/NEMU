@@ -613,7 +613,7 @@ checks.push(
       const permission = recording.indexOf("AVAudioApplication.requestRecordPermission()", captureActive);
       return start >= 0 && prompt > start && releasePrompt > prompt &&
         captureRoute > releasePrompt && captureActive > captureRoute && permission > captureActive &&
-        (recording.match(/session\.setActive\(true\)/g) || []).length === 2 &&
+        (recording.match(/session\.setActive\(true\)/g) || []).length === 3 &&
         recording.includes('installAudioSessionObservers(session: session)');
     })() &&
     !recording.includes('try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker])')],
