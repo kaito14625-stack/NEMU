@@ -19,7 +19,7 @@ struct NEMUWidgetEntry: TimelineEntry {
 
 struct NEMUWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> NEMUWidgetEntry {
-        NEMUWidgetEntry(date: .now, state: "idle", message: "", updatedAt: .now)
+        NEMUWidgetEntry(date: .now, state: "idle", message: "", updatedAt: .now, idlePose: 0)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (NEMUWidgetEntry) -> Void) {
