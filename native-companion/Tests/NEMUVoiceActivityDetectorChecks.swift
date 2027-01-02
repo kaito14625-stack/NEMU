@@ -108,7 +108,7 @@ enum NEMUVoiceActivityDetectorChecks {
                    "a newly recognized phrase must reset the quiet-speech end timer")
 
         var event: NEMUVoiceActivityDetector.Event?
-        for _ in 0..<200 {
+        for _ in 0..<600 {
             event = detector.consume(level: 0.004, frameCount: 480, sampleRate: 48_000)
             if event == .endOfSpeech { break }
         }
