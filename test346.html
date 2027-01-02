@@ -6278,11 +6278,21 @@ window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
   input.value=transcript;
   resizeChatInput();
   let handoffTimeout=null;
+  let handoffTimedOut=false;
+  const clearHandoff=()=>{
+   window.NEMU_NATIVE_VOICE_HANDOFF=false;
+   window.NEMU_NATIVE_VOICE_HANDOFF_ERROR=null;
+   if(input.value===transcript)input.value="";
+   resizeChatInput();
+  };
+  // Keep the actual sendMessage promise so a timeout cannot release the native
+  // handoff flag while the original Web NEMU turn is still mutating its history.
+  const sendTask=Promise.resolve().then(()=>sendMessage());
   try{
    /* A stalled headless WebPage must not leave the iPhone Live Activity on
       "thinking" forever. The native side receives an explicit failure instead. */
    await Promise.race([
-    sendMessage(),
+    sendTask,
     new Promise((_,reject)=>{
      handoffTimeout=setTimeout(()=>{
       const diagnostics=window.NEMU_SHARED_WEB_BRAIN.diagnostics();
@@ -6306,12 +6316,17 @@ window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
     reply:committed.text.trim(),
     conversationID:safeRead("nemu_shared_conversation_id","")||(()=>{const id=uid();safeWrite("nemu_shared_conversation_id",id);return id;})()
    });
+  }catch(error){
+   if(String(error&&error.message||error).includes("120秒以内")){
+    handoffTimedOut=true;
+    // Do not let a late completion be mistaken for a new native turn. The
+    // busy state remains owned by sendMessage until that exact task settles.
+    sendTask.then(clearHandoff,clearHandoff);
+   }
+   throw error;
   }finally{
    if(handoffTimeout!==null)clearTimeout(handoffTimeout);
-   window.NEMU_NATIVE_VOICE_HANDOFF=false;
-   window.NEMU_NATIVE_VOICE_HANDOFF_ERROR=null;
-   if(input.value===transcript)input.value="";
-   resizeChatInput();
+   if(!handoffTimedOut)clearHandoff();
   }
  }
 });
