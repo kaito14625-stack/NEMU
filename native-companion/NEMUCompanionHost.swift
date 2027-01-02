@@ -32,6 +32,7 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
         let memoryHandler = NEMUWeakScriptMessageHandler(host: self)
         memoryMessageHandler = memoryHandler
         contentController.add(memoryHandler, name: "nemuMemorySnapshot")
+        contentController.add(memoryHandler, name: "nemuVoiceStatus")
         configuration.userContentController = contentController
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
@@ -249,10 +250,24 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
     /// Accept snapshots only from the main frame of the trusted TEST origin.
     /// The data is written to the app's local Application Support storage and never uploaded.
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "nemuMemorySnapshot",
-              message.frameInfo.isMainFrame,
+        guard message.frameInfo.isMainFrame,
               message.frameInfo.securityOrigin.host == Self.testURL.host,
               message.frameInfo.securityOrigin.protocol == "https" else { return }
+        if message.name == "nemuVoiceStatus" {
+            guard let payload = message.body as? [String: Any],
+                  payload["kind"] as? String == "voiceStatus",
+                  let phase = payload["phase"] as? String,
+                  ["thinking", "reply", "speaking", "error"].contains(phase) else { return }
+            let detail = String((payload["message"] as? String ?? "").prefix(180))
+            Task { @MainActor in
+                await NEMUVoiceCaptureService.shared.publishConversationPhase(
+                    phase,
+                    message: detail.isEmpty ? nil : detail
+                )
+            }
+            return
+        }
+        guard message.name == "nemuMemorySnapshot" else { return }
         do {
             try NEMUVoiceMemoryStore.shared.save(messageBody: message.body)
         } catch {
