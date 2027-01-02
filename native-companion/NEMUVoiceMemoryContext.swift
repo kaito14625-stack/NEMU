@@ -197,6 +197,19 @@ final class NEMUVoiceMemoryStore {
         return snapshot.sanitized()
     }
 
+    /// JSON-safe snapshot passed only into the trusted in-app Web NEMU page.
+    /// This keeps native voice turns and the Web NEMU memory/history in one context.
+    func bridgePayload() -> [String: Any]? {
+        guard let snapshot = load() else { return nil }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(snapshot),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return nil
+        }
+        return object
+    }
+
     func promptContext() -> String? {
         guard let snapshot = load() else { return nil }
         let context = snapshot.promptContext()
