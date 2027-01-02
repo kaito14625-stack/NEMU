@@ -170,6 +170,9 @@ const checks = [
   ["idle pose variations are explicitly documented as system-scheduled snapshots",
     /no continuous animation is promised/.test(widget) &&
     /WidgetKit renders snapshots/.test(widget)],
+  ["Japanese on-device speech recognition receives NEMU and elevator-engineering vocabulary hints",
+    /audioRequest\.contextualStrings = \[[\s\S]{0,500}"NEMU"[\s\S]{0,300}"エレベーター"[\s\S]{0,500}"シーブ"[\s\S]{0,300}"Qwen"/.test(speech) &&
+    /audioRequest\.requiresOnDeviceRecognition = true/.test(speech)],
   ["speech recognition is explicitly on-device and never falls back to network",
     /requiresOnDeviceRecognition\s*=\s*true/.test(speech) &&
     /supportsOnDeviceRecognition/.test(speech) &&
