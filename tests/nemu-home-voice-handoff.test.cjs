@@ -94,11 +94,10 @@ const checks = [
     /typeof api\.syncNativeContext === "function"/.test(host) &&
     /typeof api\.submitTranscript === "function"/.test(host) &&
     /guard result as\? Bool == true/.test(host)],
-  ["native voice handoff preflights WebGPU and the exact 1.7B Web NEMU model without fallback",
+  ["native voice validates the exact Web NEMU model identity but delegates GPU checks to model-backed turns",
     /typeof api\.diagnostics !== "function"/.test(host) &&
-    /diagnostics\.webGPUAvailable/.test(host) &&
     /diagnostics\.modelID !== "Qwen3-1\.7B-q4f16_1-MLC"/.test(host) &&
-    /別の回答エンジンには切り替えません/.test(host) &&
+    !/diagnostics\.webGPUAvailable/.test(host) &&
     /diagnostics\(\)/.test(web) &&
     /webGPUAvailable:!!navigator\.gpu/.test(web) &&
     /modelID:MODEL_ID/.test(web) &&
@@ -194,19 +193,12 @@ checks.push(
     /arguments:\s*\[\s*"transcript": transcript,\s*"nativeContext": nativeContext\s*\]/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /api\.syncNativeContext\(nativeContext\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /return await api\.submitTranscript\(transcript\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
-  ["headless WebPage fails closed unless the exact Web NEMU model and WebGPU are available",
+  ["headless WebPage validates the exact Web NEMU model but does not block deterministic replies on WebGPU",
     /diagnostics\.answerEngine !== "web-nemu-shared"/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /diagnostics\.modelID !== "Qwen3-1\.7B-q4f16_1-MLC"/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
-    /!diagnostics\.webGPUAvailable/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
-    /await gpu\.requestAdapter\(\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
-    /!adapter/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
-    /WebGPUアダプターを取得できません/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
-    /別の回答エンジンには切り替えません/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
-  ["headless WebPage checks for an actual GPU adapter instead of trusting navigator.gpu alone",
-    /const gpu = navigator\.gpu/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
-    /typeof gpu\.requestAdapter === "function"/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
-    /await gpu\.requestAdapter\(\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
-    /if \(!diagnostics\.webGPUAvailable \|\| !adapter\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
+    /Model-backed turns perform their own WebGPU\/adapter checks in LLM\.load\(\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    !/requestAdapter/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    !/!diagnostics\.webGPUAvailable/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
   ["native handoff suppresses duplicate browser speech playback",
     /if\(window\.NEMU_NATIVE_VOICE_HANDOFF===true\)return false/.test(web)],
   ["native handoff preserves unsent user drafts and rejects invalid input",
