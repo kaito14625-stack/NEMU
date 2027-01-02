@@ -107,9 +107,9 @@ const checks = [
     /端末内日本語音声認識/.test(speech) &&
     /Appleサーバー日本語音声認識/.test(speech) &&
     /recognitionModeDescription \+ "エラー："/.test(speech)],
-  ["Japanese speech gets an 8-second silence window and 18-second final-result window",
-    /silenceLimit: TimeInterval = 8\.0/.test(detector) &&
-    /Task\.sleep\(for: \.seconds\(18\)\)/.test(speech) &&
+  ["Japanese speech gets a 4-second silence window and 5-second finalization grace period",
+    /silenceLimit: TimeInterval = 4\.0/.test(detector) &&
+    /Task\.sleep\(for: \.seconds\(5\)\)/.test(speech) &&
     /contextualStrings = \[[\s\S]{0,300}"おはよう"/.test(speech)],
   ["late partial recognition cannot overwrite the transcribing state after microphone capture stops",
     (() => {
