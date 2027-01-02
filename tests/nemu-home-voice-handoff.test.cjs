@@ -362,6 +362,23 @@ checks.push(
     })()]
 );
 
+
+checks.push(
+  ["Japanese speech recognition remains strictly on-device with no network fallback",
+    speech.includes('Locale(identifier: "ja-JP")') &&
+    speech.includes("guard recognizer.supportsOnDeviceRecognition") &&
+    speech.includes("audioRequest.requiresOnDeviceRecognition = true") &&
+    speech.includes("recognizer.supportsOnDeviceRecognition else") &&
+    speech.includes("onDeviceRecognitionUnavailable")],
+  ["NEMU mechanical and home-screen vocabulary is supplied as local recognition context",
+    speech.includes('"エレベーター"') &&
+    speech.includes('"機械設計"') &&
+    speech.includes('"シーブ"') &&
+    speech.includes('"巻上機"') &&
+    speech.includes('"軸受"') &&
+    speech.includes('"ホーム画面"')]
+);
+
 for (const [name, ok] of checks) {
   assert.equal(ok, true, name);
   console.log("PASS:", name);
