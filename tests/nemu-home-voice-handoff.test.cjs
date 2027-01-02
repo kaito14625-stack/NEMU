@@ -193,11 +193,14 @@ const checks = [
   ["AI generation receives the recognized utterance through the bounded shared-Web-NEMU handoff",
     /generateReplyWithTimeout\(to:\s*normalized\)/.test(speech) &&
     /let generation = Task \{ try await ai\.generateReply\(to:\s*transcript\) \}/.test(speech)],
-  ["shared Web NEMU generation has a native deadline independent of WebPage JavaScript timers",
+  ["shared Web NEMU generation has intent-specific native deadlines independent of WebPage JavaScript timers",
     /generateReplyWithTimeout\(to:\s*normalized\)/.test(speech) &&
-    /Task\.sleep\(for:\s*\.seconds\(135\)\)/.test(speech) &&
-    /NEMUVoicePipelineError\.generationTimedOut/.test(speech) &&
-    /Web版NEMUの回答生成が135秒以内に完了しませんでした/.test(speech)],
+    /NEMUVoiceIntentRouter\.intent\(for: transcript\) == \.currentInformation/.test(speech) &&
+    /\? 50\s*:\s*135/.test(speech) &&
+    /Task\.sleep\(for: timeout\)/.test(speech) &&
+    /NEMUVoicePipelineError\.generationTimedOut\(seconds: timeoutSeconds\)/.test(speech) &&
+    /String\(seconds\)/.test(speech) &&
+    /回答生成が" \+ String\(seconds\) \+ "秒以内/.test(speech)],
   ["generation timeout, model completion, and explicit stop share a single-resume guard",
     speech.includes("private var generationContinuation: CheckedContinuation<String, Error>?") &&
     speech.includes("guard generationRequestID == requestID") &&
