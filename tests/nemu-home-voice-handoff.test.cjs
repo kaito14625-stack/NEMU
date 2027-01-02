@@ -174,6 +174,10 @@ const checks = [
   ["Japanese on-device speech recognition receives NEMU and elevator-engineering vocabulary hints",
     /audioRequest\.contextualStrings = \[[\s\S]{0,500}"NEMU"[\s\S]{0,300}"エレベーター"[\s\S]{0,500}"シーブ"[\s\S]{0,300}"Qwen"/.test(speech) &&
     /audioRequest\.requiresOnDeviceRecognition = true/.test(speech)],
+  ["empty final speech transcripts fail explicitly instead of entering AI generation or auto-continuation",
+    /guard !transcript\.isEmpty else \{[\s\S]{0,420}onFailureHandler\?\("音声を文字に変換できませんでした。"\)[\s\S]{0,180}clearCallbacks\(\)[\s\S]{0,120}return/.test(speech) &&
+    /guard !didFinish else \{ return \}/.test(speech) &&
+    /await onFinalTranscriptHandler\?\(transcript\)[\s\S]{0,180}finished\?\(\)/.test(speech)],
   ["speech recognition is explicitly on-device and never falls back to network",
     /requiresOnDeviceRecognition\s*=\s*true/.test(speech) &&
     /supportsOnDeviceRecognition/.test(speech) &&
