@@ -23,6 +23,24 @@ const checks = [
   ["recording intent runs without opening the NEMU app UI",
     /struct NEMUStartVoiceRecordingIntent:\s*AudioRecordingIntent,\s*LiveActivityIntent/.test(recording) &&
     /static var openAppWhenRun:\s*Bool\s*=\s*false/.test(recording)],
+  ["Live Activity is requested before microphone capture begins",
+    (() => {
+      const start = recording.slice(recording.indexOf("func start(isContinuation: Bool = false)"),
+        recording.indexOf("func stop(finalizeSpeech: Bool = true)"));
+      const activityRequest = start.indexOf("Activity.request(");
+      const audioStart = start.indexOf("try engine.start()");
+      return activityRequest >= 0 && audioStart > activityRequest &&
+        /guard ActivityAuthorizationInfo\(\)\.areActivitiesEnabled/.test(start);
+    })()],
+  ["audio input is detached and stopped before Speech finalization",
+    (() => {
+      const stop = recording.slice(recording.indexOf("func stop(finalizeSpeech: Bool = true)"),
+        recording.indexOf("private func receivePartialTranscriptIfCurrent"));
+      const removeTap = stop.indexOf("engine.inputNode.removeTap(onBus: 0)");
+      const stopEngine = stop.indexOf("engine.stop()");
+      const finishSpeech = stop.indexOf("speechService?.finish()");
+      return removeTap >= 0 && stopEngine > removeTap && finishSpeech > stopEngine;
+    })()],
   ["final Japanese transcript is handed to the native NEMU conversation pipeline",
     /onFinalTranscript:\s*\{\s*\[weak self\]\s*transcript in[\s\S]{0,700}receiveTranscriptIfCurrent\(transcript/.test(recording) &&
     /receiveTranscriptIfCurrent\([\s\S]{0,900}NEMUVoiceConversationPipeline\.shared\.receive\(transcript:\s*transcript\)/.test(recording)],
