@@ -171,7 +171,7 @@ final class NEMUVoiceCaptureService {
                         // Invalidate any pending auto-restart before stopping the engine;
                         // the recognizer's onFinished callback must not reopen the mic.
                         NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(message)
-                        await self.stop(finalizeSpeech: false)
+                        await self.stop(finalizeSpeech: false, preserveActivity: true)
                     }
                 }
             )
@@ -222,7 +222,7 @@ final class NEMUVoiceCaptureService {
         }
     }
 
-    func stop(finalizeSpeech: Bool = true) async {
+    func stop(finalizeSpeech: Bool = true, preserveActivity: Bool = false) async {
         // An explicit stop/interruption cancels the whole turn; VAD turn-end still finalizes speech.
         if !finalizeSpeech {
             shouldAutoContinue = false
@@ -263,7 +263,7 @@ final class NEMUVoiceCaptureService {
         } else {
             speechService?.cancel()
             speechService = nil
-            await finishActivity()
+            await finishActivity(endingActivity: !preserveActivity)
         }
     }
 
@@ -319,7 +319,7 @@ final class NEMUVoiceCaptureService {
             NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(
                 "音声が検出されませんでした。もう一度マイクを開始してください。"
             )
-            await stop(finalizeSpeech: false)
+            await stop(finalizeSpeech: false, preserveActivity: true)
         case .maximumDuration:
             await stop(finalizeSpeech: true)
         }
