@@ -370,6 +370,9 @@ checks.push(
 
 
 checks.push(
+  ["Speech permission disclosure explains Apple server processing when local Japanese recognition is unavailable",
+    project.includes('端末内で認識できない場合はAppleのサーバーで処理するため、音声を送信します。') &&
+    project.includes('INFOPLIST_KEY_NSSpeechRecognitionUsageDescription')],
   ["Japanese speech recognition prefers on-device processing and permits Apple network fallback only when local recognition is unavailable",
     speech.includes('Locale(identifier: "ja-JP")') &&
     speech.includes("audioRequest.requiresOnDeviceRecognition = useOnDeviceRecognition") &&
