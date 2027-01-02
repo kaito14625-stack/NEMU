@@ -6033,10 +6033,11 @@ async function sendMessage(){
 
   conversationStage="回答文の生成";
   if(window.NEMU_NATIVE_VOICE_HANDOFF===true)window.NEMU_NATIVE_VOICE_STAGE=conversationStage;
-  /* Home Screen greetings use Web NEMU's existing deterministic conversation helper.
-     Do not make a headless WebPage download/initialize the 1.7B model just to say hello.
+  /* Simple greetings, farewells, thanks, and acknowledgements use Web NEMU's existing
+     deterministic conversation helper in both visible Web and Home Screen voice sessions.
+     Do not block ordinary social turns on downloading or initializing the 1.7B model.
      Non-trivial requests still continue through the normal LLM.reply() route below. */
-  if(window.NEMU_NATIVE_VOICE_HANDOFF===true&&!reply&&isSimpleChat(text)){
+  if(!reply&&isSimpleChat(text)){
    const fastReply=localReply(text);
    if(fastReply)reply=fastReply;
   }
