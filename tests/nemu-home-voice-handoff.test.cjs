@@ -12,6 +12,9 @@ const speech = read("native-companion/NEMUVoiceSpeechServices.swift");
 const memory = read("native-companion/NEMUVoiceMemoryContext.swift");
 const intentRouter = read("native-companion/NEMUVoiceTurnState.swift");
 const web = read("test346.html");
+const host = read("native-companion/NEMUCompanionHost.swift");
+const app = read("native-companion/NEMUApp.swift");
+const project = read("native-companion/project.yml");
 
 const checks = [
   ["Home Screen widget starts the native recording intent",
@@ -24,10 +27,29 @@ const checks = [
     /receiveTranscriptIfCurrent\([\s\S]{0,900}NEMUVoiceConversationPipeline\.shared\.receive\(transcript:\s*transcript\)/.test(recording)],
   ["AI generation receives the recognized utterance, not a synthetic test reply",
     /ai\.generateReply\(to:\s*normalized\)/.test(speech)],
-  ["Home Screen voice fails closed instead of silently substituting Apple Foundation Models",
-    /struct NEMUSharedWebBrainUnavailableVoiceAIService:\s*NEMUVoiceAIService/.test(speech) &&
-    /return NEMUSharedWebBrainUnavailableVoiceAIService\(\)/.test(speech) &&
+  ["Home Screen app-process voice service calls the actual shared Web NEMU WKWebView",
+    /struct NEMUSharedWebBrainVoiceAIService:\s*NEMUVoiceAIService/.test(speech) &&
+    /NEMUCompanionHost\.shared\.generateSharedWebBrainReply/.test(speech) &&
+    /return NEMUSharedWebBrainVoiceAIService\(\)/.test(speech) &&
+    /#if NEMU_WIDGET_EXTENSION[\s\S]{0,300}return NEMUSharedWebBrainUnavailableVoiceAIService\(\)/.test(speech) &&
     !/return NEMUAppleFoundationModelsVoiceAIService\(\)/.test(speech)],
+  ["Live Activity voice intent and foreground UI share one Web NEMU host instance",
+    /static let shared = NEMUCompanionHost\(\)/.test(host) &&
+    /NEMUCompanionHost\.shared/.test(app) &&
+    /LiveActivityIntent/.test(recording)],
+  ["native voice awaits the browser bridge and validates the exact Web NEMU answer",
+    /func generateSharedWebBrainReply\(transcript rawTranscript: String\) async throws -> String/.test(host) &&
+    /callAsyncJavaScript\(/.test(host) &&
+    /NEMUWebBrainTurnResponse\.requiredAnswerEngine/.test(host) &&
+    /NEMUWebBrainTurnResponse\.maximumReplyCharacters/.test(host)],
+  ["Web NEMU page readiness and generation are bounded and serialized",
+    /pageReadyTimeout/.test(host) &&
+    /addingTimeInterval\(180\)/.test(host) &&
+    /isGeneratingSharedReply/.test(host) &&
+    /try await Task\.sleep\(for: \.milliseconds\(250\)\)/.test(host)],
+  ["widget extension is compile-time isolated from app-only WebKit bridge",
+    /SWIFT_ACTIVE_COMPILATION_CONDITIONS: "\$\(inherited\) NEMU_WIDGET_EXTENSION"/.test(project) &&
+    /#if !NEMU_WIDGET_EXTENSION/.test(speech)],
   ["shared Web NEMU response contract rejects non-Web answer engines",
     /static let requiredAnswerEngine = "web-nemu-shared"/.test(read("native-companion/NEMUVoiceTransport.swift")) &&
     /guard answerEngine == Self\.requiredAnswerEngine/.test(read("native-companion/NEMUVoiceTransport.swift"))],
