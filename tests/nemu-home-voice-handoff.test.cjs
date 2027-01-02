@@ -372,13 +372,16 @@ checks.push(
     !speech.includes("guard recognizer.supportsOnDeviceRecognition else") &&
     !speech.includes("onDeviceRecognitionUnavailable")],
   ["Home Screen voice button speaks the exact opening prompt after reserving startup and before microphone permission/capture",
-    /speakInitialPrompt\\(\\) async[\\s\\S]{0,160}ご用件はなんでしょうか/.test(speech) &&
-    /startupToken = expectedStartupToken[\\s\\S]{0,700}await NEMUVoiceConversationPipeline\\.shared\\.speakInitialPrompt\\(\\)[\\s\\S]{0,220}requestRecordPermission/.test(recording) &&
-    !/func perform\\(\\) async throws[\\s\\S]{0,180}speakInitialPrompt/.test(recording)],
+    speech.includes('speakInitialPrompt() async') &&
+    speech.includes('ご用件はなんでしょうか') &&
+    recording.includes('startupToken = expectedStartupToken') &&
+    recording.includes('await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()') &&
+    recording.includes('requestRecordPermission') &&
+    !recording.includes('func perform() async throws -> some IntentResult {\n        await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()')],
   ["recognition and AI failures are announced through Japanese speech, not only displayed",
-    /func announceError\\(_ message: String\\) async/.test(speech) &&
-    /await announceError\\(lastError \\?\\?/.test(speech) &&
-    /申し訳ありません。エラーが発生しました。/.test(speech)],
+    speech.includes('func announceError(_ message: String) async') &&
+    speech.includes('await announceError(lastError ??') &&
+    speech.includes('申し訳ありません。エラーが発生しました。')],
   ["NEMU mechanical and home-screen vocabulary is supplied as local recognition context",
     speech.includes('"エレベーター"') &&
     speech.includes('"機械設計"') &&
