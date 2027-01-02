@@ -94,6 +94,15 @@ const checks = [
     /typeof api\.syncNativeContext === "function"/.test(host) &&
     /typeof api\.submitTranscript === "function"/.test(host) &&
     /guard result as\? Bool == true/.test(host)],
+  ["native voice handoff preflights WebGPU and the exact 1.7B Web NEMU model without fallback",
+    /typeof api\.diagnostics !== "function"/.test(host) &&
+    /diagnostics\.webGPUAvailable/.test(host) &&
+    /diagnostics\.modelID !== "Qwen3-1\.7B-q4f16_1-MLC"/.test(host) &&
+    /別の回答エンジンには切り替えません/.test(host) &&
+    /diagnostics\(\)/.test(web) &&
+    /webGPUAvailable:!!navigator\.gpu/.test(web) &&
+    /modelID:MODEL_ID/.test(web) &&
+    /webLLMRuntimeVersion:WEBLLM_RUNTIME_VERSION/.test(web)],
   ["native Web NEMU host recovers after WebContent process termination or page load failure",
     /webViewWebContentProcessDidTerminate\(_ webView: WKWebView\)/.test(host) &&
     /if !hasStartedInitialLoad \|\| loadError != nil/.test(host) &&
@@ -184,7 +193,9 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   let observedHandoffDuringSend = false;
   let shouldFailGeneration = false;
   const context = {
-    window: {}, sending: false, history,
+    window: {}, navigator: { gpu: {} }, sending: false, history,
+    WEBLLM_RUNTIME_VERSION: "0.2.89", MODEL_ID: "Qwen3-1.7B-q4f16_1-MLC",
+    llmReady: false, engine: null, llmLoading: false,
     memory: { name: "", nameReading: "", likes: [], hobbies: [], facts: [], goals: [] },
     persona: { likes: [], hobbies: [] },
     date: () => "2027-01-02",
@@ -205,6 +216,15 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   vm.runInNewContext(bridgeSource, context, { timeout: 1000 });
   const api = context.window.NEMU_SHARED_WEB_BRAIN;
   assert.equal(typeof api.syncNativeContext, "function", "native memory/history hydration API exists");
+  assert.equal(typeof api.diagnostics, "function", "native runtime preflight API exists");
+  assert.deepEqual(JSON.parse(JSON.stringify(api.diagnostics())), {
+    version: 1, answerEngine: "web-nemu-shared", webGPUAvailable: true,
+    webLLMRuntimeVersion: "0.2.89", modelID: "Qwen3-1.7B-q4f16_1-MLC",
+    modelReady: false, modelLoading: false
+  });
+  context.navigator.gpu = undefined;
+  assert.equal(api.diagnostics().webGPUAvailable, false, "WKWebView without WebGPU is detected before voice handoff");
+  context.navigator.gpu = {};
   const nativeSnapshot = {
     schemaVersion: 1,
     profile: { name: "海翔", nameReading: "かいと", likes: ["機械設計"], hobbies: ["開発"], facts: [], goals: ["NEMU完成"] },
