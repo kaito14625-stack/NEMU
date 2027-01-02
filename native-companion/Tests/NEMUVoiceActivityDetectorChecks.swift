@@ -55,8 +55,8 @@ enum NEMUVoiceActivityDetectorChecks {
         let at48k = try endOfSpeechElapsedTime(sampleRate: 48_000, frameCount: 480)
         try expect(abs(at16k - at48k) < 0.000_001,
                    "10ms frames at 16kHz and 48kHz must end at the same elapsed time")
-        try expect(at16k >= 5.0 && at16k < 5.02,
-                   "silence timeout should be close to 5 seconds (allowing frame-boundary rounding)")
+        try expect(at16k >= 8.0 && at16k < 8.02,
+                   "silence timeout should be close to 8 seconds (allowing frame-boundary rounding)")
     }
 
     private static func testSpeechResetsSilenceTimer() throws {
@@ -79,13 +79,13 @@ enum NEMUVoiceActivityDetectorChecks {
     private static func testNoSpeechTimeout() throws {
         var detector = NEMUVoiceActivityDetector()
         var event: NEMUVoiceActivityDetector.Event?
-        for _ in 0..<1100 {
+        for _ in 0..<1600 {
             event = detector.consume(level: 0, frameCount: 480, sampleRate: 48_000)
             if event == .noSpeechTimeout { break }
         }
         try expect(event == .noSpeechTimeout, "no-speech timeout must fire")
-        try expect(detector.noSpeechDuration >= 10.0 && detector.noSpeechDuration < 10.01,
-                   "no-speech timeout should be close to 10 seconds")
+        try expect(detector.noSpeechDuration >= 15.0 && detector.noSpeechDuration < 15.01,
+                   "no-speech timeout should be close to 15 seconds")
     }
 
     private static func testRecognizedQuietSpeechPreventsNoSpeechTimeout() throws {
