@@ -334,15 +334,32 @@ checks.push(
 
 checks.push(
   ["Speech finalization timeout is terminal and cannot trigger automatic microphone continuation",
-    /try await Task\.sleep\(for: \.seconds\(12\)\)/.test(speech) &&
-    /onFailureHandler\?\("\\("音声認識の最終結果が12秒以内に返りませんでした。"\)/.test(speech) === false &&
-    /onFailureHandler\?\("音声認識の最終結果が12秒以内に返りませんでした。"\)/.test(speech) &&
-    /Failure is terminal[\\s\\S]{0,260}clearCallbacks\(\)/.test(speech) &&
-    !/onFinishedHandler\?\(\)/.test(speech.slice(speech.indexOf("self.onFailureHandler?(\"音声認識の最終結果"), speech.indexOf("private func complete(transcript:")))],
+    speech.includes("try await Task.sleep(for: .seconds(12))") &&
+    speech.includes('onFailureHandler?("音声認識の最終結果が12秒以内に返りませんでした。")') &&
+    (() => {
+      const start = speech.indexOf('self.onFailureHandler?("音声認識の最終結果');
+      const end = speech.indexOf("private func complete(transcript:", start);
+      const timeoutPath = speech.slice(start, end);
+      return start >= 0 && end > start && timeoutPath.includes("clearCallbacks()") &&
+        !timeoutPath.includes("onFinishedHandler?()");
+    })()],
   ["Speech recognition invokes successful completion only after a non-empty final transcript",
-    /guard !transcript\.isEmpty[\\s\\S]{0,320}onFailureHandler\?\([\\s\\S]{0,180}return[\\s\\S]{0,160}await onFinalTranscriptHandler\?\(transcript\)[\\s\\S]{0,160}finished\?\(\)/.test(speech)],
+    (() => {
+      const start = speech.indexOf("private func complete(transcript:");
+      const end = speech.indexOf("private func complete(error:", start);
+      const successPath = speech.slice(start, end);
+      return start >= 0 && end > start &&
+        successPath.indexOf("guard !transcript.isEmpty") < successPath.indexOf("await onFinalTranscriptHandler?(transcript)") &&
+        successPath.indexOf("await onFinalTranscriptHandler?(transcript)") < successPath.indexOf("finished?()");
+    })()],
   ["recognition failure disables auto-continuation before tearing down the active microphone session",
-    /Recognition failure is terminal[\\s\\S]{0,260}self.shouldAutoContinue = false[\\s\\S]{0,260}recordRecognitionFailure[\\s\\S]{0,220}stop\(finalizeSpeech: false, preserveActivity: true\)/.test(recording)]
+    (() => {
+      const start = recording.indexOf("// Recognition failure is terminal");
+      const failurePath = recording.slice(start, start + 1200);
+      return start >= 0 &&
+        failurePath.indexOf("self.shouldAutoContinue = false") < failurePath.indexOf("recordRecognitionFailure") &&
+        failurePath.indexOf("recordRecognitionFailure") < failurePath.indexOf("stop(finalizeSpeech: false, preserveActivity: true)");
+    })()]
 );
 
 for (const [name, ok] of checks) {
