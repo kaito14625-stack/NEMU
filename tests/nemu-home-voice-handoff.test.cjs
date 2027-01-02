@@ -28,10 +28,10 @@ const checks = [
     /model\.supportsLocale\(Locale\(identifier:\s*"ja-JP"\)\)/.test(speech)],
   ["native voice AI routes engineering, calculations, live information, and general conversation",
     /NEMUVoiceIntentRouter\.instructions\(for:\s*JapaneseTranscript\)/.test(speech) &&
-    /case \\.mechanicalEngineering/.test(intentRouter) &&
-    /case \\.calculation/.test(intentRouter) &&
-    /case \\.currentInformation/.test(intentRouter) &&
-    /case \\.generalConversation/.test(intentRouter)],
+    /case \.mechanicalEngineering/.test(intentRouter) &&
+    /case \.calculation/.test(intentRouter) &&
+    /case \.currentInformation/.test(intentRouter) &&
+    /case \.generalConversation/.test(intentRouter)],
   ["native and WebView conversation context is included in the AI prompt",
     /NEMUVoiceMemoryStore\.shared\.promptContext\(\)/.test(speech) &&
     /nativeRecentTurns/.test(memory) &&
