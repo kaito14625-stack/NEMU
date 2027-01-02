@@ -235,6 +235,12 @@ checks.push(
     /message: "Web版NEMUを起動しています…"/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /message: "Web版NEMUへ質問を引き渡しています…"/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /message: "Web版NEMUの共通回答エンジンを確認しました。回答を生成しています…"/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
+  ["headless WebPage waits up to 15 seconds for deferred Web NEMU bridge initialization",
+    read("native-companion/NEMUHeadlessWebPageRuntime.swift").includes("private func waitForBridgeReady() async throws") &&
+    read("native-companion/NEMUHeadlessWebPageRuntime.swift").includes("for _ in 0..<60") &&
+    read("native-companion/NEMUHeadlessWebPageRuntime.swift").includes("Task.sleep(for: .milliseconds(250))") &&
+    read("native-companion/NEMUHeadlessWebPageRuntime.swift").includes("try await waitForBridgeReady()") &&
+    read("native-companion/NEMUHeadlessWebPageRuntime.swift").includes("15秒以内")],
   ["native handoff suppresses duplicate browser speech playback",
     /if\(window\.NEMU_NATIVE_VOICE_HANDOFF===true\)return false/.test(web)],
   ["native handoff preserves unsent user drafts and rejects invalid input",
