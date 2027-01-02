@@ -226,7 +226,7 @@ const checks = [
     /await host\.syncNativeVoiceHistoryToVisibleWebView\(\)/.test(rootView)],
   ["completed native voice turns synchronize into the visible in-app Web NEMU history",
     /syncNativeVoiceHistoryToVisibleWebView\(\)/.test(speech) &&
-    /func syncNativeVoiceHistoryToVisibleWebView\(\) async/.test(host) &&
+    /func syncNativeVoiceHistoryToVisibleWebView\([\s\S]{0,120}pendingTranscript: String\? = nil[\s\S]{0,20}\) async/.test(host) &&
     /await self\?\.syncNativeVoiceHistoryToVisibleWebView\(\)/.test(host) &&
     /api\.syncNativeContext\(snapshot\)/.test(host) &&
     /const persistedHistory=safeRead\(KEY\.history,\[\]\)/.test(web) &&
