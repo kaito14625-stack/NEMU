@@ -371,6 +371,11 @@ checks.push(
     /api\.syncNativeContext\(contextForRestore\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /turn = await api\.submitTranscript\(transcript\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /return \{ \.\.\.turn, memorySync \}/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
+  ["visible Web NEMU sync excludes the pending utterance before generation and restores it after failure",
+    /func syncNativeVoiceHistoryToVisibleWebView\(\s*excludingPendingTranscript pendingTranscript: String\? = nil\s*\)/.test(host) &&
+    /last\["role"\] as\? String == "user"/.test(host) &&
+    /turns\.removeLast\(\)/.test(host) &&
+    /await NEMUCompanionHost\.shared\.syncNativeVoiceHistoryToVisibleWebView\(\)/.test(speech)],
   ["native voice reports the exact number of restored Web and native conversation turns",
     /const memorySync = contextForRestore && contextForRestore !== null/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /return \{ \.\.\.turn, memorySync \}/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
