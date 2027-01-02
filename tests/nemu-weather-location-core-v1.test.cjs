@@ -59,8 +59,14 @@ assert.ok(sendRoute.includes('isLifeCommandRequest(text)?{research:false,reason:
 assert.ok(sendRoute.includes("await handleLifeCommand(text)"));
 const lifeHandlerStart=html.indexOf("async function handleLifeCommand");
 const lifeHandler=html.slice(lifeHandlerStart,lifeHandlerStart+3500);
-assert.ok(lifeHandler.includes("if(wantsCurrent||!place)"));
+assert.ok(lifeHandler.includes("if(!place&&!wantsCurrent)"));
+assert.ok(lifeHandler.includes("if(wantsCurrent)"));
 assert.ok(lifeHandler.includes("fetchWeatherAtCurrentLocation()"));
+assert.ok(lifeHandler.includes("天気を調べる地域を教えてね"));
+assert.ok(html.includes("const geocodingDeadline=Date.now()+18000"));
+assert.ok(html.includes("Math.min(8000,remaining)"));
+assert.ok(html.includes("timeout:12000,maximumAge:300000"));
+assert.ok(html.includes('cache:"no-store"},15000)'));
 assert.ok(lifeHandler.includes("地名を指定してもう一度聞いてね"));
 const weatherDate=html.slice(html.indexOf("function weatherDateFromMessage"),html.indexOf("function localDateString"));
 assert.ok(weatherDate.includes("let target=new Date(now.getFullYear(),now.getMonth(),now.getDate())"));
