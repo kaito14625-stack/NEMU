@@ -236,7 +236,7 @@ final class NEMUVoiceCaptureService {
             if !finalizeSpeech {
                 speechService?.cancel()
                 speechService = nil
-                await finishActivity()
+                await finishActivity(endingActivity: !preserveActivity)
             }
             return
         }
