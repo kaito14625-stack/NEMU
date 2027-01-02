@@ -69,6 +69,26 @@ const checks = [
     /self\.lastPartialTranscript == normalized/.test(recording) &&
     /self\.hasReceivedFinalTranscript/.test(recording) &&
     !recording.includes("lastPartialPublishedAt")],
+  ["Home Screen recording uses an explicitly mixable audio session and does not reactivate it in the background",
+    /let voiceSessionOptions: AVAudioSession\.CategoryOptions = \[[\s\S]{0,100}\.defaultToSpeaker, \.mixWithOthers[\s\S]{0,30}\]/.test(recording) &&
+    /mode: \.default,[\s\S]{0,100}options: voiceSessionOptions/.test(recording) &&
+    /mode: \.measurement,[\s\S]{0,100}options: voiceSessionOptions/.test(recording) &&
+    (() => {
+      const switchStart = recording.indexOf('startupStage = "マイク入力用の音声セッション設定"');
+      const permission = recording.indexOf("AVAudioApplication.requestRecordPermission()", switchStart);
+      const switchPath = recording.slice(switchStart, permission);
+      return switchStart >= 0 && permission > switchStart &&
+        switchPath.includes("session.setCategory(") &&
+        !switchPath.includes("setActive(true)") &&
+        !switchPath.includes(".duckOthers");
+    })()],
+  ["background voice startup failures identify their exact setup stage and native OSStatus",
+    /var startupStage = "開始前確認"/.test(recording) &&
+    /開始段階\\[\\(startupStage\\)\\]/.test(recording) &&
+    /nsError\\.domain/.test(recording) &&
+    /nsError\\.code/.test(recording)],
+  ["background voice error speech uses an explicitly mixable playback route",
+    /setCategory\\(\\.playback, mode: \\.spokenAudio, options: \\[\\.mixWithOthers, \\.duckOthers\\]\\)/.test(speech)],
   ["Apple Speech failures retain a diagnostic domain and numeric error code without logging audio",
     /let nsError = error as NSError/.test(speech) &&
     /nsError\.domain/.test(speech) &&
