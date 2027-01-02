@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "native-companion/**"
+      - "tests/nemu-home-voice-handoff.test.cjs"
       - ".github/workflows/nemu-native-ios-build.yml"
   workflow_dispatch:
 
