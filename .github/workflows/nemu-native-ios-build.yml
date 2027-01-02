@@ -14,31 +14,7 @@ permissions:
   contents: read
 
 jobs:
-  cleanup-stale-native-builds:
-    name: Clear stale queued native build attempts
-    permissions:
-      actions: write
-      contents: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Cancel older superseded native build runs
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CURRENT_RUN_ID: ${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/workflows/468475913/runs?branch=main&per_page=100" \
-            --jq '.workflow_runs[] | [.id, .status] | @tsv' |
-          while read -r run_id status; do
-            if [[ "$run_id" != "$CURRENT_RUN_ID" && ( "$status" == "queued" || "$status" == "pending" || "$status" == "in_progress" ) ]]; then
-              echo "Canceling superseded native build run $run_id ($status)"
-              gh api --method POST "/repos/${GITHUB_REPOSITORY}/actions/runs/$run_id/cancel" || true
-            fi
-          done
-
   build-ios-device:
-    needs: cleanup-stale-native-builds
     # Keep serialization at the build-job level so the cleanup job can run first and
     # cancel stale queued builds instead of being blocked behind workflow-level concurrency.
     concurrency:
