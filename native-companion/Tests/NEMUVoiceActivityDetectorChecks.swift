@@ -100,6 +100,12 @@ enum NEMUVoiceActivityDetectorChecks {
         detector.confirmSpeechDetected()
         try expect(detector.speechDetected && detector.noSpeechDuration == 0,
                    "recognized Japanese words must confirm speech and clear no-speech time")
+        for _ in 0..<40 {
+            _ = detector.consume(level: 0.004, frameCount: 480, sampleRate: 48_000)
+        }
+        detector.confirmSpeechDetected()
+        try expect(detector.silentDuration == 0,
+                   "a newly recognized phrase must reset the quiet-speech end timer")
 
         var event: NEMUVoiceActivityDetector.Event?
         for _ in 0..<100 {
