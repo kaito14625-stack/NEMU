@@ -14,10 +14,14 @@ const memory = read("native-companion/NEMUVoiceMemoryContext.swift");
 const intentRouter = read("native-companion/NEMUVoiceTurnState.swift");
 const web = read("test346.html");
 const host = read("native-companion/NEMUCompanionHost.swift");
+const headless = read("native-companion/NEMUHeadlessWebPageRuntime.swift");
 const app = read("native-companion/NEMUApp.swift");
 const project = read("native-companion/project.yml");
 
 const checks = [
+  ["headless Web NEMU reports the reply-received boundary before native speech preparation",
+    /let result = try await page\\.callJavaScript\\([\\s\\S]*?Web版NEMUから回答を受信しました。音声を準備しています…[\\s\\S]*?return result/.test(headless)],
+
   ["Home Screen widget starts the native recording intent",
     /Button\(intent:\s*NEMUStartVoiceRecordingIntent\(\)\)/.test(widget)],
   ["recording intent runs without opening the NEMU app UI",
