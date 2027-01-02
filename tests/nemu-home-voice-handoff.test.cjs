@@ -105,7 +105,7 @@ const checks = [
     /activeModelID:activeModelId/.test(web) &&
     /activeModelId===MODEL_ID/.test(web) &&
     /modelError:String/.test(web) &&
-    /webLLM_RUNTIME_VERSION/.test(web)],
+    /WEBLLM_RUNTIME_VERSION/.test(web)],
   ["native Web NEMU host recovers after WebContent process termination or page load failure",
     /webViewWebContentProcessDidTerminate\(_ webView: WKWebView\)/.test(host) &&
     /if !hasStartedInitialLoad \|\| loadError != nil/.test(host) &&
