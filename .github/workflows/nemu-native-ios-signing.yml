@@ -2,6 +2,12 @@ name: NEMU native iOS signing (TEST only)
 
 on:
   workflow_dispatch:
+    inputs:
+      home_screen_voice_acceptance_confirmed:
+        description: "Set true only after all NEMU Home Screen voice acceptance tests pass on the target iPhone."
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,6 +28,26 @@ jobs:
     steps:
       - name: Checkout TEST source
         uses: actions/checkout@v4
+
+      - name: Enforce Home Screen voice acceptance gate before signing
+        shell: bash
+        env:
+          HOME_SCREEN_VOICE_ACCEPTANCE_CONFIRMED: ${{ inputs.home_screen_voice_acceptance_confirmed }}
+        run: |
+          set -euo pipefail
+          if [[ "$HOME_SCREEN_VOICE_ACCEPTANCE_CONFIRMED" != "true" ]]; then
+            {
+              echo "## NEMU TEST signing blocked"
+              echo ""
+              echo "**The mandatory Home Screen voice acceptance gate has not been confirmed.**"
+              echo ""
+              echo "No signing credentials were accessed and no signing operation was started."
+              echo "Do not enable this gate until the target iPhone has passed the complete Web NEMU shared-brain voice round trip, including repeated turns, without presenting the app UI."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "Signing blocked: Home Screen voice acceptance must pass before any signing work." >&2
+            exit 1
+          fi
+          echo "Home Screen voice acceptance gate explicitly confirmed; proceeding to signing-asset validation." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check required signing inputs without exposing values
         shell: bash
