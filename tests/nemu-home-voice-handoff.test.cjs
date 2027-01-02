@@ -28,9 +28,10 @@ const checks = [
     /assert\(isLifeCommandRequest\("天気は"\)\)/.test(web)],
 
   ["headless voice weather without a saved region asks for a city instead of relying on a Safari location prompt",
-    /!place&&!wantsCurrent&&window\.NEMU_NATIVE_VOICE_HANDOFF===true/.test(web) &&
-    /天気を調べる地域がまだ設定されていないよ/.test(web) &&
-    /標準地域として保存するね/.test(web)],
+    /nativeVoice&&\(!place\|\|explicitlyRequestsCurrent&&!explicitPlaceCandidates\.length\)/.test(web) &&
+    /天気を調べる地域を教えてね/.test(web) &&
+    /標準地域として保存するね/.test(web) &&
+    /!nativeVoice&&safeRead\("nemu_weather_use_current_location"/.test(web)],
 
   ["headless Web NEMU returns the answer and memory-sync diagnostics for native speech preparation",
     headless.includes("let result = try await page.callJavaScript(") &&
