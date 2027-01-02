@@ -574,6 +574,10 @@ final class NEMUVoiceConversationPipeline: NSObject {
         let generation = Task { try await ai.generateReply(to: transcript) }
         generationTask = generation
 
+        let timeout: Duration = NEMUVoiceIntentRouter.intent(for: transcript) == .currentInformation
+            ? .seconds(50)
+            : .seconds(135)
+
         return try await withCheckedThrowingContinuation { continuation in
             generationRequestID = requestID
             generationContinuation = continuation
@@ -589,7 +593,7 @@ final class NEMUVoiceConversationPipeline: NSObject {
 
             generationTimeoutTask = Task { @MainActor [weak self] in
                 do {
-                    try await Task.sleep(for: .seconds(135))
+                    try await Task.sleep(for: timeout)
                 } catch {
                     return
                 }
