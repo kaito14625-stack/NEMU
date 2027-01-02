@@ -171,7 +171,7 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
         let mergedTurns = memorySync?["mergedTurns"] as? Int ?? 0
         await NEMUVoiceCaptureService.shared.publishConversationPhase(
             "thinking",
-            message: "Web版NEMUから回答を受信しました（会話履歴同期：\\(mergedTurns)件）。音声を準備しています…"
+            message: "Web版NEMUから回答を受信しました（会話履歴同期：\(mergedTurns)件）。音声を準備しています…"
         )
         guard let payload,
               payload["answerEngine"] as? String == NEMUWebBrainTurnResponse.requiredAnswerEngine,
