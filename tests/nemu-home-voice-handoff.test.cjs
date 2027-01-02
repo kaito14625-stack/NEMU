@@ -33,6 +33,12 @@ const checks = [
     /標準地域として保存するね/.test(web) &&
     /!nativeVoice&&safeRead\("nemu_weather_use_current_location"/.test(web)],
 
+  ["visible Web weather without a saved region asks for a city instead of silently waiting for geolocation",
+    /if\(!place&&!wantsCurrent\)/.test(web) &&
+    /天気を調べる地域を教えてね/.test(web) &&
+    /if\(wantsCurrent\)/.test(web) &&
+    !/if\(wantsCurrent\|\|!place\)/.test(web)],
+
   ["headless Web NEMU returns the answer and memory-sync diagnostics for native speech preparation",
     headless.includes("let result = try await page.callJavaScript(") &&
     /const memorySync = contextForRestore && contextForRestore !== null/.test(headless) &&
