@@ -50,8 +50,21 @@ final class NEMUHeadlessWebPageRuntime {
             // Do not gate every utterance on WebGPU. The existing sendMessage()
             // pipeline may answer greetings or deterministic requests without a model.
             // Model-backed turns perform their own WebGPU/adapter checks in LLM.load().
-            const memorySync = nativeContext && nativeContext !== null
-                ? api.syncNativeContext(nativeContext)
+            // The native snapshot already contains this just-recognized user
+            // utterance. Leave that final pending user turn out of hydration so
+            // sendMessage() appends it exactly once as the current Web NEMU turn.
+            const contextForRestore = nativeContext && nativeContext !== null
+                ? {
+                    ...nativeContext,
+                    nativeRecentTurns: Array.isArray(nativeContext.nativeRecentTurns)
+                        ? nativeContext.nativeRecentTurns.filter((turn, index, turns) =>
+                            !(index === turns.length - 1 && turn?.role === "user" &&
+                              String(turn?.text || "").trim() === transcript))
+                        : nativeContext.nativeRecentTurns
+                }
+                : nativeContext;
+            const memorySync = contextForRestore && contextForRestore !== null
+                ? api.syncNativeContext(contextForRestore)
                 : { mergedTurns: 0, mergedWebTurns: 0, mergedNativeTurns: 0 };
             let turn;
             try {
