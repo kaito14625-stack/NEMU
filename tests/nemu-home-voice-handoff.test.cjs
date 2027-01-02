@@ -197,8 +197,9 @@ const checks = [
     /func syncNativeVoiceHistoryToVisibleWebView\(\) async/.test(host) &&
     /await self\?\.syncNativeVoiceHistoryToVisibleWebView\(\)/.test(host) &&
     /api\.syncNativeContext\(snapshot\)/.test(host) &&
-    /const historySaved=Core\.persist\(\)/.test(web) &&
-    /if\(!historySaved\)throw new Error/.test(web)],
+    /const persistedHistory=safeRead\(KEY\.history,\[\]\)/.test(web) &&
+    /persistedTail\.role!==expectedTail\.role/.test(web) &&
+    /persistedTail\.text!==expectedTail\.text/.test(web)],
   ["AI response is spoken with a Japanese system voice",
     /AVSpeechSynthesisVoice\(language:\s*"ja-JP"\)/.test(speech) &&
     /synthesizer\.speak\(utterance\)/.test(speech)],
