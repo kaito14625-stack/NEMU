@@ -104,3 +104,16 @@ Suggested first-install sequence (only after the user is ready to test):
 - [Create a development provisioning profile](https://developer.apple.com/jp/help/account/provisioning-profiles/create-a-development-provisioning-profile/)
 - [Run on a physical device with Xcode](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)
 - [Create and export signing certificates](https://help.apple.com/xcode/mac/current/en.lproj/dev154b28f09.html)
+
+## 2027-01-02 Windows Sideloadly compatibility check
+
+The current Sideloadly FAQ lists iOS 26 support, and its current download page lists version 0.80.0. Its documentation describes signing an IPA during install and processing app extensions; NEMU's package contains two bundle identifiers (the app and WidgetKit extension), so the free Apple account App ID quota must have room for both. A free-account signature is documented as seven days and needs periodic refresh.
+
+A public issue reported a provisioning-profile rejection (`0xe8008024`) on iOS 26.2 with Sideloadly 0.60 and a free Apple account. This is not proof that current Sideloadly 0.80.0 fails, but it is a relevant warning: do not promise that the current NEMU IPA will install on iOS 26.2 until it has been tried on the actual device. If the current version returns a provisioning-profile rejection, stop and preserve the complete log; do not strip the WidgetKit extension or repeatedly create new App IDs as a blind workaround.
+
+References checked 2027-01-02:
+- Sideloadly FAQ: https://sideloadly.io/faq
+- Sideloadly current download page: https://sideloadly.io/
+- Public iOS 26.2 / Sideloadly 0.60 provisioning-profile issue: https://github.com/SideloadlyiOS/Sideloadly-Download/issues/18
+
+This check does not change the acceptance gate, does not sign the IPA, and does not require the user to share Apple credentials. Windows installation remains pending explicit device-side testing.
