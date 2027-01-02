@@ -166,10 +166,11 @@ const checks = [
 ];
 
 checks.push(
-  ["headless voice bridge starts the exact existing 1.7B model before sending a transcript",
-    /if\(!llmReady\|\|!engine\|\|activeModelId!==MODEL_ID\)/.test(web) &&
-    /const loaded=await LLM\.load\(\)/.test(web) &&
-    /if\(!loaded\|\|!llmReady\|\|!engine\|\|activeModelId!==MODEL_ID\)/.test(web)],
+  ["headless voice bridge delegates model startup to the existing sendMessage routing",
+    /async submitTranscript\(rawTranscript\)/.test(web) &&
+    /await sendMessage\(\)/.test(web) &&
+    !/const loaded=await LLM\.load\(\)/.test(web) &&
+    /if\(!reply&&!llmReady\)[\s\S]{0,500}await LLM\.load\(\)/.test(web)],
   ["native voice bridge calls the existing Web NEMU sendMessage pipeline",
     /window\.NEMU_SHARED_WEB_BRAIN\s*=\s*Object\.freeze/.test(web) &&
     /async submitTranscript\(rawTranscript\)/.test(web) &&
@@ -230,6 +231,7 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   const storage = new Map();
   let observedHandoffDuringSend = false;
   let shouldFailGeneration = false;
+  let requiresModel = false;
   let modelLoadCalls = 0;
   const context = {
     window: {}, navigator: { gpu: {} }, sending: false, history,
@@ -248,6 +250,10 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
     sendMessage: async () => {
       observedHandoffDuringSend = context.window.NEMU_NATIVE_VOICE_HANDOFF === true;
       const prompt = input.value;
+      if (requiresModel && !context.llmReady) {
+        const loaded = await context.LLM.load();
+        if (!loaded) throw new Error("simulated model startup failure");
+      }
       if (shouldFailGeneration) throw new Error("simulated generation failure");
       context.history.push({ role: "bot", prompt, text: "Web版NEMUの既存回答" });
       input.value = "";
@@ -293,9 +299,8 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   assert.deepEqual(Array.from(context.persona.likes), ["会話"]);
   assert.equal(api.syncNativeContext(nativeSnapshot).mergedTurns, 0, "repeated hydration does not duplicate native turns");
   const result = await api.submitTranscript("  音声からの質問  ");
-  assert.equal(modelLoadCalls, 1, "headless handoff initializes the existing Web NEMU model exactly once");
-  assert.equal(context.llmReady, true);
-  assert.equal(context.activeModelId, context.MODEL_ID);
+  assert.equal(modelLoadCalls, 0, "a simple greeting does not eagerly initialize or download the 1.7B model");
+  assert.equal(context.llmReady, false, "deterministic replies can complete without model startup");
   assert.equal(observedHandoffDuringSend, true);
   assert.equal(result.answerEngine, "web-nemu-shared");
   assert.equal(result.reply, "Web版NEMUの既存回答");
@@ -303,6 +308,12 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   assert.equal(context.window.NEMU_NATIVE_VOICE_HANDOFF, false);
   assert.equal(input.value, "");
   assert.equal(context.history.length, 5);
+
+  requiresModel = true;
+  const modelBackedResult = await api.submitTranscript("詳しい説明をして");
+  assert.equal(modelLoadCalls, 1, "model-backed questions initialize the model through the existing sendMessage route");
+  assert.equal(modelBackedResult.reply, "Web版NEMUの既存回答");
+  requiresModel = false;
 
   input.value = "未送信の下書き";
   await assert.rejects(() => api.submitTranscript("別の質問"), /未送信/);
