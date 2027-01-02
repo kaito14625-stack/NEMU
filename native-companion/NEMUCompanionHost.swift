@@ -90,22 +90,18 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
             try await Task.sleep(for: .milliseconds(250))
         }
 
-        let result: Any = try await withCheckedThrowingContinuation { continuation in
-            view.callAsyncJavaScript(
-                """
-                const api = window.NEMU_SHARED_WEB_BRAIN;
-                if (!api || typeof api.submitTranscript !== "function") {
-                    throw new Error("Web版NEMU共通エンジンが公開されていません。");
-                }
-                return await api.submitTranscript(transcript);
-                """,
-                arguments: ["transcript": transcript],
-                in: nil,
-                contentWorld: .page
-            ) { result in
-                continuation.resume(with: result)
+        let result: Any = try await view.callAsyncJavaScript(
+            """
+            const api = window.NEMU_SHARED_WEB_BRAIN;
+            if (!api || typeof api.submitTranscript !== "function") {
+                throw new Error("Web版NEMU共通エンジンが公開されていません。");
             }
-        }
+            return await api.submitTranscript(transcript);
+            """,
+            arguments: ["transcript": transcript],
+            in: nil,
+            contentWorld: .page
+        )
 
         guard let payload = result as? [String: Any],
               payload["answerEngine"] as? String == NEMUWebBrainTurnResponse.requiredAnswerEngine,
