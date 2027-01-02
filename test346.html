@@ -6200,7 +6200,7 @@ window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
    for(let index=0;index<additions.length;index++){
     const turn=additions[index];
     const priorUser=turn.role==="bot"
-     ?[...normalized.slice(0,overlap+index)].reverse().find(item=>item.role==="user")?.text||""
+     ?[...normalized.slice(0,restoredPrefix+index)].reverse().find(item=>item.role==="user")?.text||""
      :"";
     history.push({role:turn.role,text:turn.text,date:date(),...(turn.role==="bot"&&priorUser?{prompt:priorUser}:{})});
    }
