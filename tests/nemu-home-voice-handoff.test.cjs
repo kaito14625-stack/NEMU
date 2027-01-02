@@ -98,6 +98,15 @@ const checks = [
     /音声処理に失敗しました。原因は、/.test(speech) &&
     /source\.replacingOccurrences/.test(speech) &&
     /prefix\(140\)/.test(speech)],
+  ["single-character interim speech is not shown as a completed transcript, and final Japanese text is published explicitly",
+    /guard normalized\.count >= 2 else \{ return \}/.test(recording) &&
+    /確定した認識結果：/.test(recording) &&
+    /hasReceivedFinalTranscript = true/.test(recording)],
+  ["native Web handoff accepts only a persisted committed reply, including a saved recovery reply",
+    /nativeHandoffFailure/.test(web) &&
+    /window\.NEMU_NATIVE_VOICE_HANDOFF_ERROR=assistantCommitted\?null:nativeHandoffFailure/.test(web) &&
+    /if\(fallbackSaved\)[\s\S]{0,100}assistantCommitted=true/.test(web) &&
+    /persistedReply/.test(web)],
   ["final Japanese transcript is handed to the native NEMU conversation pipeline",
     /onFinalTranscript:\s*\{\s*\[weak self\]\s*transcript in[\s\S]{0,700}receiveTranscriptIfCurrent\(transcript/.test(recording) &&
     /receiveTranscriptIfCurrent\([\s\S]{0,900}NEMUVoiceConversationPipeline\.shared\.receive\(transcript:\s*transcript\)/.test(recording)],
