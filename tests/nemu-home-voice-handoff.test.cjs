@@ -98,8 +98,9 @@ const checks = [
     /音声処理に失敗しました。原因は、/.test(speech) &&
     /source\.replacingOccurrences/.test(speech) &&
     /prefix\(140\)/.test(speech)],
-  ["single-character interim speech is not shown as a completed transcript, and final Japanese text is published explicitly",
-    /guard normalized\.count >= 2 else \{ return \}/.test(recording) &&
+  ["every interim Japanese hypothesis is explicitly labelled as provisional, and final text is published separately",
+    /途中認識（未確定）：/.test(recording) &&
+    !/guard normalized\.count >= 2 else \{ return \}/.test(recording) &&
     /確定した認識結果：/.test(recording) &&
     /hasReceivedFinalTranscript = true/.test(recording)],
   ["native Web handoff accepts only a persisted committed reply, including a saved recovery reply",
