@@ -23,7 +23,7 @@ struct NEMUVoiceActivityDetector {
     init(
         rmsThreshold: Float = 0.010,
         silenceLimit: TimeInterval = 5.0,
-        noSpeechLimit: TimeInterval = 7.5,
+        noSpeechLimit: TimeInterval = 10.0,
         maximumDuration: TimeInterval = 45.0
     ) {
         self.rmsThreshold = rmsThreshold
