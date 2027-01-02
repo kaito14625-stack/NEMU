@@ -192,13 +192,13 @@ enum NEMUVoiceAIError: LocalizedError {
     }
 }
 
-/// Explicitly fails closed until the authenticated endpoint backed by the
-/// shared Web NEMU orchestration is configured. The Home Screen path must never
-/// silently substitute Apple Foundation Models or another local/generic model.
+/// Extension-only fail-closed guard. The widget extension must never attempt
+/// to create a second WebView or select another model; LiveActivityIntent must
+/// execute the real voice turn in the containing app process.
 struct NEMUSharedWebBrainUnavailableVoiceAIService: NEMUVoiceAIService {
     func generateReply(to JapaneseTranscript: String) async throws -> String {
         throw NEMUVoiceAIError.unavailable(
-            "Web版NEMUの共通回答エンジンへの接続先がまだ設定されていません。別のAIで代替せず、安全に停止しました。"
+            "ホーム画面音声処理がアプリ本体ではなくウィジェット拡張で実行されました。別のAIには切り替えず停止しました。"
         )
     }
 }
