@@ -59,6 +59,10 @@ const checks = [
       const finishSpeech = stop.indexOf("speechService?.finish()");
       return removeTap >= 0 && stopEngine > removeTap && finishSpeech > stopEngine;
     })()],
+  ["capture-side Japanese partial transcript is mirrored into Speech finalization fallback",
+    /speechService\?\.retainPartialTranscript\(normalized\)/.test(recording) &&
+    /func retainPartialTranscript\(_ transcript: String\)/.test(speech) &&
+    /partialTranscriptSnapshot\.store\(transcript\)/.test(speech)],
   ["partial Japanese recognition does not expose unstable kana in the Home Screen popup",
     /message:\s*"音声を認識中（確定待ち）…"/.test(recording) &&
     /entry\.state == "user" && entry\.message\.hasPrefix\("音声を認識中（確定待ち）"\)/.test(widget) &&
