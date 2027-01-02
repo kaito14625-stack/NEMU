@@ -21,6 +21,7 @@ targets:
       - path: NEMUVoiceSpeechServices.swift
       - path: NEMUVoiceMemoryContext.swift
       - path: NEMUVoiceTransport.swift
+      - path: NEMUWebBrainHTTPTransport.swift
       - path: NEMUVoiceSessionCoordinator.swift
       - path: NEMUVoiceFrameValidator.swift
       - path: NEMUVoiceActivityDetector.swift
