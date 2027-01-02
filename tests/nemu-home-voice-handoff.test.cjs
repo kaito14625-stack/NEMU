@@ -476,9 +476,30 @@ checks.push(
   ["recognition errors after a partial transcript recover through the same confirmed-transcript pipeline",
     speech.includes("private func complete(error: String) async") &&
     speech.includes("await self.complete(error: diagnostic)") &&
-    /let partial = latestPartialTranscript\.trimmingCharacters/.test(speech) &&
+    /let partial = partialTranscriptSnapshot\.load\(\)\.trimmingCharacters/.test(speech) &&
     speech.includes("await complete(transcript: partial, useStablePartialFallback: true)") &&
     speech.includes("Speech error after partial; using stable partial transcript")],
+  ["Speech callback stores each non-empty partial synchronously before scheduling MainActor delivery",
+    (() => {
+      const store = speech.indexOf("partialSnapshot.store(partial)");
+      const actorTask = speech.indexOf("Task { @MainActor [weak self] in", store);
+      return /private final class NEMUSpeechPartialTranscriptSnapshot: @unchecked Sendable/.test(speech) &&
+        speech.includes("private let lock = NSLock()") &&
+        speech.includes("func load() -> String") &&
+        store >= 0 && actorTask > store;
+    })()],
+  ["an empty Apple final result recovers the last useful Japanese partial transcript",
+    (() => {
+      const start = speech.indexOf("private func complete(transcript:");
+      const end = speech.indexOf("private func complete(error:", start);
+      const completion = speech.slice(start, end);
+      return start >= 0 && end > start &&
+        completion.includes("let confirmedTranscript = transcript.trimmingCharacters") &&
+        completion.includes("let stablePartial = partialTranscriptSnapshot.load()") &&
+        completion.includes("let transcriptToDeliver = confirmedTranscript.isEmpty ? stablePartial : confirmedTranscript") &&
+        completion.includes('NSLog("NEMU TEST Speech final result was empty; recovering stable partial transcript")') &&
+        completion.includes("await onFinalTranscriptHandler?(transcriptToDeliver)");
+    })()],
   ["a non-empty stable partial transcript is delivered to the normal final-transcript pipeline when Apple omits its final callback",
     speech.includes("private var latestPartialTranscript = \"\"") &&
     speech.includes("self.latestPartialTranscript = partial") &&
@@ -491,8 +512,9 @@ checks.push(
       const end = speech.indexOf("private func complete(error:", start);
       const successPath = speech.slice(start, end);
       return start >= 0 && end > start &&
-        successPath.indexOf("guard !transcript.isEmpty") < successPath.indexOf("await onFinalTranscriptHandler?(transcript)") &&
-        successPath.indexOf("await onFinalTranscriptHandler?(transcript)") < successPath.indexOf("finished?()");
+        successPath.indexOf("let transcriptToDeliver = confirmedTranscript.isEmpty ? stablePartial : confirmedTranscript") >= 0 &&
+        successPath.indexOf("guard !transcriptToDeliver.isEmpty") < successPath.indexOf("await onFinalTranscriptHandler?(transcriptToDeliver)") &&
+        successPath.indexOf("await onFinalTranscriptHandler?(transcriptToDeliver)") < successPath.indexOf("finished?()");
     })()],
   ["Web NEMU replies use a spoken-audio playback session after microphone capture and before synthesis",
     (() => {
