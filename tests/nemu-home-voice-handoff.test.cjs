@@ -138,6 +138,10 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   let shouldFailGeneration = false;
   const context = {
     window: {}, sending: false, history,
+    memory: { name: "", nameReading: "", likes: [], hobbies: [], facts: [], goals: [] },
+    persona: { likes: [], hobbies: [] },
+    date: () => "2027-01-02",
+    Core: { persist: () => true },
     $: (id) => id === "input" ? input : null,
     resizeChatInput: () => {},
     safeRead: (key, fallback) => storage.has(key) ? storage.get(key) : fallback,
@@ -153,6 +157,26 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   };
   vm.runInNewContext(bridgeSource, context, { timeout: 1000 });
   const api = context.window.NEMU_SHARED_WEB_BRAIN;
+  assert.equal(typeof api.syncNativeContext, "function", "native memory/history hydration API exists");
+  const nativeSnapshot = {
+    schemaVersion: 1,
+    profile: { name: "海翔", nameReading: "かいと", likes: ["機械設計"], hobbies: ["開発"], facts: [], goals: ["NEMU完成"] },
+    persona: { likes: ["会話"], hobbies: ["発見"] },
+    nativeRecentTurns: [
+      { role: "user", text: "前回の音声質問" },
+      { role: "assistant", text: "前回の音声回答" }
+    ]
+  };
+  const hydrated = api.syncNativeContext(nativeSnapshot);
+  assert.equal(hydrated.mergedTurns, 2, "native voice history is merged into Web NEMU");
+  assert.equal(context.history.length, 2);
+  assert.equal(context.history[0].role, "user");
+  assert.equal(context.history[1].role, "bot");
+  assert.equal(context.memory.name, "海翔");
+  assert.equal(context.memory.nameReading, "かいと");
+  assert.deepEqual(Array.from(context.memory.likes), ["機械設計"]);
+  assert.deepEqual(Array.from(context.persona.likes), ["会話"]);
+  assert.equal(api.syncNativeContext(nativeSnapshot).mergedTurns, 0, "repeated hydration does not duplicate native turns");
   const result = await api.submitTranscript("  音声からの質問  ");
   assert.equal(observedHandoffDuringSend, true);
   assert.equal(result.answerEngine, "web-nemu-shared");
