@@ -14,6 +14,7 @@ final class NEMUHeadlessWebPageRuntime {
         var configuration = WebPage.Configuration()
         let controller = WKUserContentController()
         controller.add(messageHandler, name: "nemuMemorySnapshot")
+        controller.add(messageHandler, name: "nemuVoiceStatus")
         configuration.userContentController = controller
         configuration.websiteDataStore = .default()
         page = WebPage(configuration: configuration)
