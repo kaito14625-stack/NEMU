@@ -83,11 +83,15 @@ final class NEMUJapaneseSpeechRecognizer {
             }
             if let error {
                 let nsError = error as NSError
-                let diagnostic = recognitionModeDescription +
-                    "エラー（" + nsError.domain + " / " + String(nsError.code) +
-                    "）：" + error.localizedDescription
+                let errorDomain = nsError.domain
+                let errorCode = nsError.code
+                let errorDescription = error.localizedDescription
                 Task { @MainActor [weak self] in
-                    self?.complete(error: diagnostic)
+                    guard let self else { return }
+                    let diagnostic = self.recognitionModeDescription +
+                        "エラー（" + errorDomain + " / " + String(errorCode) +
+                        "）：" + errorDescription
+                    self.complete(error: diagnostic)
                 }
             }
         }
