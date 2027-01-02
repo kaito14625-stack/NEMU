@@ -268,8 +268,8 @@ final class NEMUVoiceConversationPipeline: NSObject {
         // Invalidate suspended receive() calls before cancelling their model task.
         // A subsequent beginSession() receives a different token and cannot revive them.
         sessionGeneration = UUID()
-        // Cancel an in-flight on-device generation immediately when the user stops
-        // or iOS interrupts the session; do not leave model work running in background.
+        // Cancel an in-flight shared Web NEMU generation immediately when the user stops
+        // or iOS interrupts the session; do not leave answer-generation work running in background.
         generationTask?.cancel()
         generationTask = nil
         turnState.stop()
@@ -293,7 +293,7 @@ final class NEMUVoiceConversationPipeline: NSObject {
         // session while ActivityKit updates; never launch stale model work afterward.
         guard sessionGeneration == expectedSession, !isSessionCancelled else { return }
         do {
-            // Keep a cancellable handle while the on-device model is generating.
+            // Keep a cancellable handle while the shared Web NEMU engine is generating.
             // A Live Activity stop or audio interruption must not allow a late reply
             // to start speaking after the user has ended the session.
             let generation = Task { try await ai.generateReply(to: normalized) }
