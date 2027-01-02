@@ -20,6 +20,7 @@ on:
       - "tests/nemu-weather-location-core-v1.test.cjs"
       - "tests/nemu-living-info-core-v1.test.cjs"
       - "tests/nemu-voice-session.test.cjs"
+      - "tests/nemu-home-voice-handoff.test.cjs"
       - "tests/nemu-research-policy.test.cjs"
       - "tests/nemu-award-evidence.test.cjs"
       - "tests/nemu-living-skill-catalog-v3.test.cjs"
