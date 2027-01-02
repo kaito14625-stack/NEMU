@@ -273,7 +273,7 @@ const checks = [
     /generationTask\?\.cancel\(\)/.test(speech) &&
     /stopSpeaking\(\)/.test(speech)],
   ["Home Screen widget identifies the January 3 voice-capture TEST build",
-    /TEST BUILD • 2027\.01\.03 • VOICE-03/.test(widget)],
+    /TEST BUILD • 2027\.01\.03 • VOICE-04/.test(widget)],
   ["speaking widget snapshot renders an open-mouth pose",
     /if entry\.state == "speaking"[\s\S]{0,500}Ellipse\(\)/.test(widget) &&
     /NEMUが話している口元/.test(widget)],
