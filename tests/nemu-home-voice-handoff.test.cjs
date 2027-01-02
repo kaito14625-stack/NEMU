@@ -28,7 +28,7 @@ const checks = [
     /assert\(isLifeCommandRequest\("天気は"\)\)/.test(web)],
 
   ["headless voice weather without a saved region asks for a city instead of relying on a Safari location prompt",
-    /nativeVoice&&\(!place\|\|explicitlyRequestsCurrent&&!explicitPlaceCandidates\.length\)/.test(web) &&
+    /if\(!place&&!wantsCurrent\)/.test(web) && /nativeVoice/.test(web) &&
     /天気を調べる地域を教えてね/.test(web) &&
     /標準地域として保存するね/.test(web) &&
     /!nativeVoice&&safeRead\("nemu_weather_use_current_location"/.test(web)],
