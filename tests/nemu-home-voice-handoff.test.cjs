@@ -187,6 +187,10 @@ checks.push(
     /modelState=diagnostics\.modelLoading/.test(web) &&
     /diagnostics\.modelError/.test(web) &&
     /1\.7Bモデル：/.test(web)],
+  ["native voice timeout keeps ownership until the original Web NEMU task settles",
+    /const sendTask=Promise\.resolve\(\)\.then\(\(\)=>sendMessage\(\)\)/.test(web) &&
+    /handoffTimedOut=true[\\s\\S]{0,260}sendTask\.then\(clearHandoff,clearHandoff\)/.test(web) &&
+    /if\(!handoffTimedOut\)clearHandoff\(\)/.test(web)],
   ["native voice bridge calls the existing Web NEMU sendMessage pipeline",
     /window\.NEMU_SHARED_WEB_BRAIN\s*=\s*Object\.freeze/.test(web) &&
     /async submitTranscript\(rawTranscript\)/.test(web) &&
