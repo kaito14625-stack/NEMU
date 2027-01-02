@@ -507,7 +507,7 @@ checks.push(
     widget.includes('.foregroundStyle(.white.opacity(0.92))') &&
     widget.includes('.activityBackgroundTint(Color(red: 0.05, green: 0.10, blue: 0.20))')],
   ["voice greeting activates an audible speaker route before speech and keeps it for microphone capture",
-    recording.includes('options: [.defaultToSpeaker, .duckOthers]') &&
+    recording.includes('.defaultToSpeaker, .mixWithOthers') && recording.includes('options: voiceSessionOptions') &&
     recording.indexOf('try session.setActive(true)') < recording.indexOf('await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()') &&
     recording.indexOf('await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()') < recording.indexOf('mode: .measurement') &&
     recording.indexOf('mode: .measurement') < recording.indexOf('requestRecordPermission') &&
