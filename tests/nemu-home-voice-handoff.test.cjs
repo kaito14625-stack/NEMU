@@ -43,6 +43,12 @@ const checks = [
     /callAsyncJavaScript\(/.test(host) &&
     /NEMUWebBrainTurnResponse\.requiredAnswerEngine/.test(host) &&
     /NEMUWebBrainTurnResponse\.maximumReplyCharacters/.test(host)],
+  ["native voice memory and prior turns are hydrated into the existing Web NEMU page before generation",
+    /syncNativeContext\(nativeContext\)/.test(host) &&
+    /NEMUVoiceMemoryStore\.shared\.bridgePayload\(\)/.test(host) &&
+    /func bridgePayload\(\) -> \[String: Any\]\?/.test(memory) &&
+    /syncNativeContext\(snapshot\)/.test(web) &&
+    /nativeRecentTurns/.test(web)],
   ["Web NEMU page readiness and generation are bounded and serialized",
     /pageReadyTimeout/.test(host) &&
     /addingTimeInterval\(180\)/.test(host) &&
@@ -201,7 +207,7 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   await assert.rejects(() => api.submitTranscript("失敗時の質問"), /simulated generation failure/);
   assert.equal(context.window.NEMU_NATIVE_VOICE_HANDOFF, false);
   assert.equal(input.value, "");
-  assert.equal(history.length, 1);
+  assert.equal(history.length, 3);
   console.log("PASS: shared Web NEMU bridge runtime behavior (success, existing pipeline, draft safety, busy guard, bounds, failure cleanup)");
 }
 
