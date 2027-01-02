@@ -32,6 +32,7 @@ assert.ok(searchPlan.some(x=>x.name==="岩出市"&&!x.qualifier));
 assert.ok(searchPlan.some(x=>x.name==="和歌山県岩出市"));
 assert.equal(core.buildGeocodingQueries("", "").length,0);
 assert.ok(core.extractCandidates("和歌山県岩出市の天気は？").includes("和歌山県岩出市"));
+assert.ok(core.extractCandidates("滋賀県長浜市の今日の天気は？").includes("滋賀県長浜市"));
 assert.ok(core.extractCandidates("岩出市の天気は？").includes("岩出市"));
 assert.equal(core.prepareQuery("京都府京都市","京都府").query,"京都市");
 assert.equal(core.prepareQuery("大阪府 堺市","大阪府").query,"堺市");
