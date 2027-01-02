@@ -17,6 +17,7 @@ targets:
       - path: NEMUApp.swift
       - path: NEMUCompanionRootView.swift
       - path: NEMUCompanionHost.swift
+      - path: NEMUHeadlessWebPageRuntime.swift
       - path: NEMUVoiceRecording.swift
       - path: NEMUVoiceSpeechServices.swift
       - path: NEMUVoiceMemoryContext.swift
