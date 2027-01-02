@@ -5,6 +5,7 @@ import WebKit
 /// experience handles foreground chat and microphone permission.
 struct NEMUCompanionRootView: View {
     @ObservedObject var host: NEMUCompanionHost
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
@@ -31,6 +32,12 @@ struct NEMUCompanionRootView: View {
             }
         }
         .background(Color(red: 0.035, green: 0.055, blue: 0.12))
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { @MainActor in
+                await host.syncNativeVoiceHistoryToVisibleWebView()
+            }
+        }
     }
 }
 
