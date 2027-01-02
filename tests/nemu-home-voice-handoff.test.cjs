@@ -23,15 +23,13 @@ const checks = [
     /receiveTranscriptIfCurrent\([\s\S]{0,900}NEMUVoiceConversationPipeline\.shared\.receive\(transcript:\s*transcript\)/.test(recording)],
   ["AI generation receives the recognized utterance, not a synthetic test reply",
     /ai\.generateReply\(to:\s*normalized\)/.test(speech)],
-  ["on-device AI checks model availability and Japanese locale",
-    /SystemLanguageModel\.default/.test(speech) &&
-    /model\.supportsLocale\(Locale\(identifier:\s*"ja-JP"\)\)/.test(speech)],
-  ["native voice AI routes engineering, calculations, live information, and general conversation",
-    /NEMUVoiceIntentRouter\.instructions\(for:\s*JapaneseTranscript\)/.test(speech) &&
-    /case \.mechanicalEngineering/.test(intentRouter) &&
-    /case \.calculation/.test(intentRouter) &&
-    /case \.currentInformation/.test(intentRouter) &&
-    /case \.generalConversation/.test(intentRouter)],
+  ["Home Screen voice fails closed instead of silently substituting Apple Foundation Models",
+    /struct NEMUSharedWebBrainUnavailableVoiceAIService:\s*NEMUVoiceAIService/.test(speech) &&
+    /return NEMUSharedWebBrainUnavailableVoiceAIService\(\)/.test(speech) &&
+    !/return NEMUAppleFoundationModelsVoiceAIService\(\)/.test(speech)],
+  ["shared Web NEMU response contract rejects non-Web answer engines",
+    /static let requiredAnswerEngine = "web-nemu-shared"/.test(read("native-companion/NEMUVoiceTransport.swift")) &&
+    /guard answerEngine == Self\.requiredAnswerEngine/.test(read("native-companion/NEMUVoiceTransport.swift"))],
   ["native and WebView conversation context is included in the AI prompt",
     /NEMUVoiceMemoryStore\.shared\.promptContext\(\)/.test(speech) &&
     /nativeRecentTurns/.test(memory) &&
