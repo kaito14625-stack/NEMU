@@ -450,7 +450,7 @@ checks.push(
       const path = speech.slice(start, end);
       return start >= 0 && end > start &&
         path.indexOf("appendNativeUserTurn(userText: normalized)") < path.indexOf("syncNativeVoiceHistoryToVisibleWebView()") &&
-        path.indexOf("syncNativeVoiceHistoryToVisibleWebView()") < path.indexOf("generateReplyWithTimeout(to: normalized)");
+        path.indexOf("syncNativeVoiceHistoryToVisibleWebView(excludingPendingTranscript: normalized)") < path.indexOf("generateReplyWithTimeout(to: normalized)");
     })()],
   ["recognized user speech is saved when the shared Web NEMU handoff fails",
     speech.includes("NEMUVoiceMemoryStore.shared.appendNativeUserTurn(userText: normalized)") &&
