@@ -61,6 +61,7 @@ final class NEMUVoiceCaptureService {
             if startupToken == expectedStartupToken { startupToken = nil }
         }
         // Treat permission, Live Activity, and audio-engine setup as one cleanup transaction.
+        var startupStage = "開始前確認"
         do {
             guard shouldAutoContinue else { throw CancellationError() }
             guard ActivityAuthorizationInfo().areActivitiesEnabled else {
@@ -69,15 +70,25 @@ final class NEMUVoiceCaptureService {
             // Configure an audible speaker route before the opening prompt. Using the
             // default audio session can mute speech when the Ring/Silent switch is set.
             let session = AVAudioSession.sharedInstance()
+            // The Live Activity intent deliberately runs while the app UI is in the
+            // background. Use an explicitly mixable category so iOS never has to
+            // interrupt another nonmixable audio session to begin microphone capture.
+            // Do not duck other apps for the full listening interval.
+            let voiceSessionOptions: AVAudioSession.CategoryOptions = [
+                .defaultToSpeaker, .mixWithOthers
+            ]
+            startupStage = "開始案内用の音声セッション設定"
             try session.setCategory(
                 .playAndRecord,
                 mode: .default,
-                options: [.defaultToSpeaker, .duckOthers]
+                options: voiceSessionOptions
             )
+            startupStage = "開始案内用の音声セッション有効化"
             try session.setActive(true)
             // Reserve startup before speaking so rapid duplicate widget taps cannot
             // produce overlapping prompts or compete for the microphone.
             if !isContinuation {
+                startupStage = "開始案内の音声再生"
                 await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()
                 guard sessionGeneration == expectedGeneration, shouldAutoContinue else {
                     throw CancellationError()
@@ -86,12 +97,16 @@ final class NEMUVoiceCaptureService {
             // The invitation has finished before capture starts. Use Apple's
             // measurement mode for recognition so voice-chat processing does not
             // narrow or suppress the Japanese speech signal.
+            // Changing category/mode while active takes effect immediately. Avoid a
+            // second setActive(true) from the background, which can be rejected by
+            // iOS with AVAudioSessionErrorCodeCannotInterruptOthers (!int).
+            startupStage = "マイク入力用の音声セッション設定"
             try session.setCategory(
                 .playAndRecord,
                 mode: .measurement,
-                options: [.defaultToSpeaker, .duckOthers]
+                options: voiceSessionOptions
             )
-            try session.setActive(true)
+            startupStage = "マイクアクセス許可の確認"
             guard await AVAudioApplication.requestRecordPermission() else {
                 throw NEMUVoiceCaptureError.microphonePermissionDenied
             }
@@ -99,6 +114,7 @@ final class NEMUVoiceCaptureService {
                 throw CancellationError()
             }
     
+            startupStage = "Apple日本語音声認識の許可・準備"
             let speech = NEMUJapaneseSpeechRecognizer()
             try await speech.authorize()
             guard sessionGeneration == expectedGeneration, shouldAutoContinue else {
@@ -129,6 +145,7 @@ final class NEMUVoiceCaptureService {
             // Capture uses the measurement-mode route configured above.
             installAudioSessionObservers(session: session)
 
+            startupStage = "iPhoneマイク入力の準備"
             let engine = AVAudioEngine()
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
@@ -232,6 +249,7 @@ final class NEMUVoiceCaptureService {
             engine.prepare()
             // Retain before start so the catch/stop path can always remove the tap.
             audioEngine = engine
+            startupStage = "iPhoneマイク入力の開始"
             try engine.start()
             await publish(phase: "listening")
             // ActivityKit publication suspends on MainActor. A stop/interruption can
@@ -251,8 +269,10 @@ final class NEMUVoiceCaptureService {
             } else {
                 shouldAutoContinue = false
                 sessionGeneration = UUID()
+                let nsError = error as NSError
+                let diagnostic = "開始段階[\(startupStage)]で失敗しました（\(nsError.domain) / \(nsError.code)）：\(error.localizedDescription)"
                 NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(
-                    "音声会話を開始できませんでした: \(error.localizedDescription)"
+                    diagnostic
                 )
                 await finishActivity()
                 await NEMUVoiceConversationPipeline.shared.announceLastError()
