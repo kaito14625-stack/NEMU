@@ -95,6 +95,8 @@ enum NEMUVoiceTurnStateChecks {
         let intent = NEMUVoiceIntentRouter.intent(for: "今日は少し疲れたよ")
         try expect(intent == .generalConversation, "ordinary conversation should not be forced into a specialist route")
         try expect(NEMUVoiceIntentRouter.instructions(for: "今日は少し疲れたよ").contains("親しみやすく"), "ordinary conversation should remain natural and friendly")
+        try expect(NEMUVoiceIntentRouter.intent(for: "今の気分は少し落ち着いているよ") == .generalConversation, "personal feelings must not be routed as live information")
+        try expect(NEMUVoiceIntentRouter.intent(for: "今何してる？") == .generalConversation, "casual present-tense questions must remain ordinary conversation")
     }
 
     enum CheckFailure: Error { case failed(String) }
