@@ -42,7 +42,7 @@ enum NEMUVoiceActivityDetectorChecks {
     private static func endOfSpeechElapsedTime(sampleRate: Double, frameCount: Int) throws -> TimeInterval {
         var detector = NEMUVoiceActivityDetector()
         _ = detector.consume(level: 0.02, frameCount: frameCount, sampleRate: sampleRate)
-        for _ in 0..<120 {
+        for _ in 0..<200 {
             if detector.consume(level: 0, frameCount: frameCount, sampleRate: sampleRate) == .endOfSpeech {
                 return detector.captureDuration
             }
@@ -55,8 +55,8 @@ enum NEMUVoiceActivityDetectorChecks {
         let at48k = try endOfSpeechElapsedTime(sampleRate: 48_000, frameCount: 480)
         try expect(abs(at16k - at48k) < 0.000_001,
                    "10ms frames at 16kHz and 48kHz must end at the same elapsed time")
-        try expect(at16k >= 0.9 && at16k < 0.92,
-                   "silence timeout should be close to 0.9 seconds")
+        try expect(at16k >= 1.35 && at16k < 1.36,
+                   "silence timeout should be close to 1.35 seconds")
     }
 
     private static func testSpeechResetsSilenceTimer() throws {
@@ -108,7 +108,7 @@ enum NEMUVoiceActivityDetectorChecks {
                    "a newly recognized phrase must reset the quiet-speech end timer")
 
         var event: NEMUVoiceActivityDetector.Event?
-        for _ in 0..<100 {
+        for _ in 0..<160 {
             event = detector.consume(level: 0.004, frameCount: 480, sampleRate: 48_000)
             if event == .endOfSpeech { break }
         }
@@ -119,20 +119,20 @@ enum NEMUVoiceActivityDetectorChecks {
     private static func testMaximumCaptureDuration() throws {
         var detector = NEMUVoiceActivityDetector()
         var event: NEMUVoiceActivityDetector.Event?
-        for _ in 0..<3_200 {
+        for _ in 0..<5_000 {
             event = detector.consume(level: 0.02, frameCount: 480, sampleRate: 48_000)
             if event == .maximumDuration { break }
         }
         try expect(event == .maximumDuration, "maximum capture duration must stop capture")
-        try expect(detector.captureDuration >= 30 && detector.captureDuration < 30.01,
-                   "maximum capture duration should be close to 30 seconds")
+        try expect(detector.captureDuration >= 45 && detector.captureDuration < 45.01,
+                   "maximum capture duration should be close to 45 seconds")
     }
 
     private static func testTerminalEventsAreLatched() throws {
         var silenceDetector = NEMUVoiceActivityDetector()
         _ = silenceDetector.consume(level: 0.02, frameCount: 160, sampleRate: 16_000)
         var silenceEvent: NEMUVoiceActivityDetector.Event?
-        for _ in 0..<100 {
+        for _ in 0..<200 {
             silenceEvent = silenceDetector.consume(level: 0, frameCount: 160, sampleRate: 16_000)
             if silenceEvent == .endOfSpeech { break }
         }
@@ -160,7 +160,7 @@ enum NEMUVoiceActivityDetectorChecks {
 
         var maximumDetector = NEMUVoiceActivityDetector()
         var maximumEvent: NEMUVoiceActivityDetector.Event?
-        for _ in 0..<3_200 {
+        for _ in 0..<5_000 {
             maximumEvent = maximumDetector.consume(level: 0.02, frameCount: 480, sampleRate: 48_000)
             if maximumEvent == .maximumDuration { break }
         }
