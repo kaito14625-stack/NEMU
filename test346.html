@@ -6050,8 +6050,8 @@ async function sendMessage(){
   if(!reply&&llmReady){
    conversationStage="Qwen3 1.7B回答生成";
    if(window.NEMU_NATIVE_VOICE_HANDOFF===true)window.NEMU_NATIVE_VOICE_STAGE=conversationStage;
-   reply=await LLM.reply(text,sources,engineeringCalculation);
   }
+  if(!reply&&llmReady)reply=await LLM.reply(text,sources,engineeringCalculation);
 
   /* 複雑なプロンプトで空応答になった場合、短い会話用プロンプトで一度だけ再試行 */
   if(!reply&&llmReady&&!lastGenerationWasGpuFailure){
