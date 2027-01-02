@@ -174,7 +174,13 @@ const checks = [
     /nativeRecentTurns/.test(web) &&
     /recentTurns/.test(memory)],
   ["successful user and AI turns are persisted before speech playback",
-    /appendNativeConversation\(userText:\s*normalized,\s*reply:\s*reply\)/.test(speech)],
+    /appendNativeUserTurn\(userText:\s*normalized\)/.test(speech) &&
+    /appendNativeAssistantTurn\(reply:\s*reply\)/.test(speech)],
+  ["recognized speech is saved before AI generation so failures do not discard the user turn",
+    /appendNativeUserTurn\(userText:\s*normalized\)/.test(speech) &&
+    speech.indexOf("appendNativeUserTurn(userText: normalized)") < speech.indexOf("generateReplyWithTimeout(to: normalized)") &&
+    /func appendNativeUserTurn\(userText: String\)/.test(memory) &&
+    /func appendNativeAssistantTurn\(reply: String\)/.test(memory)],
   ["completed native voice turns synchronize into the visible in-app Web NEMU history",
     /syncNativeVoiceHistoryToVisibleWebView\(\)/.test(speech) &&
     /func syncNativeVoiceHistoryToVisibleWebView\(\) async/.test(host) &&
