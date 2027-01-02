@@ -66,6 +66,14 @@ final class NEMUVoiceCaptureService {
             guard ActivityAuthorizationInfo().areActivitiesEnabled else {
                 throw NEMUVoiceCaptureError.liveActivitiesDisabled
             }
+            // Reserve startup before speaking so rapid duplicate widget taps cannot
+            // produce overlapping prompts or compete for the microphone.
+            if !isContinuation {
+                await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()
+                guard sessionGeneration == expectedGeneration, shouldAutoContinue else {
+                    throw CancellationError()
+                }
+            }
             guard await AVAudioApplication.requestRecordPermission() else {
                 throw NEMUVoiceCaptureError.microphonePermissionDenied
             }
@@ -527,7 +535,6 @@ struct NEMUStartVoiceRecordingIntent: AudioRecordingIntent, LiveActivityIntent {
     static var description = IntentDescription("NEMUの音声セッションを開始します。録音中はLive Activityを表示します。")
     static var openAppWhenRun: Bool = false
     func perform() async throws -> some IntentResult {
-        await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()
         try await NEMUVoiceCaptureService.shared.start()
         return .result()
     }
