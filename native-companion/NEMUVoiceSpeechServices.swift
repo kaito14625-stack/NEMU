@@ -574,9 +574,10 @@ final class NEMUVoiceConversationPipeline: NSObject {
         let generation = Task { try await ai.generateReply(to: transcript) }
         generationTask = generation
 
-        let timeout: Duration = NEMUVoiceIntentRouter.intent(for: transcript) == .currentInformation
-            ? .seconds(50)
-            : .seconds(135)
+        let timeoutSeconds = NEMUVoiceIntentRouter.intent(for: transcript) == .currentInformation
+            ? 50
+            : 135
+        let timeout: Duration = .seconds(Int64(timeoutSeconds))
 
         return try await withCheckedThrowingContinuation { continuation in
             generationRequestID = requestID
@@ -600,7 +601,7 @@ final class NEMUVoiceConversationPipeline: NSObject {
                 guard let self, self.generationRequestID == requestID else { return }
                 self.generationTask?.cancel()
                 self.completeGeneration(
-                    .failure(NEMUVoicePipelineError.generationTimedOut),
+                    .failure(NEMUVoicePipelineError.generationTimedOut(seconds: timeoutSeconds)),
                     requestID: requestID
                 )
             }
@@ -692,7 +693,7 @@ extension NEMUVoiceConversationPipeline: @preconcurrency AVSpeechSynthesizerDele
 enum NEMUVoicePipelineError: LocalizedError {
     case emptyReply
     case japaneseVoiceUnavailable
-    case generationTimedOut
+    case generationTimedOut(seconds: Int)
 
     var errorDescription: String? {
         switch self {
@@ -700,8 +701,8 @@ enum NEMUVoicePipelineError: LocalizedError {
             return "AIから空の返答が返されました。"
         case .japaneseVoiceUnavailable:
             return "日本語音声が端末で利用できないため、読み上げを開始できません。"
-        case .generationTimedOut:
-            return "Web版NEMUの回答生成が135秒以内に完了しませんでした。もう一度お試しください。"
+        case .generationTimedOut(let seconds):
+            return "Web版NEMUの回答生成が" + String(seconds) + "秒以内に完了しませんでした。もう一度お試しください。"
         }
     }
 }
