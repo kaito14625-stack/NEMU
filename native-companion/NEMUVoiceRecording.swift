@@ -314,7 +314,7 @@ final class NEMUVoiceCaptureService {
         let now = Date.now
         guard now.timeIntervalSince(lastPartialPublishedAt) >= 1.2 else { return }
         lastPartialPublishedAt = now
-        await publish(phase: "listening", message: "認識中：" + String(normalized.prefix(120)))
+        await publish(phase: "listening", message: "途中認識（未確定）：" + String(normalized.prefix(120)))
     }
 
     /// Consume one microphone frame through the pure elapsed-time VAD.
