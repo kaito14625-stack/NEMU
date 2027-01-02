@@ -32,6 +32,26 @@ A cloud Mac removes the need to own a Mac, but it does **not** automatically rem
 
 This section is a feasibility boundary, not a request for the user to rent a service. NEMU TEST and production remain separate.
 
+## Windows route for installing the unsigned TEST IPA (Sideloadly; device validation pending)
+
+The current unsigned IPA is a normal `Payload/NEMU TEST.app` package containing both the main app and `PlugIns/NEMU Widget.appex`. Sideloadly's current documentation says it can sign an IPA with a free Apple Account, process embedded app extensions, and install from Windows. This is a promising route for the user's Windows PC and avoids creating/exporting a P12 and provisioning profiles manually.
+
+- Official Windows installer and requirements: https://sideloadly.io/ and https://sideloadly.org/download/
+- Windows requires Apple iTunes and iCloud desktop components from Apple's website (not the Microsoft Store versions), plus a USB cable for first pairing.
+- Sideloadly documents app-extension handling and notes that each extension consumes its own App ID. NEMU currently contains two identifiers: the main app and one WidgetKit extension, so this install should consume two App IDs under a free account.
+- A free Apple Account signing lasts 7 days; the documented limits include up to 3 installed sideloaded apps and 10 App IDs created in a rolling 7-day period. Re-sign/refresh is needed before expiry.
+- Keep the same Apple Account and the same resulting bundle identifiers on later refreshes to preserve the installed app container. Do not strip the WidgetKit extension: doing so removes the Home Screen feature being tested.
+
+Suggested first-install sequence (only after the user is ready to test):
+1. Download the latest `nemu-iphoneos-unsigned-ipa` artifact from the successful **NEMU native iOS build (TEST scaffold)** run. Extract the ZIP once to obtain `NEMU-TEST-unsigned.ipa`.
+2. Install Sideloadly from its official site, and install Apple's Windows iTunes/iCloud components if not already present.
+3. Connect and unlock the iPhone by USB, accept **Trust This Computer**, and confirm Sideloadly detects it.
+4. Drop `NEMU-TEST-unsigned.ipa` into Sideloadly, enter the Apple Account locally in Sideloadly, and keep the WidgetKit extension enabled. Do not share the Apple Account password or verification code with anyone.
+5. Let Sideloadly sign and install the app and extension. If it reports an App ID or extension-signing error, stop and capture the exact error; do not remove the extension as a workaround.
+6. On iPhone, trust the developer profile if iOS asks, enable Developer Mode if required, then launch **NEMU TEST** and perform the voice acceptance checks. Installation alone is not proof that background microphone, headless WebPage/WebGPU, or Japanese TTS works.
+
+**Status:** Sideloadly is a documented candidate route, not yet validated against this exact NEMU IPA on the target iPhone/iOS 26.2. No credentials are stored in the repository, and this does not alter the separate GitHub signing workflow's acceptance gate.
+
 ## One-time trusted-Mac route (free Personal Team)
 
 1. On a trusted Mac, install a current Xcode version and open Xcode → Settings → Accounts. Sign in to your Apple Account **only on that Mac** and confirm that Xcode shows your **Personal Team**. Do not send your Apple Account password or verification codes to anyone.
