@@ -50,10 +50,11 @@ final class NEMUHeadlessWebPageRuntime {
             // Do not gate every utterance on WebGPU. The existing sendMessage()
             // pipeline may answer greetings or deterministic requests without a model.
             // Model-backed turns perform their own WebGPU/adapter checks in LLM.load().
-            if (nativeContext && nativeContext !== null) {
-                api.syncNativeContext(nativeContext);
-            }
-            return await api.submitTranscript(transcript);
+            const memorySync = nativeContext && nativeContext !== null
+                ? api.syncNativeContext(nativeContext)
+                : { mergedTurns: 0, mergedWebTurns: 0, mergedNativeTurns: 0 };
+            const turn = await api.submitTranscript(transcript);
+            return { ...turn, memorySync };
             """,
             arguments: [
                 "transcript": transcript,
@@ -63,12 +64,6 @@ final class NEMUHeadlessWebPageRuntime {
             contentWorld: .page
         ) ?? NSNull()
 
-        // Make the boundary between Web NEMU generation and native speech explicit.
-        // The next native pipeline phase changes to "speaking" only after TTS is prepared.
-        await NEMUVoiceCaptureService.shared.publishConversationPhase(
-            "thinking",
-            message: "Web版NEMUから回答を受信しました。音声を準備しています…"
-        )
         return result
     }
 
