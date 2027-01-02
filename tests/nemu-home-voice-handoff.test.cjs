@@ -173,7 +173,7 @@ const checks = [
 checks.push(
   ["headless voice bridge delegates model startup to the existing sendMessage routing",
     /async submitTranscript\(rawTranscript\)/.test(web) &&
-    /await sendMessage\(\)/.test(web) &&
+    /sendMessage\(\),[\s\S]{0,500}120000/.test(web) &&
     !/const loaded=await LLM\.load\(\)/.test(web) &&
     /if\(!reply&&!llmReady\)[\s\S]{0,500}await LLM\.load\(\)/.test(web)],
   ["native voice bridge calls the existing Web NEMU sendMessage pipeline",
