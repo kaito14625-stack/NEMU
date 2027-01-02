@@ -402,6 +402,12 @@ checks.push(
   ["voice activity cleanup cancels any still-running Apple Speech task before releasing the audio session",
     recording.includes('speechService?.cancel()\n        speechService = nil') &&
     recording.indexOf('speechService?.cancel()') < recording.indexOf('setActive(false, options: [.notifyOthersOnDeactivation])')],
+  ["voice errors are spoken as actionable Japanese guidance instead of raw platform diagnostics",
+    speech.includes('source.localizedCaseInsensitiveContains("permission")') &&
+    speech.includes('Web版NEMUのAIモデルを起動できませんでした') &&
+    speech.includes('通信状態を確認して、もう一度お試しください') &&
+    speech.includes('音声を聞き取れませんでした') &&
+    speech.includes('await announceLastError()')],
   ["voice recognition errors are announced only after microphone teardown and playback route activation",
     speech.includes('func announceLastError() async') &&
     speech.includes('session.setCategory(.playback, mode: .spokenAudio') &&
