@@ -53,7 +53,7 @@ const checks = [
   ["recognition failures retain their concrete cause in the Home Screen retry state",
     /lastError = "音声認識に失敗しました: " \+ message/.test(speech) &&
     /message: pipeline\.lastError \?\? phaseMessage\(for: phase\)/.test(recording) &&
-    /entry\.state == "error"/.test(widget) &&
+    /\["thinking", "speaking", "error"\]\.contains\(entry\.state\)/.test(widget) &&
     /if !entry\.message\.isEmpty/.test(widget)],
   ["final Japanese transcript is handed to the native NEMU conversation pipeline",
     /onFinalTranscript:\s*\{\s*\[weak self\]\s*transcript in[\s\S]{0,700}receiveTranscriptIfCurrent\(transcript/.test(recording) &&
