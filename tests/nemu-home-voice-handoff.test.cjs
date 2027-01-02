@@ -377,6 +377,11 @@ checks.push(
     speech.includes("Prefer on-device Japanese recognition whenever this device supports it.") && speech.includes("Network recognition is permitted only as Apple") &&
     !speech.includes("guard recognizer.supportsOnDeviceRecognition else") &&
     !speech.includes("onDeviceRecognitionUnavailable")],
+  ["Live Activity popup uses high-contrast white text and a translucent message surface",
+    widget.includes('.foregroundStyle(.white)') &&
+    widget.includes('Color.white.opacity(0.13)') &&
+    widget.includes('.foregroundStyle(.white.opacity(0.92))') &&
+    widget.includes('.activityBackgroundTint(Color(red: 0.05, green: 0.10, blue: 0.20))')],
   ["Home Screen voice button speaks the exact opening prompt after reserving startup and before microphone permission/capture",
     speech.includes('speakInitialPrompt() async') &&
     speech.includes('ご用件はなんでしょうか') &&
