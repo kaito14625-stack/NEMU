@@ -15,6 +15,7 @@ final class NEMUJapaneseSpeechRecognizer {
     private var onFinishedHandler: (() -> Void)?
     private var onFailureHandler: ((String) -> Void)?
     private var didFinish = false
+    private var recognitionModeDescription = "Apple日本語音声認識"
 
     func authorize() async throws {
         let status = await withCheckedContinuation { continuation in
@@ -38,6 +39,7 @@ final class NEMUJapaneseSpeechRecognizer {
         guard request == nil, task == nil else { throw NEMUSpeechError.alreadyRunning }
         guard let recognizer, recognizer.isAvailable else { throw NEMUSpeechError.recognizerUnavailable }
         let useOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+        recognitionModeDescription = useOnDeviceRecognition ? "端末内日本語音声認識" : "Appleサーバー日本語音声認識"
 
         let audioRequest = SFSpeechAudioBufferRecognitionRequest()
         audioRequest.shouldReportPartialResults = true
@@ -105,7 +107,7 @@ final class NEMUJapaneseSpeechRecognizer {
             self.task = nil
             self.request = nil
             self.didFinish = true
-            self.onFailureHandler?("音声認識の最終結果が18秒以内に返りませんでした。")
+            self.onFailureHandler?(self.recognitionModeDescription + "の最終結果が18秒以内に返りませんでした。")
             self.finishTimeoutTask = nil
             // Failure is terminal. The capture service's onFailure handler owns
             // cancellation and teardown; do not also invoke onFinished, which could
@@ -143,7 +145,7 @@ final class NEMUJapaneseSpeechRecognizer {
         request = nil
         // A recognition error is terminal. onFailure owns session teardown;
         // invoking onFinished as well can race teardown and auto-continuation.
-        onFailureHandler?(error)
+        onFailureHandler?(recognitionModeDescription + "エラー：" + error)
         clearCallbacks()
     }
 
