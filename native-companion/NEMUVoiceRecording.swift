@@ -315,17 +315,15 @@ final class NEMUVoiceCaptureService {
         guard sessionGeneration == generation, shouldAutoContinue,
               !isStopping, !hasReceivedFinalTranscript,
               !normalized.isEmpty, normalized != lastPartialTranscript else { return }
-        // Track every newly recognized phrase for VAD, even when the visible
-        // Live Activity text is throttled to avoid excessive UI updates.
+        // Track each interim hypothesis internally for VAD and failure diagnostics;
+        // do not expose unstable kana as if it were the confirmed transcript.
         lastPartialTranscript = normalized
         // Speech recognition can identify quiet Japanese speech even when the PCM
         // amplitude remains below the VAD threshold. Trust recognized words and
         // prevent the no-speech timer from discarding a valid utterance.
         voiceActivityDetector.confirmSpeechDetected()
-        // Debounce rather than throttle partial hypotheses. Throttling could publish
-        // only the first kana ("お") and suppress the completed word ("おはよう")
-        // when Apple's successive hypotheses arrive within the throttle window.
-        // Always publish the newest hypothesis after a short quiet interval.
+        // Debounce a generic recognition status instead of showing provisional kana.
+        // The full confirmed transcript is published separately by the final callback.
         partialTranscriptPublishTask?.cancel()
         partialTranscriptPublishTask = Task { @MainActor [weak self] in
             do {
