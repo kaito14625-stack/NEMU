@@ -238,7 +238,7 @@ const checks = [
         /clearCallbacks\(\)/.test(emptyBranch) &&
         !/onFinishedHandler|finished\?\(\)/.test(emptyBranch) &&
         errorStart >= 0 && errorEnd > errorStart &&
-        /onFailureHandler\?\(error\)/.test(errorBranch) &&
+        /onFailureHandler\?\(recognitionModeDescription \+ "エラー：" \+ error\)/.test(errorBranch) &&
         /clearCallbacks\(\)/.test(errorBranch) &&
         !/onFinishedHandler|finished\?\(\)/.test(errorBranch);
     })()],
