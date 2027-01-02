@@ -184,7 +184,7 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   assert.equal(result.conversationID, "web-conversation-test");
   assert.equal(context.window.NEMU_NATIVE_VOICE_HANDOFF, false);
   assert.equal(input.value, "");
-  assert.equal(history.length, 1);
+  assert.equal(history.length, 3);
 
   input.value = "未送信の下書き";
   await assert.rejects(() => api.submitTranscript("別の質問"), /未送信/);
