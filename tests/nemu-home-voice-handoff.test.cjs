@@ -187,6 +187,11 @@ const checks = [
   ["speech-recognition and VAD failures preserve a visible retry state on the Home Screen",
     /stop\(finalizeSpeech: false, preserveActivity: true\)/.test(recording) &&
     /finishActivity\(endingActivity: !preserveActivity\)/.test(recording)],
+  ["speech-recognition errors retain the latest partial Japanese transcript for diagnosis",
+    /let partial = self\.lastPartialTranscript/.test(recording) &&
+    /let diagnostic = partial\.isEmpty/.test(recording) &&
+    /途中認識：/.test(recording) &&
+    /recordRecognitionFailure\(diagnostic\)/.test(recording)],
   ["AI failure keeps the Live Activity error visible instead of immediately returning the widget to idle",
     /if hasError \{[\s\S]{0,420}self\.shouldAutoContinue = false[\s\S]{0,420}finishActivity\(endingActivity: false\)[\s\S]{0,120}return/.test(recording) &&
     /: \(pipeline\.lastError != nil \? "error" : "starting"\)/.test(recording)],
