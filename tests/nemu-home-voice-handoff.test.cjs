@@ -171,6 +171,25 @@ checks.push(
     /answerEngine:\s*"web-nemu-shared"/.test(web) &&
     /history\.slice\(historyStart\)\.reverse\(\)\.find/.test(web) &&
     /reply:\s*committed\.text\.trim\(\)/.test(web)],
+  ["iOS 26 headless runtime uses WebPage without presenting a WKWebView",
+    /final class NEMUHeadlessWebPageRuntime/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /private let page: WebPage/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /page\\.load\\(request\\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /page\\.callJavaScript\\(/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
+  ["iOS 26 voice requests use the headless WebPage and clear a failed runtime for recovery",
+    /if #available\\(iOS 26\\.0, \\*\\)/.test(host) &&
+    /NEMUHeadlessWebPageRuntime\\(/.test(host) &&
+    /runtime\\.submitTranscript\\(/.test(host) &&
+    /headlessWebPageRuntime = nil/.test(host)],
+  ["headless WebPage forwards the transcript and native memory snapshot to the shared Web NEMU bridge",
+    /arguments:\\s*\\[\\s*"transcript": transcript,\\s*"nativeContext": nativeContext\\s*\\]/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /api\\.syncNativeContext\\(nativeContext\\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /return await api\\.submitTranscript\\(transcript\\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
+  ["headless WebPage fails closed unless the exact Web NEMU model and WebGPU are available",
+    /diagnostics\\.answerEngine !== "web-nemu-shared"/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /diagnostics\\.modelID !== "Qwen3-1\\.7B-q4f16_1-MLC"/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /!diagnostics\\.webGPUAvailable/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /別の回答エンジンには切り替えません/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
   ["native handoff suppresses duplicate browser speech playback",
     /if\(window\.NEMU_NATIVE_VOICE_HANDOFF===true\)return false/.test(web)],
   ["native handoff preserves unsent user drafts and rejects invalid input",
