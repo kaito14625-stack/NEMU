@@ -5851,7 +5851,7 @@ async function sendMessage(){
 
  /* 同一文の連続タップ・Enter連続発火を抑止 */
  const now=Date.now();
- if(text===lastSubmittedText&&now-lastSubmittedAt<1800)return;
+ if(window.NEMU_NATIVE_VOICE_HANDOFF!==true&&text===lastSubmittedText&&now-lastSubmittedAt<1800)return;
 
  sending=true;
  /* 思考表示を最優先で開始。履歴保存や検索分類の前にUI状態を確定する。 */
