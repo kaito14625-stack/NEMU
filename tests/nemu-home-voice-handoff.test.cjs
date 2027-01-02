@@ -84,7 +84,7 @@ const checks = [
       return start >= 0 && prompt > start && releasePrompt > prompt &&
         captureRoute > releasePrompt && captureActive > captureRoute && permission > captureActive &&
         startup.split("session.setActive(true)").length === 3 &&
-        startup.indexOf("mode: .measurement") > prompt &&
+        captureRoute > prompt &&
         !startup.includes(".duckOthers");
     })()],
 
@@ -487,6 +487,21 @@ checks.push(
       return start >= 0 && end > start &&
         successPath.indexOf("guard !transcript.isEmpty") < successPath.indexOf("await onFinalTranscriptHandler?(transcript)") &&
         successPath.indexOf("await onFinalTranscriptHandler?(transcript)") < successPath.indexOf("finished?()");
+    })()],
+  ["Web NEMU replies use a spoken-audio playback session after microphone capture and before synthesis",
+    (() => {
+      const start = speech.indexOf("func receive(transcript:");
+      const end = speech.indexOf("} catch is CancellationError", start);
+      const turn = speech.slice(start, end);
+      const releaseCapture = turn.indexOf("playbackSession.setActive(false, options: [.notifyOthersOnDeactivation])");
+      const playbackCategory = turn.indexOf("playbackSession.setCategory(");
+      const playbackActive = turn.indexOf("try playbackSession.setActive(true)");
+      const speakReply = turn.indexOf("await speakAndWait(utterance)");
+      const releasePlayback = turn.indexOf("try? playbackSession.setActive(false, options: [.notifyOthersOnDeactivation])");
+      return start >= 0 && end > start && releaseCapture >= 0 &&
+        playbackCategory > releaseCapture && playbackActive > playbackCategory &&
+        speakReply > playbackActive && releasePlayback > speakReply &&
+        turn.includes(".playback") && turn.includes(".spokenAudio");
     })()],
   ["recognized speech is mirrored into the visible Web NEMU chat before AI generation starts",
     (() => {

@@ -440,7 +440,20 @@ final class NEMUVoiceConversationPipeline: NSObject {
             )
             // A stop/new session can arrive during the ActivityKit update above.
             guard sessionGeneration == expectedSession, !isSessionCancelled else { return }
+
+            // The microphone uses measurement mode for recognition. Switch to a
+            // dedicated spoken-audio playback route before reading the Web NEMU reply,
+            // then release it so the continuation can reopen the microphone cleanly.
+            let playbackSession = AVAudioSession.sharedInstance()
+            try playbackSession.setActive(false, options: [.notifyOthersOnDeactivation])
+            try playbackSession.setCategory(
+                .playback,
+                mode: .spokenAudio,
+                options: [.mixWithOthers, .duckOthers]
+            )
+            try playbackSession.setActive(true)
             await speakAndWait(utterance)
+            try? playbackSession.setActive(false, options: [.notifyOthersOnDeactivation])
         } catch is CancellationError {
             // A user stop is an intentional end, not an AI failure.
             guard sessionGeneration == expectedSession else { return }
