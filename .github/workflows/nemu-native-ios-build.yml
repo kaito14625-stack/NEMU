@@ -112,6 +112,8 @@ jobs:
           run_check "Voice session coordinator" /tmp/nemu-voice-session-checks
           swiftc NEMUVoiceTransport.swift Tests/NEMUWebBrainContractChecks.swift -o /tmp/nemu-web-brain-contract-checks
           run_check "Shared Web NEMU brain contract" /tmp/nemu-web-brain-contract-checks
+          swiftc NEMUVoiceTransport.swift NEMUWebBrainHTTPTransport.swift Tests/NEMUWebBrainContractChecks.swift -o /tmp/nemu-web-brain-http-checks
+          run_check "Shared Web NEMU HTTPS adapter compile" /tmp/nemu-web-brain-http-checks
           node ../tests/nemu-home-voice-handoff.test.cjs
 
       - name: Build unsigned app for physical iPhone architecture
