@@ -61,6 +61,10 @@ const checks = [
   ["partial Japanese recognition is published visibly while the microphone is listening",
     /publish\(phase:\s*"listening",\s*message:\s*"途中認識（未確定）："\s*\+\s*String\(normalized\.prefix\(120\)\)\)/.test(recording) &&
     /entry\.state == "user" && entry\.message\.hasPrefix\("途中認識（未確定）："\)/.test(widget)],
+  ["Japanese speech gets an 8-second silence window and 18-second final-result window",
+    /silenceLimit: TimeInterval = 8\.0/.test(detector) &&
+    /Task\.sleep\(for: \.seconds\(18\)\)/.test(speech) &&
+    /contextualStrings = \[[\s\S]{0,300}"おはよう"/.test(speech)],
   ["late partial recognition cannot overwrite the transcribing state after microphone capture stops",
     (() => {
       const stopStart = recording.indexOf("func stop(finalizeSpeech: Bool = true, preserveActivity: Bool = false)");
@@ -171,6 +175,11 @@ const checks = [
     /recentTurns/.test(memory)],
   ["successful user and AI turns are persisted before speech playback",
     /appendNativeConversation\(userText:\s*normalized,\s*reply:\s*reply\)/.test(speech)],
+  ["completed native voice turns synchronize into the visible in-app Web NEMU history",
+    /syncNativeVoiceHistoryToVisibleWebView\(\)/.test(speech) &&
+    /func syncNativeVoiceHistoryToVisibleWebView\(\) async/.test(host) &&
+    /await self\?\.syncNativeVoiceHistoryToVisibleWebView\(\)/.test(host) &&
+    /api\.syncNativeContext\(snapshot\)/.test(host)],
   ["AI response is spoken with a Japanese system voice",
     /AVSpeechSynthesisVoice\(language:\s*"ja-JP"\)/.test(speech) &&
     /synthesizer\.speak\(utterance\)/.test(speech)],
