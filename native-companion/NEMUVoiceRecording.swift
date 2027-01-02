@@ -66,6 +66,15 @@ final class NEMUVoiceCaptureService {
             guard ActivityAuthorizationInfo().areActivitiesEnabled else {
                 throw NEMUVoiceCaptureError.liveActivitiesDisabled
             }
+            // Configure an audible speaker route before the opening prompt. Using the
+            // default audio session can mute speech when the Ring/Silent switch is set.
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(
+                .playAndRecord,
+                mode: .voiceChat,
+                options: [.defaultToSpeaker, .duckOthers]
+            )
+            try session.setActive(true)
             // Reserve startup before speaking so rapid duplicate widget taps cannot
             // produce overlapping prompts or compete for the microphone.
             if !isContinuation {
@@ -108,9 +117,8 @@ final class NEMUVoiceCaptureService {
                 activity = newActivity
             }
     
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker])
-            try session.setActive(true)
+            // Keep the same configured route for capture; do not reconfigure between
+            // the spoken invitation and microphone startup.
             installAudioSessionObservers(session: session)
 
             let engine = AVAudioEngine()
