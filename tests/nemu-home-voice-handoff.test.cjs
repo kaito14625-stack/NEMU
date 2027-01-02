@@ -176,6 +176,8 @@ checks.push(
     /sendMessage\(\),[\s\S]{0,500}120000/.test(web) &&
     !/const loaded=await LLM\.load\(\)/.test(web) &&
     /if\(!reply&&!llmReady\)[\s\S]{0,500}await LLM\.load\(\)/.test(web)],
+  ["simple Home Screen greetings use Web NEMU's existing deterministic helper before 1.7B initialization",
+    /window\.NEMU_NATIVE_VOICE_HANDOFF===true&&!reply&&isSimpleChat\(text\)[\s\S]{0,260}localReply\(text\)[\s\S]{0,500}if\(!reply&&!llmReady\)/.test(web)],
   ["native voice bridge calls the existing Web NEMU sendMessage pipeline",
     /window\.NEMU_SHARED_WEB_BRAIN\s*=\s*Object\.freeze/.test(web) &&
     /async submitTranscript\(rawTranscript\)/.test(web) &&
