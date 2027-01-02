@@ -82,8 +82,12 @@ final class NEMUJapaneseSpeechRecognizer {
                 }
             }
             if let error {
+                let nsError = error as NSError
+                let diagnostic = recognitionModeDescription +
+                    "エラー（" + nsError.domain + " / " + String(nsError.code) +
+                    "）：" + error.localizedDescription
                 Task { @MainActor [weak self] in
-                    self?.complete(error: error.localizedDescription)
+                    self?.complete(error: diagnostic)
                 }
             }
         }
@@ -298,8 +302,9 @@ final class NEMUVoiceConversationPipeline: NSObject {
             let cause = String(source[..<partialRange.lowerBound])
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             spokenDetail = partial.isEmpty
-                ? "音声認識の確定処理に失敗しました。原因は、" + cause + "。"
-                : "音声認識の確定処理に失敗しました。途中までの認識は「" + partial + "」です。原因は、" + cause + "。"
+                ? "音声認識の確定結果を取得できず終了しました。"
+                : "「" + partial + "」までは認識しましたが、音声認識の確定結果を取得できず終了しました。";
+            NSLog("NEMU TEST voice recognition failure: %@", cause);
         } else if source.localizedCaseInsensitiveContains("permission") || source.contains("許可") {
             spokenDetail = "マイクまたは音声認識の許可がありません。iPhoneの設定でNEMUへのアクセスを許可してください。"
         } else if source.contains("音声が検出されませんでした") ||
