@@ -364,12 +364,13 @@ checks.push(
 
 
 checks.push(
-  ["Japanese speech recognition remains strictly on-device with no network fallback",
+  ["Japanese speech recognition prefers on-device processing and permits Apple network fallback only when local recognition is unavailable",
     speech.includes('Locale(identifier: "ja-JP")') &&
-    speech.includes("guard recognizer.supportsOnDeviceRecognition") &&
-    speech.includes("audioRequest.requiresOnDeviceRecognition = true") &&
-    speech.includes("recognizer.supportsOnDeviceRecognition else") &&
-    speech.includes("onDeviceRecognitionUnavailable")],
+    speech.includes("audioRequest.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition") &&
+    speech.includes("let useOnDeviceRecognition = recognizer.supportsOnDeviceRecognition") &&
+    speech.includes("端末内認識を優先し、利用できない場合はAppleの音声認識サービスを利用します") &&
+    !speech.includes("guard recognizer.supportsOnDeviceRecognition else") &&
+    !speech.includes("onDeviceRecognitionUnavailable")],
   ["NEMU mechanical and home-screen vocabulary is supplied as local recognition context",
     speech.includes('"エレベーター"') &&
     speech.includes('"機械設計"') &&
