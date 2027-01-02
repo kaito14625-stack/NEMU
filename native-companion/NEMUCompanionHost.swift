@@ -23,8 +23,8 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
     private var pageReady = false
     private var memoryMessageHandler: NEMUWeakScriptMessageHandler?
     private var isGeneratingSharedReply = false
-    @available(iOS 26.0, *)
-    private var headlessWebPageRuntime: NEMUHeadlessWebPageRuntime?
+    // Stored type is erased because Swift disallows availability annotations on stored properties.
+    private var headlessWebPageRuntime: AnyObject?
 
     func makeWebView() -> WKWebView {
         let configuration = WKWebViewConfiguration()
@@ -85,10 +85,15 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
 
         let result: Any
         if #available(iOS 26.0, *) {
-            let runtime = headlessWebPageRuntime ?? NEMUHeadlessWebPageRuntime(
-                messageHandler: makeHeadlessMessageHandler()
-            )
-            headlessWebPageRuntime = runtime
+            let runtime: NEMUHeadlessWebPageRuntime
+            if let existing = headlessWebPageRuntime as? NEMUHeadlessWebPageRuntime {
+                runtime = existing
+            } else {
+                runtime = NEMUHeadlessWebPageRuntime(
+                    messageHandler: makeHeadlessMessageHandler()
+                )
+                headlessWebPageRuntime = runtime
+            }
             let nativeContext: Any
             if let snapshot = NEMUVoiceMemoryStore.shared.bridgePayload() {
                 nativeContext = snapshot
