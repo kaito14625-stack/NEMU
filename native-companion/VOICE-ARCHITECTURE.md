@@ -19,7 +19,7 @@ These capabilities provide a supported starting point for no-app-UI recording. T
 
 Home Screen Widget button -> AudioRecordingIntent / LiveActivityIntent -> ActivityKit Live Activity -> Native Audio Session + capture service -> Japanese speech recognition -> NEMU turn coordinator -> Authenticated AI transport -> Native speech playback -> loop back to listening until explicit stop.
 
-No part of the final audio path may require the WKWebView to be visible, loaded, or foregrounded. The current WKWebView bridge remains a fallback and development harness only.
+No part of the final audio path may require the app's visible UI to be presented. Because Web NEMU's actual Qwen/WebLLM brain currently lives in browser JavaScript, the selected no-hosted-AI implementation attempt is to create or reuse a hidden WKWebView in the app process from the LiveActivityIntent. That WebView must load the TEST page and execute the same browser engine while the voice session is active. Its ability to initialize WebGPU and finish inference in this execution state is a mandatory physical-device verification gate, not an assumption.
 
 ## Session state machine
 
@@ -98,7 +98,7 @@ Apple Foundation Models must not be treated as an equivalent implementation of t
 
 - `test346.html` currently runs its main NEMU chat engine in the browser. Its optional `GroqRemote` path sends only the latest message to `groq-worker.js`; that worker uses a separate generic system prompt and does not share Web NEMU's full conversation state, intent routing, engineering tools, or memory. **It is not an acceptable substitute for the requested Web NEMU engine.**
 - The worker URL is stored in WebView localStorage and is not currently available to a background App Intent.
-- `NEMUCompanionHost` exposes a WebView memory-snapshot bridge only. An App Intent cannot assume that the WebView is loaded or available when the Home Screen voice action runs.
+- The Home Screen App Intent cannot assume the foreground SwiftUI view has already created a WKWebView. The native host must create or reuse its app-process singleton WebView, load the trusted TEST page, and wait for page readiness before calling the browser bridge.
 - `NEMUVoiceTransport` and `NEMUVoiceSessionCoordinator` are protocol scaffolding, not a connected implementation.
 - The current `NEMUAppleFoundationModelsVoiceAIService` generates replies locally and therefore does not satisfy the target path.
 
@@ -134,7 +134,7 @@ The TEST page inspection confirms that the main chat engine is currently browser
 This means H1 is not a matter of wiring a URL. It requires a deliberate engine-boundary change. The technically honest options are:
 
 1. **Shared hosted brain (closest to the requested architecture):** extract the answer-generation orchestration into a server-accessible service, make the Web NEMU chat call that same service, and make native voice call it with the same session ID. This changes the Web NEMU inference path and requires a server-capable model/provider, authenticated requests, operating-cost limits, and explicit approval for transcript data leaving the iPhone. The existing Groq Worker is not yet this service.
-2. **Foreground WebView handoff (no new hosted AI):** pass transcripts between native and the already-loaded Web NEMU WebView while the app is foregrounded. This can reuse the actual browser engine, but cannot be represented as reliable widget-only/background execution; iOS may suspend or destroy the WebView and its JavaScript runtime.
+2. **App-process headless WebView execution (no new hosted AI):** the LiveActivityIntent creates or reuses a hidden WKWebView in the app process, loads the same TEST page, and calls the existing browser bridge. This is now implemented as a TEST integration attempt. It is only acceptable if the physical iPhone proves WebLLM/WebGPU inference and repeated turns work without presenting app UI; WebKit lifecycle, WebGPU availability, model-cache persistence, and memory pressure remain unresolved risks.
 3. **Native local model:** keeps the current background voice loop but is a different answer generator and therefore does not meet the user's specified architecture.
 
 Do not quietly select option 2 or 3 and describe it as option 1. Continue preparing the shared-service interface and test contracts, but do not send transcripts to a new external provider or change Web NEMU's normal model routing without explicit approval. Keep production untouched.
@@ -168,9 +168,10 @@ Safety properties:
 - Persists a Web conversation identifier in the TEST page's existing local storage.
 
 Important remaining integration boundary:
-- This browser bridge is implemented and statically regression-tested, but the native App Intent does not yet invoke it.
-- The current WKWebView is owned by the foreground SwiftUI app. An App Intent that runs without presenting that app UI cannot assume that this WKWebView exists, is loaded, or can run WebGPU.
-- Therefore the browser bridge alone is not proof of the requested Home Screen round trip. A reliable background-capable execution route for the same Web NEMU orchestration remains required; do not silently fall back to Apple Foundation Models, Groq, or another model.
+- The browser bridge is implemented and statically regression-tested.
+- The native app-process service now invokes it through a shared host singleton and can create/load a hidden WKWebView if the foreground UI has not created one.
+- The native call path is covered by source-contract tests, but headless WebKit/WebGPU execution and the full Home Screen round trip remain unverified on the physical iPhone.
+- If WebKit cannot run the real Web NEMU engine in this state, do not silently fall back to Apple Foundation Models, Groq, or another model; report the platform/runtime blocker and assess a true shared-engine hosting route.
 
 
 ## Native app-process WebView execution attempt — 2027-01-02
