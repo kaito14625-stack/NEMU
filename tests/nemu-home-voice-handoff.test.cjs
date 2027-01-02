@@ -507,9 +507,9 @@ checks.push(
   ["a non-empty stable partial transcript is delivered to the normal final-transcript pipeline when Apple omits its final callback",
     speech.includes("private var latestPartialTranscript = \"\"") &&
     speech.includes("self.latestPartialTranscript = partial") &&
-    speech.includes("await self.complete(transcript: partial, useStablePartialFallback: true)") &&
+    /await self\??\.complete\(transcript: partial, useStablePartialFallback: true\)/.test(speech) &&
     speech.includes("task?.cancel()") &&
-    speech.includes("onFinalTranscriptHandler?(transcript)")],
+    speech.includes("onFinalTranscriptHandler?(transcriptToDeliver)")],
   ["Speech recognition invokes successful completion only after a non-empty final transcript",
     (() => {
       const start = speech.indexOf("private func complete(transcript:");
