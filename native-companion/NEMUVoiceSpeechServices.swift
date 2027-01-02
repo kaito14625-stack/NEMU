@@ -96,7 +96,7 @@ final class NEMUJapaneseSpeechRecognizer {
                     let diagnostic = self.recognitionModeDescription +
                         "エラー（" + errorDomain + " / " + String(errorCode) +
                         "）：" + errorDescription
-                    self.complete(error: diagnostic)
+                    await self.complete(error: diagnostic)
                 }
             }
         }
@@ -167,15 +167,24 @@ final class NEMUJapaneseSpeechRecognizer {
         finished?()
     }
 
-    private func complete(error: String) {
+    private func complete(error: String) async {
         guard !didFinish else { return }
+        let partial = latestPartialTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !partial.isEmpty {
+            // Apple can emit an error after already recognizing useful Japanese
+            // words. Preserve that input and pass it through the same final
+            // transcript -> Web NEMU -> Japanese speech pipeline.
+            NSLog("NEMU TEST Speech error after partial; using stable partial transcript: %@", error)
+            await complete(transcript: partial, useStablePartialFallback: true)
+            return
+        }
         didFinish = true
         finishTimeoutTask?.cancel()
         finishTimeoutTask = nil
         task = nil
         request = nil
-        // A recognition error is terminal. onFailure owns session teardown;
-        // invoking onFinished as well can race teardown and auto-continuation.
+        // A recognition error with no usable hypothesis is terminal. onFailure
+        // owns session teardown; do not also schedule an automatic restart.
         onFailureHandler?(recognitionModeDescription + "エラー：" + error)
         clearCallbacks()
     }

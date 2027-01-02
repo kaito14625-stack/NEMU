@@ -274,7 +274,7 @@ const checks = [
     /generationTask\?\.cancel\(\)/.test(speech) &&
     /stopSpeaking\(\)/.test(speech)],
   ["Home Screen widget identifies the January 3 voice-capture TEST build",
-    /TEST BUILD • 2027\.01\.03 • VOICE-04/.test(widget)],
+    /TEST BUILD • 2027\.01\.03 • VOICE-05/.test(widget)],
   ["speaking widget snapshot renders an open-mouth pose",
     /if entry\.state == "speaking"[\s\S]{0,500}Ellipse\(\)/.test(widget) &&
     /NEMUが話している口元/.test(widget)],
@@ -473,6 +473,12 @@ checks.push(
         finishPath.indexOf("request?.endAudio()") >= 0 &&
         finishPath.indexOf("task?.finish()") > finishPath.indexOf("request?.endAudio()");
     })()],
+  ["recognition errors after a partial transcript recover through the same confirmed-transcript pipeline",
+    speech.includes("private func complete(error: String) async") &&
+    speech.includes("await self.complete(error: diagnostic)") &&
+    /let partial = latestPartialTranscript\.trimmingCharacters/.test(speech) &&
+    speech.includes("await complete(transcript: partial, useStablePartialFallback: true)") &&
+    speech.includes("Speech error after partial; using stable partial transcript")],
   ["a non-empty stable partial transcript is delivered to the normal final-transcript pipeline when Apple omits its final callback",
     speech.includes("private var latestPartialTranscript = \"\"") &&
     speech.includes("self.latestPartialTranscript = partial") &&
