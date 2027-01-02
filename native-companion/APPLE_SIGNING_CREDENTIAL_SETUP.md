@@ -117,3 +117,24 @@ References checked 2027-01-02:
 - Public iOS 26.2 / Sideloadly 0.60 provisioning-profile issue: https://github.com/SideloadlyiOS/Sideloadly-Download/issues/18
 
 This check does not change the acceptance gate, does not sign the IPA, and does not require the user to share Apple credentials. Windows installation remains pending explicit device-side testing.
+
+## 2027-01-02 Sideloadly 0.80.0 Windows preparation (TEST)
+
+The current Sideloadly release checked on 2027-01-02 is 0.80.0. The official site lists Windows support and iOS 7 through 27+, free Apple ID sideloading, automatic app refreshing, and an option to remove extensions. The FAQ says a free Apple Developer account allows three sideloaded apps, each expires after seven days, and automatic refresh requires the computer to detect the device over USB or Wi-Fi. The official Windows setup instructions require Apple's web-distributed iTunes and iCloud components rather than the Microsoft Store versions.
+
+For NEMU, do not select "Remove Extensions": the WidgetKit extension is essential to the requested Home Screen widget. The official public documentation does not explicitly guarantee that this exact app + WidgetKit extension + iOS 26.2 combination installs successfully with a free Apple ID. Therefore Sideloadly 0.80.0 is a candidate tool, not a validated install route. Before attempting installation, preserve the unsigned IPA unchanged, use the exact TEST bundle IDs, and capture the complete Sideloadly installation log if it fails. Do not repeatedly revoke/create certificates or App IDs as a blind retry.
+
+Preparation checklist (do not enter credentials in ChatGPT):
+1. On Windows, confirm 64-bit Windows and install the current Sideloadly 64-bit installer from https://sideloadly.io/.
+2. Install Apple's Windows iTunes and iCloud desktop components from Apple's own download links (not Microsoft Store editions), then restart Windows if requested.
+3. Keep the iPhone on iOS 26.2, connect it by USB, unlock it, and approve the iPhone's Trust prompt.
+4. Enable iPhone Developer Mode under Settings > Privacy & Security > Developer Mode if it is not already enabled; restart and confirm if iOS requests it.
+5. Only when explicitly approved for the actual install attempt, load the unchanged NEMU TEST IPA, retain the app extension, and follow Sideloadly's own signing prompts. Never share Apple ID passwords or 2FA codes in chat.
+6. If installation succeeds, verify both the NEMU app and Home Screen widget extension. If it fails, stop and inspect the full log rather than removing the extension.
+
+References checked 2027-01-02:
+- Official Sideloadly site / version / feature overview: https://sideloadly.io/
+- Official Sideloadly FAQ (Developer Mode, free-account expiry, three-app limit, auto-refresh prerequisites, Windows Apple components): https://sideloadly.io/faq
+- Official changelog for 0.80.0: https://sideloadly.io/changelog
+
+This checklist is preparation only. It does not assert that Sideloadly has installed NEMU, and it does not authorize starting the signing workflow or modifying production.
