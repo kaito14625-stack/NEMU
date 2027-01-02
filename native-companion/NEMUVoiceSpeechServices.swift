@@ -46,9 +46,10 @@ final class NEMUJapaneseSpeechRecognizer {
         // When local recognition is unavailable, Apple's Speech service may process
         // audio outside this device; this fallback is enabled only for NEMU TEST.
         audioRequest.contextualStrings = [
-            "NEMU", "ネム", "エレベーター", "エレベータ", "機械設計", "機械開発",
-            "フジテック", "シーブ", "ロープ", "巻上機", "軸受", "ベアリング",
-            "Qwen", "ウィジェット", "ホーム画面"
+            "NEMU", "ネム", "おはよう", "おはようございます", "こんにちは", "こんばんは",
+            "ありがとう", "お願いします", "今何してる", "エレベーター", "エレベータ",
+            "機械設計", "機械開発", "フジテック", "シーブ", "ロープ", "巻上機",
+            "軸受", "ベアリング", "Qwen", "ウィジェット", "ホーム画面"
         ]
         audioRequest.requiresOnDeviceRecognition = useOnDeviceRecognition
         request = audioRequest
@@ -95,7 +96,7 @@ final class NEMUJapaneseSpeechRecognizer {
         finishTimeoutTask?.cancel()
         finishTimeoutTask = Task { @MainActor [weak self] in
             do {
-                try await Task.sleep(for: .seconds(12))
+                try await Task.sleep(for: .seconds(18))
             } catch {
                 return
             }
@@ -104,7 +105,7 @@ final class NEMUJapaneseSpeechRecognizer {
             self.task = nil
             self.request = nil
             self.didFinish = true
-            self.onFailureHandler?("音声認識の最終結果が12秒以内に返りませんでした。")
+            self.onFailureHandler?("音声認識の最終結果が18秒以内に返りませんでした。")
             self.finishTimeoutTask = nil
             // Failure is terminal. The capture service's onFailure handler owns
             // cancellation and teardown; do not also invoke onFinished, which could
