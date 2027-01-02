@@ -166,11 +166,35 @@ final class NEMUVoiceMemoryStore {
         try write(incoming.preservingNativeTurns(from: load()))
     }
 
-    /// Keeps the native voice transcript across later WebView refreshes.
+    /// Persist the recognized user turn immediately, even if Web NEMU later
+    /// fails to generate an answer. A failed AI handoff must never erase speech input.
+    func appendNativeUserTurn(userText: String) {
+        let normalized = String(userText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(320))
+        guard !normalized.isEmpty else { return }
+        var current = load() ?? NEMUVoiceMemorySnapshot.empty()
+        var turns = current.nativeRecentTurns ?? []
+        turns.append(NEMUVoiceMemorySnapshot.Turn(role: "user", text: normalized))
+        current.nativeRecentTurns = Array(turns.suffix(8))
+        current.updatedAt = .now
+        try? write(current.sanitized())
+    }
+
+    /// Persist the actual Web NEMU reply as a separate turn after it is generated.
+    func appendNativeAssistantTurn(reply: String) {
+        let normalized = String(reply.trimmingCharacters(in: .whitespacesAndNewlines).prefix(320))
+        guard !normalized.isEmpty else { return }
+        var current = load() ?? NEMUVoiceMemorySnapshot.empty()
+        var turns = current.nativeRecentTurns ?? []
+        turns.append(NEMUVoiceMemorySnapshot.Turn(role: "assistant", text: normalized))
+        current.nativeRecentTurns = Array(turns.suffix(8))
+        current.updatedAt = .now
+        try? write(current.sanitized())
+    }
+
+    /// Backward-compatible helper for a fully completed user/assistant pair.
     func appendNativeConversation(userText: String, reply: String) {
-        let current = load() ?? NEMUVoiceMemorySnapshot.empty()
-        let updated = current.appendingNativeConversation(userText: userText, reply: reply)
-        try? write(updated)
+        appendNativeUserTurn(userText: userText)
+        appendNativeAssistantTurn(reply: reply)
     }
 
     private func write(_ snapshot: NEMUVoiceMemorySnapshot) throws {
