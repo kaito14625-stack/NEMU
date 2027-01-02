@@ -276,10 +276,12 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
       context.window.NEMU_NATIVE_VOICE_STAGE = "テスト回答生成";
       const prompt = input.value;
       if (holdGeneration) {
+        context.sending = true;
         return new Promise((resolve) => {
           resolveHeldGeneration = () => {
             context.history.push({ role: "bot", prompt, text: "遅れて完成したWeb版NEMUの回答" });
             input.value = "";
+            context.sending = false;
             resolve();
           };
         });
