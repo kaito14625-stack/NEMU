@@ -273,13 +273,15 @@ final class NEMUVoiceCaptureService {
         let normalized = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard sessionGeneration == generation, shouldAutoContinue,
               !normalized.isEmpty, normalized != lastPartialTranscript else { return }
+        // Track every newly recognized phrase for VAD, even when the visible
+        // Live Activity text is throttled to avoid excessive UI updates.
+        lastPartialTranscript = normalized
         // Speech recognition can identify quiet Japanese speech even when the PCM
         // amplitude remains below the VAD threshold. Trust recognized words and
         // prevent the no-speech timer from discarding a valid utterance.
         voiceActivityDetector.confirmSpeechDetected()
         let now = Date.now
         guard now.timeIntervalSince(lastPartialPublishedAt) >= 1.2 else { return }
-        lastPartialTranscript = normalized
         lastPartialPublishedAt = now
         await publish(phase: "listening", message: "認識中：" + String(normalized.prefix(120)))
     }
