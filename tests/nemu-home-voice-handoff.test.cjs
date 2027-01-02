@@ -86,6 +86,14 @@ const checks = [
     /addingTimeInterval\(180\)/.test(host) &&
     /isGeneratingSharedReply/.test(host) &&
     /try await Task\.sleep\(for: \.milliseconds\(250\)\)/.test(host)],
+  ["WKWebView is not marked ready until the exact shared Web NEMU bridge contract is verified",
+    /func webView\(_ webView: WKWebView, didFinish navigation: WKNavigation!\)/.test(host) &&
+    /evaluateJavaScript\(/.test(host) &&
+    /api\.version === 1/.test(host) &&
+    /api\.answerEngine === "web-nemu-shared"/.test(host) &&
+    /typeof api\.syncNativeContext === "function"/.test(host) &&
+    /typeof api\.submitTranscript === "function"/.test(host) &&
+    /guard result as\? Bool == true/.test(host)],
   ["native Web NEMU host recovers after WebContent process termination or page load failure",
     /webViewWebContentProcessDidTerminate\(_ webView: WKWebView\)/.test(host) &&
     /if !hasStartedInitialLoad \|\| loadError != nil/.test(host) &&
