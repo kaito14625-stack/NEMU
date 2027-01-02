@@ -48,6 +48,10 @@ const checks = [
     /addingTimeInterval\(180\)/.test(host) &&
     /isGeneratingSharedReply/.test(host) &&
     /try await Task\.sleep\(for: \.milliseconds\(250\)\)/.test(host)],
+  ["native Web NEMU host recovers after WebContent process termination or page load failure",
+    /webViewWebContentProcessDidTerminate\(_ webView: WKWebView\)/.test(host) &&
+    /if !hasStartedInitialLoad \|\| loadError != nil/.test(host) &&
+    /loadTestExperience\(force: true\)/.test(host)],
   ["widget extension is compile-time isolated from app-only WebKit bridge",
     /SWIFT_ACTIVE_COMPILATION_CONDITIONS: "\$\(inherited\) NEMU_WIDGET_EXTENSION"/.test(project) &&
     /#if !NEMU_WIDGET_EXTENSION/.test(speech)],
