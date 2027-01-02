@@ -187,6 +187,11 @@ const checks = [
   ["speech-recognition and VAD failures preserve a visible retry state on the Home Screen",
     /stop\(finalizeSpeech: false, preserveActivity: true\)/.test(recording) &&
     /finishActivity\(endingActivity: !preserveActivity\)/.test(recording)],
+  ["queued partial recognition cannot overwrite the final transcript thinking or speaking state",
+    /private var hasReceivedFinalTranscript = false/.test(recording) &&
+    /hasReceivedFinalTranscript = false/.test(recording) &&
+    /!hasReceivedFinalTranscript/.test(recording) &&
+    /hasReceivedFinalTranscript = true[\\s\\S]{0,220}NEMUVoiceConversationPipeline\\.shared\\.receive/.test(recording)],
   ["speech-recognition errors retain the latest partial Japanese transcript for diagnosis",
     /let partial = self\.lastPartialTranscript/.test(recording) &&
     /let diagnostic = partial\.isEmpty/.test(recording) &&
