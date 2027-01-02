@@ -351,17 +351,17 @@ checks.push(
 
 checks.push(
   ["Japanese voice capture tolerates natural pauses and longer spoken requests",
-    /silenceLimit: TimeInterval = 5\.0/.test(detector) &&
+    /silenceLimit: TimeInterval = 8\.0/.test(detector) &&
     /maximumDuration: TimeInterval = 45\.0/.test(detector) &&
-    /A 5-second pause window gives Japanese Speech time to stabilize short utterances and phrase endings before audio input is closed/.test(detector) &&
+    /An 8-second pause window gives Japanese Speech more time to stabilize short utterances and phrase endings before audio input is closed/.test(detector) &&
     /45-second cap still bounds microphone and Speech resource usage/.test(detector)]
 );
 
 
 checks.push(
   ["Speech finalization timeout is terminal and cannot trigger automatic microphone continuation",
-    speech.includes("try await Task.sleep(for: .seconds(12))") &&
-    speech.includes('onFailureHandler?("音声認識の最終結果が12秒以内に返りませんでした。")') &&
+    speech.includes("try await Task.sleep(for: .seconds(18))") &&
+    speech.includes('onFailureHandler?("音声認識の最終結果が18秒以内に返りませんでした。")') &&
     (() => {
       const start = speech.indexOf('self.onFailureHandler?("音声認識の最終結果');
       const end = speech.indexOf("private func complete(transcript:", start);
