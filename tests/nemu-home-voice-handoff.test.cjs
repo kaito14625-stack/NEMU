@@ -69,21 +69,22 @@ const checks = [
     /self\.lastPartialTranscript == normalized/.test(recording) &&
     /self\.hasReceivedFinalTranscript/.test(recording) &&
     !recording.includes("lastPartialPublishedAt")],
-  ["Home Screen recording keeps one mixable measurement-mode audio session active throughout background capture",
+  ["opening invitation uses a dedicated spoken-audio route before mixable background microphone capture",
+    recording.includes("setCategory(.playback, mode: .spokenAudio, options: [.mixWithOthers])") &&
     /let voiceSessionOptions: AVAudioSession\.CategoryOptions = \[[\s\S]{0,100}\.defaultToSpeaker, \.mixWithOthers[\s\S]{0,30}\]/.test(recording) &&
     /mode: \.measurement,[\s\S]{0,100}options: voiceSessionOptions/.test(recording) &&
     (() => {
       const start = recording.indexOf("func start(isContinuation: Bool = false)");
       const prompt = recording.indexOf("await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()", start);
-      const permission = recording.indexOf("AVAudioApplication.requestRecordPermission()", prompt);
+      const releasePrompt = recording.indexOf("session.setActive(false, options: [.notifyOthersOnDeactivation])", prompt);
+      const captureRoute = recording.indexOf("mode: .measurement", releasePrompt);
+      const captureActive = recording.indexOf("try session.setActive(true)", captureRoute);
+      const permission = recording.indexOf("AVAudioApplication.requestRecordPermission()", captureActive);
       const startup = recording.slice(start, permission);
-      const afterPrompt = recording.slice(prompt, permission);
-      return start >= 0 && prompt > start && permission > prompt &&
-        startup.includes("session.setCategory(") &&
-        startup.split("session.setActive(true)").length === 2 &&
-        startup.indexOf("mode: .measurement") < prompt &&
-        !afterPrompt.includes("session.setCategory(") &&
-        !afterPrompt.includes("session.setActive(true)") &&
+      return start >= 0 && prompt > start && releasePrompt > prompt &&
+        captureRoute > releasePrompt && captureActive > captureRoute && permission > captureActive &&
+        startup.split("session.setActive(true)").length === 3 &&
+        startup.indexOf("mode: .measurement") > prompt &&
         !startup.includes(".duckOthers");
     })()],
 
@@ -442,20 +443,20 @@ checks.push(
 );
 
 checks.push(
-  ["Japanese voice capture tolerates quiet speech, natural pauses, and longer spoken requests",
+  ["Japanese voice capture tolerates quiet speech, normal phrase pauses, and longer spoken requests",
     /rmsThreshold: Float = 0\.005/.test(detector) &&
-    /silenceLimit: TimeInterval = 8\.0/.test(detector) &&
+    /silenceLimit: TimeInterval = 4\.0/.test(detector) &&
     /noSpeechLimit: TimeInterval = 15\.0/.test(detector) &&
     /maximumDuration: TimeInterval = 45\.0/.test(detector) &&
-    /An 8-second pause window gives Japanese Speech more time to stabilize short Japanese utterances and phrase endings before audio input is closed/.test(detector) &&
+    /A 4-second pause window tolerates normal Japanese phrase breaks/.test(detector) &&
     /45-second cap still bounds microphone and Speech resource usage/.test(detector)]
 );
 
 
 checks.push(
-  ["Speech finalization timeout is terminal and cannot trigger automatic microphone continuation",
-    speech.includes("try await Task.sleep(for: .seconds(18))") &&
-    speech.includes('onFailureHandler?(self.recognitionModeDescription + "の最終結果が18秒以内に返りませんでした。")') &&
+  ["Speech finalization timeout is bounded and terminal when neither final nor partial text exists",
+    speech.includes("try await Task.sleep(for: .seconds(5))") &&
+    speech.includes('onFailureHandler?(self.recognitionModeDescription + "の最終結果が5秒以内に返らず、途中認識結果もありませんでした。")') &&
     (() => {
       const start = speech.indexOf('self.onFailureHandler?(self.recognitionModeDescription');
       const end = speech.indexOf("private func complete(transcript:", start);
@@ -463,6 +464,21 @@ checks.push(
       return start >= 0 && end > start && timeoutPath.includes("clearCallbacks()") &&
         !timeoutPath.includes("onFinishedHandler?()");
     })()],
+  ["Speech audio closure calls task.finish() after ending the input request",
+    (() => {
+      const start = speech.indexOf("func finish()");
+      const end = speech.indexOf("private func complete(transcript:", start);
+      const finishPath = speech.slice(start, end);
+      return start >= 0 && end > start &&
+        finishPath.indexOf("request?.endAudio()") >= 0 &&
+        finishPath.indexOf("task?.finish()") > finishPath.indexOf("request?.endAudio()");
+    })()],
+  ["a non-empty stable partial transcript is delivered to the normal final-transcript pipeline when Apple omits its final callback",
+    speech.includes("private var latestPartialTranscript = \"\"") &&
+    speech.includes("self.latestPartialTranscript = partial") &&
+    speech.includes("await self.complete(transcript: partial, useStablePartialFallback: true)") &&
+    speech.includes("task?.cancel()") &&
+    speech.includes("onFinalTranscriptHandler?(transcript)")],
   ["Speech recognition invokes successful completion only after a non-empty final transcript",
     (() => {
       const start = speech.indexOf("private func complete(transcript:");

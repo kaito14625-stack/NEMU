@@ -68,12 +68,27 @@ final class NEMUVoiceCaptureService {
             guard ActivityAuthorizationInfo().areActivitiesEnabled else {
                 throw NEMUVoiceCaptureError.liveActivitiesDisabled
             }
-            // Configure one background-safe capture session before any audio playback.
-            // Measurement mode improves raw microphone input while remaining compatible
-            // with the Japanese AVSpeechSynthesizer prompt and response output.
-            // The Live Activity intent can run while the app UI is in the background;
-            // keep the session explicitly mixable and never duck other apps for the
-            // entire listening interval.
+            // Play the invitation on an explicit spoken-audio route first. VOICE-04
+            // activated measurement mode before AVSpeechSynthesizer playback; on some
+            // iPhones that route produced no audible invitation. Keep this brief
+            // playback session mixable, then release it before configuring capture.
+            if !isContinuation {
+                startupStage = "開始案内用の音声セッション設定"
+                try session.setCategory(.playback, mode: .spokenAudio, options: [.mixWithOthers])
+                startupStage = "開始案内用音声セッションの有効化"
+                try session.setActive(true)
+                startupStage = "開始案内の音声再生"
+                await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()
+                guard sessionGeneration == expectedGeneration, shouldAutoContinue else {
+                    throw CancellationError()
+                }
+                startupStage = "開始案内用音声セッションの終了"
+                try session.setActive(false, options: [.notifyOthersOnDeactivation])
+            }
+
+            // Microphone capture uses its own mixable measurement-mode session.
+            // Explicit .mixWithOthers prevents iOS from rejecting activation when
+            // another app has a nonmixable audio session active.
             let voiceSessionOptions: AVAudioSession.CategoryOptions = [
                 .defaultToSpeaker, .mixWithOthers
             ]
@@ -85,18 +100,7 @@ final class NEMUVoiceCaptureService {
             )
             startupStage = "音声会話用セッションの有効化"
             try session.setActive(true)
-            // Reserve startup before speaking so rapid duplicate widget taps cannot
-            // produce overlapping prompts or compete for the microphone.
-            if !isContinuation {
-                startupStage = "開始案内の音声再生"
-                await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()
-                guard sessionGeneration == expectedGeneration, shouldAutoContinue else {
-                    throw CancellationError()
-                }
-            }
-            // The same measurement-mode session remains active from the opening
-            // prompt into capture. Do not switch categories or reactivate it while
-            // the app is in the background.
+
             startupStage = "マイクアクセス許可の確認"
             guard await AVAudioApplication.requestRecordPermission() else {
                 throw NEMUVoiceCaptureError.microphonePermissionDenied

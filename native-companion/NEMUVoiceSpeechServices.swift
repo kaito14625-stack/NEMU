@@ -5,11 +5,13 @@ import Speech
 /// Streams microphone PCM buffers into Apple's Japanese Speech recognizer.
 /// No audio file is created. Recognition permission is separate from microphone permission.
 @MainActor
+@MainActor
 final class NEMUJapaneseSpeechRecognizer {
     private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "ja-JP"))
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var finishTimeoutTask: Task<Void, Never>?
+    private var latestPartialTranscript = ""
     private var onPartialTranscriptHandler: ((String) async -> Void)?
     private var onFinalTranscriptHandler: ((String) async -> Void)?
     private var onFinishedHandler: (() -> Void)?
@@ -56,6 +58,7 @@ final class NEMUJapaneseSpeechRecognizer {
         audioRequest.requiresOnDeviceRecognition = useOnDeviceRecognition
         request = audioRequest
         didFinish = false
+        latestPartialTranscript = ""
         onPartialTranscriptHandler = onPartialTranscript
         onFinalTranscriptHandler = onFinalTranscript
         onFinishedHandler = onFinished
@@ -77,7 +80,9 @@ final class NEMUJapaneseSpeechRecognizer {
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 if !partial.isEmpty {
                     Task { @MainActor [weak self] in
-                        await self?.onPartialTranscriptHandler?(partial)
+                        guard let self, !self.didFinish else { return }
+                        self.latestPartialTranscript = partial
+                        await self.onPartialTranscriptHandler?(partial)
                     }
                 }
             }
@@ -98,24 +103,37 @@ final class NEMUJapaneseSpeechRecognizer {
         return audioRequest
     }
 
-    /// Ends audio input and waits briefly for Apple's final recognition callback.
-    /// The timeout is a cleanup path, not a fabricated transcript or successful result.
+    /// Ends the audio buffer and explicitly tells Apple's recognition task to
+    /// finish processing. Apple documents that buffer-based recognition does not
+    /// complete until SFSpeechRecognitionTask.finish() is called.
+    ///
+    /// Some iOS routes still omit the final callback after delivering a stable
+    /// partial hypothesis. After a short grace period, use that last non-empty
+    /// hypothesis rather than discarding speech already understood by Apple.
     func finish() {
         request?.endAudio()
         request = nil
+        task?.finish()
         finishTimeoutTask?.cancel()
         finishTimeoutTask = Task { @MainActor [weak self] in
             do {
-                try await Task.sleep(for: .seconds(18))
+                try await Task.sleep(for: .seconds(5))
             } catch {
                 return
             }
             guard let self, !self.didFinish else { return }
+            let partial = self.latestPartialTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !partial.isEmpty {
+                NSLog("NEMU TEST Speech final callback missing; using stable partial transcript")
+                self.finishTimeoutTask = nil
+                await self.complete(transcript: partial, useStablePartialFallback: true)
+                return
+            }
+            self.didFinish = true
             self.task?.cancel()
             self.task = nil
             self.request = nil
-            self.didFinish = true
-            self.onFailureHandler?(self.recognitionModeDescription + "の最終結果が18秒以内に返りませんでした。")
+            self.onFailureHandler?(self.recognitionModeDescription + "の最終結果が5秒以内に返らず、途中認識結果もありませんでした。")
             self.finishTimeoutTask = nil
             // Failure is terminal. The capture service's onFailure handler owns
             // cancellation and teardown; do not also invoke onFinished, which could
@@ -124,11 +142,16 @@ final class NEMUJapaneseSpeechRecognizer {
         }
     }
 
-    private func complete(transcript: String) async {
+    private func complete(transcript: String, useStablePartialFallback: Bool = false) async {
         guard !didFinish else { return }
         didFinish = true
         finishTimeoutTask?.cancel()
         finishTimeoutTask = nil
+        if useStablePartialFallback {
+            // Cancel any late Apple callback before handing the same recognized
+            // words to the normal Web NEMU pipeline.
+            task?.cancel()
+        }
         task = nil
         request = nil
         guard !transcript.isEmpty else {
