@@ -5,7 +5,6 @@ import Speech
 /// Streams microphone PCM buffers into Apple's Japanese Speech recognizer.
 /// No audio file is created. Recognition permission is separate from microphone permission.
 @MainActor
-@MainActor
 final class NEMUJapaneseSpeechRecognizer {
     private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "ja-JP"))
     private var request: SFSpeechAudioBufferRecognitionRequest?
