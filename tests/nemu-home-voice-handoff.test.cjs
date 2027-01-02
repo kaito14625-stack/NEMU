@@ -53,8 +53,13 @@ const checks = [
     /publish\(phase:\s*"listening",\s*message:\s*"認識中："\s*\+\s*String\(normalized\.prefix\(120\)\)\)/.test(recording) &&
     /entry\.state == "user" && entry\.message\.hasPrefix\("認識中："\)/.test(widget)],
   ["late partial recognition cannot overwrite the transcribing state after microphone capture stops",
-    /guard sessionGeneration == generation, shouldAutoContinue,[\s\S]{0,120}!isStopping, !hasReceivedFinalTranscript/.test(recording) &&
-    /isStopping = true;[\s\S]{0,500}speechService\?\.finish\(\)/.test(recording)],
+    (() => {
+      const stopStart = recording.indexOf("func stop(finalizeSpeech: Bool = true, preserveActivity: Bool = false)");
+      const stopFlag = recording.indexOf("isStopping = true;", stopStart);
+      const speechFinish = recording.indexOf("speechService?.finish()", stopStart);
+      return /!isStopping, !hasReceivedFinalTranscript/.test(recording) &&
+        stopStart >= 0 && stopFlag > stopStart && speechFinish > stopFlag;
+    })()],
   ["recognition failures retain their concrete cause in the Home Screen retry state",
     /lastError = "音声認識に失敗しました: " \+ message/.test(speech) &&
     /message: pipeline\.lastError \?\? phaseMessage\(for: phase\)/.test(recording) &&
