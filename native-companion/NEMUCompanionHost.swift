@@ -163,7 +163,7 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
                 ],
                 in: nil,
                 contentWorld: .page
-            )
+            ) ?? NSNull()
         }
 
         guard let payload = result as? [String: Any],
