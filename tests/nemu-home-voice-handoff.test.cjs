@@ -371,7 +371,7 @@ checks.push(
 checks.push(
   ["Japanese speech recognition prefers on-device processing and permits Apple network fallback only when local recognition is unavailable",
     speech.includes('Locale(identifier: "ja-JP")') &&
-    speech.includes("audioRequest.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition") &&
+    speech.includes("audioRequest.requiresOnDeviceRecognition = useOnDeviceRecognition") &&
     speech.includes("let useOnDeviceRecognition = recognizer.supportsOnDeviceRecognition") &&
     speech.includes("Prefer on-device Japanese recognition whenever this device supports it.") && speech.includes("Network recognition is permitted only as Apple") &&
     !speech.includes("guard recognizer.supportsOnDeviceRecognition else") &&
