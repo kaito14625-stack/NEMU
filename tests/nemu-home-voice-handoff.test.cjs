@@ -1,0 +1,53 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "..");
+const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
+const widget = read("native-companion/NEMUWidget.swift");
+const recording = read("native-companion/NEMUVoiceRecording.swift");
+const speech = read("native-companion/NEMUVoiceSpeechServices.swift");
+const memory = read("native-companion/NEMUVoiceMemoryContext.swift");
+
+const checks = [
+  ["Home Screen widget starts the native recording intent",
+    /Button\(intent:\s*NEMUStartVoiceRecordingIntent\(\)\)/.test(widget)],
+  ["recording intent runs without opening the NEMU app UI",
+    /struct NEMUStartVoiceRecordingIntent:\s*AudioRecordingIntent,\s*LiveActivityIntent/.test(recording) &&
+    /static var openAppWhenRun:\s*Bool\s*=\s*false/.test(recording)],
+  ["final Japanese transcript is handed to the native NEMU conversation pipeline",
+    /onFinalTranscript:\s*\{\s*\[weak self\]\s*transcript in[\s\S]{0,700}receiveTranscriptIfCurrent\(transcript/.test(recording) &&
+    /receiveTranscriptIfCurrent\([\s\S]{0,900}NEMUVoiceConversationPipeline\.shared\.receive\(transcript:\s*transcript\)/.test(recording)],
+  ["AI generation receives the recognized utterance, not a synthetic test reply",
+    /ai\.generateReply\(to:\s*normalized\)/.test(speech)],
+  ["on-device AI checks model availability and Japanese locale",
+    /SystemLanguageModel\.default/.test(speech) &&
+    /model\.supportsLocale\(Locale\(identifier:\s*"ja-JP"\)\)/.test(speech)],
+  ["native and WebView conversation context is included in the AI prompt",
+    /NEMUVoiceMemoryStore\.shared\.promptContext\(\)/.test(speech) &&
+    /nativeRecentTurns/.test(memory) &&
+    /recentTurns/.test(memory)],
+  ["successful user and AI turns are persisted before speech playback",
+    /appendNativeConversation\(userText:\s*normalized,\s*reply:\s*reply\)/.test(speech)],
+  ["AI response is spoken with a Japanese system voice",
+    /AVSpeechSynthesisVoice\(language:\s*"ja-JP"\)/.test(speech) &&
+    /synthesizer\.speak\(utterance\)/.test(speech)],
+  ["Home Screen presence changes to speaking with the actual reply",
+    /publishConversationPhase\(\s*"speaking",\s*message:\s*String\(reply\.prefix\(240\)\)\s*\)/.test(speech) &&
+    /case "speaking": return "声を届けているよ"/.test(widget)],
+  ["next listening turn starts only after the prior recognition handoff finishes",
+    /onFinished:\s*\{[\s\S]{0,1800}start\(isContinuation:\s*true\)/.test(recording) &&
+    /await speakAndWait\(utterance\)/.test(speech)],
+  ["explicit stop cancels AI generation and speech playback",
+    /shouldAutoContinue\s*=\s*false/.test(recording) &&
+    /generationTask\?\.cancel\(\)/.test(speech) &&
+    /stopSpeaking\(\)/.test(speech)]
+];
+
+for (const [name, ok] of checks) {
+  assert.equal(ok, true, name);
+  console.log("PASS:", name);
+}
+console.log(`NEMU Home Screen voice handoff contract: ${checks.length} passed.`);
