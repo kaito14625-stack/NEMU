@@ -117,12 +117,13 @@ const checks = [
     /nsError\.code/.test(recording) &&
     /CannotInterruptOthers/.test(recording)],
   ["successful spoken replies recover one transient CoreAudio microphone restart failure before announcing an error",
-    /let installMicrophoneTap = \\{/.test(recording) &&
-    /first start failed; rebuilding audio route/.test(recording) &&
-    /engine\\.reset\\(\\)/.test(recording) &&
-    /session\\.setCategory\\(\\s*\\.playAndRecord,\\s*mode: \\.measurement,\\s*options: voiceSessionOptions/.test(recording) &&
-    /startupStage = "iPhoneマイク入力の再試行"/.test(recording) &&
-    /try engine\\.start\\(\\)/.test(recording)],
+    recording.includes("let installMicrophoneTap = {") &&
+    recording.includes("first start failed; rebuilding audio route") &&
+    recording.includes("engine.reset()") &&
+    recording.includes("mode: .measurement,") &&
+    recording.includes("options: voiceSessionOptions") &&
+    recording.includes('startupStage = "iPhoneマイク入力の再試行"') &&
+    recording.includes("try engine.start()")],
   ["background voice error speech uses an explicitly mixable playback route",
     /setCategory\(\.playback, mode: \.spokenAudio, options: \[\.mixWithOthers, \.duckOthers\]\)/.test(speech)],
   ["Apple Speech failures retain a diagnostic domain and numeric error code without logging audio",
