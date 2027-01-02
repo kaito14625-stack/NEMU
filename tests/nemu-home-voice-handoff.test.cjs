@@ -331,6 +331,20 @@ checks.push(
     /45-second cap still bounds microphone and Speech resource usage/.test(detector)]
 );
 
+
+checks.push(
+  ["Speech finalization timeout is terminal and cannot trigger automatic microphone continuation",
+    /try await Task\.sleep\(for: \.seconds\(12\)\)/.test(speech) &&
+    /onFailureHandler\?\("\\("音声認識の最終結果が12秒以内に返りませんでした。"\)/.test(speech) === false &&
+    /onFailureHandler\?\("音声認識の最終結果が12秒以内に返りませんでした。"\)/.test(speech) &&
+    /Failure is terminal[\\s\\S]{0,260}clearCallbacks\(\)/.test(speech) &&
+    !/onFinishedHandler\?\(\)/.test(speech.slice(speech.indexOf("self.onFailureHandler?(\"音声認識の最終結果"), speech.indexOf("private func complete(transcript:")))],
+  ["Speech recognition invokes successful completion only after a non-empty final transcript",
+    /guard !transcript\.isEmpty[\\s\\S]{0,320}onFailureHandler\?\([\\s\\S]{0,180}return[\\s\\S]{0,160}await onFinalTranscriptHandler\?\(transcript\)[\\s\\S]{0,160}finished\?\(\)/.test(speech)],
+  ["recognition failure disables auto-continuation before tearing down the active microphone session",
+    /Recognition failure is terminal[\\s\\S]{0,260}self.shouldAutoContinue = false[\\s\\S]{0,260}recordRecognitionFailure[\\s\\S]{0,220}stop\(finalizeSpeech: false, preserveActivity: true\)/.test(recording)]
+);
+
 for (const [name, ok] of checks) {
   assert.equal(ok, true, name);
   console.log("PASS:", name);
