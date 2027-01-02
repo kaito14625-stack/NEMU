@@ -191,8 +191,36 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        pageReady = true
-        loadError = nil
+        // Navigation completion alone does not prove the shared Web NEMU bridge
+        // has been installed. Verify the exact API before accepting voice turns.
+        webView.evaluateJavaScript(
+            """
+            (() => {
+                const api = window.NEMU_SHARED_WEB_BRAIN;
+                return !!api &&
+                    api.version === 1 &&
+                    api.answerEngine === "web-nemu-shared" &&
+                    typeof api.syncNativeContext === "function" &&
+                    typeof api.submitTranscript === "function";
+            })()
+            """
+        ) { [weak self] result, error in
+            Task { @MainActor in
+                guard let self else { return }
+                if let error {
+                    self.pageReady = false
+                    self.loadError = "Web版NEMUの共通エンジン確認に失敗しました: " + error.localizedDescription
+                    return
+                }
+                guard result as? Bool == true else {
+                    self.pageReady = false
+                    self.loadError = "Web版NEMUの共通回答エンジンが見つかりません。TEST版を再読み込みしてください。"
+                    return
+                }
+                self.pageReady = true
+                self.loadError = nil
+            }
+        }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
