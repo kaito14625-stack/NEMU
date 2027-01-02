@@ -2,6 +2,37 @@ import AVFoundation
 import Foundation
 import Speech
 
+/// Thread-safe snapshot of the most recent useful hypothesis.
+///
+/// SFSpeechRecognizer invokes its result handler outside the main actor. The
+/// microphone/VAD can request finalization while a MainActor Task for the same
+/// partial result is still queued. Store the transcript synchronously in the
+/// callback so finish()/error recovery can never outrun that actor hop.
+private final class NEMUSpeechPartialTranscriptSnapshot: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = ""
+
+    func store(_ transcript: String) {
+        let normalized = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalized.isEmpty else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        value = normalized
+    }
+
+    func load() -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+    }
+
+    func clear() {
+        lock.lock()
+        defer { lock.unlock() }
+        value = ""
+    }
+}
+
 /// Streams microphone PCM buffers into Apple's Japanese Speech recognizer.
 /// No audio file is created. Recognition permission is separate from microphone permission.
 @MainActor
@@ -11,6 +42,7 @@ final class NEMUJapaneseSpeechRecognizer {
     private var task: SFSpeechRecognitionTask?
     private var finishTimeoutTask: Task<Void, Never>?
     private var latestPartialTranscript = ""
+    private var partialTranscriptSnapshot = NEMUSpeechPartialTranscriptSnapshot()
     private var onPartialTranscriptHandler: ((String) async -> Void)?
     private var onFinalTranscriptHandler: ((String) async -> Void)?
     private var onFinishedHandler: (() -> Void)?
@@ -58,6 +90,8 @@ final class NEMUJapaneseSpeechRecognizer {
         request = audioRequest
         didFinish = false
         latestPartialTranscript = ""
+        partialTranscriptSnapshot.clear()
+        let partialSnapshot = partialTranscriptSnapshot
         onPartialTranscriptHandler = onPartialTranscript
         onFinalTranscriptHandler = onFinalTranscript
         onFinishedHandler = onFinished
@@ -78,6 +112,10 @@ final class NEMUJapaneseSpeechRecognizer {
                 let partial = result.bestTranscription.formattedString
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 if !partial.isEmpty {
+                    // Save immediately on Speech's callback queue. The capture
+                    // service's MainActor callback is deliberately secondary:
+                    // finalization may begin before that Task gets scheduled.
+                    partialSnapshot.store(partial)
                     Task { @MainActor [weak self] in
                         guard let self, !self.didFinish else { return }
                         self.latestPartialTranscript = partial
@@ -121,7 +159,8 @@ final class NEMUJapaneseSpeechRecognizer {
                 return
             }
             guard let self, !self.didFinish else { return }
-            let partial = self.latestPartialTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+            let partial = self.partialTranscriptSnapshot.load()
+                .trimmingCharacters(in: .whitespacesAndNewlines)
             if !partial.isEmpty {
                 NSLog("NEMU TEST Speech final callback missing; using stable partial transcript")
                 self.finishTimeoutTask = nil
@@ -143,24 +182,35 @@ final class NEMUJapaneseSpeechRecognizer {
 
     private func complete(transcript: String, useStablePartialFallback: Bool = false) async {
         guard !didFinish else { return }
+        let confirmedTranscript = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A few iOS/Speech routes can emit an isFinal result with an empty
+        // formattedString even though earlier callbacks recognized the words.
+        // In that case prefer the stable partial hypothesis over reporting a
+        // false recognition failure.
+        let stablePartial = partialTranscriptSnapshot.load()
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let transcriptToDeliver = confirmedTranscript.isEmpty ? stablePartial : confirmedTranscript
+        if confirmedTranscript.isEmpty && !stablePartial.isEmpty {
+            NSLog("NEMU TEST Speech final result was empty; recovering stable partial transcript")
+        }
         didFinish = true
         finishTimeoutTask?.cancel()
         finishTimeoutTask = nil
-        if useStablePartialFallback {
+        if useStablePartialFallback || confirmedTranscript.isEmpty {
             // Cancel any late Apple callback before handing the same recognized
             // words to the normal Web NEMU pipeline.
             task?.cancel()
         }
         task = nil
         request = nil
-        guard !transcript.isEmpty else {
+        guard !transcriptToDeliver.isEmpty else {
             // Empty recognition is a terminal failure, not a successful turn.
             // Keep the callback contract exclusive so cleanup cannot race auto-restart.
             onFailureHandler?("音声を文字に変換できませんでした。")
             clearCallbacks()
             return
         }
-        await onFinalTranscriptHandler?(transcript)
+        await onFinalTranscriptHandler?(transcriptToDeliver)
         let finished = onFinishedHandler
         clearCallbacks()
         finished?()
@@ -168,7 +218,8 @@ final class NEMUJapaneseSpeechRecognizer {
 
     private func complete(error: String) async {
         guard !didFinish else { return }
-        let partial = latestPartialTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+        let partial = partialTranscriptSnapshot.load()
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         if !partial.isEmpty {
             // Apple can emit an error after already recognizing useful Japanese
             // words. Preserve that input and pass it through the same final
@@ -201,6 +252,7 @@ final class NEMUJapaneseSpeechRecognizer {
         task?.cancel()
         task = nil
         request = nil
+        partialTranscriptSnapshot.clear()
         didFinish = true
         clearCallbacks()
     }
