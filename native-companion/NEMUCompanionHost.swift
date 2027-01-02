@@ -200,9 +200,21 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
     /// Merge completed Home Screen voice turns into the visible in-app Web NEMU
     /// history when that page is available. The Safari browser remains a separate
     /// WebKit data store and is deliberately not represented as synchronized.
-    func syncNativeVoiceHistoryToVisibleWebView() async {
+    func syncNativeVoiceHistoryToVisibleWebView(
+        excludingPendingTranscript pendingTranscript: String? = nil
+    ) async {
         guard pageReady, let view = webView,
-              let snapshot = NEMUVoiceMemoryStore.shared.bridgePayload() else { return }
+              var snapshot = NEMUVoiceMemoryStore.shared.bridgePayload() else { return }
+        // Do not hydrate the just-recognized pending user turn before sendMessage()
+        // commits it. On a failed handoff, the caller syncs again without exclusion.
+        if let pendingTranscript,
+           var turns = snapshot["nativeRecentTurns"] as? [[String: Any]],
+           let last = turns.last,
+           last["role"] as? String == "user",
+           (last["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) == pendingTranscript {
+            turns.removeLast()
+            snapshot["nativeRecentTurns"] = turns
+        }
         do {
             _ = try await view.callAsyncJavaScript(
                 """
