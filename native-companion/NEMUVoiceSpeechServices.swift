@@ -305,7 +305,16 @@ final class NEMUVoiceConversationPipeline: NSObject {
         } else if source.contains("日本語音声認識を現在利用できません") {
             spokenDetail = "日本語音声認識を利用できません。通信状態とiPhoneの音声認識設定を確認してください。"
         } else {
-            spokenDetail = "音声処理に失敗しました。もう一度、短く話しかけてください。"
+            // Unknown failures must not collapse into the same generic spoken
+            // message. The exact native/WebPage/JavaScript cause is needed to
+            // diagnose the real-device handoff without asking the user for logs.
+            spokenDetail = source.isEmpty
+                ? "音声処理に失敗しました。もう一度、短く話しかけてください。"
+                : "音声処理に失敗しました。原因は、" +
+                    String(source.replacingOccurrences(of: "\\n", with: " ")
+                        .replacingOccurrences(of: "\\r", with: " ")
+                        .prefix(140)) +
+                    "。"
         }
         await announceError(spokenDetail)
     }
