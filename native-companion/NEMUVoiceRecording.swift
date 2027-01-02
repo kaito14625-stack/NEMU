@@ -345,6 +345,10 @@ final class NEMUVoiceCaptureService {
         // Track each interim hypothesis internally for VAD and failure diagnostics;
         // do not expose unstable kana as if it were the confirmed transcript.
         lastPartialTranscript = normalized
+        // Mirror the capture-side hypothesis into the recognizer's thread-safe
+        // fallback snapshot. This closes the race where the UI/VAD has "おはよう"
+        // but Speech's finalization callback sees an empty snapshot.
+        speechService?.retainPartialTranscript(normalized)
         // Speech recognition can identify quiet Japanese speech even when the PCM
         // amplitude remains below the VAD threshold. Trust recognized words and
         // prevent the no-speech timer from discarding a valid utterance.
