@@ -130,7 +130,7 @@ const checks = [
     /publishConversationPhase\(\s*"speaking",\s*message:\s*String\(reply\.prefix\(240\)\)\s*\)/.test(speech) &&
     /case "speaking": return "声を届けているよ"/.test(widget)],
   ["next listening turn starts only after the prior recognition handoff finishes",
-    /onFinished:\s*\{[\s\S]{0,1800}start\(isContinuation:\s*true\)/.test(recording) &&
+    /onFinished:\s*\{[\s\S]{0,2600}start\(isContinuation:\s*true\)/.test(recording) &&
     /await speakAndWait\(utterance\)/.test(speech)],
   ["explicit stop cancels AI generation and speech playback",
     /shouldAutoContinue\s*=\s*false/.test(recording) &&
@@ -152,6 +152,9 @@ const checks = [
   ["AI failures publish an actionable error state to the Home Screen",
     /lastError = error\.localizedDescription/.test(speech) &&
     /publishConversationPhase\("error"\)/.test(speech)],
+  ["AI failure keeps the Live Activity error visible instead of immediately returning the widget to idle",
+    /if hasError \{[\s\S]{0,420}self\.shouldAutoContinue = false[\s\S]{0,420}finishActivity\(endingActivity: false\)[\s\S]{0,120}return/.test(recording) &&
+    /: \(pipeline\.lastError != nil \? "error" : "starting"\)/.test(recording)],
   ["speech playback has a bounded timeout and releases its continuation",
     /NEMUVoiceSpeechDurationPolicy\.timeout/.test(speech) &&
     /guard let self, self\.speechContinuation != nil else \{ return \}/.test(speech) &&
