@@ -22,9 +22,9 @@ struct NEMUVoiceActivityDetector {
 
     init(
         rmsThreshold: Float = 0.010,
-        silenceLimit: TimeInterval = 0.9,
+        silenceLimit: TimeInterval = 1.35,
         noSpeechLimit: TimeInterval = 7.5,
-        maximumDuration: TimeInterval = 30.0
+        maximumDuration: TimeInterval = 45.0
     ) {
         self.rmsThreshold = rmsThreshold
         self.silenceLimit = silenceLimit
@@ -32,6 +32,8 @@ struct NEMUVoiceActivityDetector {
         self.maximumDuration = maximumDuration
     }
 
+    /// A longer pause window avoids cutting Japanese sentences at natural phrase boundaries.
+    /// The 45-second cap still bounds microphone and Speech resource usage.
     /// Speech framework partial text is stronger evidence than an amplitude threshold.
     /// Promote the turn to speech-detected when Japanese words are recognized, even if
     /// quiet microphone frames remain below the RMS threshold.
