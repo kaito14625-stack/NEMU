@@ -319,6 +319,10 @@ final class NEMUVoiceCaptureService {
         // amplitude remains below the VAD threshold. Trust recognized words and
         // prevent the no-speech timer from discarding a valid utterance.
         voiceActivityDetector.confirmSpeechDetected()
+        // A single leading kana (for example, "お") is a normal interim hypothesis,
+        // not a usable transcript. Keep it internal for VAD, but do not present it as
+        // if it were the complete recognition result.
+        guard normalized.count >= 2 else { return }
         let now = Date.now
         guard now.timeIntervalSince(lastPartialPublishedAt) >= 1.2 else { return }
         lastPartialPublishedAt = now
@@ -331,6 +335,13 @@ final class NEMUVoiceCaptureService {
         // Final recognition closes the partial-result window before awaiting the AI.
         // Speech callbacks may have already queued partial updates on MainActor.
         hasReceivedFinalTranscript = true
+        // Always expose Apple's final result distinctly from the interim hypotheses.
+        // This makes it possible to tell recognition failure from later AI handoff failure.
+        await publish(
+            phase: "thinking",
+            message: "確定した認識結果：" + String(transcript.prefix(160))
+        )
+        guard sessionGeneration == generation, shouldAutoContinue else { return }
         await NEMUVoiceConversationPipeline.shared.receive(transcript: transcript)
     }
 
