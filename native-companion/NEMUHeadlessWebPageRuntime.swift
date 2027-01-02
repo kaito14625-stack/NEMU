@@ -64,7 +64,6 @@ final class NEMUHeadlessWebPageRuntime {
             cachePolicy: .reloadIgnoringLocalCacheData,
             timeoutInterval: 30
         )
-        request.setValue("NEMU-Home-Voice/1", forHTTPHeaderField: "X-NEMU-Client")
         for try await _ in page.load(request) { }
 
         let ready = try await page.callJavaScript(
