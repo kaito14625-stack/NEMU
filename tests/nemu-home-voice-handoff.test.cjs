@@ -198,7 +198,7 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   const context = {
     window: {}, navigator: { gpu: {} }, sending: false, history,
     WEBLLM_RUNTIME_VERSION: "0.2.89", MODEL_ID: "Qwen3-1.7B-q4f16_1-MLC",
-    llmReady: false, engine: null, llmLoading: false,
+    activeModelId: "", lastLLMError: "", llmReady: false, engine: null, llmLoading: false,
     memory: { name: "", nameReading: "", likes: [], hobbies: [], facts: [], goals: [] },
     persona: { likes: [], hobbies: [] },
     date: () => "2027-01-02",
