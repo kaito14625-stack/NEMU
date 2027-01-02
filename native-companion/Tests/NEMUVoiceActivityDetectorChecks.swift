@@ -8,9 +8,10 @@ enum NEMUVoiceActivityDetectorChecks {
         try testSilenceTimeoutIsSampleRateIndependent()
         try testSpeechResetsSilenceTimer()
         try testNoSpeechTimeout()
+        try testRecognizedQuietSpeechPreventsNoSpeechTimeout()
         try testMaximumCaptureDuration()
         try testTerminalEventsAreLatched()
-        print("NEMU voice activity detector checks: 7 passed")
+        print("NEMU voice activity detector checks: 8 passed")
     }
 
     private static func expect(_ condition: @autoclosure () -> Bool, _ message: String) throws {
@@ -85,6 +86,28 @@ enum NEMUVoiceActivityDetectorChecks {
         try expect(event == .noSpeechTimeout, "no-speech timeout must fire")
         try expect(detector.noSpeechDuration >= 7.5 && detector.noSpeechDuration < 7.51,
                    "no-speech timeout should be close to 7.5 seconds")
+    }
+
+    private static func testRecognizedQuietSpeechPreventsNoSpeechTimeout() throws {
+        var detector = NEMUVoiceActivityDetector()
+        // Simulate quiet PCM below the RMS threshold before Speech returns partial text.
+        for _ in 0..<300 {
+            _ = detector.consume(level: 0.004, frameCount: 480, sampleRate: 48_000)
+        }
+        try expect(detector.noSpeechDuration >= 2.9 && !detector.speechDetected,
+                   "quiet frames should accumulate before recognized words arrive")
+
+        detector.confirmSpeechDetected()
+        try expect(detector.speechDetected && detector.noSpeechDuration == 0,
+                   "recognized Japanese words must confirm speech and clear no-speech time")
+
+        var event: NEMUVoiceActivityDetector.Event?
+        for _ in 0..<100 {
+            event = detector.consume(level: 0.004, frameCount: 480, sampleRate: 48_000)
+            if event == .endOfSpeech { break }
+        }
+        try expect(event == .endOfSpeech,
+                   "quiet recognized speech must end through the silence path, not no-speech timeout")
     }
 
     private static func testMaximumCaptureDuration() throws {
