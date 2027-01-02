@@ -71,7 +71,7 @@ final class NEMUVoiceCaptureService {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(
                 .playAndRecord,
-                mode: .voiceChat,
+                mode: .default,
                 options: [.defaultToSpeaker, .duckOthers]
             )
             try session.setActive(true)
@@ -83,6 +83,15 @@ final class NEMUVoiceCaptureService {
                     throw CancellationError()
                 }
             }
+            // The invitation has finished before capture starts. Use Apple's
+            // measurement mode for recognition so voice-chat processing does not
+            // narrow or suppress the Japanese speech signal.
+            try session.setCategory(
+                .playAndRecord,
+                mode: .measurement,
+                options: [.defaultToSpeaker, .duckOthers]
+            )
+            try session.setActive(true)
             guard await AVAudioApplication.requestRecordPermission() else {
                 throw NEMUVoiceCaptureError.microphonePermissionDenied
             }
@@ -117,8 +126,7 @@ final class NEMUVoiceCaptureService {
                 activity = newActivity
             }
     
-            // Keep the same configured route for capture; do not reconfigure between
-            // the spoken invitation and microphone startup.
+            // Capture uses the measurement-mode route configured above.
             installAudioSessionObservers(session: session)
 
             let engine = AVAudioEngine()
