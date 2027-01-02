@@ -67,23 +67,23 @@ final class NEMUVoiceCaptureService {
             guard ActivityAuthorizationInfo().areActivitiesEnabled else {
                 throw NEMUVoiceCaptureError.liveActivitiesDisabled
             }
-            // Configure an audible speaker route before the opening prompt. Using the
-            // default audio session can mute speech when the Ring/Silent switch is set.
+            // Configure one background-safe capture session before any audio playback.
+            // Measurement mode improves raw microphone input while remaining compatible
+            // with the Japanese AVSpeechSynthesizer prompt and response output.
+            // The Live Activity intent can run while the app UI is in the background;
+            // keep the session explicitly mixable and never duck other apps for the
+            // entire listening interval.
             let session = AVAudioSession.sharedInstance()
-            // The Live Activity intent deliberately runs while the app UI is in the
-            // background. Use an explicitly mixable category so iOS never has to
-            // interrupt another nonmixable audio session to begin microphone capture.
-            // Do not duck other apps for the full listening interval.
             let voiceSessionOptions: AVAudioSession.CategoryOptions = [
                 .defaultToSpeaker, .mixWithOthers
             ]
-            startupStage = "開始案内用の音声セッション設定"
+            startupStage = "音声会話用のバックグラウンド対応セッション設定"
             try session.setCategory(
                 .playAndRecord,
-                mode: .default,
+                mode: .measurement,
                 options: voiceSessionOptions
             )
-            startupStage = "開始案内用の音声セッション有効化"
+            startupStage = "音声会話用セッションの有効化"
             try session.setActive(true)
             // Reserve startup before speaking so rapid duplicate widget taps cannot
             // produce overlapping prompts or compete for the microphone.
@@ -94,18 +94,9 @@ final class NEMUVoiceCaptureService {
                     throw CancellationError()
                 }
             }
-            // The invitation has finished before capture starts. Use Apple's
-            // measurement mode for recognition so voice-chat processing does not
-            // narrow or suppress the Japanese speech signal.
-            // Changing category/mode while active takes effect immediately. Avoid a
-            // second setActive(true) from the background, which can be rejected by
-            // iOS with AVAudioSessionErrorCodeCannotInterruptOthers (!int).
-            startupStage = "マイク入力用の音声セッション設定"
-            try session.setCategory(
-                .playAndRecord,
-                mode: .measurement,
-                options: voiceSessionOptions
-            )
+            // The same measurement-mode session remains active from the opening
+            // prompt into capture. Do not switch categories or reactivate it while
+            // the app is in the background.
             startupStage = "マイクアクセス許可の確認"
             guard await AVAudioApplication.requestRecordPermission() else {
                 throw NEMUVoiceCaptureError.microphonePermissionDenied
