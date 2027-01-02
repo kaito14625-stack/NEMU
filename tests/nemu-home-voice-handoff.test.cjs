@@ -259,6 +259,7 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
     uid: () => "web-conversation-test",
     sendMessage: async () => {
       observedHandoffDuringSend = context.window.NEMU_NATIVE_VOICE_HANDOFF === true;
+      context.window.NEMU_NATIVE_VOICE_STAGE = "テスト回答生成";
       const prompt = input.value;
       if (requiresModel && !context.llmReady) {
         const loaded = await context.LLM.load();
@@ -276,7 +277,8 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   assert.deepEqual(JSON.parse(JSON.stringify(api.diagnostics())), {
     version: 1, answerEngine: "web-nemu-shared", webGPUAvailable: true,
     webLLMRuntimeVersion: "0.2.89", modelID: "Qwen3-1.7B-q4f16_1-MLC",
-    activeModelID: "", modelReady: false, modelLoading: false, modelError: ""
+    activeModelID: "", modelReady: false, modelLoading: false, modelError: "",
+    generationInProgress: false, generationStage: "idle", voiceHandoffActive: false
   });
   context.navigator.gpu = undefined;
   assert.equal(api.diagnostics().webGPUAvailable, false, "WKWebView without WebGPU is detected before voice handoff");
@@ -317,6 +319,9 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   assert.equal(result.conversationID, "web-conversation-test");
   assert.equal(context.window.NEMU_NATIVE_VOICE_HANDOFF, false);
   assert.equal(input.value, "");
+  assert.equal(api.diagnostics().generationStage, "テスト回答生成", "native diagnostics expose the latest pipeline stage");
+  assert.equal(api.diagnostics().generationInProgress, false, "native diagnostics expose the generation busy state");
+  assert.equal(api.diagnostics().voiceHandoffActive, false, "native diagnostics confirm handoff cleanup");
   assert.equal(context.history.length, 5);
 
   requiresModel = true;
