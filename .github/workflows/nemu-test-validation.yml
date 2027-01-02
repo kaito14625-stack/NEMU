@@ -160,6 +160,8 @@ jobs:
 
       - name: Test NEMU native companion bridge behavior
         run: node tests/nemu-native-companion-bridge.test.cjs
+      - name: Test NEMU Home Screen voice handoff and shared Web brain bridge
+        run: node tests/nemu-home-voice-handoff.test.cjs
 
       - name: Test NEMU native memory bridge behavior
         run: node tests/nemu-native-memory-bridge.test.cjs
