@@ -45,10 +45,10 @@ const checks = [
     /generationTask\?\.cancel\(\)/.test(speech) &&
     /stopSpeaking\(\)/.test(speech)],
   ["speaking widget snapshot renders an open-mouth pose",
-    /if entry\\.state == "speaking"[\\s\\S]{0,500}Ellipse\\(\\)/.test(widget) &&
+    /if entry\.state == "speaking"[\s\S]{0,500}Ellipse\(\)/.test(widget) &&
     /NEMUが話している口元/.test(widget)],
   ["idle widget requests multiple low-motion pose snapshots",
-    /if entry\\.state == "idle"[\\s\\S]{0,700}for step in 1\\.\\.\\.2/.test(widget) &&
+    /if entry\.state == "idle"[\s\S]{0,700}for step in 1\.\.\.2/.test(widget) &&
     /mascotVerticalOffset/.test(widget)],
   ["idle pose variations are explicitly documented as system-scheduled snapshots",
     /no continuous animation is promised/.test(widget) &&
