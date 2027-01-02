@@ -24,8 +24,16 @@ final class NEMUHeadlessWebPageRuntime {
         nativeContext: Any,
         pageURL: URL
     ) async throws -> Any {
+        await NEMUVoiceCaptureService.shared.publishConversationPhase(
+            "thinking",
+            message: "Web版NEMUを起動しています…"
+        )
         try await loadIfNeeded(pageURL: pageURL)
 
+        await NEMUVoiceCaptureService.shared.publishConversationPhase(
+            "thinking",
+            message: "Web版NEMUへ質問を引き渡しています…"
+        )
         return try await page.callJavaScript(
             """
             const api = window.NEMU_SHARED_WEB_BRAIN;
@@ -82,6 +90,10 @@ final class NEMUHeadlessWebPageRuntime {
             throw NEMUHeadlessWebPageError.bridgeNotReady
         }
         isLoaded = true
+        await NEMUVoiceCaptureService.shared.publishConversationPhase(
+            "thinking",
+            message: "Web版NEMUの共通回答エンジンを確認しました。回答を生成しています…"
+        )
     }
 }
 
