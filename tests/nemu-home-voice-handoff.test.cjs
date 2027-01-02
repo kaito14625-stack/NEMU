@@ -26,7 +26,7 @@ const checks = [
   ["Live Activity is requested before microphone capture begins",
     (() => {
       const start = recording.slice(recording.indexOf("func start(isContinuation: Bool = false)"),
-        recording.indexOf("func stop(finalizeSpeech: Bool = true)"));
+        recording.indexOf("func stop(finalizeSpeech: Bool = true, preserveActivity: Bool = false)"));
       const activityRequest = start.indexOf("Activity.request(");
       const audioStart = start.indexOf("try engine.start()");
       return activityRequest >= 0 && audioStart > activityRequest &&
@@ -34,7 +34,7 @@ const checks = [
     })()],
   ["audio input is detached and stopped before Speech finalization",
     (() => {
-      const stop = recording.slice(recording.indexOf("func stop(finalizeSpeech: Bool = true)"),
+      const stop = recording.slice(recording.indexOf("func stop(finalizeSpeech: Bool = true, preserveActivity: Bool = false)"),
         recording.indexOf("private func receivePartialTranscriptIfCurrent"));
       const removeTap = stop.indexOf("engine.inputNode.removeTap(onBus: 0)");
       const stopEngine = stop.indexOf("engine.stop()");
@@ -151,6 +151,12 @@ const checks = [
   ["AI failures publish an actionable error state to the Home Screen",
     /lastError = error\.localizedDescription/.test(speech) &&
     /publishConversationPhase\("error"\)/.test(speech)],
+  ["quiet Japanese partial recognition prevents false no-speech timeout",
+    /voiceActivityDetector\.confirmSpeechDetected\(\)/.test(recording) &&
+    /mutating func confirmSpeechDetected\(\)/.test(read("native-companion/NEMUVoiceActivityDetector.swift"))],
+  ["speech-recognition and VAD failures preserve a visible retry state on the Home Screen",
+    /stop\(finalizeSpeech: false, preserveActivity: true\)/.test(recording) &&
+    /finishActivity\(endingActivity: !preserveActivity\)/.test(recording)],
   ["AI failure keeps the Live Activity error visible instead of immediately returning the widget to idle",
     /if hasError \{[\s\S]{0,420}self\.shouldAutoContinue = false[\s\S]{0,420}finishActivity\(endingActivity: false\)[\s\S]{0,120}return/.test(recording) &&
     /: \(pipeline\.lastError != nil \? "error" : "starting"\)/.test(recording)],
