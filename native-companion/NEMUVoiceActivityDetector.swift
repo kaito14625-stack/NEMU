@@ -32,7 +32,7 @@ struct NEMUVoiceActivityDetector {
         self.maximumDuration = maximumDuration
     }
 
-    /// An 8-second pause window gives Japanese Speech more time to stabilize short utterances and phrase endings before audio input is closed.
+    /// An 8-second pause window gives Japanese Speech more time to stabilize short Japanese utterances and phrase endings before audio input is closed.
     /// The 45-second cap still bounds microphone and Speech resource usage.
     /// Speech framework partial text is stronger evidence than an amplitude threshold.
     /// Promote the turn to speech-detected when Japanese words are recognized, even if
