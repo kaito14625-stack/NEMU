@@ -6153,6 +6153,46 @@ async function sendMessage(){
 }
 
 /* =========================================
+   SHARED WEB NEMU BRAIN BRIDGE (TEST)
+   Native callers submit into the existing sendMessage pipeline.
+   No second model, prompt, or simplified answer path is created.
+========================================= */
+window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
+ version: 1,
+ answerEngine: "web-nemu-shared",
+ async submitTranscript(rawTranscript) {
+  const transcript=String(rawTranscript||"").trim();
+  if(!transcript||transcript.length>2000)throw new Error("音声入力は1〜2000文字で指定してください。");
+  if(sending)throw new Error("Web版NEMUは別の回答を生成中です。");
+  if(typeof sendMessage!=="function")throw new Error("Web版NEMUの会話処理を初期化できていません。");
+  const input=$("input");
+  if(!input)throw new Error("Web版NEMUの入力欄を利用できません。");
+  const historyStart=history.length;
+  const previousInput=input.value;
+  window.NEMU_NATIVE_VOICE_HANDOFF=true;
+  input.value=transcript;
+  resizeChatInput();
+  try{
+   await sendMessage();
+   const committed=history.slice(historyStart).reverse().find(turn=>
+    turn&&turn.role==="bot"&&turn.prompt===transcript&&typeof turn.text==="string"&&turn.text.trim()
+   );
+   if(!committed)throw new Error("Web版NEMUの回答が履歴に確定されませんでした。");
+   return Object.freeze({
+    version:1,
+    answerEngine:"web-nemu-shared",
+    reply:committed.text.trim(),
+    conversationID:"web-nemu-test"
+   });
+  }finally{
+   window.NEMU_NATIVE_VOICE_HANDOFF=false;
+   if(input.value===transcript)input.value=previousInput===transcript?"":previousInput;
+   resizeChatInput();
+  }
+ }
+});
+
+/* =========================================
    CHARACTER / EMOTION
 ========================================= */
 
@@ -6829,6 +6869,8 @@ function speak(text){
 function speakAssistantReply(reply){
  const message=String(reply||"").trim();
  if(!message)return false;
+ /* Native handoff returns text to AVSpeechSynthesizer; avoid duplicate Web Speech playback. */
+ if(window.NEMU_NATIVE_VOICE_HANDOFF===true)return false;
  if(voiceConversationMode&&voiceSessionActive){
   voiceOn=true;
   syncVoiceOutputUI();
