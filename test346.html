@@ -7724,13 +7724,17 @@ async function resolveWeatherLocation(place,context){
  return top.x;
 }
 async function fetchWeatherForPlace(requestedPlace,contextMessage=""){
+ const nativeVoice=window.NEMU_NATIVE_VOICE_HANDOFF===true;
+ const setVoiceStage=stage=>{if(nativeVoice)window.NEMU_NATIVE_VOICE_STAGE=stage;};
  const place=String(requestedPlace||"").trim();
  if(!place)throw Error("地域名が空です。例：「北海道旭川市の天気を教えて」");
  const status=$("weatherStatus"),button=$("weatherFetchButton");
  if(status)status.textContent="全国の地域データから場所を特定しています…";
+ setVoiceStage("天気予報：地域の特定");
  if(button)button.disabled=true;
  try{
   const loc=await resolveWeatherLocation(place,contextMessage);
+  setVoiceStage("天気予報：予報データの取得");
   const params=new URLSearchParams({
    latitude:String(loc.latitude),longitude:String(loc.longitude),
    daily:"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,uv_index_max,snowfall_sum,sunrise,sunset",
@@ -7743,6 +7747,7 @@ async function fetchWeatherForPlace(requestedPlace,contextMessage=""){
   if(!data.current||!data.daily?.time?.length)throw Error("予報データの形式が想定と異なります。");
   const prefecture=loc.admin1||loc.admin2||"";
   const resolvedPlace=[loc.name,prefecture].filter(Boolean).join("・");
+  setVoiceStage("天気予報：結果の整理");
   lastWeatherData={place:resolvedPlace,requestedPlace:place,coordinates:{latitude:loc.latitude,longitude:loc.longitude},locationId:loc.id,data,receivedAt:new Date().toISOString()};
   safeWrite(WEATHER_LOCATION_KEY,place);
   safeWrite("nemu_weather_use_current_location",false);
@@ -7907,6 +7912,7 @@ async function handleLifeCommand(message){
       Web版でも地域未設定時に位置情報ダイアログ待ちで長時間停止しないよう、
       「現在地」と明示されていない場合は先に地域名を確認する。 */
    if(!place&&!wantsCurrent){
+    if(nativeVoice)window.NEMU_NATIVE_VOICE_STAGE="天気予報：地域を確認中";
     return nativeVoice
      ?"天気を調べる地域を教えてね。ホーム画面の音声からは現在地を自動確認できないため、市区町村や都道府県を話してね。例えば「大阪府堺市の今日の天気は？」と言ってくれたら、その地域を次回からの標準地域として保存するね。"
      :"天気を調べる地域を教えてね。例えば「大阪府堺市の今日の天気は？」のように市区町村や都道府県を指定してくれたら、次回からの標準地域として保存するね。";
@@ -7916,11 +7922,13 @@ async function handleLifeCommand(message){
    }
    if(wantsCurrent){
     /* 位置情報を使うのは「現在地」と明示された場合、またはWeb版で保存済みの設定がある場合だけ。 */
+    if(nativeVoice)window.NEMU_NATIVE_VOICE_STAGE="天気予報：現在地の取得";
     result=await fetchWeatherAtCurrentLocation();
     if(!result)throw Error($("weatherStatus")?.textContent||"現在地を取得できませんでした。地名を指定してもう一度聞いてね。");
    }else{
     result=await fetchWeatherForPlace(place,text);
    }
+   if(nativeVoice)window.NEMU_NATIVE_VOICE_STAGE="天気予報：回答文の作成";
    lastLifeCommandSources=[{title:"Open-Meteo 天気予報データ",summary:result.place+"の天気予報。取得日時："+String(result.receivedAt||new Date().toISOString())+"。予報値はOpen-Meteo APIから取得。",source:"https://open-meteo.com/en/docs",sourceName:"Open-Meteo",retrievedAt:result.receivedAt||new Date().toISOString(),verification:"api-source",informationType:"weather-data"}];
    return weatherConversationSummary(result,targetDate);
   }catch(error){return "ごめんね、天気を取得できなかったよ："+String(error.message||error);}
