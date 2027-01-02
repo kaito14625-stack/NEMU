@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct NEMUApp: App {
-    @StateObject private var host = NEMUCompanionHost()
+    @StateObject private var host = NEMUCompanionHost.shared
 
     var body: some Scene {
         WindowGroup {
