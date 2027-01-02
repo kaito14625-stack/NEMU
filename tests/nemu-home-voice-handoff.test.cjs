@@ -325,7 +325,7 @@ checks.push(
 
 checks.push(
   ["Japanese voice capture tolerates natural pauses and longer spoken requests",
-    /silenceLimit: TimeInterval = 1\\.8/.test(detector) &&
+    /silenceLimit: TimeInterval = 1\.8/.test(detector) &&
     /maximumDuration: TimeInterval = 45\.0/.test(detector) &&
     /A 1.8-second pause window reduces premature turn endings/.test(detector) &&
     /45-second cap still bounds microphone and Speech resource usage/.test(detector)]
