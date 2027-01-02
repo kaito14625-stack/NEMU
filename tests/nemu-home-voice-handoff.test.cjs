@@ -70,9 +70,10 @@ const checks = [
   ["shared Web NEMU response contract rejects non-Web answer engines",
     /static let requiredAnswerEngine = "web-nemu-shared"/.test(read("native-companion/NEMUVoiceTransport.swift")) &&
     /guard answerEngine == Self\.requiredAnswerEngine/.test(read("native-companion/NEMUVoiceTransport.swift"))],
-  ["native and WebView conversation context is included in the AI prompt",
-    /NEMUVoiceMemoryStore\.shared\.promptContext\(\)/.test(speech) &&
-    /nativeRecentTurns/.test(memory) &&
+  ["native and WebView conversation context is restored into the shared Web NEMU history before generation",
+    /syncNativeContext\(nativeContext\)/.test(host) &&
+    /syncNativeContext\(snapshot\)/.test(web) &&
+    /nativeRecentTurns/.test(web) &&
     /recentTurns/.test(memory)],
   ["successful user and AI turns are persisted before speech playback",
     /appendNativeConversation\(userText:\s*normalized,\s*reply:\s*reply\)/.test(speech)],
