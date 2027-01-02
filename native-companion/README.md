@@ -292,3 +292,15 @@ The current native voice source was re-inspected against the active TEST code. O
 The hosted native build for commit `16751a40756deee7b1770319a6e92719a8bca79d` completed successfully in workflow run `53286509276`. The workflow passed native voice source checks, generic iPhoneOS arm64 Release compilation, embedded widget verification, unsigned IPA packaging, and artifact uploads. Artifacts retained for 30 days include `nemu-iphoneos-unsigned-ipa`, `nemu-iphoneos-unsigned-app`, `nemu-iphoneos-build-manifest`, and `nemu-native-ios-build-logs`. This is build gate A only; the IPA is unsigned and cannot be installed directly.
 
 The following remain unverified on the target iPhone: widget-triggered `AudioRecordingIntent` execution without presenting app UI; microphone permission and actual Japanese recognition; headless WebPage readiness and WebGPU availability; Qwen3 1.7B initialization and successful answer commit; Japanese TTS; repeated listen-answer-speak turns; and explicit stop/interruption cleanup. Overall completion must remain at 75% until the full physical-device multi-turn acceptance gate passes. The signing workflow must remain blocked until the acceptance gate is explicitly confirmed and valid Apple-issued signing assets exist. Production remains unchanged.
+
+## 2027-01-02 latest native TEST build handoff
+
+The latest source revision is `3b3b153fb22e15cf2b704fc605837a8fef008a9a`. Source validation passed in workflow `53309755894`, Pages deployment passed in `53309753114`, and the native iPhoneOS Release build passed in `53309755900`. The native job completed all steps: Swift voice-frame checks, arm64 device build, app/widget bundle verification, unsigned IPA packaging, manifest generation, and artifact upload.
+
+The build used Xcode 26.6 / iOS SDK 26.5. The resulting `NEMU-TEST-unsigned.ipa` is 358,753 bytes with SHA-256 `febce8c3f6fcb7def7324b2c38075ee6bb2e2ed4c1c67460edbcfe2b4574a06e`. The IPA was downloaded from the workflow artifact and its ZIP structure was inspected. It contains the app and embedded WidgetKit extension. This remains an **unsigned** package; it is not directly installable.
+
+The Japanese voice activity detector's silence window is now 1.8 seconds (previously 1.35 seconds) to reduce premature turn endings during natural Japanese pauses. Its native test was updated to exercise a full two-second quiet interval. The latest source-validation and native build both pass with this change.
+
+The build manifest explicitly says no signing/install route has yet been validated for this exact package on the target iOS 26.2 device. Sideloadly on Windows remains a candidate path, not a verified result. Do not represent the unsigned IPA as ready to install, do not remove the widget extension as a workaround, and do not start signing until the device acceptance gate and legitimate Apple signing requirements are satisfied. The latest build artifact and manifest are retained as GitHub Actions artifacts for 30 days.
+
+Overall progress remains 75% until the full Home Screen-only multi-turn voice acceptance sequence is verified on the physical iPhone. Production remains unchanged.
