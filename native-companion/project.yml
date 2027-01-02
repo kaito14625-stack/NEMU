@@ -41,7 +41,7 @@ targets:
         PRODUCT_NAME: NEMU TEST
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "NEMUとの音声会話にマイクを使用します。"
-        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "NEMUが音声での話しかけを認識するために使用します。"
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "NEMUが音声での話しかけを認識します。端末内で認識できない場合はAppleのサーバーで処理するため、音声を送信します。"
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
     dependencies:
       - target: NEMUWidgetExtension
