@@ -9,7 +9,10 @@ enum NEMUVoiceTurnStateChecks {
         try testStopIsTerminalUntilReset()
         try testFailureIsTerminalUntilReset()
         try testFailureCannotOverrideStop()
-        print("NEMU voice turn state checks: 7 passed")
+        try testRoutesMechanicalEngineeringRequests()
+        try testRoutesLiveInformationWithoutInventingResults()
+        try testKeepsOrdinaryConversationNatural()
+        print("NEMU voice turn state and intent checks: 10 passed")
     }
 
     private static func expect(_ condition: @autoclosure () -> Bool, _ message: String) throws {
@@ -72,6 +75,26 @@ enum NEMUVoiceTurnStateChecks {
         state.stop()
         state.fail()
         try expect(state.phase == .stopped, "late failure must not overwrite explicit stop")
+    }
+
+    private static func testRoutesMechanicalEngineeringRequests() throws {
+        let intent = NEMUVoiceIntentRouter.intent(for: "シーブ軸の曲げ応力を計算して")
+        try expect(intent == .mechanicalEngineering, "mechanical design request should route to engineering guidance")
+        let instructions = NEMUVoiceIntentRouter.instructions(for: "シーブ軸の曲げ応力を計算して")
+        try expect(instructions.contains("単位換算") && instructions.contains("最小限"), "engineering guidance should require unit checks and minimum missing inputs")
+    }
+
+    private static func testRoutesLiveInformationWithoutInventingResults() throws {
+        let intent = NEMUVoiceIntentRouter.intent(for: "明日の大阪の天気を教えて")
+        try expect(intent == .currentInformation, "weather request should route to live-information limitation")
+        let instructions = NEMUVoiceIntentRouter.instructions(for: "明日の大阪の天気を教えて")
+        try expect(instructions.contains("ライブ検索") && instructions.contains("知っているふりをせず"), "live information must not be fabricated without a connected skill")
+    }
+
+    private static func testKeepsOrdinaryConversationNatural() throws {
+        let intent = NEMUVoiceIntentRouter.intent(for: "今日は少し疲れたよ")
+        try expect(intent == .generalConversation, "ordinary conversation should not be forced into a specialist route")
+        try expect(NEMUVoiceIntentRouter.instructions(for: "今日は少し疲れたよ").contains("親しみやすく"), "ordinary conversation should remain natural and friendly")
     }
 
     enum CheckFailure: Error { case failed(String) }
