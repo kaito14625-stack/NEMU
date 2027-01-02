@@ -168,16 +168,24 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
     schemaVersion: 1,
     profile: { name: "海翔", nameReading: "かいと", likes: ["機械設計"], hobbies: ["開発"], facts: [], goals: ["NEMU完成"] },
     persona: { likes: ["会話"], hobbies: ["発見"] },
+    recentTurns: [
+      { role: "user", text: "Web版での前回の質問" },
+      { role: "assistant", text: "Web版での前回の回答" }
+    ],
     nativeRecentTurns: [
       { role: "user", text: "前回の音声質問" },
       { role: "assistant", text: "前回の音声回答" }
     ]
   };
   const hydrated = api.syncNativeContext(nativeSnapshot);
-  assert.equal(hydrated.mergedTurns, 2, "native voice history is merged into Web NEMU");
-  assert.equal(context.history.length, 2);
-  assert.equal(context.history[0].role, "user");
+  assert.equal(hydrated.mergedTurns, 4, "Web and native voice histories are merged into Web NEMU");
+  assert.equal(hydrated.mergedWebTurns, 2, "recent Web turns are restored into a fresh WebView");
+  assert.equal(hydrated.mergedNativeTurns, 2, "native voice history is merged after Web history");
+  assert.equal(context.history.length, 4);
+  assert.equal(context.history[0].text, "Web版での前回の質問");
   assert.equal(context.history[1].role, "bot");
+  assert.equal(context.history[2].text, "前回の音声質問");
+  assert.equal(context.history[3].role, "bot");
   assert.equal(context.memory.name, "海翔");
   assert.equal(context.memory.nameReading, "かいと");
   assert.deepEqual(Array.from(context.memory.likes), ["機械設計"]);
@@ -190,7 +198,7 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   assert.equal(result.conversationID, "web-conversation-test");
   assert.equal(context.window.NEMU_NATIVE_VOICE_HANDOFF, false);
   assert.equal(input.value, "");
-  assert.equal(context.history.length, 3);
+  assert.equal(context.history.length, 5);
 
   input.value = "未送信の下書き";
   await assert.rejects(() => api.submitTranscript("別の質問"), /未送信/);
