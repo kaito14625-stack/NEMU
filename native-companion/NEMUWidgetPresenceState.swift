@@ -25,14 +25,6 @@ enum NEMUWidgetPresenceState {
         }
     }
 
-    /// Returns the short-lived speech bubble only while NEMU is speaking.
-    static func speechBubbleMessage(forPhase phase: String, message: String, maximumLength: Int = 240) -> String? {
-        guard phase == "speaking", maximumLength > 0 else { return nil }
-        let normalized = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalized.isEmpty else { return nil }
-        return String(normalized.prefix(maximumLength))
-    }
-
     /// Converts internal phases to short Japanese labels; never expose raw phase keys.
     static func displayLabel(forPhase phase: String) -> String {
         switch phase {
