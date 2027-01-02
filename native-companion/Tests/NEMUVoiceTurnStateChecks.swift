@@ -11,6 +11,7 @@ enum NEMUVoiceTurnStateChecks {
         try testFailureCannotOverrideStop()
         try testRoutesMechanicalEngineeringRequests()
         try testRoutesLiveInformationWithoutInventingResults()
+        try testRoutesExplicitCalculations()
         try testKeepsOrdinaryConversationNatural()
         print("NEMU voice turn state and intent checks: 10 passed")
     }
@@ -89,6 +90,18 @@ enum NEMUVoiceTurnStateChecks {
         try expect(intent == .currentInformation, "weather request should route to live-information limitation")
         let instructions = NEMUVoiceIntentRouter.instructions(for: "明日の大阪の天気を教えて")
         try expect(instructions.contains("ライブ検索") && instructions.contains("知っているふりをせず"), "live information must not be fabricated without a connected skill")
+    }
+
+    private static func testRoutesExplicitCalculations() throws {
+        try expect(
+            NEMUVoiceIntentRouter.intent(for: "100 + 200 を計算して") == .calculation,
+            "explicit arithmetic requests should route to calculation guidance"
+        )
+        let instructions = NEMUVoiceIntentRouter.instructions(for: "100 + 200 を計算して")
+        try expect(
+            instructions.contains("代入") && instructions.contains("次元整合"),
+            "calculation guidance should require a traceable substitution and dimensional check"
+        )
     }
 
     private static func testKeepsOrdinaryConversationNatural() throws {
