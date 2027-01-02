@@ -5862,6 +5862,7 @@ async function sendMessage(){
 
  let assistantCommitted=false;
  let conversationStage="初期化";
+  if(window.NEMU_NATIVE_VOICE_HANDOFF===true)window.NEMU_NATIVE_VOICE_STAGE=conversationStage;
  let casualConversation=false;
  let requiresExternalResearch=false;
  /* catchでも参照するため、検索資料はtryの外側で保持する */
@@ -5918,6 +5919,7 @@ async function sendMessage(){
   let reply="";
   let localKnowledge=[];
   conversationStage="質問の分類";
+  if(window.NEMU_NATIVE_VOICE_HANDOFF===true)window.NEMU_NATIVE_VOICE_STAGE=conversationStage;
   const contextShare=isContextSharingStatement(text);
   const decision=contextShare?{research:false,reason:"context_sharing",intent:"context_share"}:isLifeCommandRequest(text)?{research:false,reason:"life_command",intent:"life_command"}:decideResearch(text);
   requiresExternalResearch=!!decision.research;
@@ -5978,6 +5980,7 @@ async function sendMessage(){
    reply=designOSConversation.reply;
   }else if(decision.research){
    conversationStage="公開情報の検索";
+  if(window.NEMU_NATIVE_VOICE_HANDOFF===true)window.NEMU_NATIVE_VOICE_STAGE=conversationStage;
    sources=await research(resolveFollowup(text));
   }else if(!contextShare){
    localKnowledge=findKnowledge(text);
@@ -6029,6 +6032,7 @@ async function sendMessage(){
   /* 人物属性質問の未検証回答は、上流で保留済み。 */
 
   conversationStage="回答文の生成";
+  if(window.NEMU_NATIVE_VOICE_HANDOFF===true)window.NEMU_NATIVE_VOICE_STAGE=conversationStage;
   if(!reply&&!llmReady){
    $("searchStatus").textContent=getGroqWorkerUrl()?"サーバーAIを利用できないため、端末内1.7Bモデルへ切り替えています…":"端末内の1.7B会話モデルを準備しています…";
    const ready=await LLM.load();
@@ -6095,6 +6099,7 @@ async function sendMessage(){
 
   extractLearningCandidates(text);
   conversationStage="会話履歴の保存";
+  if(window.NEMU_NATIVE_VOICE_HANDOFF===true)window.NEMU_NATIVE_VOICE_STAGE=conversationStage;
   const conversationSaved=Core.persist();
   if(conversationSaved){try{localStorage.removeItem(PENDING_TURN_KEY)}catch(storageError){console.warn("Pending turn cleanup failed",storageError)}}
   else console.warn("Conversation persistence incomplete; recovery marker retained");
