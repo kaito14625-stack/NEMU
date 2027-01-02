@@ -62,6 +62,7 @@ final class NEMUVoiceCaptureService {
         }
         // Treat permission, Live Activity, and audio-engine setup as one cleanup transaction.
         var startupStage = "開始前確認"
+        let session = AVAudioSession.sharedInstance()
         do {
             guard shouldAutoContinue else { throw CancellationError() }
             guard ActivityAuthorizationInfo().areActivitiesEnabled else {
@@ -73,7 +74,6 @@ final class NEMUVoiceCaptureService {
             // The Live Activity intent can run while the app UI is in the background;
             // keep the session explicitly mixable and never duck other apps for the
             // entire listening interval.
-            let session = AVAudioSession.sharedInstance()
             let voiceSessionOptions: AVAudioSession.CategoryOptions = [
                 .defaultToSpeaker, .mixWithOthers
             ]
