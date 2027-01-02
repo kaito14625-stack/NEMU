@@ -230,10 +230,12 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   const storage = new Map();
   let observedHandoffDuringSend = false;
   let shouldFailGeneration = false;
+  let modelLoadCalls = 0;
   const context = {
     window: {}, navigator: { gpu: {} }, sending: false, history,
     WEBLLM_RUNTIME_VERSION: "0.2.89", MODEL_ID: "Qwen3-1.7B-q4f16_1-MLC",
     activeModelId: "", lastLLMError: "", llmReady: false, engine: null, llmLoading: false,
+    LLM: { load: async () => { modelLoadCalls++; context.llmReady = true; context.engine = { testEngine: true }; context.activeModelId = context.MODEL_ID; return true; } },
     memory: { name: "", nameReading: "", likes: [], hobbies: [], facts: [], goals: [] },
     persona: { likes: [], hobbies: [] },
     date: () => "2027-01-02",
@@ -291,6 +293,9 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   assert.deepEqual(Array.from(context.persona.likes), ["会話"]);
   assert.equal(api.syncNativeContext(nativeSnapshot).mergedTurns, 0, "repeated hydration does not duplicate native turns");
   const result = await api.submitTranscript("  音声からの質問  ");
+  assert.equal(modelLoadCalls, 1, "headless handoff initializes the existing Web NEMU model exactly once");
+  assert.equal(context.llmReady, true);
+  assert.equal(context.activeModelId, context.MODEL_ID);
   assert.equal(observedHandoffDuringSend, true);
   assert.equal(result.answerEngine, "web-nemu-shared");
   assert.equal(result.reply, "Web版NEMUの既存回答");
