@@ -304,3 +304,12 @@ The Japanese voice activity detector's silence window is now 1.8 seconds (previo
 The build manifest explicitly says no signing/install route has yet been validated for this exact package on the target iOS 26.2 device. Sideloadly on Windows remains a candidate path, not a verified result. Do not represent the unsigned IPA as ready to install, do not remove the widget extension as a workaround, and do not start signing until the device acceptance gate and legitimate Apple signing requirements are satisfied. The latest build artifact and manifest are retained as GitHub Actions artifacts for 30 days.
 
 Overall progress remains 75% until the full Home Screen-only multi-turn voice acceptance sequence is verified on the physical iPhone. Production remains unchanged.
+
+
+## 2027-01-02 reproducibility rebuild (run 53310727850)
+
+A fresh hosted rebuild of the same TEST source, triggered from documentation revision `b56ac5f8c743dc59dd8497477209ef1ecfbe2927`, completed successfully in workflow run `53310727850`. All build steps passed, including the Swift voice validators, iPhoneOS arm64 Release build, embedded WidgetKit extension verification, unsigned IPA packaging, manifest generation, and artifact uploads. The job's final result was success.
+
+The refreshed IPA was downloaded from artifact `nemu-iphoneos-unsigned-ipa` (artifact ID `18470717639`) and inspected locally. It is a valid Payload-based ZIP archive containing `NEMU TEST.app` and `PlugIns/NEMU Widget.appex`. The app bundle identifier is `com.kaito14625stack.nemu`; the widget bundle identifier is `com.kaito14625stack.nemu.widget`. The app declares microphone and speech-recognition usage descriptions, Live Activities support, and the audio background mode. The declared minimum OS is iOS 18.0, but this is not proof of runtime compatibility with iOS 26.2.
+
+The refreshed `NEMU-TEST-unsigned.ipa` is 358,755 bytes; SHA-256: `0b58107a6371263c24fc14df266493b80dc574cc90bb57e346ccbf415397e730`. Xcode 26.6 / SDK 26.5, Release, generic iOS arm64. It remains **unsigned and not installable**. No signing credentials were supplied, no signing workflow was started, and no physical-device acceptance test has passed. This rebuild confirms reproducibility of the compile/package path only; it does not increase overall completion beyond 75%. Production remains unchanged.
