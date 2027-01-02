@@ -153,3 +153,21 @@ Status:
 - Native HTTP transport wired to a real endpoint: not implemented.
 - Conversation ID continuity with Web NEMU: not implemented.
 - Physical-device Web-brain voice turn: not verified.
+
+
+## Shared Web NEMU browser-engine bridge — 2027-01-02
+
+The TEST page now exposes `window.NEMU_SHARED_WEB_BRAIN.submitTranscript(text)`. This bridge does not create a second model or a reduced prompt. It injects the transcript into the existing chat input and awaits the existing `sendMessage()` pipeline, which retains the page's intent routing, local Qwen3-1.7B/WebLLM generation, memory retrieval, specialist skills, deterministic engineering calculations, research/evidence handling, answer-quality checks, and persistence. It returns the committed assistant turn with the required `answerEngine: "web-nemu-shared"` identity. Native handoff suppresses browser speech playback so the native AVSpeechSynthesizer can speak the returned answer once.
+
+Safety properties:
+- Rejects empty or over-2,000-character transcripts.
+- Rejects handoff while the Web NEMU chat is already processing.
+- Rejects if the existing input contains an unsent user draft; it will not overwrite that draft.
+- Returns only after the existing Web NEMU assistant turn is committed to browser history.
+- Does not send the transcript to Groq or another external model.
+- Persists a Web conversation identifier in the TEST page's existing local storage.
+
+Important remaining integration boundary:
+- This browser bridge is implemented and statically regression-tested, but the native App Intent does not yet invoke it.
+- The current WKWebView is owned by the foreground SwiftUI app. An App Intent that runs without presenting that app UI cannot assume that this WKWebView exists, is loaded, or can run WebGPU.
+- Therefore the browser bridge alone is not proof of the requested Home Screen round trip. A reliable background-capable execution route for the same Web NEMU orchestration remains required; do not silently fall back to Apple Foundation Models, Groq, or another model.
