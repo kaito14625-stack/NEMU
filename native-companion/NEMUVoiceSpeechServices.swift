@@ -285,7 +285,29 @@ final class NEMUVoiceConversationPipeline: NSObject {
     }
 
     func announceLastError() async {
-        await announceError(lastError ?? "音声会話でエラーが発生しました。")
+        let source = lastError ?? ""
+        let spokenDetail: String
+        if source.localizedCaseInsensitiveContains("permission") || source.contains("許可") {
+            spokenDetail = "マイクまたは音声認識の許可がありません。iPhoneの設定でNEMUへのアクセスを許可してください。"
+        } else if source.contains("音声が検出されませんでした") ||
+                    source.contains("文字に変換できません") ||
+                    source.contains("途中認識") {
+            spokenDetail = "音声を聞き取れませんでした。少しゆっくり、マイクに近づいてお話しください。"
+        } else if source.localizedCaseInsensitiveContains("WebGPU") ||
+                    source.contains("1.7B") ||
+                    source.contains("モデル") {
+            spokenDetail = "Web版NEMUのAIモデルを起動できませんでした。TEST画面でモデルの読み込み状態を確認してください。"
+        } else if source.localizedCaseInsensitiveContains("network") ||
+                    source.localizedCaseInsensitiveContains("timeout") ||
+                    source.contains("時間内") ||
+                    source.contains("通信") {
+            spokenDetail = "音声認識または回答生成が時間内に完了しませんでした。通信状態を確認して、もう一度お試しください。"
+        } else if source.contains("日本語音声認識を現在利用できません") {
+            spokenDetail = "日本語音声認識を利用できません。通信状態とiPhoneの音声認識設定を確認してください。"
+        } else {
+            spokenDetail = "音声処理に失敗しました。もう一度、短く話しかけてください。"
+        }
+        await announceError(spokenDetail)
     }
 
     func beginTranscription() {
@@ -365,7 +387,7 @@ final class NEMUVoiceConversationPipeline: NSObject {
             lastError = error.localizedDescription
             turnState.fail()
             await NEMUVoiceCaptureService.shared.publishConversationPhase("error")
-            await announceError(lastError ?? "回答を生成できませんでした。")
+            await announceLastError()
         }
     }
 
