@@ -180,6 +180,13 @@ struct NEMUHomeCompanionWidgetView: View {
                     Text("NEMU")
                         .font(.headline)
                         .foregroundStyle(.white)
+                    // Visible build identity lets the user confirm that the installed
+                    // Home Screen widget came from the latest TEST source.
+                    Text("TEST BUILD • 2027.01.02 • VOICE-02")
+                        .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.cyan.opacity(0.95))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                     Text(stateLabel)
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.9))
