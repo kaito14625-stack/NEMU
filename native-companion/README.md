@@ -7,14 +7,15 @@ This folder is the native iOS implementation scaffold for the requested Home Scr
 - NEMU's character is visible as a Home Screen widget.
 - The small and medium widget voice buttons invoke `AudioRecordingIntent` with `openAppWhenRun = false`; the intended path does not present the NEMU app UI.
 - A separate widget surface tap can still open the TEST app through its URL route, but that fallback is not the voice-start path.
-- The app embeds the existing TEST web experience in a WKWebView, allowing existing conversation, memory, and voice logic to be reused while native features are developed.
+- The visible TEST app uses WKWebView for the web chat. On iOS 26+, the Home Screen voice path uses a separate headless WebKit `WebPage` so the app UI does not need to be presented; older supported iOS versions use the app-process WKWebView fallback.
 - Widget visuals are refreshed by WidgetKit timelines / app-driven reloads. They are not continuously animated or a permanently running chat surface.
 
 ## Files in this scaffold
 
 - `NEMUWidget.swift`: WidgetKit timeline provider, character/state display, voice-start and voice-stop App Intents, and Live Activity UI.
 - `NEMUWidgetPresenceState.swift`: pure ActivityKit phase/freshness mapper used by the Home Screen widget and tested independently.
-- `NEMUCompanionHost.swift`: TEST app-side WKWebView host and URL routing.
+- `NEMUCompanionHost.swift`: shared TEST web-brain host, iOS 26 headless `WebPage` routing, older-iOS WKWebView fallback, and URL routing.
+- `NEMUHeadlessWebPageRuntime.swift`: iOS 26+ headless WebKit runtime that loads the exact TEST page, hydrates native conversation context, and invokes `NEMU_SHARED_WEB_BRAIN.submitTranscript()`.
 - `NEMUPushToTalkController.swift`: deferred research scaffold only; excluded from the first installable app target so the initial widget + WKWebView route does not depend on Apple's Push to Talk entitlement.
 - `NEMUVoiceTransport.swift`: typed async transport contract for authenticated session setup, audio-frame upload, and turn completion. It has no configured backend implementation and must not be mistaken for working audio streaming.
 - `NEMUVoiceFrameValidator.swift`: bounded PCM S16LE frame validation (supported sample rates, payload-size ceiling, alignment, and monotonic sequence checks) before a future transport accepts audio. It validates supplied bytes only; it does not access the microphone or transmit audio.
@@ -46,7 +47,7 @@ GitHub Actions runs an unsigned **Release** build for generic `iphoneos` on a ho
 
 - WidgetKit widgets are system-rendered snapshots with scheduled / system-controlled refresh. They cannot host a permanently running JavaScript view or arbitrary continuous animation.
 - A widget button can perform supported App Intent actions; it is not a general-purpose text input field.
-- Microphone permission is requested only for the main frame on the exact trusted HTTPS TEST host, and only for microphone capture; camera capture is denied. Live conversation transitions into the app. A widget cannot continuously listen in the background.
+- Native widget voice capture is initiated through `AudioRecordingIntent` and a Live Activity without intentionally presenting the app UI. The headless WebPage loads the exact trusted HTTPS TEST page for answer generation. The visible app's WKWebView microphone permission is restricted to the trusted TEST origin; camera capture is denied. A widget is not an always-on microphone and iOS controls the recording/Live Activity lifecycle.
 - A PWA icon is not a WidgetKit widget. This native target is separate from the existing Pages deployment.
 - No production page or production data is modified by this TEST scaffold.
 
@@ -56,13 +57,13 @@ As of 2026-12-27, the latest native build for commit `b40149a4c68f18929ef9f6c698
 
 The TEST bundle identifiers are now unique to this project (`com.kaito14625stack.nemu` and `com.kaito14625stack.nemu.widget`), and the App Group entitlement dependency has been removed. Physical-device signing, installation, widget-triggered execution, microphone permission, local Japanese transcription, Apple Intelligence availability, spoken response, and multi-turn continuation have not been verified on an iPhone. No source-level or hosted-build success is a substitute for those device tests.
 
-The current native voice path is an on-device experiment: WidgetKit AudioRecordingIntent -> Live Activity -> AVAudioEngine -> on-device Japanese Speech recognition (required; no online fallback) -> Apple Foundation Models (iOS 26+, Japanese locale/model availability required) -> AVSpeechSynthesizer -> next listening turn. It does not use the WKWebView or the unconfigured `NEMUVoiceTransport` protocol. No audio, transcript, or reply is sent to a NEMU server. If local recognition or Apple Intelligence is unavailable, the flow fails closed rather than silently switching to a remote provider.
+The current intended native voice path is: Home Screen WidgetKit `AudioRecordingIntent` -> Live Activity -> native `AVAudioEngine` -> on-device Japanese Speech recognition (required; no online recognition fallback) -> iOS 26+ headless WebKit `WebPage` loading the exact TEST `test346.html` -> `NEMU_SHARED_WEB_BRAIN.syncNativeContext()` -> `NEMU_SHARED_WEB_BRAIN.submitTranscript()` -> existing Web NEMU `sendMessage()` / Qwen3 1.7B routing -> native `AVSpeechSynthesizer` -> guarded next listening turn. On iOS versions below 26, the app-process WKWebView bridge is the fallback. The voice answer is not generated by Apple Foundation Models and does not use the unconfigured `NEMUVoiceTransport` protocol. The native microphone audio is processed by Apple's on-device Japanese Speech recognizer; the transcript and native context are handed to the TEST web page for the existing Web NEMU answer pipeline. Physical-device execution, WebGPU availability inside headless WebPage, model initialization, repeated turns, and data-flow behavior still require verification.
 
 The source now also centralizes startup failure cleanup: permission, recognition authorization, Live Activity creation, audio-session setup, and engine-start errors stop auto-continuation, release native audio resources, and publish an error/idle presence even when no Live Activity was created. This is source/build-verified, not yet device-verified.
 
 ## Push to Talk investigation — TEST scaffold
 
-Apple's PushToTalk framework is the strongest documented route for system-mediated audio controls outside the app UI. The repository retains a PushToTalk research scaffold, but it is intentionally excluded from the first native app build. The current TEST experiment is widget → system `AudioRecordingIntent` → native capture / speech / on-device AI / TTS; the older app → WKWebView route is only a fallback/debug path.
+Apple's PushToTalk framework is the strongest documented route for system-mediated audio controls outside the app UI. The repository retains a PushToTalk research scaffold, but it is intentionally excluded from the first native app build. The current TEST experiment is widget → system `AudioRecordingIntent` → native capture / on-device Japanese speech recognition → iOS 26 headless WebPage → existing Web NEMU answer engine → native TTS. The app-process WKWebView is the fallback on older supported iOS versions.
 
 Important boundaries:
 - A person must join a PTT channel while the app is in the foreground with explicit interaction.
@@ -71,7 +72,7 @@ Important boundaries:
 - Incoming AI audio requires an authenticated backend and APNs Push-to-Talk notifications using the ephemeral token. The token must not be treated as a permanent device token or stored as a durable credential.
 - The first native app target does not request Push to Talk background mode, Push to Talk entitlement, or APNs credentials. Those are deferred because the current goal is to get a basic widget + app + foreground microphone flow installed and tested first.
 - The current small and medium widget voice actions invoke `NEMUStartVoiceRecordingIntent` (`AudioRecordingIntent`) with `openAppWhenRun = false`; this is still source-level implementation until physical-device behavior is proven.
-- The PTT service status intentionally remains `connecting` until a real authenticated backend is attached. The transport protocol defines the future integration boundary only; no audio frames are currently captured, uploaded, or played back.
+- The PTT service status intentionally remains `connecting`; it is a separate deferred research path. The `NEMUVoiceTransport` protocol defines a future authenticated audio-streaming boundary only and is not used by the current widget-to-Web-NEMU transcript handoff.
 
 Verification gate A is now passed by hosted Xcode Release compilation for generic iPhoneOS, including the embedded widget. The next gate is B: invoke the recording intent from the Home Screen widget on a physical iPhone while confirming the app UI stays closed. This requires a signed installation and actual device execution; a hosted build cannot prove it. Push to Talk can be reconsidered only after the basic native app is installed and the foreground voice path is proven.
 
@@ -108,9 +109,9 @@ The widget itself remains a system-rendered surface; do not attempt to run conti
 - Make iOS 18+ the minimum native target for the first no-app-UI recording experiment, because Apple's AudioRecordingIntent is available from iOS 18.
 - Replace the old openAppWhenRun = true voice-start assumption with a system App Intent conforming to AudioRecordingIntent and a corresponding ActivityKit Live Activity lifecycle. Do not claim the feature works until real recording is proven.
 - Keep recording, speech recognition, AI turn orchestration, and speech playback in native services invoked by the system recording intent; do not depend on a WKWebView being visible or loaded.
-- Keep the existing web app as the conversation engine/reference implementation only until a native transport is implemented. A background WKWebView is not an acceptable foundation for the final feature.
+- Reuse the existing TEST web app as the authoritative conversation engine. On iOS 26+, invoke it through headless WebKit `WebPage`; do not silently substitute Apple Foundation Models, another LLM, or a reduced prompt. A backend/audio-streaming transport is not required for this transcript handoff and remains a separate deferred design.
 - Use an explicit state machine: idle -> requestingPermission -> starting -> listening -> transcribing -> thinking -> speaking -> listening; stop/error/interruption transitions must always close the audio session and end/update the Live Activity safely.
-- Add a real backend/transport only after the on-device audio capture and lifecycle are validated. Do not send microphone audio or transcripts to an external service without explicit user-facing disclosure and an authenticated transport.
+- Keep microphone capture and Japanese recognition on-device. The recognized transcript is passed to the exact TEST Web NEMU page and its existing answer pipeline. Do not upload raw microphone audio or introduce another external provider/backend without explicit approval and an authenticated, disclosed design.
 - Treat app termination, permission denial, phone call/audio interruption, network loss, thermal/battery pressure, and Live Activity dismissal as first-class failure cases.
 
 ### Hard platform gate — do not overpromise
@@ -158,9 +159,9 @@ Native lifecycle hardening is included in the current TEST revision; the latest 
 - Added a native Speech-framework recognizer configured for `ja-JP`, with a separate speech-recognition permission request.
 - Live microphone PCM buffers are appended directly to `SFSpeechAudioBufferRecognitionRequest`; no audio file is written. Current policy requires on-device Japanese recognition (`supportsOnDeviceRecognition` and `requiresOnDeviceRecognition = true`); if unavailable, the turn fails closed with no online speech-recognition fallback.
 - Final Japanese transcripts are passed to a native AI-service protocol boundary.
-- On supported iOS 26+ devices, the current voice path uses Apple Foundation Models locally after checking model availability and Japanese locale support. If unavailable, it fails explicitly. The separate NEMU network transport remains unconfigured and is not used by this local voice path.
+- On iOS 26+, the current implementation routes the recognized transcript through the headless WebKit `WebPage` to the existing TEST Web NEMU bridge. The bridge verifies `answerEngine == web-nemu-shared` and model ID `Qwen3-1.7B-q4f16_1-MLC`, hydrates native context, then calls the existing `sendMessage()` route. The separate `NEMUVoiceTransport` backend protocol remains unconfigured and is not used.
 - Added native Japanese `AVSpeechSynthesizer` output for replies returned by a future configured AI service.
-- The local native voice loop is integrated in source: Japanese on-device transcription, Apple Foundation Models response, AVSpeechSynthesizer playback, and guarded next-turn listening. The latest generic iPhoneOS Release build compiles and packages the app plus WidgetKit extension. Real microphone permission, widget-triggered background behavior, Japanese model availability, playback, and repeated turns still require physical-iPhone verification.
+- The native voice loop is integrated in source: on-device Japanese transcription, shared Web NEMU answer generation through the headless WebPage on iOS 26+, native AVSpeechSynthesizer playback, and guarded next-turn listening. The latest generic iPhoneOS Release build compiles and packages the app plus WidgetKit extension. Real microphone permission, widget-triggered no-UI execution, WebPage/WebGPU/model behavior, playback, and repeated turns still require physical-iPhone verification.
 
 The Japanese speech integration is included in the native TEST target. VAD-based end-of-turn detection and the guarded next-turn restart were added later; only a successful non-cancelled reply may start another listening turn.
 
@@ -172,7 +173,7 @@ The native recognizer now has a 12-second final-result deadline after audio inpu
 
 ### Native voice implementation status (TEST)
 
-The native TEST voice path uses Apple's Speech framework for Japanese transcription and, on supported iOS 26 devices, Apple's Foundation Models for a local reply followed by AVSpeechSynthesizer playback. VAD closes each spoken turn; after a successful reply and playback, the service attempts to start the next listening turn. Explicit stop, recognition failure, AI failure, and audio interruption prevent automatic restart. The native path does not reuse the web TEST page's Qwen model or localStorage conversation history, and it does not yet prove reliable Home Screen-only continuous conversation on a physical iPhone. Foundation Models availability and Japanese locale support are checked at runtime; unsupported devices fail explicitly rather than silently sending transcripts to a remote service.
+The native TEST voice path uses Apple's Speech framework for on-device Japanese transcription and, on iOS 26+, calls the exact Web NEMU page through headless WebKit `WebPage`. The page verifies the shared-brain bridge and expected Qwen3 1.7B model identity, merges native conversation context, and routes the transcript through its existing `sendMessage()` pipeline. Native AVSpeechSynthesizer reads the returned answer. VAD closes each spoken turn; after a successful reply and playback, the service attempts to start the next listening turn. Explicit stop, recognition failure, AI failure, and audio interruption prevent automatic restart. This reuses the Web TEST page's answer engine, but its browser localStorage is not the same store as Safari's separate browsing session; native conversation context is explicitly hydrated from the native store. Reliable Home Screen-only continuous conversation, headless WebGPU/model startup, and real speech output still require physical-iPhone verification.
 
 The future network transport and frame validator are separate scaffolding. The validator now requires complete interleaved Int16 sample frames for the declared channel count; passing validation does not mean audio is captured or transmitted. A real authenticated backend, signed native app, registered bundle identifiers, and device testing are still required.
 
@@ -246,7 +247,7 @@ The latest code change is source-level only until the hosted iPhoneOS build pass
 
 ### Next viable milestone
 
-The next genuine signing milestone requires access to a Mac with Xcode and the user's own iPhone for Personal Team registration/pairing, or another legitimate Apple-supported signing arrangement with a valid device-specific provisioning profile. Until one of those prerequisites exists, continue improving the unsigned TEST build and validate all signing metadata that can be checked without secrets; do not fabricate a signed IPA or claim device installability.
+The next genuine signing milestone requires access to a Mac with Xcode and the user's own iPhone for Personal Team registration/pairing, or another legitimate Apple-supported signing arrangement with a valid device-specific provisioning profile. Before signing, the mandatory Home Screen acceptance gate must also pass: the widget must invoke the no-UI recording path, use the exact shared Web NEMU engine, return Japanese speech, and complete repeated turns with explicit stop on the physical iPhone. Until both the device acceptance and legitimate signing prerequisites exist, continue improving the unsigned TEST build; do not fabricate a signed IPA or claim device installability.
 
 ### Official references
 
@@ -275,3 +276,12 @@ The workflow validates profile CMS decoding, team IDs, exact bundle identifiers,
 The XcodeGen project now has target-specific manual signing placeholders: the app reads `NEMU_APP_PROFILE_UUID`, while the widget extension reads `NEMU_WIDGET_PROFILE_UUID`; both read `NEMU_TEAM_ID`. The existing unsigned workflow continues to pass `CODE_SIGNING_ALLOWED=NO` and does not require any secrets.
 
 **Important:** this pipeline is prepared but not yet credential-tested. No certificate, private key, profile, UDID, or Apple password was created or supplied by this change. The current hosted build remains unsigned until all six secrets contain valid Apple-issued assets and the device-specific profile pair. For a free Personal Team workflow, the development profiles must include the user's own iPhone and will need renewal when Apple's short-lived Personal Team assets expire. Do not upload secrets to chat or commit them to the repository.
+
+
+## 2027-01-02 shared Web NEMU handoff and native build status (TEST)
+
+The current native voice source was re-inspected against the active TEST code. On iOS 26+, `NEMUVoiceAIServiceFactory` selects `NEMUSharedWebBrainVoiceAIService`, which calls `NEMUCompanionHost.generateSharedWebBrainReply()`; that method selects `NEMUHeadlessWebPageRuntime`. The runtime loads the exact TEST Pages URL, waits for the bridge, checks the expected `web-nemu-shared` answer engine and `Qwen3-1.7B-q4f16_1-MLC` model identity, merges the native memory/history snapshot, and invokes `NEMU_SHARED_WEB_BRAIN.submitTranscript()`. The bridge delegates to the existing Web NEMU `sendMessage()` pipeline. The widget extension's duplicate service fails closed rather than choosing another model; the `LiveActivityIntent` path is intended to execute in the containing app process.
+
+The hosted native build for commit `16751a40756deee7b1770319a6e92719a8bca79d` completed successfully in workflow run `53286509276`. The workflow passed native voice source checks, generic iPhoneOS arm64 Release compilation, embedded widget verification, unsigned IPA packaging, and artifact uploads. Artifacts retained for 30 days include `nemu-iphoneos-unsigned-ipa`, `nemu-iphoneos-unsigned-app`, `nemu-iphoneos-build-manifest`, and `nemu-native-ios-build-logs`. This is build gate A only; the IPA is unsigned and cannot be installed directly.
+
+The following remain unverified on the target iPhone: widget-triggered `AudioRecordingIntent` execution without presenting app UI; microphone permission and actual Japanese recognition; headless WebPage readiness and WebGPU availability; Qwen3 1.7B initialization and successful answer commit; Japanese TTS; repeated listen-answer-speak turns; and explicit stop/interruption cleanup. Overall completion must remain at 75% until the full physical-device multi-turn acceptance gate passes. The signing workflow must remain blocked until the acceptance gate is explicitly confirmed and valid Apple-issued signing assets exist. Production remains unchanged.
