@@ -241,12 +241,29 @@ struct NEMUSharedWebBrainUnavailableVoiceAIService: NEMUVoiceAIService {
     }
 }
 
+#if !NEMU_WIDGET_EXTENSION
+/// Executes the same browser-resident Web NEMU engine through the app-process
+/// WKWebView. No alternate model or reduced prompt is selected.
+@MainActor
+struct NEMUSharedWebBrainVoiceAIService: NEMUVoiceAIService {
+    func generateReply(to JapaneseTranscript: String) async throws -> String {
+        try await NEMUCompanionHost.shared.generateSharedWebBrainReply(
+            transcript: JapaneseTranscript
+        )
+    }
+}
+#endif
+
 enum NEMUVoiceAIServiceFactory {
     @MainActor
     static func make() -> any NEMUVoiceAIService {
-        // Deliberately fail closed. The HTTPS adapter is not wired until a real
-        // shared-engine endpoint and authentication flow exist.
+        #if NEMU_WIDGET_EXTENSION
+        // App Intents using LiveActivityIntent execute in the app process.
+        // The extension copy exists only to satisfy target compilation.
         return NEMUSharedWebBrainUnavailableVoiceAIService()
+        #else
+        return NEMUSharedWebBrainVoiceAIService()
+        #endif
     }
 }
 
