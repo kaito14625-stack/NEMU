@@ -157,7 +157,7 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
       observedHandoffDuringSend = context.window.NEMU_NATIVE_VOICE_HANDOFF === true;
       const prompt = input.value;
       if (shouldFailGeneration) throw new Error("simulated generation failure");
-      history.push({ role: "bot", prompt, text: "Web版NEMUの既存回答" });
+      context.history.push({ role: "bot", prompt, text: "Web版NEMUの既存回答" });
       input.value = "";
     }
   };
@@ -190,7 +190,7 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   assert.equal(result.conversationID, "web-conversation-test");
   assert.equal(context.window.NEMU_NATIVE_VOICE_HANDOFF, false);
   assert.equal(input.value, "");
-  assert.equal(history.length, 3);
+  assert.equal(context.history.length, 3);
 
   input.value = "未送信の下書き";
   await assert.rejects(() => api.submitTranscript("別の質問"), /未送信/);
