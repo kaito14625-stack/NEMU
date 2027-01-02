@@ -52,7 +52,22 @@ const checks = [
     /mascotVerticalOffset/.test(widget)],
   ["idle pose variations are explicitly documented as system-scheduled snapshots",
     /no continuous animation is promised/.test(widget) &&
-    /WidgetKit renders snapshots/.test(widget)]
+    /WidgetKit renders snapshots/.test(widget)],
+  ["speech recognition is explicitly on-device and never falls back to network",
+    /requiresOnDeviceRecognition\\s*=\\s*true/.test(speech) &&
+    /supportsOnDeviceRecognition/.test(speech) &&
+    /never fall back to Apple's network speech service/.test(speech)],
+  ["AI failures publish an actionable error state to the Home Screen",
+    /lastError = error\\.localizedDescription/.test(speech) &&
+    /publishConversationPhase\\("error"\\)/.test(speech)],
+  ["speech playback has a bounded timeout and releases its continuation",
+    /NEMUVoiceSpeechDurationPolicy\\.timeout/.test(speech) &&
+    /guard let self, self\\.speechContinuation != nil else \\{ return \\}/.test(speech) &&
+    /completeSpeech\\(\\)/.test(speech)],
+  ["recognition handoff completes before automatic next-turn restart",
+    /await NEMUVoiceConversationPipeline\\.shared\\.receive\\(transcript:\\s*transcript\\)/.test(recording) &&
+    /Recognition invokes this only after the transcript handoff returns/.test(recording) &&
+    /try await self\\.start\\(isContinuation:\\s*true\\)/.test(recording)]
 ];
 
 for (const [name, ok] of checks) {
