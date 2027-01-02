@@ -84,7 +84,7 @@ const checks = [
     })()],
   ["background voice startup failures identify their exact setup stage and native OSStatus",
     /var startupStage = "開始前確認"/.test(recording) &&
-    /開始段階\\[\\(startupStage\\)\\]/.test(recording) &&
+    /開始段階\\\(startupStage\\\)/.test(recording) &&
     /nsError\\.domain/.test(recording) &&
     /nsError\\.code/.test(recording)],
   ["background voice error speech uses an explicitly mixable playback route",
