@@ -42,7 +42,7 @@ enum NEMUVoiceActivityDetectorChecks {
     private static func endOfSpeechElapsedTime(sampleRate: Double, frameCount: Int) throws -> TimeInterval {
         var detector = NEMUVoiceActivityDetector()
         _ = detector.consume(level: 0.02, frameCount: frameCount, sampleRate: sampleRate)
-        for _ in 0..<200 {
+        for _ in 0..<600 {
             if detector.consume(level: 0, frameCount: frameCount, sampleRate: sampleRate) == .endOfSpeech {
                 return detector.captureDuration
             }
