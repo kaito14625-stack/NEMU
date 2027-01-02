@@ -72,7 +72,8 @@ const checks = [
   ["Apple Speech failures retain a diagnostic domain and numeric error code without logging audio",
     /let nsError = error as NSError/.test(speech) &&
     /nsError\.domain/.test(speech) &&
-    /let errorCode = nsError\.code/.test(speech) &&\n    /String\(errorCode\)/.test(speech) &&
+    /let errorCode = nsError\.code/.test(speech) &&
+    /String\(errorCode\)/.test(speech) &&
     /NEMU TEST voice recognition failure: %\@/.test(speech)],
   ["speech failure diagnostics identify whether Apple used on-device or server Japanese recognition",
     /recognitionModeDescription = "Apple日本語音声認識"/.test(speech) &&
