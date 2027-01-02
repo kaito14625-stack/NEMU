@@ -59,9 +59,10 @@ const checks = [
       const finishSpeech = stop.indexOf("speechService?.finish()");
       return removeTap >= 0 && stopEngine > removeTap && finishSpeech > stopEngine;
     })()],
-  ["partial Japanese recognition is published visibly while the microphone is listening",
-    /message:\s*"途中認識（未確定）："\s*\+\s*String\(normalized\.prefix\(120\)\)/.test(recording) &&
-    /entry\.state == "user" && entry\.message\.hasPrefix\("途中認識（未確定）："\)/.test(widget)],
+  ["partial Japanese recognition does not expose unstable kana in the Home Screen popup",
+    /message:\s*"音声を認識中（確定待ち）…"/.test(recording) &&
+    /entry\.state == "user" && entry\.message\.hasPrefix\("音声を認識中（確定待ち）"\)/.test(widget) &&
+    !/message:\s*"途中認識（未確定）："/.test(recording)],
   ["interim Japanese transcript uses debounce so later complete words are not suppressed by a throttle window",
     /partialTranscriptPublishTask\?\.cancel\(\)/.test(recording) &&
     /Task\.sleep\(for: \.milliseconds\(350\)\)/.test(recording) &&
@@ -109,9 +110,10 @@ const checks = [
     /音声処理に失敗しました。原因は、/.test(speech) &&
     /source\.replacingOccurrences/.test(speech) &&
     /prefix\(140\)/.test(speech)],
-  ["every interim Japanese hypothesis is explicitly labelled as provisional, and final text is published separately",
-    /途中認識（未確定）：/.test(recording) &&
-    !/guard normalized\.count >= 2 else \{ return \}/.test(recording) &&
+  ["only Apple's final Japanese transcript is displayed as recognized text",
+    /音声を認識中（確定待ち）/.test(recording) &&
+    !/途中認識（未確定）：/.test(recording) &&
+    !/String\(normalized\.prefix\(120\)\)/.test(recording) &&
     /確定した認識結果：/.test(recording) &&
     /hasReceivedFinalTranscript = true/.test(recording)],
   ["native Web handoff accepts only a persisted committed reply, including a saved recovery reply",
