@@ -387,6 +387,11 @@ checks.push(
     speech.includes('func announceError(_ message: String) async') &&
     speech.includes('await announceError(lastError ??') &&
     speech.includes('申し訳ありません。エラーが発生しました。')],
+  ["voice recognition errors are announced only after microphone teardown and playback route activation",
+    speech.includes('func announceLastError() async') &&
+    speech.includes('session.setCategory(.playback, mode: .spokenAudio') &&
+    recording.includes('await self.stop(finalizeSpeech: false, preserveActivity: true)\n                        await NEMUVoiceConversationPipeline.shared.announceLastError()') &&
+    recording.includes('await stop(finalizeSpeech: false, preserveActivity: true)\n            await NEMUVoiceConversationPipeline.shared.announceLastError()')],
   ["NEMU mechanical and home-screen vocabulary is supplied as local recognition context",
     speech.includes('"エレベーター"') &&
     speech.includes('"機械設計"') &&
