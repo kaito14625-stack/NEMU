@@ -7679,10 +7679,13 @@ async function resolveWeatherLocation(place,context){
  const code=weatherCountryCode(raw)||weatherCountryCode(context)||(/[一-龯ぁ-んァ-ヶー]/.test(raw)?"JP":"");
  const queries=(locationCore?.buildGeocodingQueries?.(raw,context)||(()=>{const fallback=[];const add=(name,qualifier="")=>{const n=String(name||"").trim(),key=n+"|"+qualifier;if(n.length>=2&&!fallback.some(q=>q.key===key))fallback.push({name:n,qualifier,key});};const commaParts=searchPlace.split(",").map(x=>x.trim()).filter(Boolean);if(commaParts.length>1)add(commaParts[0],commaParts.slice(1).join(", "));else{if(prefecture)add(searchPlace,prefecture);add(searchPlace);}return fallback;})()).map(q=>({...q,key:q.name+"|"+q.qualifier}));
  let pool=[],lastError="";
+ const geocodingDeadline=Date.now()+18000;
  for(const q of queries){
+  const remaining=geocodingDeadline-Date.now();
+  if(remaining<=0){lastError="地域検索が時間内に完了しませんでした";break;}
   const params=new URLSearchParams({name:q.qualifier?q.name+", "+q.qualifier:q.name,count:"100",language:"ja",format:"json"});if(code)params.set("countryCode",code);
   try{
-   const response=await fetchTimeout("https://geocoding-api.open-meteo.com/v1/search?"+params.toString(),{headers:{Accept:"application/json"},cache:"no-store"},18000);
+   const response=await fetchTimeout("https://geocoding-api.open-meteo.com/v1/search?"+params.toString(),{headers:{Accept:"application/json"},cache:"no-store"},Math.min(8000,remaining));
    if(!response.ok){lastError="地域検索に失敗しました（HTTP "+response.status+"）";continue;}
    const body=await response.json(),results=(body.results||[]).filter(x=>!code||String(x.country_code||"").toUpperCase()===code);
    for(const x of results){const queryNorm=weatherNormalizeName(q.name),exact=weatherNormalizeName(x.name)===queryNorm,adminMatch=[x.admin1,x.admin2,x.admin3,x.admin4].some(v=>weatherNormalizeName(v)===queryNorm),prefix=weatherNormalizeName(x.name).startsWith(queryNorm),prefMatch=!prefecture||[x.admin1,x.admin2,x.admin3,x.admin4].some(v=>weatherNormalizeName(v)===weatherNormalizeName(prefecture));let score=(exact?130:0)+(adminMatch?90:0)+(prefix?25:0)+(prefMatch&&prefecture?100:0);if(code&&String(x.country_code||"").toUpperCase()===code)score+=50;if(/PPL|PPLA|PPLC/.test(String(x.feature_code||"")))score+=5;score+=Math.min(8,Math.log10((Number(x.population)||0)+1));if(score>=25)pool.push({x,score,query:q});}
@@ -7708,7 +7711,7 @@ async function fetchWeatherForPlace(requestedPlace,contextMessage=""){
    current:"temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m",
    timezone:"auto",forecast_days:"16"
   });
-  const response=await fetchTimeout("https://api.open-meteo.com/v1/forecast?"+params.toString(),{headers:{Accept:"application/json"},cache:"no-store"},20000);
+  const response=await fetchTimeout("https://api.open-meteo.com/v1/forecast?"+params.toString(),{headers:{Accept:"application/json"},cache:"no-store"},15000);
   if(!response.ok)throw Error("天気予報を取得できません（HTTP "+response.status+"）");
   const data=await response.json();
   if(!data.current||!data.daily?.time?.length)throw Error("予報データの形式が想定と異なります。");
@@ -7741,13 +7744,12 @@ async function fetchWeatherAtCurrentLocation(){
  if(button)button.disabled=true;if(status)status.textContent="iPhoneの位置情報サービスに接続しています…";
  const requestPosition=options=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,options));
  try{
-  let position;
-  try{position=await requestPosition({enableHighAccuracy:false,timeout:30000,maximumAge:300000});}
-  catch(firstError){if(firstError?.code!==3)throw firstError;if(status)status.textContent="位置情報の応答を待っています。もう一度だけ取得を試します…";position=await requestPosition({enableHighAccuracy:false,timeout:45000,maximumAge:0});}
+  /* 位置情報待ちで会話全体が長時間停止しないよう、単回・短時間で取得する。 */
+  const position=await requestPosition({enableHighAccuracy:false,timeout:12000,maximumAge:300000});
   const latitude=Number(position.coords.latitude),longitude=Number(position.coords.longitude);
   if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180)throw Error("位置情報の座標が不正です");
   const params=new URLSearchParams({latitude:String(latitude),longitude:String(longitude),daily:"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,uv_index_max,snowfall_sum,sunrise,sunset",current:"temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m",timezone:"auto",forecast_days:"16"});
-  const response=await fetchTimeout("https://api.open-meteo.com/v1/forecast?"+params.toString(),{headers:{Accept:"application/json"},cache:"no-store"},25000);
+  const response=await fetchTimeout("https://api.open-meteo.com/v1/forecast?"+params.toString(),{headers:{Accept:"application/json"},cache:"no-store"},15000);
   if(!response.ok)throw Error("天気APIがHTTP "+response.status+"を返しました");
   const data=await response.json();if(!data.current||!data.daily?.time?.length)throw Error("天気APIの応答に予報データがありません");
   lastWeatherData={place:"現在地周辺 · "+String(data.timezone||"現地時刻"),requestedPlace:"現在地",coordinates:{latitude,longitude},accuracyMeters:Number(position.coords.accuracy)||null,data,receivedAt:new Date().toISOString()};
