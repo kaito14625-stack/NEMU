@@ -129,12 +129,23 @@ final class NEMUVoiceCaptureService {
                     Task { @MainActor [weak self] in
                         guard let self, self.sessionGeneration == expectedGeneration else { return }
                         self.speechService = nil
+                        guard self.sessionGeneration == expectedGeneration else { return }
+
+                        let hasError = NEMUVoiceConversationPipeline.shared.lastError != nil
+                        if hasError {
+                            // Keep the actionable error visible on the Home Screen instead
+                            // of immediately ending the Live Activity and hiding the cause.
+                            self.shouldAutoContinue = false
+                            await self.finishActivity(endingActivity: false)
+                            return
+                        }
+
                         // Reuse the Live Activity across successful turns to avoid a visible gap.
                         await self.finishActivity(endingActivity: false)
                         guard self.sessionGeneration == expectedGeneration else { return }
                         guard NEMUVoiceAutoContinuePolicy.shouldRestart(
                             shouldAutoContinue: self.shouldAutoContinue,
-                            hasError: NEMUVoiceConversationPipeline.shared.lastError != nil,
+                            hasError: false,
                             isCancelled: NEMUVoiceConversationPipeline.shared.isSessionCancelled
                         ) else {
                             await self.finishActivity()
@@ -364,7 +375,7 @@ final class NEMUVoiceCaptureService {
         let pipeline = NEMUVoiceConversationPipeline.shared
         let phase = endingActivity
             ? (pipeline.lastError != nil ? "error" : (pipeline.isSessionCancelled ? "stopped" : "completed"))
-            : "starting"
+            : (pipeline.lastError != nil ? "error" : "starting")
         guard let activity else {
             publishHomeScreenPresence(phase: phase)
             return
