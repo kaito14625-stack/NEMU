@@ -430,6 +430,15 @@ checks.push(
         successPath.indexOf("guard !transcript.isEmpty") < successPath.indexOf("await onFinalTranscriptHandler?(transcript)") &&
         successPath.indexOf("await onFinalTranscriptHandler?(transcript)") < successPath.indexOf("finished?()");
     })()],
+  ["recognized speech is mirrored into the visible Web NEMU chat before AI generation starts",
+    (() => {
+      const start = speech.indexOf("func receive(transcript:");
+      const end = speech.indexOf("private func generateReplyWithTimeout", start);
+      const path = speech.slice(start, end);
+      return start >= 0 && end > start &&
+        path.indexOf("appendNativeUserTurn(userText: normalized)") < path.indexOf("syncNativeVoiceHistoryToVisibleWebView()") &&
+        path.indexOf("syncNativeVoiceHistoryToVisibleWebView()") < path.indexOf("generateReplyWithTimeout(to: normalized)");
+    })()],
   ["recognized user speech is saved when the shared Web NEMU handoff fails",
     speech.includes("NEMUVoiceMemoryStore.shared.appendNativeUserTurn(userText: normalized)") &&
     speech.includes("聞き取った内容は保存済み：")],
