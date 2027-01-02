@@ -189,3 +189,29 @@ The iOS app target selects `NEMUSharedWebBrainVoiceAIService`; the widget-extens
 This is a concrete integration attempt, not a verified feature. The service may create a headless WKWebView when a LiveActivityIntent starts the app process without presenting app UI. Whether that hidden WKWebView can reliably load the TEST page, initialize WebLLM/WebGPU, retain model/cache state, and complete inference during the audio-recording Live Activity is not established by static CI. It must be tested on the actual iPhone 16e / iOS 26.2. If iOS suspends the WebContent process or disables WebGPU in this execution state, this path will fail explicitly; do not report it as a working widget-only voice round trip.
 
 The existing app-visible WKWebView and the headless App Intent WKWebView are intended to share the same host singleton within the app process. A process restart may reconstruct the page from persistent WebKit storage; continuity of conversation history and downloaded model cache must be verified rather than assumed.
+
+
+## Current implementation correction — 2027-01-02 (latest)
+
+The earlier "Current implementation status" paragraph above described the first local Foundation Models prototype. That description is obsolete and must not be used as the current implementation status.
+
+Current TEST source now:
+- Performs Japanese speech recognition with Apple's Speech framework and explicitly requires on-device recognition.
+- Routes the recognized transcript through the app-process NEMUCompanionHost.shared WKWebView to window.NEMU_SHARED_WEB_BRAIN.submitTranscript(...).
+- Uses the existing Web NEMU sendMessage() pipeline and its existing browser-side Qwen3 1.7B/WebLLM orchestration, routing, memory, specialist calculations, research/evidence and quality checks.
+- Synchronizes bounded Web and native conversation context into that same page before each voice turn.
+- Speaks the returned Web NEMU answer with AVSpeechSynthesizer, suppressing duplicate browser speech.
+- Does not select Apple Foundation Models, Groq, or a generic alternate model. If the shared Web NEMU page cannot run, the voice turn fails visibly rather than substituting another answer engine.
+
+The obsolete Foundation Models implementation and import have now been removed from the native voice service. The Live Activity explanation now distinguishes on-device speech recognition from the shared Web NEMU answer engine; it no longer incorrectly claims that the entire AI response path is on-device only.
+
+### Current evidence and remaining gates
+
+- TEST source validation and bridge runtime tests: passing in CI.
+- iPhoneOS arm64 unsigned app build and WidgetKit bundle packaging: passing in CI.
+- TEST GitHub Pages deployment: passing.
+- iPhone 16e / iOS 26.2 microphone-to-WebLLM-to-native-speech round trip without presenting the app UI: not yet tested.
+- Hidden WKWebView/WebLLM/WebGPU viability while invoked by LiveActivityIntent: not yet established.
+- App/widget signing and installation on iOS 26.2: not validated.
+
+The successful unsigned build is not proof of runtime acceptance. Keep the release/signing gate closed until all requested Home Screen voice acceptance tests pass on the actual device. TEST only; production remains untouched.
