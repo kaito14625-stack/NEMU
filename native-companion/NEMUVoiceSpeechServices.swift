@@ -274,7 +274,7 @@ final class NEMUVoiceConversationPipeline: NSObject {
 
     /// Speak actionable errors as well as publishing them to the Live Activity.
     func announceError(_ message: String) async {
-        let detail = String(message.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
+        let detail = String(message.trimmingCharacters(in: .whitespacesAndNewlines).prefix(180))
         let spoken = detail.isEmpty
             ? "申し訳ありません。エラーが発生しました。もう一度お試しください。"
             : "申し訳ありません。エラーが発生しました。" + detail + "。もう一度お試しください。"
@@ -290,7 +290,18 @@ final class NEMUVoiceConversationPipeline: NSObject {
     func announceLastError() async {
         let source = lastError ?? ""
         let spokenDetail: String
-        if source.localizedCaseInsensitiveContains("permission") || source.contains("許可") {
+        if let partialRange = source.range(of: "途中認識：") {
+            let partialStart = partialRange.upperBound
+            let partialEnd = source[partialStart...].firstIndex(of: "）") ?? source.endIndex
+            let partial = String(source[partialStart..<partialEnd])
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let cause = source
+                .replacingOccurrences(of: "（途中認識：\\(partial)）", with: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            spokenDetail = partial.isEmpty
+                ? "音声認識の確定処理に失敗しました。原因は、\\(cause)。"
+                : "音声認識の確定処理に失敗しました。途中までの認識は「\\(partial)」です。原因は、\\(cause)。"
+        } else if source.localizedCaseInsensitiveContains("permission") || source.contains("許可") {
             spokenDetail = "マイクまたは音声認識の許可がありません。iPhoneの設定でNEMUへのアクセスを許可してください。"
         } else if source.contains("音声が検出されませんでした") ||
                     source.contains("文字に変換できません") {
