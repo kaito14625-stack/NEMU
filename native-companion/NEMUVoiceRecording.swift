@@ -225,27 +225,65 @@ final class NEMUVoiceCaptureService {
                     }
                 }
             )
-            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-                guard buffer.frameLength > 0 else { return }
-                // Live PCM is appended to Apple's Speech request; it is not written to disk.
-                speechRequest.append(buffer)
-                let level = Self.rootMeanSquareLevel(buffer)
-                let frameCount = Int(buffer.frameLength)
-                let sampleRate = buffer.format.sampleRate
-                Task { @MainActor [weak self] in
-                    await self?.consumeAudioLevel(
-                        level,
-                        frameCount: frameCount,
-                        sampleRate: sampleRate,
-                        generation: expectedGeneration
-                    )
+            var microphoneFormat = format
+            let installMicrophoneTap = {
+                input.installTap(onBus: 0, bufferSize: 1024, format: microphoneFormat) { buffer, _ in
+                    guard buffer.frameLength > 0 else { return }
+                    // Live PCM is appended to Apple's Speech request; it is not written to disk.
+                    speechRequest.append(buffer)
+                    let level = Self.rootMeanSquareLevel(buffer)
+                    let frameCount = Int(buffer.frameLength)
+                    let sampleRate = buffer.format.sampleRate
+                    Task { @MainActor [weak self] in
+                        await self?.consumeAudioLevel(
+                            level,
+                            frameCount: frameCount,
+                            sampleRate: sampleRate,
+                            generation: expectedGeneration
+                        )
+                    }
                 }
             }
+            installMicrophoneTap()
             engine.prepare()
             // Retain before start so the catch/stop path can always remove the tap.
             audioEngine = engine
             startupStage = "iPhoneマイク入力の開始"
-            try engine.start()
+            do {
+                try engine.start()
+            } catch {
+                // After Web NEMU's reply is spoken, iOS may have just switched the
+                // audio route from playback back to microphone capture. Recover one
+                // transient CoreAudio graph-start failure before declaring the whole
+                // successful conversation turn failed and speaking a false error.
+                let firstStartError = error as NSError
+                NSLog(
+                    "NEMU TEST microphone engine first start failed; rebuilding audio route domain=%@ code=%ld",
+                    firstStartError.domain,
+                    firstStartError.code
+                )
+                startupStage = "iPhoneマイク入力の再設定"
+                engine.stop()
+                input.removeTap(onBus: 0)
+                engine.reset()
+                try? session.setActive(false, options: [.notifyOthersOnDeactivation])
+                try session.setCategory(
+                    .playAndRecord,
+                    mode: .measurement,
+                    options: voiceSessionOptions
+                )
+                try session.setActive(true)
+                try await Task.sleep(for: .milliseconds(350))
+                let retryFormat = input.outputFormat(forBus: 0)
+                guard retryFormat.channelCount > 0, retryFormat.sampleRate > 0 else {
+                    throw NEMUVoiceCaptureError.noMicrophoneInput
+                }
+                microphoneFormat = retryFormat
+                installMicrophoneTap()
+                engine.prepare()
+                startupStage = "iPhoneマイク入力の再試行"
+                try engine.start()
+            }
             await publish(phase: "listening")
             // ActivityKit publication suspends on MainActor. A stop/interruption can
             // arrive while that update is in flight; do not report a successful start
