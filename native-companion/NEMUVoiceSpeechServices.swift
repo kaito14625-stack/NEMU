@@ -140,6 +140,13 @@ final class NEMUJapaneseSpeechRecognizer {
         return audioRequest
     }
 
+    /// Preserve a hypothesis already accepted by the capture/VAD layer.
+    /// Speech's callback queue and the MainActor UI callback are independent;
+    /// mirroring here ensures finalization/error recovery uses the same latest text.
+    func retainPartialTranscript(_ transcript: String) {
+        partialTranscriptSnapshot.store(transcript)
+    }
+
     /// Ends the audio buffer and explicitly tells Apple's recognition task to
     /// finish processing. Apple documents that buffer-based recognition does not
     /// complete until SFSpeechRecognitionTask.finish() is called.
