@@ -368,9 +368,16 @@ checks.push(
     speech.includes('Locale(identifier: "ja-JP")') &&
     speech.includes("audioRequest.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition") &&
     speech.includes("let useOnDeviceRecognition = recognizer.supportsOnDeviceRecognition") &&
-    speech.includes("端末内認識を優先し、利用できない場合はAppleの音声認識サービスを利用します") &&
+    speech.includes("Prefer on-device Japanese recognition whenever this device supports it.") && speech.includes("Network recognition is permitted only as Apple") &&
     !speech.includes("guard recognizer.supportsOnDeviceRecognition else") &&
     !speech.includes("onDeviceRecognitionUnavailable")],
+  ["Home Screen voice button speaks the exact opening prompt before microphone capture",
+    /speakInitialPrompt\\(\\) async[\\s\\S]{0,160}ご用件はなんでしょうか/.test(speech) &&
+    /await NEMUVoiceConversationPipeline\\.shared\\.speakInitialPrompt\\(\\)[\\s\\S]{0,120}NEMUVoiceCaptureService\\.shared\\.start\\(\\)/.test(recording)],
+  ["recognition and AI failures are announced through Japanese speech, not only displayed",
+    /func announceError\\(_ message: String\\) async/.test(speech) &&
+    /await announceError\\(lastError \\?\\?/.test(speech) &&
+    /申し訳ありません。エラーが発生しました。/.test(speech)],
   ["NEMU mechanical and home-screen vocabulary is supplied as local recognition context",
     speech.includes('"エレベーター"') &&
     speech.includes('"機械設計"') &&
