@@ -548,13 +548,22 @@ checks.push(
     widget.includes('Color.white.opacity(0.13)') &&
     widget.includes('.foregroundStyle(.white.opacity(0.92))') &&
     widget.includes('.activityBackgroundTint(Color(red: 0.05, green: 0.10, blue: 0.20))')],
-  ["voice greeting and microphone capture share one preactivated speaker-routed measurement session",
-    recording.includes('.defaultToSpeaker, .mixWithOthers') && recording.includes('options: voiceSessionOptions') &&
-    recording.indexOf('mode: .measurement') < recording.indexOf('await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()') &&
-    recording.indexOf('try session.setActive(true)') < recording.indexOf('await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()') &&
-    recording.indexOf('await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()') < recording.indexOf('requestRecordPermission') &&
-    recording.includes('installAudioSessionObservers(session: session)') &&
-    (recording.match(/session\.setActive\(true\)/g) || []).length === 1 &&
+  ["voice greeting and microphone capture use separate playback and mixable measurement sessions",
+    recording.includes('setCategory(.playback, mode: .spokenAudio, options: [.mixWithOthers])') &&
+    recording.includes('.defaultToSpeaker, .mixWithOthers') &&
+    recording.includes('options: voiceSessionOptions') &&
+    (() => {
+      const start = recording.indexOf("func start(isContinuation: Bool = false)");
+      const prompt = recording.indexOf("await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()", start);
+      const releasePrompt = recording.indexOf("session.setActive(false, options: [.notifyOthersOnDeactivation])", prompt);
+      const captureRoute = recording.indexOf("mode: .measurement", releasePrompt);
+      const captureActive = recording.indexOf("try session.setActive(true)", captureRoute);
+      const permission = recording.indexOf("AVAudioApplication.requestRecordPermission()", captureActive);
+      return start >= 0 && prompt > start && releasePrompt > prompt &&
+        captureRoute > releasePrompt && captureActive > captureRoute && permission > captureActive &&
+        (recording.match(/session\.setActive\(true\)/g) || []).length === 2 &&
+        recording.includes('installAudioSessionObservers(session: session)');
+    })() &&
     !recording.includes('try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker])')],
   ["Home Screen voice button speaks the exact opening prompt after reserving startup and before microphone permission/capture",
     speech.includes('speakInitialPrompt() async') &&
