@@ -423,10 +423,6 @@ final class NEMUVoiceConversationPipeline: NSObject {
             guard sessionGeneration == expectedSession, !isSessionCancelled else { return }
             generationTask = nil
             lastError = error.localizedDescription
-            // Keep the recognized user utterance even when the shared Web NEMU
-            // page fails to load, hand off, or generate a reply. The next bridge
-            // sync can restore this native-only turn into Web NEMU history.
-            NEMUVoiceMemoryStore.shared.appendNativeUserTurn(userText: normalized)
             turnState.fail()
             await NEMUVoiceCaptureService.shared.publishConversationPhase(
                 "error",
