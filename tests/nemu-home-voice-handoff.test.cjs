@@ -399,6 +399,9 @@ checks.push(
     speech.includes('func announceError(_ message: String) async') &&
     speech.includes('await announceError(lastError ??') &&
     speech.includes('申し訳ありません。エラーが発生しました。')],
+  ["voice activity cleanup cancels any still-running Apple Speech task before releasing the audio session",
+    recording.includes('speechService?.cancel()\n        speechService = nil') &&
+    recording.indexOf('speechService?.cancel()') < recording.indexOf('setActive(false, options: [.notifyOthersOnDeactivation])')],
   ["voice recognition errors are announced only after microphone teardown and playback route activation",
     speech.includes('func announceLastError() async') &&
     speech.includes('session.setCategory(.playback, mode: .spokenAudio') &&
