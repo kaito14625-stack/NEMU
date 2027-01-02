@@ -254,8 +254,9 @@ jobs:
             echo "App bundle ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
             echo "Widget bundle ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$widget/Info.plist")"
             echo "Minimum iOS: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")"
-            echo "Signing: DISABLED — unsigned IPA is intended for on-device signing with a free Apple Account on iOS 27+"
-            echo "On-device signing: not yet validated on this NEMU WidgetKit package; free Personal Team signatures expire after 7 days"
+            echo "Signing: DISABLED — this artifact is unsigned and is not installable until a valid app and widget signing workflow is completed"
+            echo "Target device OS: iOS 26.2 (user device); minimum OS metadata is not proof of runtime compatibility"
+            echo "On-device signing: no iOS 26.2 installation/signing route has been validated for this NEMU WidgetKit package; do not assume iOS 27+ AltLoad guidance applies"
             echo "Memory sharing: main-app process via LiveActivityIntent; no App Group entitlement required"
             echo
             echo "Unsigned IPA:"
@@ -268,10 +269,12 @@ jobs:
           cat > "$out/INSTALLATION-STATUS.txt" <<'EOF'
           This artifact includes NEMU-TEST-unsigned.ipa: a valid Payload-based unsigned IPA
           containing the NEMU TEST app and its WidgetKit extension.
-          It is not directly installable until signed. A possible PC-free route is AltLoad
-          on iOS 27+ with a free Personal Apple Account; this has not yet been validated
-          against this app's WidgetKit extension. Free Personal Team signatures expire
-          after 7 days and must be refreshed. No Apple credentials are stored in GitHub.
+          It is not directly installable until both the app and widget are signed with
+          valid Apple-issued signing assets. The target device currently runs iOS 26.2.
+          MinimumOSVersion 18.0 only describes the declared deployment floor; it does not
+          prove runtime behavior on iOS 26.2. No iOS 26.2 signing/install workflow has
+          been validated for this package. Do not assume an iOS 27+ AltLoad route applies.
+          Free Personal Team signatures expire after 7 days. No Apple credentials are stored in GitHub.
           The TEST WebView sends a bounded memory snapshot to the native host through a
           same-origin message handler. AudioRecordingIntent also conforms to LiveActivityIntent,
           which makes iOS execute the voice action in the main app process. The WebView and
