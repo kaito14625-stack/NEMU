@@ -211,7 +211,7 @@ struct NEMUHomeCompanionWidgetView: View {
             // directly on the Home Screen. This is plain text, not a speech bubble.
             if !entry.message.isEmpty &&
                 (["thinking", "speaking", "error"].contains(entry.state) ||
-                 (entry.state == "user" && entry.message.hasPrefix("途中認識（未確定）："))) {
+                 (entry.state == "user" && entry.message.hasPrefix("音声を認識中（確定待ち）"))) {
                 Text(entry.message)
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(0.95))
