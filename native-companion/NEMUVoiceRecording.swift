@@ -173,6 +173,7 @@ final class NEMUVoiceCaptureService {
                                 "次の聞き取りを開始できませんでした: \(error.localizedDescription)"
                             )
                             await self.finishActivity()
+                            await NEMUVoiceConversationPipeline.shared.announceLastError()
                         }
                     }
                 },
@@ -191,6 +192,7 @@ final class NEMUVoiceCaptureService {
                             : message + "（途中認識：" + String(partial.prefix(100)) + "）"
                         NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(diagnostic)
                         await self.stop(finalizeSpeech: false, preserveActivity: true)
+                        await NEMUVoiceConversationPipeline.shared.announceLastError()
                     }
                 }
             )
@@ -236,6 +238,7 @@ final class NEMUVoiceCaptureService {
                     "音声会話を開始できませんでした: \(error.localizedDescription)"
                 )
                 await finishActivity()
+                await NEMUVoiceConversationPipeline.shared.announceLastError()
             }
             throw error
         }
@@ -345,6 +348,7 @@ final class NEMUVoiceCaptureService {
                 "音声が検出されませんでした。もう一度マイクを開始してください。"
             )
             await stop(finalizeSpeech: false, preserveActivity: true)
+            await NEMUVoiceConversationPipeline.shared.announceLastError()
         case .maximumDuration:
             await stop(finalizeSpeech: true)
         }
