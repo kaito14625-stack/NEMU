@@ -577,8 +577,15 @@ checks.push(
     speech.includes('await announceLastError()') &&
     speech.includes('申し訳ありません。エラーが発生しました。')],
   ["voice activity cleanup cancels any still-running Apple Speech task before releasing the audio session",
-    recording.includes('speechService?.cancel()\n        speechService = nil') &&
-    recording.indexOf('speechService?.cancel()') < recording.indexOf('setActive(false, options: [.notifyOthersOnDeactivation])')],
+    (() => {
+      const start = recording.indexOf("private func finishActivity(");
+      const end = recording.indexOf("private func installAudioSessionObservers", start);
+      const cleanup = recording.slice(start, end);
+      return start >= 0 && end > start &&
+        cleanup.includes('speechService?.cancel()\n        speechService = nil') &&
+        cleanup.indexOf('speechService?.cancel()') <
+          cleanup.indexOf('setActive(false, options: [.notifyOthersOnDeactivation])');
+    })()],
   ["voice errors are spoken as actionable Japanese guidance instead of raw platform diagnostics",
     speech.includes('source.localizedCaseInsensitiveContains("permission")') &&
     speech.includes('Web版NEMUのAIモデルを起動できませんでした') &&
