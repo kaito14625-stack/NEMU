@@ -397,7 +397,7 @@ checks.push(
     !recording.includes('func perform() async throws -> some IntentResult {\n        await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()')],
   ["recognition and AI failures are announced through Japanese speech, not only displayed",
     speech.includes('func announceError(_ message: String) async') &&
-    speech.includes('await announceError(lastError ??') &&
+    speech.includes('await announceLastError()') &&
     speech.includes('申し訳ありません。エラーが発生しました。')],
   ["voice activity cleanup cancels any still-running Apple Speech task before releasing the audio session",
     recording.includes('speechService?.cancel()\n        speechService = nil') &&
