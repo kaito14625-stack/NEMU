@@ -62,6 +62,12 @@ const checks = [
   ["partial Japanese recognition is published visibly while the microphone is listening",
     /publish\(phase:\s*"listening",\s*message:\s*"途中認識（未確定）："\s*\+\s*String\(normalized\.prefix\(120\)\)\)/.test(recording) &&
     /entry\.state == "user" && entry\.message\.hasPrefix\("途中認識（未確定）："\)/.test(widget)],
+  ["interim Japanese transcript uses debounce so later complete words are not suppressed by a throttle window",
+    /partialTranscriptPublishTask\?\.cancel\(\)/.test(recording) &&
+    /Task\.sleep\(for: \.milliseconds\(350\)\)/.test(recording) &&
+    /self\.lastPartialTranscript == normalized/.test(recording) &&
+    /self\.hasReceivedFinalTranscript/.test(recording) &&
+    !recording.includes("lastPartialPublishedAt")],
   ["Apple Speech failures retain a diagnostic domain and numeric error code without logging audio",
     /let nsError = error as NSError/.test(speech) &&
     /nsError\.domain/.test(speech) &&
