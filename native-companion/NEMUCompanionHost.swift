@@ -96,8 +96,17 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
             """
             const api = window.NEMU_SHARED_WEB_BRAIN;
             if (!api || typeof api.submitTranscript !== "function" ||
-                typeof api.syncNativeContext !== "function") {
-                throw new Error("Web版NEMU共通エンジンまたは共有メモリーAPIが公開されていません。");
+                typeof api.syncNativeContext !== "function" ||
+                typeof api.diagnostics !== "function") {
+                throw new Error("Web版NEMU共通エンジン、診断API、または共有メモリーAPIが公開されていません。");
+            }
+            const diagnostics = api.diagnostics();
+            if (diagnostics.answerEngine !== "web-nemu-shared" ||
+                diagnostics.modelID !== "Qwen3-1.7B-q4f16_1-MLC") {
+                throw new Error("Web版NEMUの既定1.7Bモデル構成を確認できません。別の回答エンジンには切り替えません。");
+            }
+            if (!diagnostics.webGPUAvailable) {
+                throw new Error("このWKWebViewではWebGPUが利用できません。Web版NEMUと同じ1.7B回答エンジンを起動できないため、音声回答を停止しました。");
             }
             if (nativeContext) {
                 api.syncNativeContext(nativeContext);
@@ -201,7 +210,8 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
                     api.version === 1 &&
                     api.answerEngine === "web-nemu-shared" &&
                     typeof api.syncNativeContext === "function" &&
-                    typeof api.submitTranscript === "function";
+                    typeof api.submitTranscript === "function" &&
+                    typeof api.diagnostics === "function";
             })()
             """
         ) { [weak self] result, error in
