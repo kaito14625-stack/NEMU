@@ -437,12 +437,6 @@ final class NEMUVoiceConversationPipeline: NSObject {
         lastError = "回答は完了しました。次の聞き取りを開始できませんでした。" +
             (detail.isEmpty ? "" : detail)
         turnState.fail()
-        Task { @MainActor in
-            await NEMUVoiceCaptureService.shared.publishConversationPhase(
-                "error",
-                message: "回答は完了しました。もう一度ボタンを押してください。"
-            )
-        }
     }
 
     /// Do not announce a successful reply's microphone restart problem as
