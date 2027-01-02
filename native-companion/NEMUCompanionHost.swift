@@ -14,6 +14,7 @@ private final class NEMUWeakScriptMessageHandler: NSObject, WKScriptMessageHandl
 /// Native host for the NEMU TEST web experience.
 @MainActor
 final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
+    static let shared = NEMUCompanionHost()
     static let testURL = URL(string: "https://kaito14625-stack.github.io/NEMU/test346.html?source=homescreen")!
 
     @Published private(set) var webView: WKWebView?
@@ -21,6 +22,7 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
     private var hasStartedInitialLoad = false
     private var pageReady = false
     private var memoryMessageHandler: NEMUWeakScriptMessageHandler?
+    private var isGeneratingSharedReply = false
 
     func makeWebView() -> WKWebView {
         let configuration = WKWebViewConfiguration()
@@ -55,6 +57,66 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
     func retryTestExperience() {
         hasStartedInitialLoad = false
         loadTestExperience(force: true)
+    }
+
+    /// Execute a voice transcript through the exact Web NEMU page pipeline.
+    /// The WKWebView is created in the app process and may be headless when a
+    /// LiveActivityIntent invokes this method without presenting the app UI.
+    /// Device verification is still required for WebGPU/background execution.
+    func generateSharedWebBrainReply(transcript rawTranscript: String) async throws -> String {
+        let transcript = rawTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !transcript.isEmpty, transcript.count <= 2_000 else {
+            throw NEMUWebBrainRuntimeError.invalidTranscript
+        }
+        guard !isGeneratingSharedReply else {
+            throw NEMUWebBrainRuntimeError.busy
+        }
+        isGeneratingSharedReply = true
+        defer { isGeneratingSharedReply = false }
+
+        let view = webView ?? makeWebView()
+        if !hasStartedInitialLoad {
+            loadTestExperience()
+        }
+
+        let deadline = Date.now.addingTimeInterval(180)
+        while !pageReady {
+            if let loadError {
+                throw NEMUWebBrainRuntimeError.pageLoadFailed(loadError)
+            }
+            guard Date.now < deadline else {
+                throw NEMUWebBrainRuntimeError.pageReadyTimeout
+            }
+            try await Task.sleep(for: .milliseconds(250))
+        }
+
+        let result: Any = try await withCheckedThrowingContinuation { continuation in
+            view.callAsyncJavaScript(
+                """
+                const api = window.NEMU_SHARED_WEB_BRAIN;
+                if (!api || typeof api.submitTranscript !== "function") {
+                    throw new Error("Web版NEMU共通エンジンが公開されていません。");
+                }
+                return await api.submitTranscript(transcript);
+                """,
+                arguments: ["transcript": transcript],
+                in: nil,
+                contentWorld: .page
+            ) { result in
+                continuation.resume(with: result)
+            }
+        }
+
+        guard let payload = result as? [String: Any],
+              payload["answerEngine"] as? String == NEMUWebBrainTurnResponse.requiredAnswerEngine,
+              let reply = payload["reply"] as? String,
+              !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              reply.count <= NEMUWebBrainTurnResponse.maximumReplyCharacters,
+              let conversationID = payload["conversationID"] as? String,
+              !conversationID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw NEMUWebBrainRuntimeError.invalidBridgeResponse
+        }
+        return reply.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// The widget's deep link opens the TEST conversation page.
@@ -146,4 +208,27 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
     }
 
 
+}
+
+private enum NEMUWebBrainRuntimeError: LocalizedError {
+    case invalidTranscript
+    case busy
+    case pageReadyTimeout
+    case pageLoadFailed(String)
+    case invalidBridgeResponse
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidTranscript:
+            return "Web版NEMUに渡す音声認識文が空、または長すぎます。"
+        case .busy:
+            return "Web版NEMUは別の回答を生成中です。"
+        case .pageReadyTimeout:
+            return "Web版NEMUの共通エンジン初期化が180秒以内に完了しませんでした。"
+        case .pageLoadFailed(let reason):
+            return reason
+        case .invalidBridgeResponse:
+            return "Web版NEMUから共通エンジンの有効な回答を受け取れませんでした。"
+        }
+    }
 }
