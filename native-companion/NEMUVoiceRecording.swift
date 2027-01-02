@@ -170,7 +170,14 @@ final class NEMUVoiceCaptureService {
                         // Recognition failure is terminal for this microphone turn.
                         // Invalidate any pending auto-restart before stopping the engine;
                         // the recognizer's onFinished callback must not reopen the mic.
-                        NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(message)
+                        // Preserve the latest partial Japanese transcript in the visible
+                        // failure message. This distinguishes "no speech reached Speech"
+                        // from "Speech heard words but finalization failed".
+                        let partial = self.lastPartialTranscript
+                        let diagnostic = partial.isEmpty
+                            ? message
+                            : message + "（途中認識：" + String(partial.prefix(100)) + "）"
+                        NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(diagnostic)
                         await self.stop(finalizeSpeech: false, preserveActivity: true)
                     }
                 }
