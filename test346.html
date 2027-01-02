@@ -6184,13 +6184,19 @@ window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
     text:String(turn?.text||"").trim().slice(0,320)
    })).filter(turn=>turn.text);
    const same=(a,b)=>a?.role===b?.role&&String(a?.text||"").trim()===String(b?.text||"").trim();
-   let overlap=Math.min(history.length,normalized.length);
-   while(overlap>0){
-    const tail=history.slice(-overlap);
-    if(tail.every((turn,index)=>same(turn,normalized[index])))break;
-    overlap--;
+   // A prior Web/native turn may already sit between this snapshot and
+   // the end of history. Find the longest restored prefix anywhere in history,
+   // not only at the tail, so repeated hydration cannot duplicate it.
+   let restoredPrefix=0;
+   for(let length=normalized.length;length>0&&!restoredPrefix;length--){
+    for(let start=0;start<=history.length-length;start++){
+     if(history.slice(start,start+length).every((turn,index)=>same(turn,normalized[index]))){
+      restoredPrefix=length;
+      break;
+     }
+    }
    }
-   const additions=normalized.slice(overlap);
+   const additions=normalized.slice(restoredPrefix);
    for(let index=0;index<additions.length;index++){
     const turn=additions[index];
     const priorUser=turn.role==="bot"
