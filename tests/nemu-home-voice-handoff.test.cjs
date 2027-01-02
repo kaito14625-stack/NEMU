@@ -10,6 +10,7 @@ const widget = read("native-companion/NEMUWidget.swift");
 const recording = read("native-companion/NEMUVoiceRecording.swift");
 const speech = read("native-companion/NEMUVoiceSpeechServices.swift");
 const memory = read("native-companion/NEMUVoiceMemoryContext.swift");
+const intentRouter = read("native-companion/NEMUVoiceTurnState.swift");
 
 const checks = [
   ["Home Screen widget starts the native recording intent",
@@ -25,6 +26,12 @@ const checks = [
   ["on-device AI checks model availability and Japanese locale",
     /SystemLanguageModel\.default/.test(speech) &&
     /model\.supportsLocale\(Locale\(identifier:\s*"ja-JP"\)\)/.test(speech)],
+  ["native voice AI routes engineering, calculations, live information, and general conversation",
+    /NEMUVoiceIntentRouter\\.instructions\\(for:\\s*JapaneseTranscript\\)/.test(speech) &&
+    /case \\.mechanicalEngineering/.test(intentRouter) &&
+    /case \\.calculation/.test(intentRouter) &&
+    /case \\.currentInformation/.test(intentRouter) &&
+    /case \\.generalConversation/.test(intentRouter)],
   ["native and WebView conversation context is included in the AI prompt",
     /NEMUVoiceMemoryStore\.shared\.promptContext\(\)/.test(speech) &&
     /nativeRecentTurns/.test(memory) &&
