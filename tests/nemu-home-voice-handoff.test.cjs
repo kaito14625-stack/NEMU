@@ -44,8 +44,9 @@ const checks = [
   ["final Japanese transcript is handed to the native NEMU conversation pipeline",
     /onFinalTranscript:\s*\{\s*\[weak self\]\s*transcript in[\s\S]{0,700}receiveTranscriptIfCurrent\(transcript/.test(recording) &&
     /receiveTranscriptIfCurrent\([\s\S]{0,900}NEMUVoiceConversationPipeline\.shared\.receive\(transcript:\s*transcript\)/.test(recording)],
-  ["AI generation receives the recognized utterance, not a synthetic test reply",
-    /ai\.generateReply\(to:\s*normalized\)/.test(speech)],
+  ["AI generation receives the recognized utterance through the bounded shared-Web-NEMU handoff",
+    /generateReplyWithTimeout\(to:\s*normalized\)/.test(speech) &&
+    /let generation = Task \{ try await ai\.generateReply\(to:\s*transcript\) \}/.test(speech)],
   ["shared Web NEMU generation has a native deadline independent of WebPage JavaScript timers",
     /generateReplyWithTimeout\(to:\s*normalized\)/.test(speech) &&
     /Task\.sleep\(for:\s*\.seconds\(135\)\)/.test(speech) &&
