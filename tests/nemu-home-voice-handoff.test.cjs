@@ -74,6 +74,11 @@ const checks = [
     /message: pipeline\.lastError \?\? phaseMessage\(for: phase\)/.test(recording) &&
     /\["thinking", "speaking", "error"\]\.contains\(entry\.state\)/.test(widget) &&
     /if !entry\.message\.isEmpty/.test(widget)],
+
+  ["unknown WebPage and shared-brain failures are spoken with their concrete diagnostic",
+    /音声処理に失敗しました。原因は、/.test(speech) &&
+    /source\.replacingOccurrences/.test(speech) &&
+    /prefix\(140\)/.test(speech)],
   ["final Japanese transcript is handed to the native NEMU conversation pipeline",
     /onFinalTranscript:\s*\{\s*\[weak self\]\s*transcript in[\s\S]{0,700}receiveTranscriptIfCurrent\(transcript/.test(recording) &&
     /receiveTranscriptIfCurrent\([\s\S]{0,900}NEMUVoiceConversationPipeline\.shared\.receive\(transcript:\s*transcript\)/.test(recording)],
