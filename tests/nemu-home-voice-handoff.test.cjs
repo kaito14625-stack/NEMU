@@ -3,6 +3,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
@@ -119,3 +120,65 @@ for (const [name, ok] of checks) {
   console.log("PASS:", name);
 }
 console.log(`NEMU Home Screen voice handoff contract: ${checks.length} passed.`);
+
+async function runSharedWebBrainBridgeBehaviorChecks() {
+  const start = web.indexOf("window.NEMU_SHARED_WEB_BRAIN = Object.freeze({");
+  const end = web.indexOf("\n\n/* =========================================", start);
+  assert.notEqual(start, -1, "shared Web NEMU bridge source exists");
+  assert.notEqual(end, -1, "shared Web NEMU bridge has a bounded source section");
+  const bridgeSource = web.slice(start, end);
+  const input = { value: "" };
+  const history = [];
+  const storage = new Map();
+  let observedHandoffDuringSend = false;
+  let shouldFailGeneration = false;
+  const context = {
+    window: {}, sending: false, history,
+    $: (id) => id === "input" ? input : null,
+    resizeChatInput: () => {},
+    safeRead: (key, fallback) => storage.has(key) ? storage.get(key) : fallback,
+    safeWrite: (key, value) => storage.set(key, value),
+    uid: () => "web-conversation-test",
+    sendMessage: async () => {
+      observedHandoffDuringSend = context.window.NEMU_NATIVE_VOICE_HANDOFF === true;
+      const prompt = input.value;
+      if (shouldFailGeneration) throw new Error("simulated generation failure");
+      history.push({ role: "bot", prompt, text: "Web版NEMUの既存回答" });
+      input.value = "";
+    }
+  };
+  vm.runInNewContext(bridgeSource, context, { timeout: 1000 });
+  const api = context.window.NEMU_SHARED_WEB_BRAIN;
+  const result = await api.submitTranscript("  音声からの質問  ");
+  assert.equal(observedHandoffDuringSend, true);
+  assert.equal(result.answerEngine, "web-nemu-shared");
+  assert.equal(result.reply, "Web版NEMUの既存回答");
+  assert.equal(result.conversationID, "web-conversation-test");
+  assert.equal(context.window.NEMU_NATIVE_VOICE_HANDOFF, false);
+  assert.equal(input.value, "");
+  assert.equal(history.length, 1);
+
+  input.value = "未送信の下書き";
+  await assert.rejects(() => api.submitTranscript("別の質問"), /未送信/);
+  assert.equal(input.value, "未送信の下書き");
+  input.value = "";
+
+  context.sending = true;
+  await assert.rejects(() => api.submitTranscript("処理中の質問"), /生成中/);
+  context.sending = false;
+  await assert.rejects(() => api.submitTranscript("   "), /1〜2000文字/);
+  await assert.rejects(() => api.submitTranscript("あ".repeat(2001)), /1〜2000文字/);
+
+  shouldFailGeneration = true;
+  await assert.rejects(() => api.submitTranscript("失敗時の質問"), /simulated generation failure/);
+  assert.equal(context.window.NEMU_NATIVE_VOICE_HANDOFF, false);
+  assert.equal(input.value, "");
+  assert.equal(history.length, 1);
+  console.log("PASS: shared Web NEMU bridge runtime behavior (success, existing pipeline, draft safety, busy guard, bounds, failure cleanup)");
+}
+
+runSharedWebBrainBridgeBehaviorChecks().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
+
