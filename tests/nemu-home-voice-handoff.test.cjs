@@ -32,6 +32,14 @@ const checks = [
     !/import FoundationModels/.test(speech) &&
     !/NEMUAppleFoundationModelsVoiceAIService/.test(speech) &&
     !/NEMUUnconfiguredVoiceAIService/.test(speech)],
+  ["widget extension fails closed with an accurate app-process execution error",
+    /Extension-only fail-closed guard/.test(speech) &&
+    /LiveActivityIntent must/.test(speech) &&
+    /ウィジェット拡張で実行されました/.test(speech) &&
+    !/接続先がまだ設定されていません/.test(speech)],
+  ["voice pipeline documentation identifies Web NEMU, not an on-device answer model",
+    /shared Web NEMU engine is generating/.test(speech) &&
+    !/on-device model is generating/.test(speech)],
   ["Live Activity describes local speech recognition and the shared Web NEMU answer engine accurately",
     /音声認識は端末内で実行し、回答はWeb版NEMUの共通エンジンを使用します。/.test(widget)],
   ["Home Screen app-process voice service calls the actual shared Web NEMU WKWebView",
