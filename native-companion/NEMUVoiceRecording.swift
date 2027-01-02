@@ -270,7 +270,19 @@ final class NEMUVoiceCaptureService {
                 shouldAutoContinue = false
                 sessionGeneration = UUID()
                 let nsError = error as NSError
-                let diagnostic = "開始段階[\(startupStage)]で失敗しました（\(nsError.domain) / \(nsError.code)）：\(error.localizedDescription)"
+                let rootCause = nsError.code == 560557684
+                    ? "iOSがバックグラウンド音声セッションの有効化を拒否しました（CannotInterruptOthers）"
+                    : error.localizedDescription
+                let diagnostic = "開始段階[\(startupStage)]で失敗しました（\(nsError.domain) / \(nsError.code)）：\(rootCause)"
+                NSLog(
+                    "NEMU TEST audio startup failed stage=%@ domain=%@ code=%ld category=%@ mode=%@ options=%lu",
+                    startupStage,
+                    nsError.domain,
+                    nsError.code,
+                    session.category.rawValue,
+                    session.mode.rawValue,
+                    session.categoryOptions.rawValue
+                )
                 NEMUVoiceConversationPipeline.shared.recordRecognitionFailure(
                     diagnostic
                 )
