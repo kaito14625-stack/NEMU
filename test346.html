@@ -6167,8 +6167,10 @@ window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
    webGPUAvailable:!!navigator.gpu,
    webLLMRuntimeVersion:WEBLLM_RUNTIME_VERSION,
    modelID:MODEL_ID,
-   modelReady:!!llmReady&&!!engine,
-   modelLoading:!!llmLoading
+   activeModelID:activeModelId,
+   modelReady:!!llmReady&&!!engine&&activeModelId===MODEL_ID,
+   modelLoading:!!llmLoading,
+   modelError:String(lastLLMError||"").slice(0,240)
   });
  },
  syncNativeContext(snapshot) {
