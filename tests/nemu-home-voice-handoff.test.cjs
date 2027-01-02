@@ -189,9 +189,13 @@ const checks = [
     /no continuous animation is promised/.test(widget) &&
     /WidgetKit renders snapshots/.test(widget)],
   ["Japanese speech recognition keeps NEMU and elevator-engineering vocabulary hints with local-first Apple fallback",
-    /audioRequest\\.contextualStrings = \\[\\s\\S]{0,500}"NEMU"[\\s\\S]{0,300}"エレベーター"[\\s\\S]{0,500}"シーブ"[\\s\\S]{0,300}"Qwen"/.test(speech) &&
-    /audioRequest\\.requiresOnDeviceRecognition = useOnDeviceRecognition/.test(speech) &&
-    /let useOnDeviceRecognition = recognizer\\.supportsOnDeviceRecognition/.test(speech)],
+    speech.includes('audioRequest.contextualStrings = [') &&
+    speech.includes('"NEMU"') &&
+    speech.includes('"エレベーター"') &&
+    speech.includes('"シーブ"') &&
+    speech.includes('"Qwen"') &&
+    speech.includes('audioRequest.requiresOnDeviceRecognition = useOnDeviceRecognition') &&
+    speech.includes('let useOnDeviceRecognition = recognizer.supportsOnDeviceRecognition')],
   ["empty final speech transcripts fail explicitly instead of entering AI generation or auto-continuation",
     /guard !transcript\.isEmpty else \{[\s\S]{0,420}onFailureHandler\?\("音声を文字に変換できませんでした。"\)[\s\S]{0,180}clearCallbacks\(\)[\s\S]{0,120}return/.test(speech) &&
     /guard !didFinish else \{ return \}/.test(speech) &&
