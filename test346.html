@@ -6167,8 +6167,8 @@ window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
   if(typeof sendMessage!=="function")throw new Error("Web版NEMUの会話処理を初期化できていません。");
   const input=$("input");
   if(!input)throw new Error("Web版NEMUの入力欄を利用できません。");
+  if(input.value.trim())throw new Error("入力欄に未送信の文章があります。先に送信するか、入力欄を空にしてください。");
   const historyStart=history.length;
-  const previousInput=input.value;
   window.NEMU_NATIVE_VOICE_HANDOFF=true;
   input.value=transcript;
   resizeChatInput();
@@ -6182,11 +6182,11 @@ window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
     version:1,
     answerEngine:"web-nemu-shared",
     reply:committed.text.trim(),
-    conversationID:"web-nemu-test"
+    conversationID:safeRead("nemu_shared_conversation_id","")||(()=>{const id=uid();safeWrite("nemu_shared_conversation_id",id);return id;})()
    });
   }finally{
    window.NEMU_NATIVE_VOICE_HANDOFF=false;
-   if(input.value===transcript)input.value=previousInput===transcript?"":previousInput;
+   if(input.value===transcript)input.value="";
    resizeChatInput();
   }
  }
