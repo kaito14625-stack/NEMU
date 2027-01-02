@@ -83,10 +83,16 @@ struct NEMUWebBrainContractChecks {
             print("PASS: rejects embedded endpoint credentials")
         }
 
+        precondition(NEMUURLSessionWebBrainTransport.acceptsJSONContentType("application/json"))
+        precondition(NEMUURLSessionWebBrainTransport.acceptsJSONContentType("application/json; charset=utf-8"))
+        precondition(!NEMUURLSessionWebBrainTransport.acceptsJSONContentType(nil))
+        precondition(!NEMUURLSessionWebBrainTransport.acceptsJSONContentType("text/plain"))
+        print("PASS: requires an explicit JSON response content type")
+
         let encoded = try JSONEncoder().encode(request)
         let decoded = try JSONDecoder().decode(NEMUWebBrainTurnRequest.self, from: encoded)
         precondition(decoded == request)
         print("PASS: request JSON round-trip")
-        print("NEMU shared Web brain contract: 8 checks passed.")
+        print("NEMU shared Web brain contract: 9 checks passed.")
     }
 }

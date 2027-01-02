@@ -30,6 +30,15 @@ actor NEMUURLSessionWebBrainTransport: NEMUWebBrainTransport {
         self.tokenProvider = tokenProvider
     }
 
+    static func acceptsJSONContentType(_ value: String?) -> Bool {
+        guard let value else { return false }
+        let mediaType = value.split(separator: ";", maxSplits: 1, omittingEmptySubsequences: true)
+            .first?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        return mediaType == "application/json"
+    }
+
     func generateTurn(_ request: NEMUWebBrainTurnRequest) async throws -> NEMUWebBrainTurnResponse {
         try Task.checkCancellation()
         let token = try await tokenProvider()
@@ -69,8 +78,7 @@ actor NEMUURLSessionWebBrainTransport: NEMUWebBrainTransport {
         guard data.count <= Self.maximumResponseBytes else {
             throw NEMUWebBrainHTTPError.responseTooLarge
         }
-        if let contentType = http.value(forHTTPHeaderField: "Content-Type")?.lowercased(),
-           !contentType.contains("application/json") {
+        guard Self.acceptsJSONContentType(http.value(forHTTPHeaderField: "Content-Type")) else {
             throw NEMUWebBrainHTTPError.invalidContentType
         }
 
