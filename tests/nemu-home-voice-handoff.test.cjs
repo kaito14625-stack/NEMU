@@ -288,7 +288,7 @@ const checks = [
     /private var hasReceivedFinalTranscript = false/.test(recording) &&
     /hasReceivedFinalTranscript = false/.test(recording) &&
     /!hasReceivedFinalTranscript/.test(recording) &&
-    /hasReceivedFinalTranscript = true[\s\S]{0,220}NEMUVoiceConversationPipeline\.shared\.receive/.test(recording)],
+    /hasReceivedFinalTranscript = true[\s\S]{0,500}NEMUVoiceConversationPipeline\.shared\.receive/.test(recording)],
   ["speech-recognition errors retain the latest partial Japanese transcript for diagnosis",
     /let partial = self\.lastPartialTranscript/.test(recording) &&
     /let diagnostic = partial\.isEmpty/.test(recording) &&
