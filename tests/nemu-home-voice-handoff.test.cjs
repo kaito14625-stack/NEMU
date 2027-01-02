@@ -85,6 +85,15 @@ const checks = [
     /\["thinking", "speaking", "error"\]\.contains\(entry\.state\)/.test(widget) &&
     /if !entry\.message\.isEmpty/.test(widget)],
 
+  ["partial recognition text does not mask the underlying Apple Speech error",
+    (() => {
+      const start = speech.indexOf("func announceLastError()");
+      const end = speech.indexOf("func beginTranscription()", start);
+      const branch = speech.slice(start, end);
+      return start >= 0 && end > start &&
+        !branch.includes('source.contains("途中認識")') &&
+        branch.includes('source.replacingOccurrences');
+    })()],
   ["unknown WebPage and shared-brain failures are spoken with their concrete diagnostic",
     /音声処理に失敗しました。原因は、/.test(speech) &&
     /source\.replacingOccurrences/.test(speech) &&
