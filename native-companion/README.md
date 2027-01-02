@@ -313,3 +313,20 @@ A fresh hosted rebuild of the same TEST source, triggered from documentation rev
 The refreshed IPA was downloaded from artifact `nemu-iphoneos-unsigned-ipa` (artifact ID `18470717639`) and inspected locally. It is a valid Payload-based ZIP archive containing `NEMU TEST.app` and `PlugIns/NEMU Widget.appex`. The app bundle identifier is `com.kaito14625stack.nemu`; the widget bundle identifier is `com.kaito14625stack.nemu.widget`. The app declares microphone and speech-recognition usage descriptions, Live Activities support, and the audio background mode. The declared minimum OS is iOS 18.0, but this is not proof of runtime compatibility with iOS 26.2.
 
 The refreshed `NEMU-TEST-unsigned.ipa` is 358,755 bytes; SHA-256: `0b58107a6371263c24fc14df266493b80dc574cc90bb57e346ccbf415397e730`. Xcode 26.6 / SDK 26.5, Release, generic iOS arm64. It remains **unsigned and not installable**. No signing credentials were supplied, no signing workflow was started, and no physical-device acceptance test has passed. This rebuild confirms reproducibility of the compile/package path only; it does not increase overall completion beyond 75%. Production remains unchanged.
+
+## 2027-01-03 voice reliability hardening
+
+The current TEST voice path is designed around this exact sequence:
+
+1. The Home Screen Live Activity intent runs in the containing app process.
+2. The app configures an audible speaker route, then speaks 「ご用件はなんでしょうか」 before opening microphone capture.
+3. Japanese Speech recognition prefers on-device processing when `supportsOnDeviceRecognition` is true. If local Japanese recognition is unavailable, the explicitly approved TEST-only fallback allows Apple's Speech service to process the audio over the network.
+4. The native app passes only a non-empty final transcript to the exact TEST `NEMU_SHARED_WEB_BRAIN.submitTranscript()` bridge. The bridge calls the existing Web NEMU `sendMessage()` and existing Qwen3 1.7B routing; it does not select Apple Foundation Models or another model.
+5. The native app validates the committed shared-Web answer and speaks that exact reply with Japanese AVSpeechSynthesizer output.
+6. Only after speech playback completes does the microphone automatically restart for the next turn.
+
+Reliability safeguards include terminal handling for empty/failed transcripts, a 12-second Speech finalization deadline, a 135-second Web NEMU answer deadline, single-resume generation ownership, session-generation guards, microphone teardown before error playback, cancellation of lingering Speech tasks, and actionable Japanese spoken error guidance.
+
+The iOS Speech permission description explicitly explains that audio may be sent to Apple's servers only when local recognition is unavailable. No third-party speech service, paid API, backend, or alternate AI model is used.
+
+Build/installation status: source validation is tracked separately from the iPhone arm64 build. The IPA must contain both `com.kaito14625stack.nemu` and `com.kaito14625stack.nemu.widget`, pass ZIP/bundle verification, and be signed on the user's Windows PC with Sideloadly before it is installable. A successful CI compile alone does not count as real-device voice acceptance; overall completion remains 75% until the complete voice loop is tested on the iPhone.
