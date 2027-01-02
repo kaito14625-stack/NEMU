@@ -95,12 +95,19 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
         let result: Any = try await view.callAsyncJavaScript(
             """
             const api = window.NEMU_SHARED_WEB_BRAIN;
-            if (!api || typeof api.submitTranscript !== "function") {
-                throw new Error("Web版NEMU共通エンジンが公開されていません。");
+            if (!api || typeof api.submitTranscript !== "function" ||
+                typeof api.syncNativeContext !== "function") {
+                throw new Error("Web版NEMU共通エンジンまたは共有メモリーAPIが公開されていません。");
+            }
+            if (nativeContext) {
+                api.syncNativeContext(nativeContext);
             }
             return await api.submitTranscript(transcript);
             """,
-            arguments: ["transcript": transcript],
+            arguments: [
+                "transcript": transcript,
+                "nativeContext": NEMUVoiceMemoryStore.shared.bridgePayload() as Any? ?? NSNull()
+            ],
             in: nil,
             contentWorld: .page
         )
