@@ -23,6 +23,8 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
     private var pageReady = false
     private var memoryMessageHandler: NEMUWeakScriptMessageHandler?
     private var isGeneratingSharedReply = false
+    @available(iOS 26.0, *)
+    private var headlessWebPageRuntime: NEMUHeadlessWebPageRuntime?
 
     func makeWebView() -> WKWebView {
         let configuration = WKWebViewConfiguration()
@@ -59,6 +61,13 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
         loadTestExperience(force: true)
     }
 
+    @available(iOS 26.0, *)
+    private func makeHeadlessMessageHandler() -> WKScriptMessageHandler {
+        let handler = NEMUWeakScriptMessageHandler(host: self)
+        memoryMessageHandler = handler
+        return handler
+    }
+
     /// Execute a voice transcript through the exact Web NEMU page pipeline.
     /// The WKWebView is created in the app process and may be headless when a
     /// LiveActivityIntent invokes this method without presenting the app UI.
@@ -74,52 +83,83 @@ final class NEMUCompanionHost: NSObject, ObservableObject, WKNavigationDelegate,
         isGeneratingSharedReply = true
         defer { isGeneratingSharedReply = false }
 
-        let view = webView ?? makeWebView()
-        if !hasStartedInitialLoad || loadError != nil {
-            // A prior navigation failure or WebContent process termination must
-            // not leave every later voice turn permanently stuck in the failed state.
-            loadTestExperience(force: true)
-        }
+        let result: Any
+        if #available(iOS 26.0, *) {
+            let runtime = headlessWebPageRuntime ?? NEMUHeadlessWebPageRuntime(
+                messageHandler: makeHeadlessMessageHandler()
+            )
+            headlessWebPageRuntime = runtime
+            let nativeContext: Any
+            if let snapshot = NEMUVoiceMemoryStore.shared.bridgePayload() {
+                nativeContext = snapshot
+            } else {
+                nativeContext = NSNull()
+            }
+            do {
+                result = try await runtime.submitTranscript(
+                    transcript,
+                    nativeContext: nativeContext,
+                    pageURL: Self.testURL
+                )
+            } catch {
+                // Recreate the page after navigation, content-process, or JavaScript failure.
+                headlessWebPageRuntime = nil
+                throw error
+            }
+        } else {
+            // Older supported iOS versions retain the WKWebView bridge. The target iPhone
+            // (iOS 26.2) uses WebPage, which Apple explicitly supports without a visible WebView.
+            let view = webView ?? makeWebView()
+            if !hasStartedInitialLoad || loadError != nil {
+                loadTestExperience(force: true)
+            }
 
-        let deadline = Date.now.addingTimeInterval(180)
-        while !pageReady {
-            if let loadError {
-                throw NEMUWebBrainRuntimeError.pageLoadFailed(loadError)
+            let deadline = Date.now.addingTimeInterval(180)
+            while !pageReady {
+                if let loadError {
+                    throw NEMUWebBrainRuntimeError.pageLoadFailed(loadError)
+                }
+                guard Date.now < deadline else {
+                    throw NEMUWebBrainRuntimeError.pageReadyTimeout
+                }
+                try await Task.sleep(for: .milliseconds(250))
             }
-            guard Date.now < deadline else {
-                throw NEMUWebBrainRuntimeError.pageReadyTimeout
-            }
-            try await Task.sleep(for: .milliseconds(250))
-        }
 
-        let result: Any = try await view.callAsyncJavaScript(
-            """
-            const api = window.NEMU_SHARED_WEB_BRAIN;
-            if (!api || typeof api.submitTranscript !== "function" ||
-                typeof api.syncNativeContext !== "function" ||
-                typeof api.diagnostics !== "function") {
-                throw new Error("Web版NEMU共通エンジン、診断API、または共有メモリーAPIが公開されていません。");
+            let nativeContext: Any
+            if let snapshot = NEMUVoiceMemoryStore.shared.bridgePayload() {
+                nativeContext = snapshot
+            } else {
+                nativeContext = NSNull()
             }
-            const diagnostics = api.diagnostics();
-            if (diagnostics.answerEngine !== "web-nemu-shared" ||
-                diagnostics.modelID !== "Qwen3-1.7B-q4f16_1-MLC") {
-                throw new Error("Web版NEMUの既定1.7Bモデル構成を確認できません。別の回答エンジンには切り替えません。");
-            }
-            if (!diagnostics.webGPUAvailable) {
-                throw new Error("このWKWebViewではWebGPUが利用できません。Web版NEMUと同じ1.7B回答エンジンを起動できないため、音声回答を停止しました。");
-            }
-            if (nativeContext) {
-                api.syncNativeContext(nativeContext);
-            }
-            return await api.submitTranscript(transcript);
-            """,
-            arguments: [
-                "transcript": transcript,
-                "nativeContext": NEMUVoiceMemoryStore.shared.bridgePayload() as Any? ?? NSNull()
-            ],
-            in: nil,
-            contentWorld: .page
-        )
+            result = try await view.callAsyncJavaScript(
+                """
+                const api = window.NEMU_SHARED_WEB_BRAIN;
+                if (!api || typeof api.submitTranscript !== "function" ||
+                    typeof api.syncNativeContext !== "function" ||
+                    typeof api.diagnostics !== "function") {
+                    throw new Error("Web版NEMU共通エンジン、診断API、または共有メモリーAPIが公開されていません。");
+                }
+                const diagnostics = api.diagnostics();
+                if (diagnostics.answerEngine !== "web-nemu-shared" ||
+                    diagnostics.modelID !== "Qwen3-1.7B-q4f16_1-MLC") {
+                    throw new Error("Web版NEMUの既定1.7Bモデル構成を確認できません。別の回答エンジンには切り替えません。");
+                }
+                if (!diagnostics.webGPUAvailable) {
+                    throw new Error("このWKWebViewではWebGPUが利用できません。Web版NEMUと同じ1.7B回答エンジンを起動できないため、音声回答を停止しました。");
+                }
+                if (nativeContext && nativeContext !== null) {
+                    api.syncNativeContext(nativeContext);
+                }
+                return await api.submitTranscript(transcript);
+                """,
+                arguments: [
+                    "transcript": transcript,
+                    "nativeContext": nativeContext
+                ],
+                in: nil,
+                contentWorld: .page
+            )
+        }
 
         guard let payload = result as? [String: Any],
               payload["answerEngine"] as? String == NEMUWebBrainTurnResponse.requiredAnswerEngine,
