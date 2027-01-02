@@ -6127,14 +6127,13 @@ async function sendMessage(){
 
  }catch(e){
   console.error("Conversation error at "+conversationStage,e);
-  /* Native voice bridge must distinguish a genuine answer from sendMessage()'s
-     user-facing fallback. Otherwise an internal Web NEMU failure looks successful. */
-  if(window.NEMU_NATIVE_VOICE_HANDOFF===true){
-   window.NEMU_NATIVE_VOICE_HANDOFF_ERROR={
-    stage:String(conversationStage||"不明").slice(0,80),
-    message:String(e&&e.message||e||"不明なエラー").slice(0,260)
-   };
-  }
+  /* Defer native handoff failure classification until the recovery reply has
+     been committed. A post-commit UI/TTS exception must not discard a valid
+     Web NEMU answer; a persisted fallback is also a real, visible Web turn. */
+  const nativeHandoffFailure={
+   stage:String(conversationStage||"不明").slice(0,80),
+   message:String(e&&e.message||e||"不明なエラー").slice(0,260)
+  };
 
   /* 送信に失敗した文章を復元。送信中に入力された新しい文章は保持する */
   try{restoreFailedDraft($("input"),text)}catch(draftError){console.error("Draft restore failed",draftError)}
@@ -6153,7 +6152,10 @@ async function sendMessage(){
    history=history.slice(-240);
    try{
     const fallbackSaved=Core.persist();
-    if(fallbackSaved)localStorage.removeItem(PENDING_TURN_KEY);
+    if(fallbackSaved){
+     localStorage.removeItem(PENDING_TURN_KEY);
+     assistantCommitted=true;
+    }
    }catch(storageError){console.error("History save error",storageError)}
   }else{
    try{
@@ -6161,6 +6163,10 @@ async function sendMessage(){
     if(committedRecoverySaved)localStorage.removeItem(PENDING_TURN_KEY);
     else console.warn("Committed conversation could not be confirmed in storage; recovery marker retained");
    }catch(storageError){console.error("Committed conversation recovery save failed",storageError)}
+  }
+
+  if(window.NEMU_NATIVE_VOICE_HANDOFF===true){
+   window.NEMU_NATIVE_VOICE_HANDOFF_ERROR=assistantCommitted?null:nativeHandoffFailure;
   }
 
  }finally{
