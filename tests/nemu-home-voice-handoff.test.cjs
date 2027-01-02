@@ -69,19 +69,24 @@ const checks = [
     /self\.lastPartialTranscript == normalized/.test(recording) &&
     /self\.hasReceivedFinalTranscript/.test(recording) &&
     !recording.includes("lastPartialPublishedAt")],
-  ["Home Screen recording uses an explicitly mixable audio session and does not reactivate it in the background",
+  ["Home Screen recording keeps one mixable measurement-mode audio session active throughout background capture",
     /let voiceSessionOptions: AVAudioSession\.CategoryOptions = \[[\s\S]{0,100}\.defaultToSpeaker, \.mixWithOthers[\s\S]{0,30}\]/.test(recording) &&
-    /mode: \.default,[\s\S]{0,100}options: voiceSessionOptions/.test(recording) &&
     /mode: \.measurement,[\s\S]{0,100}options: voiceSessionOptions/.test(recording) &&
     (() => {
-      const switchStart = recording.indexOf('startupStage = "マイク入力用の音声セッション設定"');
-      const permission = recording.indexOf("AVAudioApplication.requestRecordPermission()", switchStart);
-      const switchPath = recording.slice(switchStart, permission);
-      return switchStart >= 0 && permission > switchStart &&
-        switchPath.includes("session.setCategory(") &&
-        !switchPath.includes("setActive(true)") &&
-        !switchPath.includes(".duckOthers");
+      const start = recording.indexOf("func start(isContinuation: Bool = false)");
+      const prompt = recording.indexOf("await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()", start);
+      const permission = recording.indexOf("AVAudioApplication.requestRecordPermission()", prompt);
+      const startup = recording.slice(start, permission);
+      const afterPrompt = recording.slice(prompt, permission);
+      return start >= 0 && prompt > start && permission > prompt &&
+        startup.includes("session.setCategory(") &&
+        startup.split("session.setActive(true)").length === 2 &&
+        startup.indexOf("mode: .measurement") < prompt &&
+        !afterPrompt.includes("session.setCategory(") &&
+        !afterPrompt.includes("session.setActive(true)") &&
+        !startup.includes(".duckOthers");
     })()],
+
   ["background voice startup failures identify their exact setup stage and native OSStatus",
     /var startupStage = "開始前確認"/.test(recording) &&
     recording.includes("開始段階[\\(startupStage)]") &&
@@ -506,12 +511,13 @@ checks.push(
     widget.includes('Color.white.opacity(0.13)') &&
     widget.includes('.foregroundStyle(.white.opacity(0.92))') &&
     widget.includes('.activityBackgroundTint(Color(red: 0.05, green: 0.10, blue: 0.20))')],
-  ["voice greeting activates an audible speaker route before speech and keeps it for microphone capture",
+  ["voice greeting and microphone capture share one preactivated speaker-routed measurement session",
     recording.includes('.defaultToSpeaker, .mixWithOthers') && recording.includes('options: voiceSessionOptions') &&
+    recording.indexOf('mode: .measurement') < recording.indexOf('await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()') &&
     recording.indexOf('try session.setActive(true)') < recording.indexOf('await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()') &&
-    recording.indexOf('await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()') < recording.indexOf('mode: .measurement') &&
-    recording.indexOf('mode: .measurement') < recording.indexOf('requestRecordPermission') &&
+    recording.indexOf('await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()') < recording.indexOf('requestRecordPermission') &&
     recording.includes('installAudioSessionObservers(session: session)') &&
+    (recording.match(/session\.setActive\(true\)/g) || []).length === 1 &&
     !recording.includes('try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker])')],
   ["Home Screen voice button speaks the exact opening prompt after reserving startup and before microphone permission/capture",
     speech.includes('speakInitialPrompt() async') &&
