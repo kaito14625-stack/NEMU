@@ -21,6 +21,13 @@ const project = read("native-companion/project.yml");
 const detector = read("native-companion/NEMUVoiceActivityDetector.swift");
 
 const checks = [
+  ["Web NEMU processing stages are streamed to the native Home Screen widget",
+    /Object\.defineProperty\(window,"NEMU_NATIVE_VOICE_STAGE"/.test(web) &&
+    /messageHandlers\?\.nemuVoiceStatus\?\.postMessage/.test(web) &&
+    /controller\.add\(messageHandler, name: "nemuVoiceStatus"\)/.test(headless) &&
+    /contentController\.add\(memoryHandler, name: "nemuVoiceStatus"\)/.test(host) &&
+    /message\.name == "nemuVoiceStatus"/.test(host) &&
+    /publishConversationPhase\(/.test(host)],
   ["short Home Screen weather questions route to the dedicated weather handler instead of generic research",
     /isLifeCommandRequest\(text\)\?\{research:false,reason:"life_command"/.test(web) &&
     /const lifeReply=\(decision\.research\|\|diagnosticReply/.test(web) &&
