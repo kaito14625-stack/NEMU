@@ -212,9 +212,7 @@ final class NEMUAppleFoundationModelsVoiceAIService: NEMUVoiceAIService {
         // Create a fresh session for each turn. The bounded local memory snapshot
         // already carries recent context; retaining a second growing transcript in
         // LanguageModelSession would duplicate history and exhaust the context window.
-        let session = LanguageModelSession(
-            instructions: NEMUVoiceIntentRouter.instructions(for: JapaneseTranscript)
-        )
+        let session = LanguageModelSession(instructions: NEMUVoiceIntentRouter.instructions(for: JapaneseTranscript))
 
         let memoryContext = NEMUVoiceMemoryStore.shared.promptContext()
         let prompt = memoryContext.map { $0 + "\n\n【今回の発言】\n" + JapaneseTranscript } ?? JapaneseTranscript
