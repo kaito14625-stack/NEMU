@@ -102,7 +102,10 @@ const checks = [
     /diagnostics\(\)/.test(web) &&
     /webGPUAvailable:!!navigator\.gpu/.test(web) &&
     /modelID:MODEL_ID/.test(web) &&
-    /webLLMRuntimeVersion:WEBLLM_RUNTIME_VERSION/.test(web)],
+    /activeModelID:activeModelId/.test(web) &&
+    /activeModelId===MODEL_ID/.test(web) &&
+    /modelError:String/.test(web) &&
+    /webLLM_RUNTIME_VERSION/.test(web)],
   ["native Web NEMU host recovers after WebContent process termination or page load failure",
     /webViewWebContentProcessDidTerminate\(_ webView: WKWebView\)/.test(host) &&
     /if !hasStartedInitialLoad \|\| loadError != nil/.test(host) &&
@@ -220,7 +223,7 @@ async function runSharedWebBrainBridgeBehaviorChecks() {
   assert.deepEqual(JSON.parse(JSON.stringify(api.diagnostics())), {
     version: 1, answerEngine: "web-nemu-shared", webGPUAvailable: true,
     webLLMRuntimeVersion: "0.2.89", modelID: "Qwen3-1.7B-q4f16_1-MLC",
-    modelReady: false, modelLoading: false
+    activeModelID: "", modelReady: false, modelLoading: false, modelError: ""
   });
   context.navigator.gpu = undefined;
   assert.equal(api.diagnostics().webGPUAvailable, false, "WKWebView without WebGPU is detected before voice handoff");
