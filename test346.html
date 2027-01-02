@@ -6160,6 +6160,48 @@ async function sendMessage(){
 window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
  version: 1,
  answerEngine: "web-nemu-shared",
+ syncNativeContext(snapshot) {
+  if(!snapshot||snapshot.schemaVersion!==1||!snapshot.profile)return {mergedTurns:0};
+  const mergeList=(target,incoming,limit)=>{
+   const base=Array.isArray(target)?target.slice():[];
+   for(const raw of Array.isArray(incoming)?incoming:[]){
+    const value=String(raw||"").trim();
+    if(value&&!base.some(item=>String(item||"").trim().normalize("NFKC")===value.normalize("NFKC")))base.push(value);
+   }
+   return base.slice(-limit);
+  };
+  memory=memory&&typeof memory==="object"?memory:{};
+  const profile=snapshot.profile;
+  if(!String(memory.name||"").trim()&&profile.name)memory.name=String(profile.name).slice(0,40);
+  if(!String(memory.nameReading||"").trim()&&profile.nameReading)memory.nameReading=String(profile.nameReading).slice(0,40);
+  for(const key of ["likes","hobbies","facts","goals"])memory[key]=mergeList(memory[key],profile[key],key==="goals"?30:50);
+  persona=persona&&typeof persona==="object"?persona:{};
+  for(const key of ["likes","hobbies"])persona[key]=mergeList(persona[key],snapshot.persona?.[key],30);
+
+  const nativeTurns=Array.isArray(snapshot.nativeRecentTurns)?snapshot.nativeRecentTurns:[];
+  const normalized=nativeTurns.map(turn=>({
+   role:turn?.role==="user"?"user":"bot",
+   text:String(turn?.text||"").trim().slice(0,320)
+  })).filter(turn=>turn.text);
+  const same=(a,b)=>a?.role===b?.role&&String(a?.text||"").trim()===String(b?.text||"").trim();
+  let overlap=Math.min(history.length,normalized.length);
+  while(overlap>0){
+   const tail=history.slice(-overlap);
+   if(tail.every((turn,index)=>same(turn,normalized[index])))break;
+   overlap--;
+  }
+  const additions=normalized.slice(overlap);
+  for(let index=0;index<additions.length;index++){
+   const turn=additions[index];
+   const priorUser=turn.role==="bot"
+    ?[...normalized.slice(0,overlap+index)].reverse().find(item=>item.role==="user")?.text||""
+    :"";
+   history.push({role:turn.role,text:turn.text,date:date(),...(turn.role==="bot"&&priorUser?{prompt:priorUser}:{})});
+  }
+  history=history.slice(-240);
+  Core.persist();
+  return {mergedTurns:additions.length};
+ },
  async submitTranscript(rawTranscript) {
   const transcript=String(rawTranscript||"").trim();
   if(!transcript||transcript.length>2000)throw new Error("音声入力は1〜2000文字で指定してください。");
