@@ -5869,9 +5869,11 @@ async function sendMessage(){
 
  try{
   safeWrite(PENDING_TURN_KEY,{text,startedAt:date(),id:uid(),state:"processing"});
-  /* Safariに描画機会を渡してから重い同期処理・検索へ進む。 */
+  /* 通常画面では描画機会を渡す。ホーム画面の非表示WebPageではrequestAnimationFrameが
+     発火しない場合があるため、ネイティブ音声引き渡し時はタイマーで処理を継続する。 */
   await new Promise(resolve=>{
-   if(typeof requestAnimationFrame==="function")requestAnimationFrame(()=>resolve());
+   if(window.NEMU_NATIVE_VOICE_HANDOFF===true)setTimeout(resolve,0);
+   else if(typeof requestAnimationFrame==="function")requestAnimationFrame(()=>resolve());
    else setTimeout(resolve,16);
   });
   casualConversation=isCasualConversation(text,[]);
