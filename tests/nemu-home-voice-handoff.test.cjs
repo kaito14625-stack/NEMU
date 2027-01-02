@@ -25,7 +25,7 @@ const checks = [
     /isLifeCommandRequest\(text\)\?\{research:false,reason:"life_command"/.test(web) &&
     /const lifeReply=\(decision\.research\|\|diagnosticReply/.test(web) &&
     /await handleLifeCommand\(text\)/.test(web) &&
-    /isWeatherRequest\("天気は"\)/.test(web)],
+    /assert\(isLifeCommandRequest\("天気は"\)\)/.test(web)],
 
   ["headless voice weather without a saved region asks for a city instead of relying on a Safari location prompt",
     /!place&&!wantsCurrent&&window\.NEMU_NATIVE_VOICE_HANDOFF===true/.test(web) &&
