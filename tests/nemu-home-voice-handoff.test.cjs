@@ -231,6 +231,10 @@ checks.push(
     /Model-backed turns perform their own WebGPU\/adapter checks in LLM\.load\(\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     !/requestAdapter/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     !/!diagnostics\.webGPUAvailable/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
+  ["Live Activity exposes headless page startup, transcript handoff, and ready-for-generation stages",
+    /message: "Web版NEMUを起動しています…"/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /message: "Web版NEMUへ質問を引き渡しています…"/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /message: "Web版NEMUの共通回答エンジンを確認しました。回答を生成しています…"/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
   ["native handoff suppresses duplicate browser speech playback",
     /if\(window\.NEMU_NATIVE_VOICE_HANDOFF===true\)return false/.test(web)],
   ["native handoff preserves unsent user drafts and rejects invalid input",
