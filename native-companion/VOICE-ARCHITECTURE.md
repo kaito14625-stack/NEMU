@@ -171,3 +171,20 @@ Important remaining integration boundary:
 - This browser bridge is implemented and statically regression-tested, but the native App Intent does not yet invoke it.
 - The current WKWebView is owned by the foreground SwiftUI app. An App Intent that runs without presenting that app UI cannot assume that this WKWebView exists, is loaded, or can run WebGPU.
 - Therefore the browser bridge alone is not proof of the requested Home Screen round trip. A reliable background-capable execution route for the same Web NEMU orchestration remains required; do not silently fall back to Apple Foundation Models, Groq, or another model.
+
+
+## Native app-process WebView execution attempt — 2027-01-02
+
+The native app now exposes one shared `NEMUCompanionHost.shared` instance to both the SwiftUI app and the `LiveActivityIntent` voice pipeline. The app-process AI service calls `generateSharedWebBrainReply`, which:
+- creates or reuses the same TEST WKWebView host used by the foreground UI;
+- loads the exact TEST page if the host has not yet loaded;
+- waits up to 180 seconds for the page to finish loading;
+- invokes `window.NEMU_SHARED_WEB_BRAIN.submitTranscript` through `WKWebView.callAsyncJavaScript`;
+- validates `answerEngine == "web-nemu-shared"`, a non-empty bounded reply, and a stable conversation ID before returning the text for native Japanese speech synthesis;
+- serializes generation requests and rejects concurrent calls.
+
+The iOS app target selects `NEMUSharedWebBrainVoiceAIService`; the widget-extension compilation uses a compile-time guard and cannot instantiate the app-only WKWebView service. Apple Foundation Models is not selected as a fallback.
+
+This is a concrete integration attempt, not a verified feature. The service may create a headless WKWebView when a LiveActivityIntent starts the app process without presenting app UI. Whether that hidden WKWebView can reliably load the TEST page, initialize WebLLM/WebGPU, retain model/cache state, and complete inference during the audio-recording Live Activity is not established by static CI. It must be tested on the actual iPhone 16e / iOS 26.2. If iOS suspends the WebContent process or disables WebGPU in this execution state, this path will fail explicitly; do not report it as a working widget-only voice round trip.
+
+The existing app-visible WKWebView and the headless App Intent WKWebView are intended to share the same host singleton within the app process. A process restart may reconstruct the page from persistent WebKit storage; continuity of conversation history and downloaded model cache must be verified rather than assumed.
