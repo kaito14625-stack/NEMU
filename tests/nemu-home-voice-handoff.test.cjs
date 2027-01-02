@@ -140,10 +140,9 @@ const checks = [
 
   ["a post-reply microphone restart failure is not announced as a speech-recognition failure",
     recording.includes("recordMicrophoneRestartFailure(") &&
-    recording.includes("announceMicrophoneRestartFailure()") &&
+    !recording.includes("announceMicrophoneRestartFailure()") &&
+    recording.includes("Do not append a second spoken error") &&
     speech.includes("func recordMicrophoneRestartFailure(_ message: String)") &&
-    speech.includes("func announceMicrophoneRestartFailure() async") &&
-    speech.includes("回答は完了しました。ただ、次の聞き取りを開始できなかったため") &&
     !recording.includes('recordRecognitionFailure(\n                                "次の聞き取りを開始できませんでした')],
   ["background voice error speech uses an explicitly mixable playback route",
     /setCategory\(\.playback, mode: \.spokenAudio, options: \[\.mixWithOthers, \.duckOthers\]\)/.test(speech)],
@@ -328,7 +327,15 @@ const checks = [
     /generationTask\?\.cancel\(\)/.test(speech) &&
     /stopSpeaking\(\)/.test(speech)],
   ["Home Screen widget identifies the January 3 voice-capture TEST build",
-    /TEST BUILD • 2027\.01\.03 • VOICE-06/.test(widget)],
+    /NEMU TEST • VOICE-07/.test(widget)],
+  ["Home Screen widget uses distinct readable state labels and expressive mascot poses",
+    widget.includes("💭 考え中…") &&
+    widget.includes("🌙 そばで待機中") &&
+    widget.includes("🎧 お話を聞いているよ") &&
+    widget.includes("Color.yellow") &&
+    widget.includes("case \"thinking\": return 4") &&
+    widget.includes("case \"speaking\": return 1.10") &&
+    widget.includes(".background(.white.opacity(0.10), in: Capsule())")],
   ["speaking widget snapshot renders an open-mouth pose",
     /if entry\.state == "speaking"[\s\S]{0,500}Ellipse\(\)/.test(widget) &&
     /NEMUが話している口元/.test(widget)],
