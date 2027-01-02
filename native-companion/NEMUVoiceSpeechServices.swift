@@ -275,7 +275,17 @@ final class NEMUVoiceConversationPipeline: NSObject {
         let spoken = detail.isEmpty
             ? "申し訳ありません。エラーが発生しました。もう一度お試しください。"
             : "申し訳ありません。エラーが発生しました。" + detail + "。もう一度お試しください。"
+        // Recognition teardown may have deactivated the capture session. Reactivate
+        // a playback-only route so the spoken error is not cut off by microphone cleanup.
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+        try? session.setActive(true)
         await speakTextAndWait(spoken)
+        try? session.setActive(false, options: [.notifyOthersOnDeactivation])
+    }
+
+    func announceLastError() async {
+        await announceError(lastError ?? "音声会話でエラーが発生しました。")
     }
 
     func beginTranscription() {
@@ -413,7 +423,6 @@ final class NEMUVoiceConversationPipeline: NSObject {
         turnState.fail()
         Task { @MainActor in
             await NEMUVoiceCaptureService.shared.publishConversationPhase("error")
-            await announceError(lastError ?? "音声認識に失敗しました。")
         }
     }
 
