@@ -371,9 +371,10 @@ checks.push(
     speech.includes("Prefer on-device Japanese recognition whenever this device supports it.") && speech.includes("Network recognition is permitted only as Apple") &&
     !speech.includes("guard recognizer.supportsOnDeviceRecognition else") &&
     !speech.includes("onDeviceRecognitionUnavailable")],
-  ["Home Screen voice button speaks the exact opening prompt before microphone capture",
+  ["Home Screen voice button speaks the exact opening prompt after reserving startup and before microphone permission/capture",
     /speakInitialPrompt\\(\\) async[\\s\\S]{0,160}ご用件はなんでしょうか/.test(speech) &&
-    /await NEMUVoiceConversationPipeline\\.shared\\.speakInitialPrompt\\(\\)[\\s\\S]{0,120}NEMUVoiceCaptureService\\.shared\\.start\\(\\)/.test(recording)],
+    /startupToken = expectedStartupToken[\\s\\S]{0,700}await NEMUVoiceConversationPipeline\\.shared\\.speakInitialPrompt\\(\\)[\\s\\S]{0,220}requestRecordPermission/.test(recording) &&
+    !/func perform\\(\\) async throws[\\s\\S]{0,180}speakInitialPrompt/.test(recording)],
   ["recognition and AI failures are announced through Japanese speech, not only displayed",
     /func announceError\\(_ message: String\\) async/.test(speech) &&
     /await announceError\\(lastError \\?\\?/.test(speech) &&
