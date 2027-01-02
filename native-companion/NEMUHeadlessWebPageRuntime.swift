@@ -74,26 +74,37 @@ final class NEMUHeadlessWebPageRuntime {
         )
         for try await _ in page.load(request) { }
 
-        let ready = try await page.callJavaScript(
-            """
-            const api = window.NEMU_SHARED_WEB_BRAIN;
-            return !!api && api.version === 1 &&
-                api.answerEngine === "web-nemu-shared" &&
-                typeof api.submitTranscript === "function" &&
-                typeof api.syncNativeContext === "function" &&
-                typeof api.diagnostics === "function";
-            """,
-            in: nil,
-            contentWorld: .page
-        )
-        guard ready as? Bool == true else {
-            throw NEMUHeadlessWebPageError.bridgeNotReady
-        }
+        try await waitForBridgeReady()
         isLoaded = true
         await NEMUVoiceCaptureService.shared.publishConversationPhase(
             "thinking",
             message: "Web版NEMUの共通回答エンジンを確認しました。回答を生成しています…"
         )
+    }
+
+    /// WebPage navigation can finish before the page's deferred application
+    /// scripts publish the shared-brain bridge. Wait briefly for that exact
+    /// API instead of failing the first voice turn on a transient race.
+    private func waitForBridgeReady() async throws {
+        for _ in 0..<60 {
+            let ready = try await page.callJavaScript(
+                """
+                const api = window.NEMU_SHARED_WEB_BRAIN;
+                return !!api && api.version === 1 &&
+                    api.answerEngine === "web-nemu-shared" &&
+                    typeof api.submitTranscript === "function" &&
+                    typeof api.syncNativeContext === "function" &&
+                    typeof api.diagnostics === "function";
+                """,
+                in: nil,
+                contentWorld: .page
+            )
+            if ready as? Bool == true {
+                return
+            }
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        throw NEMUHeadlessWebPageError.bridgeNotReady
     }
 }
 
@@ -103,7 +114,7 @@ private enum NEMUHeadlessWebPageError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .bridgeNotReady:
-            return "ホーム画面用のWebPageでWeb版NEMU共通エンジンを確認できませんでした。"
+            return "ホーム画面用のWebPageでWeb版NEMU共通エンジンを15秒以内に確認できませんでした。"
         }
     }
 }
