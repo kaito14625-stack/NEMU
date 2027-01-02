@@ -7872,8 +7872,13 @@ async function handleLifeCommand(message){
   try{
    let result;
    if(!place)place=safeRead(WEATHER_LOCATION_KEY,"");
+   /* ホーム画面の音声経路は非表示WebPageで動くため、Safariの位置情報許可ダイアログを出せない。
+      地域設定がない通常の「天気は？」では、現在地取得を推測実行せず、音声で地域を確認する。 */
+   if(!place&&!wantsCurrent&&window.NEMU_NATIVE_VOICE_HANDOFF===true){
+    return "天気を調べる地域がまだ設定されていないよ。市区町村や都道府県を教えてね。例えば「滋賀県長浜市の今日の天気は？」と言ってくれたら、その地域を次回からの標準地域として保存するね。";
+   }
    if(wantsCurrent||!place){
-    /* 地名も保存地域もない「今日の天気は？」は、まず端末の現在地で解決する。 */
+    /* 「現在地の天気」と明示された場合、またはWeb版の現在地設定では端末位置を取得する。 */
     result=await fetchWeatherAtCurrentLocation();
     if(!result)throw Error($("weatherStatus")?.textContent||"現在地を取得できませんでした。地名を指定してもう一度聞いてね。");
    }else{
@@ -9471,6 +9476,12 @@ function runTests(){
  test("天気予報を会話から取得する",()=>{
   assert(typeof handleLifeCommand==="function");
   assert(handleLifeCommand.toString().includes("fetchWeatherForPlace(place,text)"));
+ });
+ test("ホーム画面音声の短い天気依頼を地域情報コマンドへ振り分ける",()=>{
+  assert(isLifeCommandRequest("天気は"));
+  assert(isLifeCommandRequest("今日の天気は？"));
+  assert(sendMessage.toString().includes("isLifeCommandRequest(text)?{research:false,reason:\"life_command\""));
+  assert(handleLifeCommand.toString().includes("window.NEMU_NATIVE_VOICE_HANDOFF===true"));
  });
  test("会話からアラームを登録・一覧・削除",()=>{
   const source=handleLifeCommand.toString();
