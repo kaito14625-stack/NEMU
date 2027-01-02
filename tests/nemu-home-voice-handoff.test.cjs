@@ -193,6 +193,11 @@ checks.push(
     /!adapter/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /WebGPUアダプターを取得できません/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
     /別の回答エンジンには切り替えません/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
+  ["headless WebPage checks for an actual GPU adapter instead of trusting navigator.gpu alone",
+    /const gpu = navigator\.gpu/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /typeof gpu\.requestAdapter === "function"/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /await gpu\.requestAdapter\(\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift")) &&
+    /if \(!diagnostics\.webGPUAvailable \|\| !adapter\)/.test(read("native-companion/NEMUHeadlessWebPageRuntime.swift"))],
   ["native handoff suppresses duplicate browser speech playback",
     /if\(window\.NEMU_NATIVE_VOICE_HANDOFF===true\)return false/.test(web)],
   ["native handoff preserves unsent user drafts and rejects invalid input",
