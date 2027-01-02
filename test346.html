@@ -7875,13 +7875,19 @@ async function handleLifeCommand(message){
   try{
    let result;
    if(!place)place=safeRead(WEATHER_LOCATION_KEY,"");
-   /* ホーム画面の音声経路は非表示WebPageで動くため、位置情報許可画面やSafariの保存設定に依存しない。
-      地域が不明、または音声で現在地を明示された場合は、市区町村を音声で確認する。 */
-   if(nativeVoice&&(!place||explicitlyRequestsCurrent&&!explicitPlaceCandidates.length)){
-    return "天気を調べる地域を教えてね。ホーム画面の音声からは現在地を自動確認できないため、市区町村や都道府県を話してね。例えば「大阪府堺市の今日の天気は？」と言ってくれたら、その地域を次回からの標準地域として保存するね。";
+   /* ホーム画面の非表示WebPageでは位置情報許可UIを表示できない。
+      Web版でも地域未設定時に位置情報ダイアログ待ちで長時間停止しないよう、
+      「現在地」と明示されていない場合は先に地域名を確認する。 */
+   if(!place&&!wantsCurrent){
+    return nativeVoice
+     ?"天気を調べる地域を教えてね。ホーム画面の音声からは現在地を自動確認できないため、市区町村や都道府県を話してね。例えば「大阪府堺市の今日の天気は？」と言ってくれたら、その地域を次回からの標準地域として保存するね。"
+     :"天気を調べる地域を教えてね。例えば「大阪府堺市の今日の天気は？」のように市区町村や都道府県を指定してくれたら、次回からの標準地域として保存するね。";
    }
-   if(wantsCurrent||!place){
-    /* 「現在地の天気」と明示された場合、またはWeb版の現在地設定では端末位置を取得する。 */
+   if(nativeVoice&&explicitlyRequestsCurrent&&!explicitPlaceCandidates.length){
+    return "ホーム画面の音声からは現在地を自動確認できないため、市区町村や都道府県を話してね。";
+   }
+   if(wantsCurrent){
+    /* 位置情報を使うのは「現在地」と明示された場合、またはWeb版で保存済みの設定がある場合だけ。 */
     result=await fetchWeatherAtCurrentLocation();
     if(!result)throw Error($("weatherStatus")?.textContent||"現在地を取得できませんでした。地名を指定してもう一度聞いてね。");
    }else{
