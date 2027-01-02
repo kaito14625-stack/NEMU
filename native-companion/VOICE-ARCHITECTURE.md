@@ -123,3 +123,19 @@ The current Groq Worker does not meet these requirements. Do not point native vo
 
 Do not mark H1–H5 complete from static checks or an unsigned build. Do not increase the overall completion percentage until the corresponding gate is independently verified. TEST only; production remains untouched.
 
+### H1 investigation result — where the current Web brain actually runs (2027-01-02)
+
+The TEST page inspection confirms that the main chat engine is currently browser-resident:
+- `test346.html` loads and owns the Qwen3 1.7B WebLLM engine in the page runtime.
+- `sendMessage()` constructs its system prompt from browser-side conversation history, intent analysis, evidence/research context, specialist skills, learning state, and other page modules, then calls the in-page WebLLM engine.
+- The browser's optional Groq Worker helper is not called by normal `sendMessage()`; its own tests explicitly protect the local-first behavior. The Worker currently accepts only one message string and uses a generic prompt.
+- Therefore there is currently **no server-side endpoint that can be called by the background Live Activity/App Intent to execute the same Web NEMU answer-generation pipeline**. A native HTTP client alone cannot solve this missing server capability.
+
+This means H1 is not a matter of wiring a URL. It requires a deliberate engine-boundary change. The technically honest options are:
+
+1. **Shared hosted brain (closest to the requested architecture):** extract the answer-generation orchestration into a server-accessible service, make the Web NEMU chat call that same service, and make native voice call it with the same session ID. This changes the Web NEMU inference path and requires a server-capable model/provider, authenticated requests, operating-cost limits, and explicit approval for transcript data leaving the iPhone. The existing Groq Worker is not yet this service.
+2. **Foreground WebView handoff (no new hosted AI):** pass transcripts between native and the already-loaded Web NEMU WebView while the app is foregrounded. This can reuse the actual browser engine, but cannot be represented as reliable widget-only/background execution; iOS may suspend or destroy the WebView and its JavaScript runtime.
+3. **Native local model:** keeps the current background voice loop but is a different answer generator and therefore does not meet the user's specified architecture.
+
+Do not quietly select option 2 or 3 and describe it as option 1. Continue preparing the shared-service interface and test contracts, but do not send transcripts to a new external provider or change Web NEMU's normal model routing without explicit approval. Keep production untouched.
+
