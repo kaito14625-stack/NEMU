@@ -173,7 +173,7 @@ const checks = [
 checks.push(
   ["headless voice bridge delegates model startup to the existing sendMessage routing",
     /async submitTranscript\(rawTranscript\)/.test(web) &&
-    /sendMessage\(\),[\s\S]{0,500}120000/.test(web) &&
+    /sendTask,[\\s\\S]{0,500}120000/.test(web) &&
     !/const loaded=await LLM\.load\(\)/.test(web) &&
     /if\(!reply&&!llmReady\)[\s\S]{0,500}await LLM\.load\(\)/.test(web)],
   ["simple Home Screen greetings use Web NEMU's existing deterministic helper before 1.7B initialization",
@@ -194,7 +194,7 @@ checks.push(
   ["native voice bridge calls the existing Web NEMU sendMessage pipeline",
     /window\.NEMU_SHARED_WEB_BRAIN\s*=\s*Object\.freeze/.test(web) &&
     /async submitTranscript\(rawTranscript\)/.test(web) &&
-    /sendMessage\(\),[\s\S]{0,500}120000/.test(web) &&
+    /sendTask,[\\s\\S]{0,500}120000/.test(web) &&
     /window\.NEMU_NATIVE_VOICE_HANDOFF!==true&&text===lastSubmittedText&&now-lastSubmittedAt<1800/.test(web)],
   ["shared brain bridge returns the existing committed Web NEMU answer and engine identity",
     /answerEngine:\s*"web-nemu-shared"/.test(web) &&
