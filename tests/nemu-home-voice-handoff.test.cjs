@@ -21,6 +21,17 @@ const project = read("native-companion/project.yml");
 const detector = read("native-companion/NEMUVoiceActivityDetector.swift");
 
 const checks = [
+  ["short Home Screen weather questions route to the dedicated weather handler instead of generic research",
+    /isLifeCommandRequest\(text\)\?\{research:false,reason:"life_command"/.test(web) &&
+    /const lifeReply=\(decision\.research\|\|diagnosticReply/.test(web) &&
+    /await handleLifeCommand\(text\)/.test(web) &&
+    /isWeatherRequest\("天気は"\)/.test(web)],
+
+  ["headless voice weather without a saved region asks for a city instead of relying on a Safari location prompt",
+    /!place&&!wantsCurrent&&window\.NEMU_NATIVE_VOICE_HANDOFF===true/.test(web) &&
+    /天気を調べる地域がまだ設定されていないよ/.test(web) &&
+    /標準地域として保存するね/.test(web)],
+
   ["headless Web NEMU returns the answer and memory-sync diagnostics for native speech preparation",
     headless.includes("let result = try await page.callJavaScript(") &&
     /const memorySync = contextForRestore && contextForRestore !== null/.test(headless) &&
