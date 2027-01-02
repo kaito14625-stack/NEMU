@@ -6178,29 +6178,35 @@ window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
   persona=persona&&typeof persona==="object"?persona:{};
   for(const key of ["likes","hobbies"])persona[key]=mergeList(persona[key],snapshot.persona?.[key],30);
 
-  const nativeTurns=Array.isArray(snapshot.nativeRecentTurns)?snapshot.nativeRecentTurns:[];
-  const normalized=nativeTurns.map(turn=>({
-   role:turn?.role==="user"?"user":"bot",
-   text:String(turn?.text||"").trim().slice(0,320)
-  })).filter(turn=>turn.text);
-  const same=(a,b)=>a?.role===b?.role&&String(a?.text||"").trim()===String(b?.text||"").trim();
-  let overlap=Math.min(history.length,normalized.length);
-  while(overlap>0){
-   const tail=history.slice(-overlap);
-   if(tail.every((turn,index)=>same(turn,normalized[index])))break;
-   overlap--;
-  }
-  const additions=normalized.slice(overlap);
-  for(let index=0;index<additions.length;index++){
-   const turn=additions[index];
-   const priorUser=turn.role==="bot"
-    ?[...normalized.slice(0,overlap+index)].reverse().find(item=>item.role==="user")?.text||""
-    :"";
-   history.push({role:turn.role,text:turn.text,date:date(),...(turn.role==="bot"&&priorUser?{prompt:priorUser}:{})});
-  }
+  const mergeTurns=(source)=>{
+   const normalized=(Array.isArray(source)?source:[]).map(turn=>({
+    role:turn?.role==="user"?"user":"bot",
+    text:String(turn?.text||"").trim().slice(0,320)
+   })).filter(turn=>turn.text);
+   const same=(a,b)=>a?.role===b?.role&&String(a?.text||"").trim()===String(b?.text||"").trim();
+   let overlap=Math.min(history.length,normalized.length);
+   while(overlap>0){
+    const tail=history.slice(-overlap);
+    if(tail.every((turn,index)=>same(turn,normalized[index])))break;
+    overlap--;
+   }
+   const additions=normalized.slice(overlap);
+   for(let index=0;index<additions.length;index++){
+    const turn=additions[index];
+    const priorUser=turn.role==="bot"
+     ?[...normalized.slice(0,overlap+index)].reverse().find(item=>item.role==="user")?.text||""
+     :"";
+    history.push({role:turn.role,text:turn.text,date:date(),...(turn.role==="bot"&&priorUser?{prompt:priorUser}:{})});
+   }
+   return additions.length;
+  };
+  // Restore the recent Web conversation first when WKWebView storage is fresh,
+  // then append native-only turns. Overlap checks prevent duplicate history.
+  const mergedWebTurns=mergeTurns(snapshot.recentTurns);
+  const mergedNativeTurns=mergeTurns(snapshot.nativeRecentTurns);
   history=history.slice(-240);
   Core.persist();
-  return {mergedTurns:additions.length};
+  return {mergedTurns:mergedWebTurns+mergedNativeTurns,mergedWebTurns,mergedNativeTurns};
  },
  async submitTranscript(rawTranscript) {
   const transcript=String(rawTranscript||"").trim();
