@@ -241,7 +241,7 @@ assert.ok(html.includes("【施設実在確認の厳格ルール】"));
 assert.ok(html.includes("info.fetchBriefing({region"));
 assert.ok(html.includes("newsRegion"));
 assert.ok(html.includes("weatherCountryCode"));
-assert.ok(html.includes("timeout:30000"));
+assert.ok(html.includes("timeout:12000"), "current-location lookup must not block a conversation for 30 seconds");
 assert.ok(html.includes("weatherCurrentLocationButton"));
 assert.ok(html.includes('return lines.join("\\n")'), "weather reply should use compact line breaks");
 assert.ok(html.includes('locationLabel=result.requestedPlace==="現在地"?"現在地"'), "current location label should be concise");
