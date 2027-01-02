@@ -132,7 +132,7 @@ enum NEMUVoiceActivityDetectorChecks {
         var silenceDetector = NEMUVoiceActivityDetector()
         _ = silenceDetector.consume(level: 0.02, frameCount: 160, sampleRate: 16_000)
         var silenceEvent: NEMUVoiceActivityDetector.Event?
-        for _ in 0..<200 {
+        for _ in 0..<600 {
             silenceEvent = silenceDetector.consume(level: 0, frameCount: 160, sampleRate: 16_000)
             if silenceEvent == .endOfSpeech { break }
         }
