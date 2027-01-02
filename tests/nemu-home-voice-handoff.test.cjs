@@ -16,6 +16,7 @@ const web = read("test346.html");
 const host = read("native-companion/NEMUCompanionHost.swift");
 const headless = read("native-companion/NEMUHeadlessWebPageRuntime.swift");
 const app = read("native-companion/NEMUApp.swift");
+const rootView = read("native-companion/NEMUCompanionRootView.swift");
 const project = read("native-companion/project.yml");
 const detector = read("native-companion/NEMUVoiceActivityDetector.swift");
 
@@ -186,6 +187,11 @@ const checks = [
     speech.indexOf("appendNativeUserTurn(userText: normalized)") < speech.indexOf("generateReplyWithTimeout(to: normalized)") &&
     /func appendNativeUserTurn\(userText: String\)/.test(memory) &&
     /func appendNativeAssistantTurn\(reply: String\)/.test(memory)],
+  ["native voice history is resynchronized when the NEMU app returns to the foreground",
+    /@Environment\(\\.scenePhase\)/.test(rootView) &&
+    /\.onChange\(of: scenePhase\)/.test(rootView) &&
+    /phase == \.active/.test(rootView) &&
+    /await host\.syncNativeVoiceHistoryToVisibleWebView\(\)/.test(rootView)],
   ["completed native voice turns synchronize into the visible in-app Web NEMU history",
     /syncNativeVoiceHistoryToVisibleWebView\(\)/.test(speech) &&
     /func syncNativeVoiceHistoryToVisibleWebView\(\) async/.test(host) &&
