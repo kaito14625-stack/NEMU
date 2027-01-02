@@ -63,7 +63,7 @@ const checks = [
     /message:\s*"音声を認識中（確定待ち）…"/.test(recording) &&
     /entry\.state == "user" && entry\.message\.hasPrefix\("音声を認識中（確定待ち）"\)/.test(widget) &&
     !/message:\s*"途中認識（未確定）："/.test(recording)],
-  ["interim Japanese transcript uses debounce so later complete words are not suppressed by a throttle window",
+  ["interim Japanese hypotheses update VAD internally while only a generic status is debounced",
     /partialTranscriptPublishTask\?\.cancel\(\)/.test(recording) &&
     /Task\.sleep\(for: \.milliseconds\(350\)\)/.test(recording) &&
     /self\.lastPartialTranscript == normalized/.test(recording) &&
