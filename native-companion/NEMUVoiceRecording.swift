@@ -26,6 +26,9 @@ final class NEMUVoiceCaptureService {
     private var mediaServicesResetObserver: NSObjectProtocol?
     private var speechService: NEMUJapaneseSpeechRecognizer?
     private var lastPartialTranscript = ""
+    // Ignore queued partial-result callbacks once Speech has delivered a final transcript.
+    // Otherwise an out-of-order MainActor task can overwrite the visible thinking/speaking state.
+    private var hasReceivedFinalTranscript = false
     private var lastPartialPublishedAt = Date.distantPast
     private var voiceActivityDetector = NEMUVoiceActivityDetector()
     private var isStopping = false
@@ -113,6 +116,7 @@ final class NEMUVoiceCaptureService {
             isStopping = false
             speechService = speech
             lastPartialTranscript = ""
+            hasReceivedFinalTranscript = false
             lastPartialPublishedAt = .distantPast
             let speechRequest = try speech.start(
                 onPartialTranscript: { [weak self] transcript in
@@ -279,6 +283,7 @@ final class NEMUVoiceCaptureService {
     private func receivePartialTranscriptIfCurrent(_ transcript: String, generation: UUID) async {
         let normalized = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard sessionGeneration == generation, shouldAutoContinue,
+              !hasReceivedFinalTranscript,
               !normalized.isEmpty, normalized != lastPartialTranscript else { return }
         // Track every newly recognized phrase for VAD, even when the visible
         // Live Activity text is throttled to avoid excessive UI updates.
@@ -296,6 +301,9 @@ final class NEMUVoiceCaptureService {
     /// Consume one microphone frame through the pure elapsed-time VAD.
     private func receiveTranscriptIfCurrent(_ transcript: String, generation: UUID) async {
         guard sessionGeneration == generation, shouldAutoContinue else { return }
+        // Final recognition closes the partial-result window before awaiting the AI.
+        // Speech callbacks may have already queued partial updates on MainActor.
+        hasReceivedFinalTranscript = true
         await NEMUVoiceConversationPipeline.shared.receive(transcript: transcript)
     }
 
