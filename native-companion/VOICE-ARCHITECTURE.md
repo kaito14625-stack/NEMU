@@ -1,7 +1,32 @@
 # NEMU Widget-First Voice Architecture (TEST)
 
-Date: 2026-12-27
-Status: architecture pivot; implementation and device verification pending.
+Date: 2027-01-02
+Status: implementation updated; physical-device end-to-end verification pending.
+
+> **Current source-of-truth correction (2027-01-02):** Read this section as authoritative. The historical sections below describe earlier implementation milestones and must not be used to infer the current runtime.
+>
+> ## Current implementation path
+>
+> Home Screen Widget → `NEMUStartVoiceRecordingIntent` (`AudioRecordingIntent + LiveActivityIntent`) → app-process `NEMUVoiceCaptureService` → Apple on-device Japanese Speech recognition (`requiresOnDeviceRecognition = true`) → `NEMUVoiceConversationPipeline` → `NEMUSharedWebBrainVoiceAIService` → iOS 26+ `NEMUHeadlessWebPageRuntime` (`WebPage`) → TEST `test346.html` `NEMU_SHARED_WEB_BRAIN.submitTranscript()` → the existing `sendMessage()` / `LLM.reply()` path and configured Qwen3 1.7B model where that route requires it → validated committed Web NEMU reply → native Japanese `AVSpeechSynthesizer` → automatic next listening turn.
+>
+> On iOS versions below 26, the host uses its app-process `WKWebView` bridge. The iOS 26+ route uses `WebPage` and does not present a WebView. Both paths explicitly validate `answerEngine == "web-nemu-shared"`; no Foundation Models, Groq, or separate fallback answer engine is accepted.
+>
+> ## What is verified and what is not
+>
+> - **CI verified:** TEST source validation passes; Xcode project generation passes; unsigned Release build for physical iPhone arm64 passes; app and embedded WidgetKit extension bundle verification passes; unsigned IPA packaging and artifact upload pass.
+> - **Source-level implementation:** native microphone capture, on-device Japanese transcription, Web NEMU bridge, native Japanese speech playback, and guarded turn continuation are present in TEST source.
+> - **Not device-verified:** the complete iPhone 16e / iOS 26.2 sequence from widget tap through transcript, Web NEMU response generation, spoken answer, and repeated turns. The user's observed Live Activity showing recognized text followed by "thinking" proves transcript recognition reached the native handoff display; it does not prove WebPage execution, Web NEMU generation, or speech playback.
+> - **Signing/install:** the CI artifact is unsigned. No signing credentials are stored in GitHub and no validated iOS 26.2 installation route is claimed.
+>
+> ## Browser storage boundary
+>
+> The native app's `WebPage` and foreground `WKWebView` use the app's WebKit data store. Safari is a separate browser process with separate page storage. The current native memory snapshot bridge hydrates the app-process Web NEMU page; it does **not** write a new voice turn into Safari's already-open page or its chat UI. Safari live synchronization needs a separately designed Safari Web Extension or an explicitly approved shared service. No paid or external backend is silently introduced.
+>
+> ## Current blocker
+>
+> The observed device state ("thinking" after a recognized transcript) narrows the next investigation to the app-process WebPage load/bridge/answer-generation boundary. The generated IPA's successful compile and package do not validate WebGPU availability or background execution behavior. Until the physical device reports a committed Web NEMU answer and native TTS playback, the overall project completion remains at 75%.
+>
+> ---
 
 ## Product requirement
 
