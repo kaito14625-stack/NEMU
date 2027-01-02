@@ -52,6 +52,9 @@ const checks = [
   ["partial Japanese recognition is published visibly while the microphone is listening",
     /publish\(phase:\s*"listening",\s*message:\s*"認識中："\s*\+\s*String\(normalized\.prefix\(120\)\)\)/.test(recording) &&
     /entry\.state == "user" && entry\.message\.hasPrefix\("認識中："\)/.test(widget)],
+  ["late partial recognition cannot overwrite the transcribing state after microphone capture stops",
+    /guard sessionGeneration == generation, shouldAutoContinue,[\\s\\S]{0,120}!isStopping, !hasReceivedFinalTranscript/.test(recording) &&
+    /isStopping = true;[\\s\\S]{0,500}speechService\\?\.finish\(\)/.test(recording)],
   ["recognition failures retain their concrete cause in the Home Screen retry state",
     /lastError = "音声認識に失敗しました: " \+ message/.test(speech) &&
     /message: pipeline\.lastError \?\? phaseMessage\(for: phase\)/.test(recording) &&
