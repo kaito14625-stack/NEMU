@@ -124,6 +124,14 @@ const checks = [
     recording.includes("options: voiceSessionOptions") &&
     recording.includes('startupStage = "iPhoneマイク入力の再試行"') &&
     recording.includes("try engine.start()")],
+
+  ["a post-reply microphone restart failure is not announced as a speech-recognition failure",
+    recording.includes("recordMicrophoneRestartFailure(") &&
+    recording.includes("announceMicrophoneRestartFailure()") &&
+    speech.includes("func recordMicrophoneRestartFailure(_ message: String)") &&
+    speech.includes("func announceMicrophoneRestartFailure() async") &&
+    speech.includes("回答は完了しました。ただ、次の聞き取りを開始できなかったため") &&
+    !recording.includes('recordRecognitionFailure(\n                                "次の聞き取りを開始できませんでした')],
   ["background voice error speech uses an explicitly mixable playback route",
     /setCategory\(\.playback, mode: \.spokenAudio, options: \[\.mixWithOthers, \.duckOthers\]\)/.test(speech)],
   ["Apple Speech failures retain a diagnostic domain and numeric error code without logging audio",
