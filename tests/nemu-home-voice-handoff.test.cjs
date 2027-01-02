@@ -102,8 +102,8 @@ const checks = [
   ["voice pipeline documentation identifies Web NEMU, not an on-device answer model",
     /shared Web NEMU engine is generating/.test(speech) &&
     !/on-device model is generating/.test(speech)],
-  ["Live Activity describes local speech recognition and the shared Web NEMU answer engine accurately",
-    /音声認識は端末内を優先し、非対応時はAppleの音声認識サービスを使用します。回答はWeb版NEMUが行います。/.test(widget)],
+  ["Live Activity describes local-first Apple speech recognition and the shared Web NEMU answer engine accurately",
+    /端末内認識を優先。非対応時のみAppleの音声認識を使用します。回答はWeb版NEMUが行います。/.test(widget)],
   ["Home Screen app-process voice service calls the actual shared Web NEMU WKWebView",
     /struct NEMUSharedWebBrainVoiceAIService:\s*NEMUVoiceAIService/.test(speech) &&
     /NEMUCompanionHost\.shared\.generateSharedWebBrainReply/.test(speech) &&
