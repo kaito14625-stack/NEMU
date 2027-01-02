@@ -6105,6 +6105,14 @@ async function sendMessage(){
 
  }catch(e){
   console.error("Conversation error at "+conversationStage,e);
+  /* Native voice bridge must distinguish a genuine answer from sendMessage()'s
+     user-facing fallback. Otherwise an internal Web NEMU failure looks successful. */
+  if(window.NEMU_NATIVE_VOICE_HANDOFF===true){
+   window.NEMU_NATIVE_VOICE_HANDOFF_ERROR={
+    stage:String(conversationStage||"不明").slice(0,80),
+    message:String(e&&e.message||e||"不明なエラー").slice(0,260)
+   };
+  }
 
   /* 送信に失敗した文章を復元。送信中に入力された新しい文章は保持する */
   try{restoreFailedDraft($("input"),text)}catch(draftError){console.error("Draft restore failed",draftError)}
@@ -6242,10 +6250,23 @@ window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
   if(input.value.trim())throw new Error("入力欄に未送信の文章があります。先に送信するか、入力欄を空にしてください。");
   const historyStart=history.length;
   window.NEMU_NATIVE_VOICE_HANDOFF=true;
+  window.NEMU_NATIVE_VOICE_HANDOFF_ERROR=null;
   input.value=transcript;
   resizeChatInput();
+  let handoffTimeout=null;
   try{
-   await sendMessage();
+   /* A stalled headless WebPage must not leave the iPhone Live Activity on
+      "thinking" forever. The native side receives an explicit failure instead. */
+   await Promise.race([
+    sendMessage(),
+    new Promise((_,reject)=>{
+     handoffTimeout=setTimeout(()=>reject(new Error("Web版NEMUの回答生成が120秒以内に完了しませんでした。処理段階："+String(window.NEMU_NATIVE_VOICE_STAGE||"不明"))),120000);
+    })
+   ]);
+   if(window.NEMU_NATIVE_VOICE_HANDOFF_ERROR){
+    const failure=window.NEMU_NATIVE_VOICE_HANDOFF_ERROR;
+    throw new Error("Web版NEMUの処理に失敗しました（"+failure.stage+"）："+failure.message);
+   }
    const committed=history.slice(historyStart).reverse().find(turn=>
     turn&&turn.role==="bot"&&turn.prompt===transcript&&typeof turn.text==="string"&&turn.text.trim()
    );
@@ -6257,7 +6278,9 @@ window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
     conversationID:safeRead("nemu_shared_conversation_id","")||(()=>{const id=uid();safeWrite("nemu_shared_conversation_id",id);return id;})()
    });
   }finally{
+   if(handoffTimeout!==null)clearTimeout(handoffTimeout);
    window.NEMU_NATIVE_VOICE_HANDOFF=false;
+   window.NEMU_NATIVE_VOICE_HANDOFF_ERROR=null;
    if(input.value===transcript)input.value="";
    resizeChatInput();
   }
