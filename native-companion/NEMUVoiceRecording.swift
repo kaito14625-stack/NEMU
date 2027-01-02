@@ -29,7 +29,7 @@ final class NEMUVoiceCaptureService {
     // Ignore queued partial-result callbacks once Speech has delivered a final transcript.
     // Otherwise an out-of-order MainActor task can overwrite the visible thinking/speaking state.
     private var hasReceivedFinalTranscript = false
-    private var lastPartialPublishedAt = Date.distantPast
+    private var partialTranscriptPublishTask: Task<Void, Never>?
     private var voiceActivityDetector = NEMUVoiceActivityDetector()
     private var isStopping = false
     // Keep the voice session alive across successful AI/TTS turns. Explicit stop,
@@ -141,7 +141,8 @@ final class NEMUVoiceCaptureService {
             speechService = speech
             lastPartialTranscript = ""
             hasReceivedFinalTranscript = false
-            lastPartialPublishedAt = .distantPast
+            partialTranscriptPublishTask?.cancel()
+            partialTranscriptPublishTask = nil
             let speechRequest = try speech.start(
                 onPartialTranscript: { [weak self] transcript in
                     await self?.receivePartialTranscriptIfCurrent(transcript, generation: expectedGeneration)
@@ -279,6 +280,8 @@ final class NEMUVoiceCaptureService {
             return
         }
         isStopping = true
+        partialTranscriptPublishTask?.cancel()
+        partialTranscriptPublishTask = nil
         // Keep interruption/reset observers alive while final transcription, AI generation,
         // and speech playback are in progress. A phone call or audio-route interruption
         // during those phases must cancel the whole hands-free session instead of allowing
@@ -319,13 +322,29 @@ final class NEMUVoiceCaptureService {
         // amplitude remains below the VAD threshold. Trust recognized words and
         // prevent the no-speech timer from discarding a valid utterance.
         voiceActivityDetector.confirmSpeechDetected()
-        // Every partial hypothesis is explicitly labelled as provisional.
-        // Showing even a one-character result makes it clear that this is not the
-        // final transcript; the final callback below publishes a separate confirmed value.
-        let now = Date.now
-        guard now.timeIntervalSince(lastPartialPublishedAt) >= 1.2 else { return }
-        lastPartialPublishedAt = now
-        await publish(phase: "listening", message: "途中認識（未確定）：" + String(normalized.prefix(120)))
+        // Debounce rather than throttle partial hypotheses. Throttling could publish
+        // only the first kana ("お") and suppress the completed word ("おはよう")
+        // when Apple's successive hypotheses arrive within the throttle window.
+        // Always publish the newest hypothesis after a short quiet interval.
+        partialTranscriptPublishTask?.cancel()
+        partialTranscriptPublishTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(350))
+            } catch {
+                return
+            }
+            guard let self,
+                  self.sessionGeneration == generation,
+                  self.shouldAutoContinue,
+                  !self.isStopping,
+                  !self.hasReceivedFinalTranscript,
+                  self.lastPartialTranscript == normalized else { return }
+            await self.publish(
+                phase: "listening",
+                message: "途中認識（未確定）：" + String(normalized.prefix(120))
+            )
+            self.partialTranscriptPublishTask = nil
+        }
     }
 
     /// Consume one microphone frame through the pure elapsed-time VAD.
@@ -334,6 +353,8 @@ final class NEMUVoiceCaptureService {
         // Final recognition closes the partial-result window before awaiting the AI.
         // Speech callbacks may have already queued partial updates on MainActor.
         hasReceivedFinalTranscript = true
+        partialTranscriptPublishTask?.cancel()
+        partialTranscriptPublishTask = nil
         // Always expose Apple's final result distinctly from the interim hypotheses.
         // This makes it possible to tell recognition failure from later AI handoff failure.
         await publish(
