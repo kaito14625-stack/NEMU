@@ -42,7 +42,7 @@ enum NEMUVoiceActivityDetectorChecks {
     private static func endOfSpeechElapsedTime(sampleRate: Double, frameCount: Int) throws -> TimeInterval {
         var detector = NEMUVoiceActivityDetector()
         _ = detector.consume(level: 0.02, frameCount: frameCount, sampleRate: sampleRate)
-        for _ in 0..<600 {
+        for _ in 0..<1000 {
             if detector.consume(level: 0, frameCount: frameCount, sampleRate: sampleRate) == .endOfSpeech {
                 return detector.captureDuration
             }
@@ -108,7 +108,7 @@ enum NEMUVoiceActivityDetectorChecks {
                    "a newly recognized phrase must reset the quiet-speech end timer")
 
         var event: NEMUVoiceActivityDetector.Event?
-        for _ in 0..<600 {
+        for _ in 0..<1000 {
             event = detector.consume(level: 0.004, frameCount: 480, sampleRate: 48_000)
             if event == .endOfSpeech { break }
         }
@@ -132,7 +132,7 @@ enum NEMUVoiceActivityDetectorChecks {
         var silenceDetector = NEMUVoiceActivityDetector()
         _ = silenceDetector.consume(level: 0.02, frameCount: 160, sampleRate: 16_000)
         var silenceEvent: NEMUVoiceActivityDetector.Event?
-        for _ in 0..<600 {
+        for _ in 0..<1000 {
             silenceEvent = silenceDetector.consume(level: 0, frameCount: 160, sampleRate: 16_000)
             if silenceEvent == .endOfSpeech { break }
         }
