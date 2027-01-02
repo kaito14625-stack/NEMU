@@ -135,7 +135,10 @@ struct NEMUHomeCompanionWidgetView: View {
         case "user": return "ear"
         case "thinking": return "ellipsis"
         case "speaking": return "waveform"
+        case "reply": return "checkmark.circle.fill"
         case "error": return "exclamationmark.triangle"
+        case "stopped": return "pause.circle"
+        case "idle": return "moon.zzz"
         default: return "moon.zzz"
         }
     }
