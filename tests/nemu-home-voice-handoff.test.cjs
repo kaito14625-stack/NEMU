@@ -414,7 +414,8 @@ checks.push(
   ["voice greeting activates an audible speaker route before speech and keeps it for microphone capture",
     recording.includes('options: [.defaultToSpeaker, .duckOthers]') &&
     recording.indexOf('try session.setActive(true)') < recording.indexOf('await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()') &&
-    recording.indexOf('await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()') < recording.indexOf('requestRecordPermission') &&
+    recording.indexOf('await NEMUVoiceConversationPipeline.shared.speakInitialPrompt()') < recording.indexOf('mode: .measurement') &&
+    recording.indexOf('mode: .measurement') < recording.indexOf('requestRecordPermission') &&
     recording.includes('installAudioSessionObservers(session: session)') &&
     !recording.includes('try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker])')],
   ["Home Screen voice button speaks the exact opening prompt after reserving startup and before microphone permission/capture",
