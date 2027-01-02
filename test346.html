@@ -6041,11 +6041,17 @@ async function sendMessage(){
    if(fastReply)reply=fastReply;
   }
   if(!reply&&!llmReady){
+   conversationStage="1.7Bモデルの初期化";
+   if(window.NEMU_NATIVE_VOICE_HANDOFF===true)window.NEMU_NATIVE_VOICE_STAGE=conversationStage;
    $("searchStatus").textContent=getGroqWorkerUrl()?"サーバーAIを利用できないため、端末内1.7Bモデルへ切り替えています…":"端末内の1.7B会話モデルを準備しています…";
    const ready=await LLM.load();
    if(!ready)throw Error("会話モデルを起動できませんでした："+(lastLLMError||"原因不明"));
   }
-  if(!reply&&llmReady)reply=await LLM.reply(text,sources,engineeringCalculation);
+  if(!reply&&llmReady){
+   conversationStage="Qwen3 1.7B回答生成";
+   if(window.NEMU_NATIVE_VOICE_HANDOFF===true)window.NEMU_NATIVE_VOICE_STAGE=conversationStage;
+   reply=await LLM.reply(text,sources,engineeringCalculation);
+  }
 
   /* 複雑なプロンプトで空応答になった場合、短い会話用プロンプトで一度だけ再試行 */
   if(!reply&&llmReady&&!lastGenerationWasGpuFailure){
@@ -6087,6 +6093,9 @@ async function sendMessage(){
 
   /* 質問属性ごとの固定文で回答を上書きしない。一般の根拠ベース回答を保持する。 */
 
+  /* ネイティブ音声経路へ回答確定段階を公開し、停止時の診断を具体化する。 */
+  conversationStage="回答の確定";
+  if(window.NEMU_NATIVE_VOICE_HANDOFF===true)window.NEMU_NATIVE_VOICE_STAGE=conversationStage;
   /* 返信を確定した時点でフラグを立て、後続処理の失敗で二重返信しない */
   addMessage(reply,"bot",sources,null,text);
   setMood("eureka");
@@ -6272,7 +6281,12 @@ window.NEMU_SHARED_WEB_BRAIN = Object.freeze({
    await Promise.race([
     sendMessage(),
     new Promise((_,reject)=>{
-     handoffTimeout=setTimeout(()=>reject(new Error("Web版NEMUの回答生成が120秒以内に完了しませんでした。処理段階："+String(window.NEMU_NATIVE_VOICE_STAGE||"不明"))),120000);
+     handoffTimeout=setTimeout(()=>{
+      const diagnostics=window.NEMU_SHARED_WEB_BRAIN.diagnostics();
+      const modelState=diagnostics.modelLoading?"初期化中":diagnostics.modelReady?"準備完了":"未初期化";
+      const modelError=diagnostics.modelError?" / モデル詳細："+String(diagnostics.modelError).slice(0,180):"";
+      reject(new Error("Web版NEMUの回答生成が120秒以内に完了しませんでした。処理段階："+String(window.NEMU_NATIVE_VOICE_STAGE||"不明")+" / 1.7Bモデル："+modelState+modelError));
+     },120000);
     })
    ]);
    if(window.NEMU_NATIVE_VOICE_HANDOFF_ERROR){
