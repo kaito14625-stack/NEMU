@@ -61,6 +61,11 @@ const checks = [
   ["partial Japanese recognition is published visibly while the microphone is listening",
     /publish\(phase:\s*"listening",\s*message:\s*"途中認識（未確定）："\s*\+\s*String\(normalized\.prefix\(120\)\)\)/.test(recording) &&
     /entry\.state == "user" && entry\.message\.hasPrefix\("途中認識（未確定）："\)/.test(widget)],
+  ["speech failure diagnostics identify whether Apple used on-device or server Japanese recognition",
+    /recognitionModeDescription = "Apple日本語音声認識"/.test(speech) &&
+    /端末内日本語音声認識/.test(speech) &&
+    /Appleサーバー日本語音声認識/.test(speech) &&
+    /recognitionModeDescription \+ "エラー："/.test(speech)],
   ["Japanese speech gets an 8-second silence window and 18-second final-result window",
     /silenceLimit: TimeInterval = 8\.0/.test(detector) &&
     /Task\.sleep\(for: \.seconds\(18\)\)/.test(speech) &&
@@ -367,9 +372,9 @@ checks.push(
 checks.push(
   ["Speech finalization timeout is terminal and cannot trigger automatic microphone continuation",
     speech.includes("try await Task.sleep(for: .seconds(18))") &&
-    speech.includes('onFailureHandler?("音声認識の最終結果が18秒以内に返りませんでした。")') &&
+    speech.includes('onFailureHandler?(self.recognitionModeDescription + "の最終結果が18秒以内に返りませんでした。")') &&
     (() => {
-      const start = speech.indexOf('self.onFailureHandler?("音声認識の最終結果');
+      const start = speech.indexOf('self.onFailureHandler?(self.recognitionModeDescription');
       const end = speech.indexOf("private func complete(transcript:", start);
       const timeoutPath = speech.slice(start, end);
       return start >= 0 && end > start && timeoutPath.includes("clearCallbacks()") &&
