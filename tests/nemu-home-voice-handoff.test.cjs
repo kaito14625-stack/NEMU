@@ -23,7 +23,7 @@ const detector = read("native-companion/NEMUVoiceActivityDetector.swift");
 const checks = [
   ["headless Web NEMU returns the answer and memory-sync diagnostics for native speech preparation",
     headless.includes("let result = try await page.callJavaScript(") &&
-    /const memorySync = nativeContext && nativeContext !== null/.test(headless) &&
+    /const memorySync = contextForRestore && contextForRestore !== null/.test(headless) &&
     /return \{ \.\.\.turn, memorySync \}/.test(headless) &&
     /会話履歴同期：\\\(mergedTurns\)件/.test(host)],
 
