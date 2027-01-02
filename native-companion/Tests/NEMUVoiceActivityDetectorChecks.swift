@@ -146,6 +146,9 @@ enum NEMUVoiceActivityDetectorChecks {
         }
         try expect(noSpeechEvent == .noSpeechTimeout && noSpeechDetector.hasFinishedCapture,
                    "no-speech timeout must latch capture as finished")
+        noSpeechDetector.confirmSpeechDetected()
+        try expect(!noSpeechDetector.speechDetected && noSpeechDetector.hasFinishedCapture,
+                   "late partial recognition must not revive a terminal capture")
         try expect(noSpeechDetector.consume(level: 0.02, frameCount: 480, sampleRate: 48_000) == nil,
                    "queued frames must be ignored after no-speech timeout")
 
