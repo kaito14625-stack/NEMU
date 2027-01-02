@@ -318,7 +318,7 @@ const checks = [
     /synthesizer\.speak\(utterance\)/.test(speech)],
   ["Home Screen presence changes to speaking with the actual reply",
     /publishConversationPhase\(\s*"speaking",\s*message:\s*String\(reply\.prefix\(240\)\)\s*\)/.test(speech) &&
-    /case "speaking": return "声を届けているよ"/.test(widget)],
+    /case "speaking": return "🔊 声を届けているよ"/.test(widget)],
   ["next listening turn starts only after the prior recognition handoff finishes",
     /onFinished:\s*\{[\s\S]{0,2600}start\(isContinuation:\s*true\)/.test(recording) &&
     /await speakAndWait\(utterance\)/.test(speech)],
